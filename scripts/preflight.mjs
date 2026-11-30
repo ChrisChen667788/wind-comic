@@ -18,7 +18,7 @@ import { execSync } from 'node:child_process';
 
 /** 与 .github/workflows/ci.yml → job "Security + License" 的步骤一一对应 */
 const STEPS = [
-  { ci: 'npm audit (block on high/critical)', cmd: 'npm audit --audit-level=high' },
+  { ci: 'npm audit (block on high/critical)', cmd: 'node scripts/audit-gate.mjs' },
   { ci: 'License check (copyleft gate)', cmd: 'node scripts/license-check.mjs' },
   { ci: 'Consumer gate (唯一入口不得被绕过)', cmd: 'npx tsx scripts/consumer-gate.mjs' },
   { ci: 'Version hash provenance (变更日志可溯源)', cmd: 'npm run check:version-hashes' },

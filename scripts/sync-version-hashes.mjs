@@ -17,6 +17,7 @@
  *
  * 浅克隆(CI 默认 fetch-depth:1)下拿不到历史 → 自动跳过,不误报。
  */
+import { isMain } from './lib/is-main.mjs';
 import { execSync } from 'node:child_process';
 import fs from 'node:fs';
 
@@ -243,4 +244,4 @@ function main() {
   if (dateFixed > 0) for (const p of dateProblems.slice(0, 20)) console.log(`   📅 ${p}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

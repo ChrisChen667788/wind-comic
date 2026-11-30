@@ -27,6 +27,7 @@
  *   node scripts/optimize-media.mjs --check   # 只核预算(门禁用)
  *   node scripts/optimize-media.mjs --dry-run # 只报要动谁
  */
+import { isMain } from './lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -174,4 +175,4 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

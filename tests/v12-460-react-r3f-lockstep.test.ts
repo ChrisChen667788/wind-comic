@@ -31,6 +31,20 @@ const blockOf = (name: string) => npmIgnores.find((i) => i['dependency-name'] ==
 
 const LOCKSTEP = ['react', 'react-dom', '@types/react', '@types/react-dom'];
 
+/**
+ * package.json 里 react / react-dom 的范围是否合规;合规返回 null,否则返回原因。
+ * 三条:① 用 `~主.次.补丁`(^ 或裸范围会放行下一个次版本);② 与已装版本同一个次版本;
+ * ③ 范围起点不高于已装版本(否则 lockfile 与 package.json 对不上)。补丁号本身不限。
+ */
+function tildeRangeProblem(range: string | undefined, installedVersion: string): string | null {
+  const m = typeof range === 'string' ? range.match(/^~(\d+)\.(\d+)\.(\d+)$/) : null;
+  if (!m) return `必须用 ~主.次.补丁 锁在当前次版本,实际 ${range}`;
+  const [iMaj, iMin, iPatch] = installedVersion.split('.').map(Number);
+  if (Number(m[1]) !== iMaj || Number(m[2]) !== iMin) return `范围 ${range} 与已装的 ${installedVersion} 不在同一个次版本`;
+  if (Number(m[3]) > iPatch) return `范围 ${range} 的起点高于已装版本 ${installedVersion}`;
+  return null;
+}
+
 describe('v12.460 · React 跟着 r3f 的 peer 上限走', () => {
   it('窗口自证:读到的是真的 r3f,且它对 react / react-dom 声明的是同一个区间', () => {
     expect(r3f.name).toBe('@react-three/fiber');
@@ -50,8 +64,29 @@ describe('v12.460 · React 跟着 r3f 的 peer 上限走', () => {
 
   it('package.json 用 ~ 锁在当前次版本(^ 会被 npm 解析到下一个次版本,撞 r3f 的上限)', () => {
     for (const n of ['react', 'react-dom']) {
-      expect(pkg.dependencies[n], n).toBe(`~${minor(installed(n))}.0`);
+      expect(tildeRangeProblem(pkg.dependencies[n], installed(n)), `${n}: ${pkg.dependencies[n]}`).toBeNull();
     }
+    expect(pkg.dependencies.react, 'react 与 react-dom 的范围必须写成一样').toBe(pkg.dependencies['react-dom']);
+  });
+
+  // v13.19:原来这里要求范围**必须**写成 `~次版本.0`。Dependabot 升补丁时会把范围一起抬(~19.3.0 → ~19.3.1),
+  // 于是每次 React 出补丁这条都红(#85、#86),而补丁升级恰恰是这条规则想放行的。判据改成下面三条。
+  it.each([
+    ['~19.3.0', '19.3.1', null],
+    ['~19.3.1', '19.3.1', null],
+    ['~19.3.0', '19.3.0', null],
+    ['^19.3.1', '19.3.1', '必须用 ~'],
+    ['19.3.1', '19.3.1', '必须用 ~'],
+    ['~19.3', '19.3.1', '必须用 ~'],
+    ['>=19.3.0 <19.4.0', '19.3.1', '必须用 ~'],
+    ['~19.4.0', '19.3.1', '不在同一个次版本'],
+    ['~19.2.9', '19.3.1', '不在同一个次版本'],
+    ['~19.3.2', '19.3.1', '高于已装版本'],
+    [undefined, '19.3.1', '必须用 ~'],
+  ])('范围 %s、已装 %s → %s', (range, inst, problem) => {
+    const got = tildeRangeProblem(range as string | undefined, inst);
+    if (problem === null) expect(got).toBeNull();
+    else expect(got).toContain(problem);
   });
 
   it('**dependabot 的挡板正好等于 r3f 的 peer 上限** —— r3f 放宽了就红,提醒去升', () => {

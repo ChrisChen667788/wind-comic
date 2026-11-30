@@ -14,6 +14,7 @@
  *   npm run sponsor -- off           # 下架(清空锚点之间,存档不动)
  * 改完会自动重跑 gen-modelscope-intro,ModelScope 介绍页跟着变;之后照常 commit / push / ms:sync。
  */
+import { isMain } from './lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -89,4 +90,4 @@ function main() {
   execFileSync(process.execPath, ['scripts/gen-modelscope-intro.mjs'], { stdio: 'inherit' });
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();

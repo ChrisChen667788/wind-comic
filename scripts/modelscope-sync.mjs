@@ -29,6 +29,7 @@
  *   node scripts/modelscope-sync.mjs --preview-deletes    # 只读:列出 --sync 会删什么
  *   node scripts/modelscope-sync.mjs --card-only          # 只重刷模型卡
  */
+import { isMain } from './lib/is-main.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -227,6 +228,6 @@ async function main() {
   console.log('[ms-sync] ✅ 同步完成');
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main().catch((e) => { console.error('[ms-sync]', redact(e?.message || e)); process.exit(1); });
 }

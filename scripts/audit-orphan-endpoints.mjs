@@ -20,6 +20,7 @@
  *
  * 用法:node scripts/audit-orphan-endpoints.mjs [--json]
  */
+import { isMain } from './lib/is-main.mjs';
 import fs from 'fs';
 import path from 'path';
 
@@ -85,7 +86,7 @@ export function findOrphans(routes, sources) {
   return orphans;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   const routes = listRoutes();
   const sources = frontendSources();
   const orphans = findOrphans(routes, sources);

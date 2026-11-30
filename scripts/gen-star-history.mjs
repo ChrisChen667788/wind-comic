@@ -38,6 +38,7 @@
  * token 取值顺序:GITHUB_TOKEN(Actions 注入)→ GH_TOKEN → `gh auth token`(本机)。
  * **全程不打印 token**。
  */
+import { isMain } from './lib/is-main.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -359,6 +360,6 @@ async function main() {
   console.log(`[star-history] ✅ 已写 ${JSON_PATH} / ${SVG_DARK} / ${SVG_LIGHT}`);
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isMain(import.meta.url)) {
   main().catch((e) => { console.error('[star-history] 未预期错误:', e?.message || e); process.exit(1); });
 }

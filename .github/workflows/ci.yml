@@ -78,8 +78,12 @@ jobs:
       # 门槛设在 high:v12.226 已修掉 js-yaml/undici/ws 三个 high。
       # 余下 2 个 moderate(next→postcss)的官方"修复"是把 Next 16 降到 9.3.3,
       # 属荒谬回退,故不采纳、也不因此把 CI 弄红 —— 详见 VERSIONS v12.226。
+      # v13.19:改跑 scripts/audit-gate.mjs。直接跑 npm audit --audit-level=high 的话,一条「暂无修复版」的
+      # 开发依赖公告会让每次提交都红(2026-11-17 picomatch GHSA-fc5q-39xc-vjpf 就这样红了约 16 小时,
+      # 直到公告被撤回)。门禁仍然拦全部 high / critical,只放行 scripts/audit-exceptions.json 里登记的
+      # (现在是空的):必须只在开发依赖里、还没有不跨大版本的修复、且没过复核日 —— 有一条不成立就红。
       - name: npm audit (block on high/critical)
-        run: npm audit --audit-level=high
+        run: node scripts/audit-gate.mjs
 
       # 生产依赖 copyleft 门禁:出现未登记的 GPL/LGPL/MPL 依赖即阻断。
       # 已登记:ffmpeg-static(GPL-3)、lightningcss(MPL-2)、@img/sharp-libvips(LGPL-3)。

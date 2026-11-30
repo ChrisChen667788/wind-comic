@@ -54,9 +54,12 @@ describe('v12.325 · preflight 必须与 CI 的 Security job 对齐', () => {
     expect(missing, `preflight 缺这些 CI 步骤: ${missing.join(' | ')}`).toEqual([]);
   });
 
-  it('**npm audit 在列** —— 正是这一条缺失导致连红三版', () => {
-    expect(PRE).toContain('npm audit --audit-level=high');
-    expect(ciCommands().some((c) => c.startsWith('npm audit'))).toBe(true);
+  it('**依赖审计在列** —— 正是这一条缺失导致连红三版', () => {
+    // v13.19:审计改由 scripts/audit-gate.mjs 跑(仍拦全部 high / critical,例外逐条登记)。
+    // 只认 STEPS 里真正执行的 cmd:preflight 头部注释还留着旧命令的原文,按全文匹配会被注释满足。
+    const preCmds = [...PRE.matchAll(/cmd:\s*'([^']+)'/g)].map((m) => m[1]);
+    expect(preCmds).toContain('node scripts/audit-gate.mjs');
+    expect(ciCommands()).toContain('node scripts/audit-gate.mjs');
   });
 
   it('license-check 也在列(同批漏的另一条)', () => {

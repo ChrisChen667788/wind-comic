@@ -18,6 +18,7 @@
  *   node scripts/sync-doc-stats.mjs --tests=3586    # 直接给数(发版流程推荐)
  *   node scripts/sync-doc-stats.mjs --check         # 只检查不改,有漂移则退出码 1(可作门禁)
  */
+import { isMain } from './lib/is-main.mjs';
 import fs from 'fs';
 import { execSync } from 'child_process';
 
@@ -236,4 +237,4 @@ function main() {
 
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+if (isMain(import.meta.url)) main();
