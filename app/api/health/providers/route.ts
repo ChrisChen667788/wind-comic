@@ -136,10 +136,12 @@ export async function GET(request: NextRequest) {
   const fbBase = process.env.LLM_FALLBACK_BASE_URL || 'https://api.minimaxi.com/v1';
   const fbKey = process.env.LLM_FALLBACK_API_KEY || process.env.MINIMAX_API_KEY;
 
+  const fbModel = API_CONFIG.openai.fallbackModel;
+
   const probes = await Promise.all([
     probeChatLLM('primary-llm', `通用 LLM · ${process.env.OPENAI_MODEL || '?'}`, process.env.OPENAI_BASE_URL || 'https://api.minimaxi.com/v1', process.env.OPENAI_API_KEY, process.env.OPENAI_MODEL || 'claude-sonnet-4-6'),
     probeChatLLM('creative-llm', `创意 LLM · ${process.env.OPENAI_CREATIVE_MODEL || 'deepseek-v4-pro'} (编剧/导演)`, creativeBase, creativeKey, process.env.OPENAI_CREATIVE_MODEL || 'deepseek-v4-pro'),
-    probeChatLLM('minimax-llm-fallback', `MiniMax LLM 兜底 · ${process.env.LLM_FALLBACK_MODEL || 'MiniMax-M2.7'}`, fbBase, fbKey, process.env.LLM_FALLBACK_MODEL || 'MiniMax-M2.7'),
+    probeChatLLM('minimax-llm-fallback', `MiniMax LLM 兜底 · ${fbModel}`, fbBase, fbKey, fbModel),
     probeMinimaxTTS(),
     // v12.452:MiniMax 只探 TTS 时,Token Plan 上 TTS 是好的 → 页面一片绿,而视频默认模型 H3 根本调不动。
     // 零成本:只发缺必填参数的请求(套餐校验先于参数校验,两种拒都不建任务);万一建了任务探针当场自停。

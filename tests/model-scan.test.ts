@@ -77,7 +77,8 @@ describe('v10.6.3 · scanLatestModels(注入假清单)', () => {
     expect(by['primary-llm'].latest).toBe('claude-sonnet-5');     // 锁 Sonnet 档,opus 不掺入
     expect(by['creative-llm'].latest).toBe('deepseek-v5-pro');
     expect(by['creative-fast-llm'].latest).toBe('deepseek-v5-flash'); // 快档锁档
-    expect(by['llm-fallback'].latest).toBe('MiniMax-M3');
+    expect(by['llm-fallback'].current).toBe('MiniMax-M3.1-Flash');
+    expect(by['llm-fallback'].latest).toBeNull();
     expect(by['llm-fallback'].familyCandidates).toBe(2); // Music 系不入家族(\d 收紧)
     expect(by['video-veo'].latest).toBe('veo4-pro');
     expect(by['tts-minimax'].latest).toBe('speech-03-hd');
