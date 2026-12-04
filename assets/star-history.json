@@ -1,7 +1,7 @@
 {
   "repo": "ChrisChen667788/wind-comic",
-  "updatedAt": "2026-12-03T02:33:52.848Z",
-  "total": 757,
+  "updatedAt": "2026-12-04T04:29:29.538Z",
+  "total": 765,
   "note": "自采数据。GitHub 2026-06-30 起把 stargazers 接口收窄为 admin/collaborator 可访问,故第三方 star 曲线服务全部失效;此文件由 scripts/gen-star-history.mjs 用本仓库 token 生成并提交,顺带充当历史备份。",
   "series": [
     {
@@ -595,6 +595,14 @@
     {
       "d": "2026-12-02",
       "c": 757
+    },
+    {
+      "d": "2026-12-03",
+      "c": 763
+    },
+    {
+      "d": "2026-12-04",
+      "c": 765
     }
   ]
 }
