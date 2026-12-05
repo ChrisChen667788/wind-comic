@@ -74,7 +74,7 @@ import { normalizeVideoAspect, parseRequestedAspect } from '@/lib/video-aspect';
 import { shouldDefaultToVertical } from '@/lib/drama-tropes';
 import { StoryTemplate } from '@/lib/story-templates';
 import { createError, normalizeError, PipelineError } from '@/lib/pipeline-error';
-import { execFile } from 'child_process';
+import { requestLlm } from '@/lib/llm-transport';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -945,29 +945,6 @@ export class HybridOrchestrator {
         finalUser = finalUser.slice(0, 30000) + '\n\n[... 已截断 ...]';
       }
 
-      // ═══ 通过子进程运行 fetch（绕过 Next.js Turbopack 对长请求的阻塞）═══
-      // eslint-disable-next-line turbo/no-undeclared-env-vars
-      const cwd = process.cwd();
-      const scriptPath = [cwd, 'scripts', 'llm-call.mjs'].join(path.sep);
-
-      // v7.0: 单次尝试 (子进程). 失败返回 {ok:false,error}, 由下面的尝试链兜底.
-      const runAttempt = (a: { baseURL: string; apiKey: string; model: string }) => new Promise<any>((resolve) => {
-        const input = JSON.stringify({
-          baseURL: a.baseURL, apiKey: a.apiKey, model: a.model,
-          system: finalSystem, user: finalUser, json, maxTokens, timeout: LLM_TIMEOUT,
-        });
-        const child = execFile('node', [scriptPath], {
-          timeout: LLM_TIMEOUT + 10_000,
-          maxBuffer: 10 * 1024 * 1024,
-          env: { ...process.env },
-        }, (err, stdout) => {
-          if (err) { resolve({ ok: false, error: err.killed ? 'timeout' : (err.message || String(err)) }); return; }
-          try { resolve(JSON.parse(stdout)); } catch { resolve({ ok: false, error: '子进程输出解析失败' }); }
-        });
-        child.stdin?.write(input);
-        child.stdin?.end();
-      });
-
       // 依次尝试 主 → MiniMax 兜底; 第一个成功即用.
       const unreachableEndpoints = new Set<string>();
       let parsed: any = null;
@@ -978,7 +955,8 @@ export class HybridOrchestrator {
         if (unreachableEndpoints.has(a.baseURL)) continue;
         const aStart = Date.now();
         console.log(`[LLM:${callId}] 尝试 ${ai + 1}/${llmAttempts.length} [${a.label}] model=${a.model} base=${a.baseURL}`);
-        const r = await runAttempt(a);
+        const r = await requestLlm({ baseURL: a.baseURL, apiKey: a.apiKey, model: a.model,
+          system: finalSystem, user: finalUser, json, maxTokens, timeout: LLM_TIMEOUT });
         elapsed = ((Date.now() - aStart) / 1000).toFixed(1);
         if (/^(?:ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT)$/.test(r?.transportCode || '')) {
           unreachableEndpoints.add(a.baseURL);

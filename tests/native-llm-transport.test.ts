@@ -1,8 +1,8 @@
 // Exercise the same stdin/JSON child-process protocol as the production orchestrator.
-import { spawn } from 'node:child_process';
+import { requestLlm } from '@/lib/llm-transport';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, expect, it, vi } from 'vitest';
 
 const server = createServer((req, res) => {
   let body = '';
@@ -19,20 +19,13 @@ beforeAll(async () => {
 });
 afterAll(() => new Promise<void>(resolve => server.close(() => resolve())));
 
-async function answer(content: string) {
-  const child = spawn(process.execPath, ['scripts/llm-call.mjs'], {
-    env: { ...process.env, HTTP_PROXY: 'http://127.0.0.1:1', http_proxy: '', no_proxy: '127.0.0.1' },
-    stdio: ['pipe', 'pipe', 'ignore'],
-  });
-  let output = '';
-  child.stdout.on('data', data => { output += data; });
-  const done = new Promise<number | null>((resolve, reject) => {
-    child.once('error', reject);
-    child.once('close', resolve);
-  });
-  child.stdin.end(JSON.stringify({ baseURL: endpoint, apiKey: 'fixture', model: 'stub', system: '', user: content, timeout: 3000 }));
-  expect(await done).toBe(0);
-  return JSON.parse(output);
+afterEach(() => vi.unstubAllEnvs());
+
+function answer(content: string) {
+  vi.stubEnv('HTTP_PROXY', 'http://127.0.0.1:1');
+  vi.stubEnv('http_proxy', '');
+  vi.stubEnv('no_proxy', '127.0.0.1');
+  return requestLlm({ baseURL: endpoint, apiKey: 'fixture', model: 'stub', system: '', user: content, json: true, maxTokens: 32, timeout: 3000 });
 }
 
 it.each(['<think>unfinished', '<think>just thinking</think>', ''])('allows another model to handle an empty answer (%s)', async raw => {
