@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
 import { nanoid } from 'nanoid';
+import { readCreationRequirements } from '@/lib/creation-requirements';
 import { runCreatePipeline, activeOrchestrators, type CreatePipelineInput } from '@/lib/create-pipeline';
 
 export const runtime = 'nodejs';
@@ -110,6 +111,7 @@ export async function POST(request: NextRequest) {
 
   const projectId = clientProjectId || nanoid();
   const input: CreatePipelineInput = {
+    requirements: readCreationRequirements(rawIdea, duration),
     idea, projectId, videoProvider, style, aspect, enableGates, templateId,
     primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references,
     editStyle, // v12.0.4 一句指令调剪辑风格

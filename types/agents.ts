@@ -227,6 +227,7 @@ export interface VideoClip {
   shotId?: string;
   shotNumber?: number;
   videoUrl: string;
+  sourceDurationSeconds?: number;
   coverImageUrl?: string;   // 关键帧封面图 URL
   duration?: number;
   status?: 'pending' | 'generating' | 'completed' | 'error';
@@ -411,6 +412,9 @@ export interface EditResult {
   videoCount: number;
   finalVideoUrl: string;     // 合成成功=/api/serve-file?path=…;三级兜底=首片 URL;无有效片=''
   musicUrl: string;
+  /** Effective mix and shot list returned by the compositor. Absent on older timelines. */
+  mixedSpeech?: boolean;
+  composedShots?: number[];
   voiceoverClips: Array<{ shotNumber: number; audioUrl: string }>;
   /** 只回传 isHighlight===true 的子集 */
   highlightAnalysis: Array<{

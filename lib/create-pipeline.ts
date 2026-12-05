@@ -26,6 +26,7 @@ import { bindElements } from '@/lib/reference-elements';
 import { loadCheckpoints, emptyCheckpoints, checkpointSummary, type PipelineCheckpoints } from '@/lib/pipeline-checkpoints';
 import { StageTimer, summarizeTiming } from '@/lib/stage-timing'; // v12.32.0 阶段耗时归因
 import { parseRequestedAspect, isProjectAspect } from '@/lib/video-aspect';
+import { deliveryRequirements, hasStoryboardImage, readCreationRequirements, scriptRequirements, writerRequirements, type CreationRequirements } from './creation-requirements';
 import { judgePipelineOutcome } from './pipeline-outcome';
 
 // 活跃编排器注册表 — gate 路由 / rerun / regenerate 据此找到运行中的编排器
@@ -35,6 +36,7 @@ export const activeOrchestrators: Map<string, HybridOrchestrator> = new Map();
 export interface CreatePipelineInput {
   /** 已过 normalize + 安全闸门 + prompt 增强的最终创意 */
   idea: string;
+  requirements?: CreationRequirements;
   /** 调用方预先确定(队列路径 enqueue 时就要把 id 告诉客户端) */
   projectId: string;
   videoProvider?: string;
@@ -93,9 +95,18 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
   let videos: any[] = [];
   let editResult: any = null;
   let review: any = null;
+  const requirements = input.requirements ?? readCreationRequirements(idea);
+  async function blockProduction(stage: string, problems: string[], retryable = false) {
+    const message = problems.join('；');
+    await updateProjectById(projectId, {
+      status: 'failed', ...(script && { script_data: JSON.stringify(script) }),
+    }).catch(() => {});
+    send('error', { stage, message, userMsg: message, code: 'CREATION_REQUIREMENTS_UNMET', retryable, terminal: !retryable });
+  }
 
   try {
     const orchestrator = new HybridOrchestrator();
+    orchestrator.creationRequirements = requirements;
     orchestrator.onProgress = (type, data) => {
       send(type, data);
       // v12.143:草图锁的每镜草图落 storyboard-sketch 资产(面板展示/重生复用);fire-and-forget
@@ -415,6 +426,18 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
 
     // ── v10.4.2 幂等续跑:attempt>1 时装载已有产物,后续各阶段「有则跳过」(不重复生成/计费)──
     const cp: PipelineCheckpoints = opts?.resume ? await loadCheckpoints(projectId) : emptyCheckpoints();
+    if (requirements.animation) {
+      cp.videos = cp.videos.filter(v => !v.isAnimatic && hasStoryboardImage(v.videoUrl));
+      if (cp.script?.shots?.some((s: { shotNumber: number }) => !cp.videos.some(v => v.shotNumber === s.shotNumber)) ||
+          !Array.isArray(cp.editResult?.composedShots)) {
+        cp.hasFinalVideo = false;
+        cp.review = null;
+      }
+    }
+    if (requirements.mandarinVoice && cp.editResult?.mixedSpeech !== true) {
+      cp.hasFinalVideo = false;
+      cp.review = null;
+    }
     if (opts?.resume) {
       console.log(`[Resume] ${projectId} 断点装载: ${checkpointSummary(cp)}`);
       send('status', { message: `[续跑] 已装载断点产物:${checkpointSummary(cp)}` });
@@ -441,7 +464,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     } else try {
       send('step', { step: 'director' });
       send('status', { message: 'AI 导演正在分析创意...' });
-      plan = await orchestrator.runDirector(idea);
+      plan = await orchestrator.runDirector([idea, writerRequirements(requirements)].filter(Boolean).join('\n'));
       // v10.4.2: 计划落库 —— 此前只在内存,续跑会被迫重跑导演(多一次 LLM 计费)
       await saveAsset(projectId, 'plan', '导演计划', plan);
       send('agents', orchestrator.getAllAgents());
@@ -452,6 +475,11 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     }
 
     if (!plan) { send('error', { message: '导演计划生成失败' }); return; }
+
+    if (requirements.lead && !plan.characters?.some((c: { name: string }) => c.name === requirements.lead)) {
+      await blockProduction('director', [`导演角色表缺少指定主角「${requirements.lead}」`]);
+      return;
+    }
 
     // ── 1.5 Style Bible ── v2.20 P0.1: 渲染 1 张全片视觉锚点帧
     if (cp.styleBibleUrl) {
@@ -548,6 +576,15 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
         script = gateResult.editedData;
         send('script', script);
       }
+    }
+
+    for (const shot of script.shots ?? []) {
+      if (!(Number(shot.duration) > 0) && requirements.defaultShotSeconds) shot.duration = requirements.defaultShotSeconds;
+    }
+    const scriptProblems = scriptRequirements(requirements, script.shots ?? []);
+    if (scriptProblems.length) {
+      await blockProduction('writer', scriptProblems);
+      return;
     }
 
     // ── v12.455 节奏门禁 ──
@@ -792,6 +829,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           planData: (sb as any).planData,
           duration: 10,
           // v2.12 Sprint A.4: cameo retry 痕迹落库, 详情页"分镜" tab 直接读 data 渲染徽章
+          ...(sb.imageUrl && !hasStoryboardImage(sb.imageUrl) && { provenance: 'placeholder' }),
           cameoScore: sb.cameoScore,
           cameoRetried: sb.cameoRetried,
           cameoAttempts: sb.cameoAttempts,
@@ -807,6 +845,14 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       send('storyboards', storyboards);
     }
 
+    if (requirements.animation) {
+      const realBoards = new Set(storyboards.filter(b => hasStoryboardImage(b.imageUrl)).map(b => b.shotNumber));
+      const missing = script.shots.filter((s: { shotNumber: number }) => !realBoards.has(s.shotNumber));
+      if (missing.length) {
+        await blockProduction('storyboardRender', ['缺少动画分镜图，镜号 ' + missing.map((s: { shotNumber: number }) => s.shotNumber).join('、')], true);
+        return;
+      }
+    }
     send('step', { step: 'video' });
     // ── 6. Video Producer（角色图+场景图+分镜脚本→Veo，增强一致性）──
     // SSE 心跳：视频生成耗时长，定期发送心跳防止连接超时
@@ -839,6 +885,8 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           await saveAsset(projectId, 'video', `视频 ${v.shotNumber}`, {
             duration: v.duration || 5,
             status: v.status,
+            sourceDurationSeconds: v.sourceDurationSeconds,
+            nativeAudio: v.nativeAudio === true,
             coverImageUrl: v.coverImageUrl || null,
             isAnimatic: !!(v as any).isAnimatic, // v12.150:降级标记落库,批量补渲据此识别
           }, mediaUrls, v.shotNumber);
@@ -851,6 +899,26 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       clearInterval(heartbeatInterval);
     }
 
+    if (requirements.animation) {
+      const motion = new Set(videos.filter(v => v.videoUrl && !v.isAnimatic && hasStoryboardImage(v.videoUrl)).map(v => v.shotNumber));
+      const missing = script.shots.filter((s: { shotNumber: number }) => !motion.has(s.shotNumber));
+      if (missing.length) {
+        await blockProduction('video', ['未生成动态动画，镜号 ' + missing.map((s: { shotNumber: number }) => s.shotNumber).join('、')], true);
+        return;
+      }
+    }
+
+    const editAndSave = async (sourceVideos: typeof videos) => {
+      editResult = await orchestrator.runEditor(sourceVideos, script);
+      send('agents', orchestrator.getAllAgents());
+      send('editResult', editResult);
+      await saveAsset(projectId, 'timeline', '剪辑时间线', editResult);
+      // 保存最终成片视频URL
+      if (editResult.finalVideoUrl) {
+        await saveAsset(projectId, 'final_video', '最终成片', { duration: editResult.totalDuration, hasBgm: !!(editResult as any).hasBgm, hasVoiceover: !!(editResult as any).hasVoiceover, audible: !!((editResult as any).hasBgm || (editResult as any).hasVoiceover) }, [editResult.finalVideoUrl]);
+      }
+    };
+
     // ── 7. Editor（含配乐生成）──
     if (cp.hasFinalVideo) {
       editResult = cp.editResult;
@@ -860,14 +928,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     } else try {
       send('step', { step: 'editor' });
       send('status', { message: 'AI 剪辑师正在剪辑合成完整视频并生成配乐...' });
-      editResult = await orchestrator.runEditor(videos, script);
-      send('agents', orchestrator.getAllAgents());
-      send('editResult', editResult);
-      await saveAsset(projectId, 'timeline', '剪辑时间线', editResult);
-      // 保存最终成片视频URL
-      if (editResult.finalVideoUrl) {
-        await saveAsset(projectId, 'final_video', '最终成片', { duration: editResult.totalDuration, hasBgm: !!(editResult as any).hasBgm, hasVoiceover: !!(editResult as any).hasVoiceover, audible: !!((editResult as any).hasBgm || (editResult as any).hasVoiceover) }, [editResult.finalVideoUrl]);
-      }
+      await editAndSave(videos);
       // 保存配乐
       if (editResult.musicUrl) {
         await saveAsset(projectId, 'music', '背景配乐', { duration: editResult.totalDuration }, [editResult.musicUrl]);
@@ -1002,11 +1063,24 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
         send('agents', orchestrator.getAllAgents());
         send('videos', finalVideos);
         send('storyboards', finalStoryboards);
-        for (const v of finalVideos as any[]) { await updateAssetMedia(projectId, 'video', `视频 ${v.shotNumber}`, [v.videoUrl], v.shotNumber); }
+        for (const board of finalStoryboards) {
+          const old = storyboards.find(b => b.shotNumber === board.shotNumber);
+          if (hasStoryboardImage(board.imageUrl) && board.imageUrl !== old?.imageUrl) {
+            await saveAsset(projectId, 'storyboard', '镜头 ' + board.shotNumber, { ...board, description: board.prompt }, [board.imageUrl], board.shotNumber);
+          }
+        }
+        const changedClips = finalVideos.filter(v => v.videoUrl && v.videoUrl !== videos.find(old => old.shotNumber === v.shotNumber)?.videoUrl);
+        if (changedClips.length) {
+          editResult = null;
+          for (const v of changedClips) await saveAsset(projectId, 'video', '视频 ' + v.shotNumber, v, [v.videoUrl], v.shotNumber);
+          await editAndSave(finalVideos);
+          if (editResult?.qualityReport) await saveAsset(projectId, 'quality_report', '成片质检报告', editResult.qualityReport);
+        }
 
         // 二次审核
         send('status', { message: 'AI 导演正在进行二次审核...' });
         const review2 = await orchestrator.runDirectorReview(script, finalVideos, editResult);
+        review = review2;
         send('review', review2);
         try { await updateProjectById(projectId, { director_notes: JSON.stringify(review2) }); } catch {}
       } catch (e) {
@@ -1024,14 +1098,28 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     // catch 只发一条会滚走的 status 消息,于是「8 镜一条片都没出」和「顺利完片」
     // 在库里写的是同一个词。真库样本 proj-1786416520904 就是这么来的。
     // 判据收在 lib/pipeline-outcome,SSE 直通和队列两条路径共用同一份。
+    let measuredSeconds: number | undefined;
+    if (requirements.minSeconds && editResult?.finalVideoUrl) {
+      const master = resolveVerifiedServeFilePath(editResult.finalVideoUrl);
+      if (master) {
+        const { probeVideoIntegrity } = await import('@/services/video-composer');
+        const measured = await probeVideoIntegrity(master).catch(() => null);
+        if (measured?.ok) measuredSeconds = measured.durationSec;
+      }
+    }
+    const deliveryProblems = deliveryRequirements(requirements, script.shots.map((s: { shotNumber: number }) => s.shotNumber), editResult, review?.passed, measuredSeconds);
+    if (deliveryProblems.length) {
+      await blockProduction('finalize', deliveryProblems);
+      return;
+    }
     const verdict = judgePipelineOutcome({
       shotCount: Array.isArray((script as any)?.shots) ? (script as any).shots.length : 0,
-      storyboardsWithImage: (finalStoryboards as any[]).filter((b) => b?.imageUrl).length,
+      storyboardsWithImage: (finalStoryboards as any[]).filter((b) => hasStoryboardImage(b?.imageUrl)).length,
       videoCount: (finalVideos as any[]).filter((v) => v?.videoUrl).length,
     });
 
     try {
-      const coverUrl = finalStoryboards[0]?.imageUrl || '';
+      const coverUrl = finalStoryboards.find(b => hasStoryboardImage(b?.imageUrl))?.imageUrl || '';
       await updateProjectById(projectId, {
         status: verdict.status,
         cover_urls: JSON.stringify([coverUrl]),
@@ -1137,34 +1225,3 @@ async function saveAsset(projectId: string, type: string, name: string, data: an
     console.error(`[DB] Asset save failed (${type}/${name}):`, e);
   }
 }
-
-async function updateAssetMedia(projectId: string, type: string, name: string, mediaUrls: string[], shotNumber?: number): Promise<void> {
-  try {
-    // v9.0.1b: 按 (type, shot|name) 选中更新 media_urls
-    const sel = shotNumber ? { type, shotNumber } : { type, name };
-    const changes = await updateAssetBySelector(projectId, sel, { mediaUrls });
-
-    if (changes > 0) {
-      console.log(`[DB] Asset media updated: ${type}/${name}`);
-    } else {
-      console.log(`[DB] Asset not found for update: ${type}/${name}`);
-      return;
-    }
-
-    // 后台刷新 persistent_url (新 URL 可能是不同的 CDN, 重新抓一份)
-    if (mediaUrls.length > 0) {
-      void persistFirstValid(mediaUrls).then(async (url) => {
-        if (!url) return;
-        try {
-          await updateAssetBySelector(projectId, sel, { persistentUrl: url });
-          console.log(`[DB] Asset persisted (update): ${type}/${name}`);
-        } catch (e) {
-          console.warn(`[DB] persistent_url update failed (${type}/${name}):`, e);
-        }
-      }).catch(() => {});
-    }
-  } catch (e) {
-    console.error(`[DB] Asset update failed (${type}/${name}):`, e);
-  }
-}
-

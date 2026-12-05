@@ -1,3 +1,4 @@
+import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
 import { refDropFor } from '@/lib/ref-capability';
 import { angleRefUrls, findAngleRefs } from '@/lib/locked-characters';
@@ -73,7 +74,7 @@ import { normalizeVideoAspect, parseRequestedAspect } from '@/lib/video-aspect';
 import { shouldDefaultToVertical } from '@/lib/drama-tropes';
 import { StoryTemplate } from '@/lib/story-templates';
 import { createError, normalizeError, PipelineError } from '@/lib/pipeline-error';
-import { execFile } from 'child_process';
+import { requestLlm } from '@/lib/llm-transport';
 import path from 'path';
 import fs from 'fs';
 import os from 'os';
@@ -389,6 +390,7 @@ export class HybridOrchestrator {
 
   // v2.20 P0.2: 原始 idea 文本 — 让 Writer 知道用户的初始意图 (用于检测短剧 trope).
   // runDirector 调用时缓存, 后续 runWriter 用来注入 drama-tropes block.
+  creationRequirements?: CreationRequirements;
   private originalIdea: string = '';
 
   // v2.21 P1.2: 角色 DNA 数字签名 — CharacterDesigner 完成三视图后, 给每张图过一次
@@ -943,40 +945,23 @@ export class HybridOrchestrator {
         finalUser = finalUser.slice(0, 30000) + '\n\n[... 已截断 ...]';
       }
 
-      // ═══ 通过子进程运行 fetch（绕过 Next.js Turbopack 对长请求的阻塞）═══
-      // eslint-disable-next-line turbo/no-undeclared-env-vars
-      const cwd = process.cwd();
-      const scriptPath = [cwd, 'scripts', 'llm-call.mjs'].join(path.sep);
-
-      // v7.0: 单次尝试 (子进程). 失败返回 {ok:false,error}, 由下面的尝试链兜底.
-      const runAttempt = (a: { baseURL: string; apiKey: string; model: string }) => new Promise<any>((resolve) => {
-        const input = JSON.stringify({
-          baseURL: a.baseURL, apiKey: a.apiKey, model: a.model,
-          system: finalSystem, user: finalUser, maxTokens, timeout: LLM_TIMEOUT,
-        });
-        const child = execFile('node', [scriptPath], {
-          timeout: LLM_TIMEOUT + 10_000,
-          maxBuffer: 10 * 1024 * 1024,
-          env: { ...process.env },
-        }, (err, stdout) => {
-          if (err) { resolve({ ok: false, error: err.killed ? 'timeout' : (err.message || String(err)) }); return; }
-          try { resolve(JSON.parse(stdout)); } catch { resolve({ ok: false, error: '子进程输出解析失败' }); }
-        });
-        child.stdin?.write(input);
-        child.stdin?.end();
-      });
-
       // 依次尝试 主 → MiniMax 兜底; 第一个成功即用.
+      const unreachableEndpoints = new Set<string>();
       let parsed: any = null;
       let lastErr = 'no attempt';
       let elapsed = '0';
       for (let ai = 0; ai < llmAttempts.length; ai++) {
         const a = llmAttempts[ai];
+        if (unreachableEndpoints.has(a.baseURL)) continue;
         const aStart = Date.now();
         console.log(`[LLM:${callId}] 尝试 ${ai + 1}/${llmAttempts.length} [${a.label}] model=${a.model} base=${a.baseURL}`);
-        const r = await runAttempt(a);
+        const r = await requestLlm({ baseURL: a.baseURL, apiKey: a.apiKey, model: a.model,
+          system: finalSystem, user: finalUser, json, maxTokens, timeout: LLM_TIMEOUT });
         elapsed = ((Date.now() - aStart) / 1000).toFixed(1);
-        if (r && r.ok && (r.content || '').trim()) {
+        if (/^(?:ECONNREFUSED|ENOTFOUND|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT)$/.test(r?.transportCode || '')) {
+          unreachableEndpoints.add(a.baseURL);
+        }
+        if (r?.ok && typeof r.content === 'string' && r.content.length > 0) {
           parsed = r;
           if (ai > 0) {
             console.log(`[LLM:${callId}] ✅ 兜底成功 [${a.label}] | ${elapsed}s`);
@@ -1019,23 +1004,6 @@ export class HybridOrchestrator {
       let content = parsed.content || '';
       const finishReason = parsed.finishReason || parsed.finish_reason || '';
       console.log(`[LLM:${callId}] ✅ 完成 | ${elapsed}s | 响应=${content.length}chars | finish=${finishReason}`);
-
-      // v2.18.5: 剥掉推理模型 (MiniMax-M2 / deepseek-r1 等) 的 <think>...</think> 推理块.
-      // 这类模型在正式输出前会先吐一段 reasoning. 我们只要最后的实际答案.
-      // 兼容 <think>...</think> 单段 和 多段连续推理块.
-      const beforeStrip = content.length;
-      content = content.replace(/<think>[\s\S]*?<\/think>\s*/gi, '').trim();
-      if (content.length !== beforeStrip) {
-        console.log(`[LLM:${callId}] 剥掉 <think> 推理块: ${beforeStrip}→${content.length}chars`);
-      }
-
-      // 清理 markdown 代码块包裹
-      if (json && content) {
-        content = content.trim();
-        content = content.replace(/^```(?:json)?\s*\n?/, '');
-        content = content.replace(/\n?\s*```\s*$/, '');
-        content = content.trim();
-      }
 
       // v2.18.2: 截断侦测 — finishReason='length' = OpenAI 明确告诉我们 maxTokens 撞顶
       // 或 json 模式下尾部不是 } / ] (说明 LLM 输出被打断在 mid-string)
@@ -2914,7 +2882,7 @@ ${shots.map((s, i) => {
     this.update(AgentRole.STORYBOARD, { status: 'completed', progress: 100, output: rendered });
     this.emit('agentTalk', {
       role: AgentRole.STORYBOARD,
-      text: `分镜图统一渲染完成！${rendered.length} 个分镜图，角色/画风一致性保障 + 渐进参考链 ✅`
+      text: `分镜图已生成 ${rendered.filter(b => hasStoryboardImage(b.imageUrl)).length}/${rendered.length} 张`
     });
     return rendered;
   }
@@ -2930,7 +2898,7 @@ ${shots.map((s, i) => {
     script?: Script
   ): Promise<VideoClip[]> {
     // ★ 2026-04 priority flip: Veo primary, Minimax fallback (Veo vectorengine more stable)
-    const providerLabel = this.veoService ? 'Veo 3.1' : (this.minimaxService ? 'Minimax' : 'Kling');
+    const providerLabel = videoProvider || '自动';
     this.update(AgentRole.VIDEO_PRODUCER, { status: 'working', currentTask: `制作 ${storyboards.length} 个视频`, progress: 0 });
 
     // v2.11 #1: 向前端报告总 shot 数,让 ConsistencyPanel 算 X/N 时分母准确
@@ -3235,7 +3203,7 @@ ${shots.map((s, i) => {
       }
 
       // ── 首帧选择策略：分镜渲染图 > 场景图 ──
-      const storyboardImage = board.imageUrl && !board.imageUrl.startsWith('data:') && (board.imageUrl.startsWith('http') || board.imageUrl.startsWith('/api/serve-file')) ? board.imageUrl : '';
+      const storyboardImage = hasStoryboardImage(board.imageUrl) ? board.imageUrl : '';
       // v12.12.0(Phase 2 · 承接真末帧链,解锁 v12.9.1 #3):当 Writer 标本镜与上一镜「同场景连续动作」
       // (shot.transition==='continuous')、上一镜真末帧已抽好、且场景描述一致(scenesLikelySame 防误标串帧)
       // → 用「上一镜真末帧」作 I2V 首帧实现无缝衔接;否则沿用静态分镜图(安全基线,跨场景/硬切不串背景)。
@@ -3243,7 +3211,8 @@ ${shots.map((s, i) => {
       const prevFrameHttp = !!prevShotLastFrame && (prevShotLastFrame.startsWith('http') || prevShotLastFrame.startsWith('/api/serve-file'));
       const continuousChain = shot?.transition === 'continuous' && prevFrameHttp
         && scenesLikelySame(shot?.sceneDescription, prevShot?.sceneDescription);
-      const rawFirstFrame = continuousChain ? prevShotLastFrame! : (mrBundle.firstFrameUrl || storyboardImage || sceneRefUrl);
+      const preferredFrame = this.creationRequirements?.animation && storyboardImage ? storyboardImage : mrBundle.firstFrameUrl;
+      const rawFirstFrame = continuousChain ? prevShotLastFrame! : (preferredFrame || storyboardImage || sceneRefUrl);
       // v12.157:首帧过引擎通道 —— 上一镜真末帧/中间帧是站内 serve-file 本地路径,外部引擎取不到
       // (MiniMax 报 2013 invalid image url);转 base64 data URI(MiniMax/Kling 官方均收),http 原样。
       const { toEngineImage: _toEng } = await import('@/lib/first-frame');
@@ -3665,7 +3634,7 @@ ${shots.map((s, i) => {
       // 之前恒 8s → 剪辑层把 3s 设计的爆发镜整段拼成 8s 慢镜;现在让设计时长一路传到 composer 裁切。
       const designedDur = (shot as any)?.duration;
       const clipDuration = designedDur && designedDur > 0 ? Math.max(2, Math.min(designedDur, 8)) : 8;
-      const clip = { shotNumber: board.shotNumber, videoUrl, duration: clipDuration, status: 'completed' as const, nativeAudio: clipNativeAudio };
+      const clip = { shotNumber: board.shotNumber, videoUrl, duration: clipDuration, status: isValidVideoUrl(videoUrl) ? 'completed' as const : 'error' as const, nativeAudio: clipNativeAudio };
 
       // v2.9 P1 Keyframes: 异步抽末帧存进 shotLastFrames,下一 shot 开始时会读它作参考图
       // fire-and-forget —— 抽帧耗时 ~0.5s,不阻塞主推理流,失败也不影响本 shot 结果
@@ -3746,7 +3715,7 @@ ${shots.map((s, i) => {
             // v12.422:此前失败占位记 `duration: 8` —— 一个 videoUrl 为空的失败镜,
             // 在时间线上却标着 8 秒。下游按时长排轨、算总长、估成本时都会把它算进去。
             // 失败就是失败,时长记 0;空 videoUrl 才是「这一镜没出来」的判据。
-            videos[i] = { shotNumber: board.shotNumber, videoUrl: '', duration: 0, status: 'completed' as const };
+            videos[i] = { shotNumber: board.shotNumber, videoUrl: '', duration: 0, status: 'error' as const };
           }
           completedCount++;
           this.update(AgentRole.VIDEO_PRODUCER, { progress: Math.round((completedCount / storyboards.length) * 100) });
@@ -3820,6 +3789,7 @@ ${shots.map((s, i) => {
                 const retryUrl = await engine.gen();
                 if (retryUrl && isValidVideoUrl(retryUrl)) {
                   failedVideo.videoUrl = retryUrl;
+                  failedVideo.status = 'completed';
                   this.emit('videoClip', failedVideo);
                   this.emit('agentTalk', {
                     role: AgentRole.VIDEO_PRODUCER,
@@ -3833,7 +3803,7 @@ ${shots.map((s, i) => {
               }
             }
 
-            if (rescued) continue;
+            if (rescued || this.creationRequirements?.lead) continue;
 
             // ───── Pass-B: 剥离首帧,纯 T2V,5s 短时长 (扛住图片/长度问题) ─────
             this.emit('agentTalk', {
@@ -3879,6 +3849,7 @@ ${shots.map((s, i) => {
                 const retryUrl = await engine.gen();
                 if (retryUrl && isValidVideoUrl(retryUrl)) {
                   failedVideo.videoUrl = retryUrl;
+                  failedVideo.status = 'completed';
                   this.emit('videoClip', failedVideo);
                   this.emit('agentTalk', {
                     role: AgentRole.VIDEO_PRODUCER,
@@ -3904,7 +3875,7 @@ ${shots.map((s, i) => {
     // 把对应分镜图做成 Ken Burns 缓推/缓拉的 mp4，让用户至少能拿到一段可看的 animatic 成片，
     // 而不是看到 7/7 镜头全失败。这个降级**只在重试也失败之后**才会触发。
     const stillFailing = videos.filter(v => !isValidVideoUrl(v.videoUrl));
-    if (stillFailing.length > 0) {
+    if (stillFailing.length > 0 && !this.creationRequirements?.animation) {
       this.emit('agentTalk', {
         role: AgentRole.VIDEO_PRODUCER,
         text: `⚠️ 上游视频池在饱和中（${stillFailing.length}/${videos.length} 镜头），已自动降级为 animatic 滞帧式成片：使用分镜图 + Ken Burns 缓慢推拉，保证产出可看 🎞️`
@@ -3917,7 +3888,7 @@ ${shots.map((s, i) => {
           // 找到对应的分镜图
           const board = storyboards.find(b => b.shotNumber === fv.shotNumber);
           const stillImage = board?.imageUrl;
-          if (!stillImage) {
+          if (!stillImage || !hasStoryboardImage(stillImage)) {
             console.warn(`[Animatic] Shot ${fv.shotNumber} has no storyboard image, skipping`);
             continue;
           }
@@ -3929,6 +3900,7 @@ ${shots.map((s, i) => {
             const dir: 'in' | 'out' | 'pan' = movementToKenBurns(shotMove)
               ?? (['in', 'out', 'pan'] as const)[i % 3];
             const localMp4 = await stillFrameToVideo(stillImage, fv.duration || 8, undefined, dir, (await import('@/lib/video-reframe')).dimsForAspect(this.aspect)); // v12.467:占位片跟项目画幅(缺省是 1280x720)
+            fv.status = 'completed';
             fv.videoUrl = `${serveFilePathUrl(localMp4)}`;
             (fv as any).isAnimatic = true;
             this.emit('videoClip', fv);
@@ -3962,6 +3934,10 @@ ${shots.map((s, i) => {
         for (const kf of keyFrames) {
           const video = videos.find(v => v.shotNumber === kf.shotNumber);
           if (video) {
+            if (kf.sourceDurationSeconds) {
+              video.sourceDurationSeconds = kf.sourceDurationSeconds;
+              video.duration = kf.sourceDurationSeconds;
+            }
             video.coverImageUrl = `${serveFilePathUrl(kf.coverImagePath)}`;
           }
         }
@@ -3982,7 +3958,7 @@ ${shots.map((s, i) => {
     }
 
     this.update(AgentRole.VIDEO_PRODUCER, { status: 'completed', progress: 100, output: videos });
-    this.emit('agentTalk', { role: AgentRole.VIDEO_PRODUCER, text: `视频全部生成完毕（${providerLabel}），关键帧封面图已提取！🎬` });
+    this.emit('agentTalk', { role: AgentRole.VIDEO_PRODUCER, text: `可用视频 ${validClips.length}/${videos.length} 镜（含示意片）` });
     return videos;
   }
 
@@ -4190,7 +4166,7 @@ ${characterBibleBlock}${producerContext}
           const prompt = await (await import('@/lib/project-format-store')).withColorSpace(this.projectId, getStoryboardVisualPrompt(`${shot.sceneDescription}, ${item.suggestion}`, this.styleKeywords)); // v12.466
           const imageUrl = await this.generateImage(prompt, { aspectRatio: this.aspect || '16:9', label: `Shot ${item.shotNumber} v2` });
           const idx = updated.storyboards.findIndex(s => s.shotNumber === item.shotNumber);
-          if (idx >= 0) updated.storyboards[idx] = { ...updated.storyboards[idx], imageUrl, prompt };
+          if (idx >= 0 && hasStoryboardImage(imageUrl)) updated.storyboards[idx] = { ...updated.storyboards[idx], imageUrl, prompt };
         } catch (e) {
           console.error(`[Review] Re-gen storyboard ${item.shotNumber} failed:`, e);
         }
@@ -4241,17 +4217,23 @@ ${characterBibleBlock}${producerContext}
             subjectReferences: subjectRefs.length > 0 ? subjectRefs : undefined,
           });
         } else {
-          videoUrl = board.imageUrl;
+          continue;
         }
         const idx = updated.videos.findIndex(v => v.shotNumber === shotNumber);
-        if (idx >= 0) updated.videos[idx] = { ...updated.videos[idx], videoUrl, status: 'completed' };
+        if (idx >= 0 && isValidVideoUrl(videoUrl) && videoUrl !== updated.videos[idx].videoUrl) {
+          updated.videos[idx] = { ...updated.videos[idx], videoUrl, sourceDurationSeconds: undefined, coverImageUrl: undefined, nativeAudio: false, status: 'completed' };
+        }
       } catch (e) {
         console.error(`[Review] Re-gen video ${shotNumber} failed:`, e);
       }
       this.update(AgentRole.VIDEO_PRODUCER, { status: 'completed', progress: 100 });
     }
 
-    const regenCount = videoShotsToRegen.size + storyboardItems.filter((i: any) => !videoShotsToRegen.has(i.shotNumber)).length;
+    const changed = new Set([
+      ...updated.storyboards.filter((s, i) => s.imageUrl !== storyboards[i].imageUrl).map(s => s.shotNumber),
+      ...updated.videos.filter((v, i) => v.videoUrl !== videos[i].videoUrl).map(v => v.shotNumber),
+    ]);
+    const regenCount = changed.size;
     this.emit('agentTalk', {
       role: AgentRole.PRODUCER,
       text: `✅ 已修复 ${regenCount} 个问题镜头，准备二次审核`
