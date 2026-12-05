@@ -24,7 +24,8 @@ interface LlmResponse {
 /** The isolated worker accepts credentials on stdin and emits one JSON response. */
 export function requestLlm(input: LlmRequest): Promise<LlmResponse> {
   return new Promise(resolve => {
-    const worker = path.join(process.cwd(), 'scripts', 'llm-call.mjs');
+    // This is a runtime Node entry point copied into the image alongside .next.
+    const worker = [process.cwd(), 'scripts', 'llm-call.mjs'].join(path.sep);
     const child = execFile('node', [worker], {
       timeout: input.timeout + 10_000,
       maxBuffer: 10 * 1024 * 1024,
