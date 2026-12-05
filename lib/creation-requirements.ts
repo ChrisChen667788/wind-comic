@@ -12,9 +12,11 @@ export interface CreationRequirements {
 
 export function readCreationRequirements(brief: string, duration?: unknown): CreationRequirements {
   const animation = /动画短片|原创(?:中文)?动[画漫]|动[画漫]短片|animated short(?: film)?/i.test(brief) || /为主角的动[画漫]/.test(brief);
-  const lead = animation ? /以[“「《]?([\p{L}\p{N}·]{1,20})[”」》]?为主角/u.exec(brief)?.[1] : undefined;
+  const namedLead = /以[“「《]?([\p{L}\p{N}·]{1,20})[”」》]?为主角/u;
+  const unprefixedLead = /(?:^|[，,：:\s]|(?:秒|分钟|min(?:utes?)?)的)[“「《]?([\p{L}\p{N}·]{1,12})[”」》]?为主角/iu;
+  const lead = animation ? (namedLead.exec(brief) ?? unprefixedLead.exec(brief))?.[1] : undefined;
   // Only a lower bound on the film, not a duration for a shot, pause or line.
-  const minimum = /(?:^|[，。；,;\s]|一部|全片|成片|片长|总时长)(?:不少于|至少|不低于)\s*(\d+(?:\.\d+)?|一)\s*(分钟|min(?:utes?)?|秒|seconds?)/i.exec(brief);
+  const minimum = /(?:^|[，。；,;\s]|一部|一段|全片|成片|片长|总时长)(?:不少于|至少|不低于)\s*(\d+(?:\.\d+)?|一)\s*(分钟|min(?:utes?)?|秒|seconds?)/i.exec(brief);
   const value = minimum?.[1] === '一' ? 1 : Number(minimum?.[1]);
   const seconds = value * (/^(?:分钟|min)/i.test(minimum?.[2] ?? '') ? 60 : 1);
   const speech = /普通话(?:人声|配音|对白|台词|旁白)/;

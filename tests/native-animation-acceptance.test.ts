@@ -16,6 +16,9 @@ afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 describe('explicit animation deliverables', () => {
   it('keeps film length separate from per-shot timing and honours a silent brief', () => {
     expect(requirements).toEqual({ animation: true, lead: '小团', minSeconds: 60, mandarinVoice: true, defaultShotSeconds: 5 });
+    expect(readCreationRequirements('自主生成一段不少于1min的小团为主角的动画')).toMatchObject({
+      animation: true, lead: '小团', minSeconds: 60,
+    });
     const silent = readCreationRequirements('原创动画短片，每镜至少3秒，无需普通话配音');
     expect(silent.minSeconds).toBeUndefined();
     expect(silent.mandarinVoice).toBe(false);
