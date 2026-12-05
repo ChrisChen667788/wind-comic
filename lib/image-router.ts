@@ -44,7 +44,7 @@ export interface ImageRouteInput {
  * |------|----|---------|---------|------------------------------------------------|
  * | 0    | ✓  | -       | -       | mj → minimax-single → kontext                   |
  * | 1-2  | ✓  | -       | -       | mj (cref+sref 够) → minimax-single → kontext    |
- * | ≥3   | ✓  | ✓       | -       | minimax-multi → mj (degrade) → kontext          |
+ * | ≥3   | ✓  | ✓       | -       | mj → minimax-multi (one subject) → kontext          |
  * | ≥3   | ✓  | ✗       | -       | mj (退化到 2 ref) → kontext                     |
  * | ≥3   | ✗  | ✓       | -       | minimax-multi → kontext                         |
  */
@@ -55,7 +55,7 @@ export interface ImageRouteInput {
  * 不认参考图的路径 —— minimax-single(丢 refs)、网关 kontext(把参考图当 prompt 文本,模型看不到图)。
  * falFlux 原生用 image_url/image_urls 传真图,是最该优先的参考图引擎。本函数(纯,像 appendSeedreamTier)
  * 在有参考图 + falFlux 可用时,把 falflux 插到 kontext/minimax-single 之前;MJ(原生 cref/sref)/
- * minimax-multi(原生多参)保留主位,falflux 紧随其后。0 参考图不插(那时 mj/seedream 画质更优)。
+ * 三张以上参考优先走 falflux。0 参考图不插(那时 mj/seedream 画质更优)。
  */
 export function preferFalFluxForRefs(
   route: { primary: ImageEngine; fallbacks: ImageEngine[]; reason: string },
@@ -65,7 +65,7 @@ export function preferFalFluxForRefs(
   if (!falAvailable || refCount < 1) return route;
   const chain = [route.primary, ...route.fallbacks].filter((e) => e !== 'falflux');
   const nativeRefPrimary = new Set<ImageEngine>(['mj', 'minimax-multi']);
-  const merged: ImageEngine[] = nativeRefPrimary.has(chain[0])
+  const merged: ImageEngine[] = refCount <= 2 && nativeRefPrimary.has(chain[0])
     ? [chain[0], 'falflux', ...chain.slice(1)]                 // 原生多参主位保留,falflux 紧随
     : ['falflux', ...chain];                                   // 主位本是丢/文本 refs 的引擎 → falflux 上位
   const seen = new Set<ImageEngine>();
@@ -118,27 +118,16 @@ export function decideImageRoute(input: ImageRouteInput): ImageRouteDecision {
     return { primary: 'kontext', fallbacks: [], reason: 'only kontext available' };
   }
 
-  // ≥3 refs — 关键改进点: 走 Minimax multi-ref 才能真正用上所有图
-  if (input.minimaxAvailable) {
-    const fallbacks: ImageEngine[] = [];
-    if (input.mjAvailable) fallbacks.push('mj'); // MJ 退化到 2 ref 仍然能跑
-    if (input.kontextAvailable) fallbacks.push('kontext');
-    return {
-      primary: 'minimax-multi',
-      fallbacks,
-      reason: `${refCount} refs, minimax-multi can use all (MJ would drop ${refCount - 2})`,
-    };
+  // Three or more refs: keep the most conditioning the available engine accepts.
+  const candidates: ImageEngine[] = [];
+  if (input.mjAvailable) candidates.push('mj');
+  if (input.minimaxAvailable) candidates.push('minimax-multi');
+  if (input.kontextAvailable) candidates.push('kontext');
+  if (candidates.length) {
+    const [primary, ...fallbacks] = candidates;
+    const capacity = primary === 'mj' ? 'first 2 refs' : primary === 'minimax-multi' ? 'first subject reference' : 'text fallback';
+    return { primary, fallbacks, reason: `${refCount} refs, ${primary}: ${capacity}` };
   }
-
-  // Minimax 不可用时, 接受 MJ 的退化 — 总比放弃 refs 强
-  if (input.mjAvailable) {
-    return {
-      primary: 'mj',
-      fallbacks: input.kontextAvailable ? ['kontext'] : [],
-      reason: `${refCount} refs, minimax unavailable, MJ will use first 2`,
-    };
-  }
-
   return { primary: 'kontext', fallbacks: [], reason: 'fallback to kontext' };
 }
 

@@ -46,28 +46,28 @@ describe('v2.20 P0.3 · decideImageRoute', () => {
     expect(d.reason).toContain('native fit');
   });
 
-  it('3 refs + all engines: prefers minimax-multi (key improvement)', () => {
+  it('3 refs + all engines: prefers the two-reference engine', () => {
     const d = decideImageRoute({
       validRefs: ['https://a.png', 'https://b.png', 'https://c.png'],
       mjAvailable: true,
       minimaxAvailable: true,
       kontextAvailable: true,
     });
-    expect(d.primary).toBe('minimax-multi');
-    // MJ 仍在 fallback 里 (会丢 1 ref 但仍能跑)
-    expect(d.fallbacks).toContain('mj');
-    expect(d.reason).toMatch(/would drop \d+/);
+    expect(d.primary).toBe('mj');
+    // image-01 can still use the first subject if MJ fails.
+    expect(d.fallbacks).toContain('minimax-multi');
+    expect(d.reason).toContain('first 2');
   });
 
-  it('4+ refs: minimax-multi primary, MJ fallback (degrade graceful)', () => {
+  it('4+ refs: MJ primary, one-subject MiniMax fallback', () => {
     const d = decideImageRoute({
       validRefs: ['a', 'b', 'c', 'd', 'e'].map((x) => `https://${x}.png`),
       mjAvailable: true,
       minimaxAvailable: true,
       kontextAvailable: true,
     });
-    expect(d.primary).toBe('minimax-multi');
-    expect(d.fallbacks[0]).toBe('mj');
+    expect(d.primary).toBe('mj');
+    expect(d.fallbacks[0]).toBe('minimax-multi');
   });
 
   it('3 refs + minimax unavailable: MJ (best available, will drop refs)', () => {

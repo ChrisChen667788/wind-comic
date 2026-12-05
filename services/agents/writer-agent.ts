@@ -1,3 +1,4 @@
+import { writerRequirements, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
 import { buildDirectorShotSpecHint } from '@/lib/shot-spec-bridge';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
@@ -97,6 +98,7 @@ import { runVideoEngineChain } from '@/lib/video-engine-chain';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export interface WriterAgentCtx {
+  creationRequirements?: CreationRequirements;
   parsedScript: ParsedScript | null;
   originalIdea: string;
   projectId: string;
@@ -155,13 +157,19 @@ export async function runWriter(ctx: WriterAgentCtx, plan: DirectorPlan): Promis
       } : {
         directorTotalShots,
       };
+      if (ctx.creationRequirements?.minSeconds) {
+        const secondsPerShot = ctx.creationRequirements.defaultShotSeconds || 6;
+        const shotsForRuntime = Math.min(30, Math.ceil(ctx.creationRequirements.minSeconds / secondsPerShot));
+        writerPromptOptions.minShots = Math.max(writerPromptOptions.minShots ?? 4, shotsForRuntime);
+        writerPromptOptions.maxShots = Math.max(writerPromptOptions.maxShots ?? 12, writerPromptOptions.minShots);
+      }
       // v2.20 P0.2: 把原始 idea 透给 Writer prompt builder, 启用 漫剧 mode 检测
       const writerPromptOptionsWithIdea = {
         ...writerPromptOptions,
         idea: ctx.originalIdea || (plan as any).synopsis || '',
         language: ctx.targetLanguage(), // v12.6.1: 锁台词/旁白/场景描述语种
       };
-      const prompt = getMcKeeWriterPrompt(plan.genre, plan.style, writerPromptOptionsWithIdea);
+      const prompt = [getMcKeeWriterPrompt(plan.genre, plan.style, writerPromptOptionsWithIdea), writerRequirements(ctx.creationRequirements)].filter(Boolean).join('\n');
 
       // ── P3: 根据是否有原始剧本，构建不同上下文 ──
       let userContext: string;
@@ -289,7 +297,7 @@ export async function runWriter(ctx: WriterAgentCtx, plan: DirectorPlan): Promis
 - 结尾镜头标注 [余韵]`;
 
       console.log(`[Writer] Pass 1 开始: userContext=${userContext.length}chars, minShots=${minShotsRequired}, maxShots=${maxShotsAllowed}`);
-      const shotPlan = await ctx.callLLM(planningPrompt, userContext, false, true);
+      const shotPlan = await ctx.callLLM([planningPrompt, writerRequirements(ctx.creationRequirements)].filter(Boolean).join('\n'), userContext, false, true);
       ctx.update(AgentRole.WRITER, { progress: 40 });
 
       if (!shotPlan) {

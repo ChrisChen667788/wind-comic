@@ -1,3 +1,4 @@
+import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
@@ -105,6 +106,7 @@ function isValidVideoUrl(url: string | undefined): boolean {
  * 行为逐字节保持 —— orchestrator 以 `this as unknown as EditorAgentCtx` 传入,读写仍落在同一实例上。
  */
 export interface EditorAgentCtx {
+  creationRequirements?: CreationRequirements;
   aspect: string;
   /** v13.13:取项目成片帧率用(编排器实例上本来就有这个字段);没有项目的调用按 24 */
   projectId?: string | null;
@@ -373,6 +375,10 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
       if (_voiceCast.size > 0) {
         console.log(`[Editor] 角色音色(整组定,${_voiceCast.size} 人): ${[...(_voiceCast as any)].map(([k, v]) => `${k}=${v}`).join(', ')}`);
       }
+      // A native audio track may contain effects only. Explicit Mandarin lines get a TTS stem.
+      if (ctx.creationRequirements?.mandarinVoice) {
+        for (const shot of allDialogueShots) if (shot.shotNumber != null) nativeShotsSet.delete(shot.shotNumber);
+      }
       const { tts: dialogueShots, native: nativeDialogueShots } = partitionDialogueShots(allDialogueShots, nativeShotsSet);
       if (nativeDialogueShots.length > 0) {
         ctx.emit('agentTalk', { role: AgentRole.EDITOR, text: `🎧 ${nativeDialogueShots.length} 个镜头用引擎原生音频(跳过 TTS,音画一体)` });
@@ -516,25 +522,11 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
               if (_ttsResult.duration && _ttsResult.duration > 0) out.duration = _ttsResult.duration; // v12.68
               out.emits.push(`🎙️ 配音 ${i + 1}/${dialogueShots.length}: "${t.dialogue.slice(0, 15)}..." ✓`);
             } catch (e) {
-              // v2.11 #B1: TTS 失败不再 skip, 生成等长静音兜底, 保证时间轴对齐 + 下游 adelay 不错位
-              const errMsg = e instanceof Error ? e.message : String(e);
-              console.error(`[Editor] TTS failed for shot ${t.shotNumber}:`, errMsg);
-              try {
-                const { createSilenceMp3, estimateSpeechDuration } = await import('@/lib/audio-silence');
-                const dur = estimateSpeechDuration(t.dialogue);
-                const silenceFile = await createSilenceMp3(dur);
-                // 包装成 serve-file url, 让下游 ffmpeg 能读到
-                const silenceUrl = `${serveFilePathUrl(silenceFile)}`;
-                out.clip = { shotNumber: t.shotNumber || 0, audioUrl: silenceUrl };
-                const warn = `🔇 第 ${t.shotNumber} 镜 TTS 失败, 用 ${dur.toFixed(1)}s 静音兜底 (原因: ${errMsg.slice(0, 60)})`;
-                out.warnings.push(warn);
-                out.emits.push(warn);
-              } catch (se) {
-                const warn = `⚠️ 第 ${t.shotNumber} 镜 TTS 和静音兜底都失败, 成片会少一段配音`;
-                out.warnings.push(warn);
-                console.error('[Editor] silence fallback also failed:', se);
-                out.emits.push(warn);
-              }
+              // The scene keeps its own position on the timeline. A failed line adds no speech stem.
+              const message = e instanceof Error ? e.message : String(e);
+              const warning = '🔇 第 ' + t.shotNumber + ' 镜配音失败：' + message.slice(0, 60);
+              out.warnings.push(warning);
+              out.emits.push(warning);
             }
           return out;
         };
@@ -567,11 +559,11 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
         }
 
         if (voiceoverClips.length > 0) {
-          const successfulTts = voiceoverClips.length - audioWarnings.filter(w => w.startsWith('🔇') || w.startsWith('⚠️')).length;
+          const successfulTts = voiceoverClips.length;
           ctx.emit('agentTalk', {
             role: AgentRole.EDITOR,
             text: audioWarnings.length > 0
-              ? `🎙️ AI 配音部分完成: ${successfulTts}/${voiceoverClips.length} 真实音, ${audioWarnings.length} 降级`
+              ? `🎙️ AI 配音部分完成: ${successfulTts}/${dialogueShots.length} 真实音, ${audioWarnings.length} 降级`
               : `🎙️ AI 配音完成！${voiceoverClips.length} 段语音已就绪`,
           });
         }
@@ -849,7 +841,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
             // 人物镜(prompt 含 man/woman/person 或该镜有角色)才注入人设词,产品特写镜不注入
             const isPeopleShot = /man|woman|person|people|face|portrait/i.test(baseQuery) || ((shot as any)?.characters || []).length > 0;
             const query = isPeopleShot && personaHint && !baseQuery.includes(personaHint) ? `${personaHint} ${baseQuery}`.slice(0, 100) : baseQuery;
-            const link = await searchPexelsBroll(query, { vertical, minSec: t.duration || 4 });
+            const link = ctx.creationRequirements?.animation ? null : await searchPexelsBroll(query, { vertical, minSec: t.duration || 4 });
             if (link) {
               t.videoUrl = link;
               ctx.qualityLedger.push({ shot: t.shotNumber ?? 0, kind: 'broll-fallback', detail: query.slice(0, 40) });
@@ -861,7 +853,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
           }
           // 第 2 层:Ken Burns(需分镜真图)
           const img = ctx.shotImageMap.get(t.shotNumber as number);
-          if (!img) continue; // 无图无素材 → 交给 missing-video 记账
+          if (!img || !hasStoryboardImage(img)) continue; // 无图无素材 → 交给 missing-video 记账
           try {
             const p = await stillFrameToVideo(img, t.duration || 4, undefined, dirs[k % 3], dims);
             t.videoUrl = `${serveFilePathUrl(p)}`;
@@ -884,6 +876,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
 
     // ═══ 第5步：FFmpeg 智能合成（高光变速 + 转场 + 配乐 + 配音）═══
     let finalVideoUrl = '';
+    let mixedSpeech = false;
+    let composedShots: number[] = [];
     const validVideoClips = timeline.filter(t => isValidVideoUrl(t.videoUrl));
     // v13.13:成片帧率(第 1 步已读,见连续性主表)—— 主合成与下面的简化合成都要带,修前两处都写死 24(在合成器里)
 
@@ -942,6 +936,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
         });
 
         finalVideoUrl = `${serveFilePathUrl(result.outputPath)}`;
+        mixedSpeech = result.hasVoiceover;
+        composedShots = result.renderedDurations.map(d => d.shotNumber);
         if (Number.isFinite(result.totalDuration) && result.totalDuration > 0) {
           actualTotalDuration = result.totalDuration;   // v12.298:成片真值覆盖设计值
         }
@@ -1030,7 +1026,9 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
               transitionDuration: 0.1, // 极短转场
               musicVolume: 0.3,
             });
+            mixedSpeech = simpleResult.hasVoiceover;
             finalVideoUrl = `${serveFilePathUrl(simpleResult.outputPath)}`;
+            composedShots = simpleResult.renderedDurations.map(d => d.shotNumber);
             console.log(`[Editor] Simplified compose succeeded: ${simpleResult.clipCount} clips`);
             ctx.emit('agentTalk', { role: AgentRole.EDITOR, text: `✅ 简化合成成功！${simpleResult.clipCount}个片段` });
             // v12.292:**降级路径同样要回写转场**。v12.289 只接了主路径 —— 主合成抛异常时控制流
@@ -1062,6 +1060,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
                 validVideoClips.map(t => t.videoUrl),
                 musicUrl || undefined,
               );
+              mixedSpeech = false;
+              composedShots = [];
               finalVideoUrl = `${serveFilePathUrl(concatOut)}`;
               // v12.293:**第三级降级也要回写**。concat 是纯拼接、镜间全是硬切(上一行的提示语
               // 自己写着「无转场」),而 timeline 里留着的设计值常是溶解 —— 不回写的话,
@@ -1083,6 +1083,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
               const e3Msg = e3 instanceof Error ? e3.message : String(e3);
               console.error('[Editor] concat demuxer also failed:', e3Msg);
               // 三级降级全都炸 → 此时再退化到首段, 但要把真实原因明确推给前端
+              mixedSpeech = false;
+              composedShots = [];
               finalVideoUrl = validVideoClips[0]?.videoUrl || timeline[0]?.videoUrl || '';
               audioWarnings.push(
                 `❌ 三级 FFmpeg 合成全部失败 (主链: ${errMsg.slice(0, 80)} / 简化: ${e2Msg.slice(0, 60)} / concat: ${e3Msg.slice(0, 60)}). ` +
@@ -1095,6 +1097,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
             }
           }
         } else {
+          mixedSpeech = false;
+          composedShots = [];
           finalVideoUrl = validVideoClips[0]?.videoUrl || timeline[0]?.videoUrl || '';
         }
       }
@@ -1105,6 +1109,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
         text: `⚠️ 没有有效的视频片段可合成 (timeline=${timeline.length}, valid=0). 请检查是否所有镜头视频生成都失败了。`,
       });
       audioWarnings.push(`❌ 0 个有效视频片段, 成片无法合成 (timeline 中 ${timeline.length} 个镜头都未产出可用视频 URL)`);
+      mixedSpeech = false;
+      composedShots = [];
       finalVideoUrl = timeline[0]?.videoUrl || '';
     }
 
@@ -1115,7 +1121,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
     const highlightSummary = highlightShots.length > 0
       ? `\n🔥 高光镜头: ${highlightShots.map(h => `#${h.shotNumber}`).join(' ')}`
       : '';
-    const voiceSummary = voiceoverClips.length > 0
+    const voiceSummary = mixedSpeech
       ? `\n🎙️ AI配音: ${voiceoverClips.length}段`
       : '';
     ctx.emit('agentTalk', {
@@ -1135,7 +1141,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
       // v2.11 #B1: 把本次跑出来的音频降级信息透给前端, 便于 UI 明示成片缺 BGM / 配音降级
       audioWarnings,
       hasBgm: Boolean(musicUrl),
-      hasVoiceover: voiceoverClips.length > 0,   // v12.1.1 成片音频体检用
+      mixedSpeech, composedShots,
+      hasVoiceover: mixedSpeech,   // v12.1.1 成片音频体检用
       // v12.66.0 质检报告:全片质量防线事件账本汇总(gate/cameo/styleAudit/KenBurns)
       qualityReport: (await import('@/lib/quality-report')).summarizeQualityLedger(ctx.qualityLedger),
     };

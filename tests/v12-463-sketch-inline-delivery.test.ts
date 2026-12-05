@@ -122,7 +122,7 @@ describe('v12.463 · MiniMax 真把内联草图放进请求体', () => {
     const url = await svc.generateImageWithRefs('two people facing off', [PNG, HTTP], { aspectRatio: '9:16' });
     expect(url).toBe('https://minimax.out/img.png');
     expect(bodies).toHaveLength(1);
-    expect(bodies[0].subject_reference.map((s: any) => s.image_file)).toEqual([PNG, HTTP]);
+    expect(bodies[0].subject_reference.map((s: any) => s.image_file)).toEqual([PNG]);
   });
 });
 
