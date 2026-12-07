@@ -22,6 +22,9 @@ const STEPS = [
   { ci: 'License check (copyleft gate)', cmd: 'node scripts/license-check.mjs' },
   { ci: 'Consumer gate (唯一入口不得被绕过)', cmd: 'npx tsx scripts/consumer-gate.mjs' },
   { ci: 'Version hash provenance (变更日志可溯源)', cmd: 'npm run check:version-hashes' },
+  // v13.23:版本台账 —— 当前版本在主表第一行、主表严格递减、每行 4 列、跳号都有登记、
+  // 写进这个版本号的那次提交标题认得出版本。v13.20 的标题写成 `release: v13.20.0 …` 就是没有这一步才漏过去的。
+  { ci: 'Release ledger (版本台账)', cmd: 'node scripts/release.mjs verify' },
   // v12.326:本地额外多跑一条 —— CI 尚未纳入,但「测试自己是不是摆设」值得每次发版前问一句。
   { ci: 'fake-green 测试门禁(三类假绿)', cmd: 'node scripts/fake-green-gate.mjs' },
   // v12.378:锚点歧义也是一种假绿 —— indexOf 命中 import/注释时,not.toMatch 会在无关代码里静静通过

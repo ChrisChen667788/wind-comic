@@ -29,6 +29,12 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
+# .env.<环境>(.env.production / .env.staging / .env.test …)同样可能装着真 key。
+# 此前只挡了 .env 和 .env*.local,而发版提交用的是 `git add -A` —— 工作区里躺着一个
+# .env.production 就会被原样提交到公开仓库。示例文件单独放行。
+.env.*
+!.env.example
+!.env.*.example
 
 # vercel
 .vercel

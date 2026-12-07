@@ -109,11 +109,11 @@ describe('v13.19 · scripts/ 里不再有那条脆弱的等式', () => {
     expect(fragile).toEqual([]);
   });
 
-  it('八个带入口守卫的脚本都改用 isMain', () => {
+  it('带入口守卫的脚本都改用 isMain(v13.19 时八个;之后新增的 release.mjs 也在内)', () => {
     const users = files.filter((f) => /\bisMain\(import\.meta\.url\)/.test(code(f))).map((f) => path.basename(f)).sort();
     expect(users).toEqual([
       'audit-gate.mjs', 'audit-orphan-endpoints.mjs', 'gen-star-history.mjs', 'modelscope-sync.mjs',
-      'optimize-media.mjs', 'sponsor-slot.mjs', 'sync-doc-stats.mjs', 'sync-version-hashes.mjs',
+      'optimize-media.mjs', 'release.mjs', 'sponsor-slot.mjs', 'sync-doc-stats.mjs', 'sync-version-hashes.mjs',
     ]);
     for (const f of users) expect(code(path.join(dir, f)), f).toContain("from './lib/is-main.mjs'");
   });

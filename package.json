@@ -1,6 +1,6 @@
 {
   "name": "wind-comic",
-  "version": "13.22.0",
+  "version": "13.23.0",
   "description": "Wind Comic — multi-agent AI pipeline that turns a one-line idea into a finished short-form drama: script → cinematic storyboards → video, with built-in character consistency, beat-aligned editing, and an open agent ensemble.",
   "main": "index.js",
   "homepage": "https://github.com/ChrisChen667788/wind-comic",
@@ -22,7 +22,7 @@
     "typecheck": "tsc --noEmit",
     "generate:hero": "node scripts/generate-hero-cover.mjs",
     "generate:assets": "node scripts/generate-marketing-assets.mjs",
-    "release": "bash scripts/release.sh",
+    "release": "node scripts/release.mjs",
     "pg:smoke": "node scripts/pg-smoke.mjs",
     "pg:migrate": "tsx scripts/pg-migrate.ts",
     "pg:verify": "tsx scripts/pg-verify.ts",
@@ -112,11 +112,11 @@
     "react-hotkeys-hook": "^5.3.3",
     "stripe": "^22.6.2",
     "swr": "^2.5.1",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.3",
     "three": "0.186.1",
     "typescript": "^5.9.3",
-    "undici": "^7.30.2",
+    "undici": "^7.30.3",
     "ws": "^8.23.1",
     "y-protocols": "^1.0.7",
     "y-websocket": "^3.1.0",
@@ -125,11 +125,11 @@
     "zustand": "^5.0.15"
   },
   "optionalDependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@types/bcryptjs": "^2.4.6",
@@ -138,7 +138,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/three": "0.186.0",
     "@types/ws": "^8.18.2",
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.34",
     "puppeteer": "^25.19.0",
