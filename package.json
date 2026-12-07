@@ -112,11 +112,11 @@
     "react-hotkeys-hook": "^5.3.3",
     "stripe": "^22.6.2",
     "swr": "^2.5.1",
-    "tailwind-merge": "^3.7.1",
+    "tailwind-merge": "^3.7.3",
     "tailwindcss": "^4.3.3",
     "three": "0.186.1",
     "typescript": "^5.9.3",
-    "undici": "^7.30.2",
+    "undici": "^7.30.3",
     "ws": "^8.23.1",
     "y-protocols": "^1.0.7",
     "y-websocket": "^3.1.0",
@@ -125,7 +125,7 @@
     "zustand": "^5.0.15"
   },
   "optionalDependencies": {
-    "sharp": "^0.35.5"
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
