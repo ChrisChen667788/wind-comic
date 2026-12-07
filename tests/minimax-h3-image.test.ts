@@ -64,6 +64,18 @@ describe('MiniMax H3 storyboard image generation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('reports the HTTP status when the error body is not JSON (a gateway HTML page)', async () => {
+    fetchMock.mockResolvedValue(new Response('<html><body>502 Bad Gateway</body></html>', { status: 502, statusText: 'Bad Gateway' }));
+    await expect(provider.generate(input)).rejects.toThrow(/HTTP 502.*not JSON.*Bad Gateway/);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('declares an explicit place in the chain: after gpt-image, ahead of every built-in', () => {
+    const byId = Object.fromEntries(listImageProviders().map(p => [p.id, p.priority]));
+    expect(provider.priority).toBeGreaterThan(byId['openai-gpt-image']);
+    for (const id of ['mj', 'minimax-multi', 'minimax-single', 'kontext']) expect(provider.priority).toBeLessThan(byId[id]);
+  });
+
   it('preserves reference routing and opts out for unknown hosts or models', () => {
     expect(selectProviders({ refCount: 1 })).not.toContain(provider);
     API_CONFIG.minimax.baseURL = 'https://gateway.example';

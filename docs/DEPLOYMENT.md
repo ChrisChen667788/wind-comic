@@ -478,7 +478,7 @@ legacy-aspect-repaired.json  # v13.3 旧项目画幅改正的账本(见 5.1;只�
 | `DEEPSEEK_API_KEY` | 可选 | 见上回退链 | DeepSeek 专用密钥（与 CREATIVE_API_KEY 同链） |
 | `LLM_FALLBACK_BASE_URL` | 可选 | `https://api.minimaxi.com/v1` | 全局 LLM 兜底端点（主 LLM 异常/欠费时路由到此） |
 | `LLM_FALLBACK_API_KEY` | 可选 | `MINIMAX_API_KEY` | 全局 LLM 兜底密钥 |
-| `LLM_FALLBACK_MODEL` | 可选 | `MiniMax-M2.7` | 全局 LLM 兜底模型 ID；可被 `model_overrides` 表覆盖 |
+| `LLM_FALLBACK_MODEL` | 可选 | `MiniMax-M3.1-Flash` | 全局 LLM 兜底模型 ID；可被 `model_overrides` 表覆盖。原默认 `MiniMax-M2.7` 已于 2026-11-18 被官方下线(按量计费的调用不再可用;套餐用户的旧名会被路由到 M3.1 Flash) |
 
 **回退链说明（lib/config.ts）**
 ```
@@ -517,8 +517,9 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | `MINIMAX_API_KEY` | 可选* | — | MiniMax（海螺）视频/TTS 密钥；也被 LLM 兜底链引用 |
 | `MINIMAX_BASE_URL` | 可选 | `https://api.minimaxi.com` | MiniMax API 端点 |
 | `MINIMAX_GROUP_ID` | 可选 | — | MiniMax 账户 Group ID（TTS v2a_v2 接口必需） |
-| `MINIMAX_VIDEO_MODEL` | 可选 | `MiniMax-Hailuo-2.3` | MiniMax 标准视频模型 ID |
+| `MINIMAX_VIDEO_MODEL` | 可选 | `MiniMax-H3` | MiniMax 视频模型 ID(v12.402 起默认 H3;账户用不了 H3 时自动回落 `MiniMax-Hailuo-2.3`) |
 | `MINIMAX_FAST_VIDEO_MODEL` | 可选 | `MiniMax-Hailuo-2.3-Fast` | MiniMax 快速/低成本视频兜底模型 ID |
+| `MINIMAX_IMAGE_MODEL` | 可选 | — | 设为 `MiniMax-H3-Image` 或 `MiniMax-H3-Image-Highspeed` 即启用 H3 文生图(只接不带参考图的请求;按量计费;详见 `.env.example`) |
 | `VIDU_API_KEY` | 可选 | — | Vidu 视频生成密钥 |
 | `VIDU_BASE_URL` | 可选 | `https://api.vidu.com` | Vidu API 端点 |
 | `KELING_API_KEY` | 可选 | — | 可灵（快手）视频生成密钥；也被 vectorengine-tts 引用 |

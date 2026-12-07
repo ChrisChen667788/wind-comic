@@ -120,6 +120,16 @@ interface ImageGenerateResult {
 | `minimax-single` | Minimax image-01 (text-to-image) | no | 120 | `MINIMAX_API_KEY` |
 | `kontext` | flux.1-kontext-pro | yes (4) | 110 | `OPENAI_API_KEY` or `QINGYUNTOP_API_KEY` |
 
+按需开启的 provider(各自一个文件,由 `builtins.ts` 引入;没配就不参与):
+
+| id | name | refs | priority | 怎样开启 |
+|---|---|---|---|---|
+| `gemini-image` | Nano Banana (Gemini Image) | yes (3) | 55 | `GEMINI_API_KEY`(`GEMINI_IMAGE_ENABLED=0` 可关) |
+| `openai-gpt-image` | GPT Image | no | 60 | `OPENAI_IMAGE_ENABLED=1` + key |
+| `minimax-h3` | MiniMax H3 text to image | no | 61 | `MINIMAX_IMAGE_MODEL=MiniMax-H3-Image`(或 `-Highspeed`)+ `MINIMAX_API_KEY`;按量计费,见 `.env.example` 的说明 |
+
+这三个不在内置名单里:某个请求只要有其中一个接得下(按参考图张数算),出图这一路就会先走 plugin 链(不必设 `PLUGIN_CHAIN_MODE`;显式设成 `off` 则不走),全失败再回内置链。
+
 想让你的 provider 抢首位 — 设 priority < 90.
 
 想让 v3.2 plugin 全替代内置 — 不要 import `lib/image-providers/builtins.ts`, 或在 chain start 之前 `clearImageProviders()`.

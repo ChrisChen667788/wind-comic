@@ -6,7 +6,7 @@ registerImageProvider({
   name: 'MiniMax H3 text to image',
   supportsRefs: false,
   maxRefImages: 0,
-  priority: 60,
+  priority: 61, // 排在同为按需开启的 gpt-image(60)之后:两者都开时次序不靠 import 先后决定
   available: () => !!h3ImageSettings(),
   async generate({ prompt, aspectRatio }) {
     const settings = h3ImageSettings();
@@ -25,10 +25,12 @@ registerImageProvider({
         aspect_ratio: aspectRatio === '2.35:1' ? '47:20' : aspectRatio,
       }),
     });
-    const body = await response.json();
+    // 网关 502 之类会回 HTML:先别让 JSON 解析的报错盖掉真正的状态码
+    const body = await response.json().catch(() => null);
     const image = body?.data?.[0];
-    if (!response.ok || body?.error || image?.error) {
-      const message = body?.error?.message || image?.error?.message || response.statusText;
+    if (!response.ok || !body || body.error || image?.error) {
+      const message = body?.error?.message || image?.error?.message
+        || (body ? response.statusText : `response body is not JSON (${response.statusText || 'no status text'})`);
       throw new Error(`MiniMax H3 image generation failed (HTTP ${response.status}): ${message}`);
     }
     if (typeof image?.url !== 'string' || !/^https?:\/\//.test(image.url)) {
