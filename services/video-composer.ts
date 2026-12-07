@@ -1272,7 +1272,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
             totalDuration: durations[0],
             clipCount: 1,
             hasMusic: !!localMusicPath,
-            hasVoiceover: localVoiceovers.size > 0,
+            hasVoiceover: Boolean(voPath),
             highlights: highlightShots,
             renderedTransitions: [], // v12.289 单镜成片无转场
             skippedShots,        // v12.310 单镜路径同样如实回传
@@ -1491,6 +1491,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
 
     // 配音混入 — 逐镜头偏移 (adelay)
     // 每段配音按其所在 shot 的累计起始时间对齐；支持任意镜头数
+    let mixedVoiceCount = 0;
     if (localVoiceovers.size > 0) {
       // 预计算每个 shot 的起始偏移（ms）
       // v12.264 音画同步:起点直接取 clipStartMs[k](= 该镜在 xfade 压缩后输出时间轴上的真实画面起点),
@@ -1557,6 +1558,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
         console.log(`[Composer] B.1 audio offsets applied: j-cut=${jCutCount}, l-cut=${lCutCount}`);
       }
 
+      mixedVoiceCount = voCount;
       if (voCount > 0) {
         let voLabel: string;
         if (voCount === 1) {
@@ -1691,7 +1693,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
           totalDuration,
           clipCount: n,
           hasMusic: !!localMusicPath,
-          hasVoiceover: localVoiceovers.size > 0,
+          hasVoiceover: mixedVoiceCount > 0,
           highlights: highlightShots,
           beatEdit: beatEditInfo || undefined,
           emotionPacing: pacingInfo || undefined,
@@ -1725,6 +1727,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
  * 并结合 scene 变化检测，选出视觉最丰富的一帧
  */
 export async function extractKeyFrame(videoUrl: string, options?: {
+  onSourceDuration?: (seconds: number) => void;
   outputDir?: string;
   /** 输出图片宽度，默认 1280 */
   width?: number;
@@ -1763,6 +1766,10 @@ export async function extractKeyFrame(videoUrl: string, options?: {
     throw new Error(`Invalid video source: ${videoUrl}`);
   }
 
+  if (options?.onSourceDuration) {
+    const measured = await getVideoDuration(localVideoPath).catch(() => 0);
+    if (Number.isFinite(measured) && measured > 0) options.onSourceDuration(measured);
+  }
   const outputPath = path.join(tmpDir, `keyframe-${Date.now()}.jpg`);
 
   return new Promise((resolve, reject) => {
@@ -1796,8 +1803,8 @@ export async function extractKeyFrame(videoUrl: string, options?: {
 export async function extractKeyFrames(
   clips: Array<{ shotNumber: number; videoUrl: string }>,
   onProgress?: (current: number, total: number) => void,
-): Promise<Array<{ shotNumber: number; coverImagePath: string }>> {
-  const results: Array<{ shotNumber: number; coverImagePath: string }> = [];
+): Promise<Array<{ shotNumber: number; coverImagePath: string; sourceDurationSeconds?: number }>> {
+  const results: Array<{ shotNumber: number; coverImagePath: string; sourceDurationSeconds?: number }> = [];
   const tmpDir = path.join(os.tmpdir(), `qf-keyframes-${Date.now()}`);
 
   for (let i = 0; i < clips.length; i++) {
@@ -1807,8 +1814,11 @@ export async function extractKeyFrames(
     }
     onProgress?.(i + 1, clips.length);
     try {
-      const coverPath = await extractKeyFrame(clip.videoUrl, { outputDir: tmpDir });
-      results.push({ shotNumber: clip.shotNumber, coverImagePath: coverPath });
+      let sourceDurationSeconds: number | undefined;
+      const coverPath = await extractKeyFrame(clip.videoUrl, {
+        outputDir: tmpDir, onSourceDuration: seconds => { sourceDurationSeconds = seconds; },
+      });
+      results.push({ shotNumber: clip.shotNumber, coverImagePath: coverPath, sourceDurationSeconds });
     } catch (e) {
       console.error(`[KeyFrame] Failed to extract keyframe for shot ${clip.shotNumber}:`, e);
     }

@@ -799,21 +799,7 @@ export class MinimaxService {
     }
   }
 
-  /**
-   * v2.20 P0.3: 带 subject reference 的图像生成 — 用 image-01 的 subject_reference
-   * 字段, 一次塞 ≤ 4 张图作锚点, 让模型同时锁住"角色长相 + 场景气氛 + 全片画风".
-   *
-   * 与普通 generateImage 的区别:
-   *   - body 多一个 subject_reference: [{ type: 'character', image_file: url }, ...](image_file 是字符串)
-   *   - refs 数组中第 1 张通常是 Style Bible 帧 (锁画风), 之后是 cref / sref
-   *
-   * 失败处理:
-   *   - 上游不支持该字段 / 400-500 → throw, 让调用方 fallback 到普通 generateImage 或 MJ
-   *   - 1026 敏感词 → 复用主路径 sanitize + retry 一次
-   *
-   * 注: Minimax 文档对 image-01 的 subject_reference 字段支持有歧义 (官方主要演示在
-   * S2V-01 video 上). 如果上游报错就走 fallback, 不会拖垮整条 pipeline.
-   */
+  /** image-01 accepts one character image. Preserve the caller's identity-first order. */
   async generateImageWithRefs(prompt: string, refs: string[], options?: {
     aspectRatio?: string;
     _retryCount?: number;
@@ -822,7 +808,8 @@ export class MinimaxService {
       throw new Error(`Minimax image endpoint unavailable on baseURL "${this.baseURL}"`);
     }
     // v12.463:也收内联图(本地存储下的草图)—— 官方:image_file「支持公网 URL 或 Base64 编码的 Data URL」,< 10MB
-    const validRefs = refsForEngine(refs, 'minimax-multi').slice(0, 4);
+    // image-01 accepts exactly one subject_reference; callers put character identity first.
+    const validRefs = refsForEngine(refs, 'minimax-multi').slice(0, 1);
     if (validRefs.length === 0) {
       // 没有效 refs — 直接降级到普通 generateImage, 不浪费一个 multi-ref 请求
       return this.generateImage(prompt, options);

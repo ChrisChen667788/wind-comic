@@ -116,7 +116,6 @@ describe('v12.465 · MiniMax 参考图请求格式', () => {
     const body = await bodyOf([CHAR[0], PNG]);
     expect(body.subject_reference).toEqual([
       { type: 'character', image_file: CHAR[0] },
-      { type: 'character', image_file: PNG },
     ]);
     for (const s of body.subject_reference) expect(typeof s.image_file).toBe('string');
   });

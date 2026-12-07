@@ -1,3 +1,4 @@
+import { isPlaceholderAsset } from './placeholder-provenance';
 /**
  * lib/pipeline-checkpoints (v10.4.2) — 流水线断点装载(幂等续跑的「读」侧)。
  *
@@ -118,7 +119,7 @@ export async function loadCheckpoints(projectId: string): Promise<PipelineCheckp
       prompt: storyboardText(d),
       planData: d.planData,
       duration: d.duration ?? 10,
-      imageUrl: assetUrl(r),
+      imageUrl: isPlaceholderAsset(r) ? '' : assetUrl(r),
       cameoScore: d.cameoScore, cameoRetried: d.cameoRetried, cameoAttempts: d.cameoAttempts,
       cameoFinalCw: d.cameoFinalCw, cameoReason: d.cameoReason,
     };
@@ -128,7 +129,13 @@ export async function loadCheckpoints(projectId: string): Promise<PipelineCheckp
   cp.videos = dedupeLatest(videoRows, (r) => String(r.shot_number ?? r.name))
     .map((r) => {
       const d = parseData(r);
-      return { shotNumber: r.shot_number ?? 0, videoUrl: assetUrl(r), duration: d.duration ?? 5, status: d.status || 'completed', coverImageUrl: d.coverImageUrl ?? null };
+      return {
+        shotNumber: r.shot_number ?? 0, videoUrl: assetUrl(r), duration: d.duration ?? 5,
+        status: d.status || 'completed', coverImageUrl: d.coverImageUrl ?? null,
+        ...(d.sourceDurationSeconds && { sourceDurationSeconds: d.sourceDurationSeconds }),
+        ...(isPlaceholderAsset(r) && { isAnimatic: true }),
+        ...(d.nativeAudio && { nativeAudio: true }),
+      };
     })
     .filter((v) => !!v.videoUrl)
     .sort((a, b) => a.shotNumber - b.shotNumber);

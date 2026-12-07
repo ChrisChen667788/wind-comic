@@ -25,12 +25,12 @@ describe('v12.133 · falFlux 一等参考图引擎', () => {
     expect(chain(fixed).indexOf('falflux')).toBe(1); // 紧随 mj
   });
 
-  it('≥3 参考图:minimax-multi 保主位(用全部参考),falflux 紧随', () => {
+  it('≥3 参考图:优先使用能接收多张参考图的 falflux', () => {
     const base = decideImageRoute({ validRefs: ['a','b','c'].map(x=>`https://${x}.png`), mjAvailable: true, minimaxAvailable: true, kontextAvailable: true });
-    expect(base.primary).toBe('minimax-multi');
+    expect(base.primary).toBe('mj');
     const fixed = preferFalFluxForRefs(base, 3, true);
-    expect(fixed.primary).toBe('minimax-multi');
-    expect(chain(fixed)[1]).toBe('falflux');
+    expect(fixed.primary).toBe('falflux');
+    expect(chain(fixed).slice(1, 3)).toEqual(['mj', 'minimax-multi']);
   });
 
   it('0 参考图不插 falflux(那时 mj/seedream 画质更优)', () => {
