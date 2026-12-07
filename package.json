@@ -116,7 +116,7 @@
     "tailwindcss": "^4.3.3",
     "three": "0.186.1",
     "typescript": "^5.9.3",
-    "undici": "^7.30.3",
+    "undici": "^7.30.5",
     "ws": "^8.23.1",
     "y-protocols": "^1.0.7",
     "y-websocket": "^3.1.0",
