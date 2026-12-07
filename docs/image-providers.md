@@ -116,7 +116,7 @@ interface ImageGenerateResult {
 | id | name | refs | priority | env requirement |
 |---|---|---|---|---|
 | `mj` | Midjourney via gateway | yes (2) | 100 | `OPENAI_API_KEY` (vectorengine) or `QINGYUNTOP_API_KEY` |
-| `minimax-multi` | Minimax image-01 (multi-ref) | yes (4) | 90 | `MINIMAX_API_KEY` |
+| `minimax-multi` | Minimax image-01 (subject reference) | yes (1) | 90 | `MINIMAX_API_KEY` |
 | `minimax-single` | Minimax image-01 (text-to-image) | no | 120 | `MINIMAX_API_KEY` |
 | `kontext` | flux.1-kontext-pro | yes (4) | 110 | `OPENAI_API_KEY` or `QINGYUNTOP_API_KEY` |
 

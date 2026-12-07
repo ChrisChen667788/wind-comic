@@ -31,7 +31,7 @@ export interface RefLike {
  *
  * ── v12.424:这个数字曾经是「最弱那家的上限」,被套在了所有引擎头上 ──────
  * 原注释写着「minimax-multi 与 gateway 都是 4」—— 于是 4 成了全局天花板。
- * 但各 provider 在注册表里**各自声明了** `maxRefImages`(MJ 2 / minimax 4 /
+ * 但各 provider 在注册表里**各自声明了** `maxRefImages`(MJ 2 / minimax 当时写 4,2026-12 真调后改为 1 /
  * gemini 3 / mock 8),而 `selectImageProviders` 也确实按它过滤
  *(`refCount > maxRefImages → 排除`)。也就是说**分派层本来就能按引擎能力选路**,
  * 却因为收敛函数提前把 refCount 砍到 4,能吃更多的引擎永远等不到第 5 张。

@@ -81,7 +81,7 @@ describe('v12.424 · 参考图要真的发出去', () => {
     expect(capRefsFor(refs(3), 0)).toHaveLength(0);
   });
 
-  it('minimax 只吃 4 张,不能因为全局提到 8 就把 8 张发给它', async () => {
+  it('minimax 的上限远低于全局的 8(当时按 4,v13.20 真调后改为 1),不能因为全局提到 8 就把 8 张发给它', async () => {
     let got: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({}) } as any)));
     vi.doMock('@/services/minimax.service', () => ({
@@ -97,7 +97,7 @@ describe('v12.424 · 参考图要真的发出去', () => {
     const mm = listImageProviders().find((p) => p.id === 'minimax-multi');
     if (!mm) return; // 未注册(无 key)则跳过 —— 上面那条纯函数测试已覆盖裁剪语义
     await mm.generate({ prompt: 'p', referenceImages: refs(8) } as any).catch(() => {});
-    if (got.length) expect(got.length, '把 8 张发给只吃 4 张的引擎').toBeLessThanOrEqual(4);
+    if (got.length) expect(got.length, '把 8 张发给只吃 1 张的引擎').toBeLessThanOrEqual(1);
   });
 
   it('各 provider 声明的上限与实现同源 —— 两处漂了就会选错路', () => {
@@ -105,7 +105,8 @@ describe('v12.424 · 参考图要真的发出去', () => {
     expect(BUILTINS).toContain('maxRefImages: KONTEXT_MAX_REFS');
     expect(BUILTINS).toContain('maxRefImages: MINIMAX_MAX_REFS');
     expect(BUILTINS).toMatch(/KONTEXT_MAX_REFS\s*=\s*8/);
-    expect(BUILTINS).toMatch(/MINIMAX_MAX_REFS\s*=\s*4/);
+    // v13.20:4 → 1。image-01 带两张及以上参考图会被拒(2013),见 tests/v13-20-minimax-ref-capacity
+    expect(BUILTINS).toMatch(/MINIMAX_MAX_REFS\s*=\s*1;/);
   });
 
   it('去重与 http 过滤仍在(v12.393 的既有行为不能丢)', () => {

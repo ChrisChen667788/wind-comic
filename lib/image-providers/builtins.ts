@@ -15,8 +15,14 @@ import { usableRefs, capRefsFor } from './refs';
 /** flux-2-pro 官方 API 上限 8 张(input_image / input_image_2..N)。2026-09-05 核文档。 */
 const KONTEXT_MAX_REFS = 8;
 
-/** Minimax image-01 单次参考图上限 */
-const MINIMAX_MAX_REFS = 4;
+/**
+ * Minimax image-01 单次参考图上限。
+ * 2026-12 真调:`subject_reference` 带两张及以上 → 2013「传入参数异常」,同一接口只带一张 → 出图成功;
+ * 官方字段表只给了一张的示例(「人物主体参考」「请上传单人正面照片」),没写数量上限。
+ * 这个数要和 `MinimaxService.generateImageWithRefs` 真发出去的张数一致 ——
+ * 声明得比实发多,分派层就会把 2~4 张的请求交给它,它再悄悄只发第一张(tests/v13-20-minimax-ref-capacity)。
+ */
+const MINIMAX_MAX_REFS = 1;
 import type { ImageGenerateInput } from './types';
 import '@/lib/mock-providers'; // v10.4.0: mock 三件套常驻注册(MOCK_ENGINES=1 才 available)
 // v12.238(issue #11):GPT Image / Nano Banana 走同一套 plugin registry —— 注册即入链,
@@ -80,13 +86,13 @@ registerImageProvider({
 // ─── Provider 2: Minimax multi-ref ────────────────────────────────────────
 registerImageProvider({
   id: 'minimax-multi',
-  name: 'Minimax image-01 (multi-ref)',
+  name: 'Minimax image-01 (subject reference)',
   supportsRefs: true,
   maxRefImages: MINIMAX_MAX_REFS,
   // v12.371:它的 generate 第一行就是「needs at least 1 ref」——
   // 把这个约束**声明出来**,由选路统一执行,而不是靠抛错表达。
   minRefImages: 1,
-  priority: 90,   // ref ≥ 3 时比 MJ 更适合 — 优先级稍高
+  priority: 90,   // 只接恰好一张参考图的请求(上限 1);两张起由 MJ / kontext 等声明得下的引擎接
   available: () => {
     try {
       const m = require('@/services/minimax.service');
@@ -99,8 +105,8 @@ registerImageProvider({
     if (!svc) throw new Error('Minimax service unavailable');
     // v12.393:口径收敛到 lib/image-providers/refs —— 选路时判的就是这个数
     // v12.424:再按**本引擎**的上限裁一次。全局上限已从 4 提到 8(因为 flux 能吃 8),
-    // 而 minimax image-01 只吃 4 —— 不裁的话会把 5~8 张一起发过去,
-    // 上游要么报错、要么**静默截断**,而静默截断没人会发现。
+    // 而 minimax image-01 只吃 1 张 —— 不裁的话多出来的会一起发过去,
+    // 上游要么报错(实测 2013)、要么**静默截断**,而静默截断没人会发现。
     const dedupedRefs = capRefsFor(usableRefs(input), MINIMAX_MAX_REFS);
     if (dedupedRefs.length === 0) throw new Error('Minimax multi-ref needs at least 1 ref');
     const url = await svc.generateImageWithRefs(input.prompt, dedupedRefs, {

@@ -560,10 +560,12 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
 
         if (voiceoverClips.length > 0) {
           const successfulTts = voiceoverClips.length;
+          // 配音失败的镜头不再垫静音(见上面的 catch),所以这里报「没有配上」,不叫「降级」
+          const missingTts = Math.max(0, dialogueShots.length - successfulTts);
           ctx.emit('agentTalk', {
             role: AgentRole.EDITOR,
-            text: audioWarnings.length > 0
-              ? `🎙️ AI 配音部分完成: ${successfulTts}/${dialogueShots.length} 真实音, ${audioWarnings.length} 降级`
+            text: missingTts > 0
+              ? `🎙️ AI 配音部分完成: ${successfulTts}/${dialogueShots.length} 段已配音, ${missingTts} 段没有配上(这些镜头无人声)`
               : `🎙️ AI 配音完成！${voiceoverClips.length} 段语音已就绪`,
           });
         }
