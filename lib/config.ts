@@ -1,6 +1,8 @@
 // API 配置
 import { normalizeBaseURL } from './base-url';
 
+export const DEFAULT_FALLBACK_MODEL = 'MiniMax-M3.1-Flash';
+
 export const API_CONFIG = {
   openai: {
     apiKey: process.env.OPENAI_API_KEY || '',
@@ -30,7 +32,7 @@ export const API_CONFIG = {
     openrouterApiKey: process.env.OPENROUTER_API_KEY || '',
     openrouterBaseURL: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
     get openrouterModel() { return process.env.OPENROUTER_MODEL || 'anthropic/claude-sonnet-4'; },
-    get fallbackModel() { return process.env.LLM_FALLBACK_MODEL || 'MiniMax-M2.7'; },
+    get fallbackModel() { return process.env.LLM_FALLBACK_MODEL || DEFAULT_FALLBACK_MODEL; },
     pricing: {
       input: 2.5,  // $/1M tokens
       output: 10   // $/1M tokens

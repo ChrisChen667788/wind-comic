@@ -1,3 +1,5 @@
+import { DEFAULT_FALLBACK_MODEL } from './config';
+
 /**
  * lib/model-scan (v10.6.3 模型雷达) — 一键扫描各 API 支持的最新模型 + 同家族自动升级建议。
  *
@@ -92,7 +94,7 @@ export const MODULE_TARGETS: ModuleTarget[] = [
   { module: 'primary-llm', label: '通用 LLM(Claude Sonnet 档)', envKey: 'OPENAI_MODEL', defaultModel: 'claude-sonnet-4-6', family: /^claude-sonnet-/i, source: 'primary', verifiable: true },
   { module: 'creative-llm', label: '创意主 LLM(DeepSeek)', envKey: 'OPENAI_CREATIVE_MODEL', defaultModel: 'deepseek-v4-pro', family: /^deepseek-/i, source: 'creative', verifiable: true },
   { module: 'creative-fast-llm', label: '创意快档 LLM(DeepSeek flash)', envKey: 'OPENAI_CREATIVE_FAST_MODEL', defaultModel: 'deepseek-v4-flash', family: /^deepseek-/i, source: 'creative', keepTier: true, verifiable: true },
-  { module: 'llm-fallback', label: '通用回退(MiniMax M 系)', envKey: 'LLM_FALLBACK_MODEL', defaultModel: 'MiniMax-M2.7', family: /^minimax-m\d/i, source: 'fallback', verifiable: true }, // \d 防 Music/MCP 系误入
+  { module: 'llm-fallback', label: '通用回退(MiniMax M 系)', envKey: 'LLM_FALLBACK_MODEL', defaultModel: DEFAULT_FALLBACK_MODEL, family: /^minimax-m\d/i, source: 'fallback', verifiable: true }, // \d 防 Music/MCP 系误入
   { module: 'video-veo', label: '视频(Veo,qingyuntop 网关)', envKey: 'VEO_MODEL', defaultModel: 'veo3.1-pro', family: /^veo/i, source: 'qingyuntop' },
   { module: 'tts-minimax', label: '配音兜底(MiniMax speech)', envKey: 'MINIMAX_TTS_MODEL', defaultModel: 'speech-02-hd', family: /^speech-/i, source: 'fallback' },
 ];
