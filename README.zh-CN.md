@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.21</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.22</sup></sub></h1>
 
 <p align="center">
   <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
@@ -273,38 +273,40 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek-r1 / GPT-4o / Claude (via OpenRouter) / 通义 Max / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **7165 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **7173 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
 
 ## 🥊 跟竞品比
 
-> 阵容核验 **2026-10-15**(调研 agent + 独立核对者,之后我本人又实时读了 Artificial Analysis 两张榜、开源星数全部走 GitHub API 取。台账见 [`docs/competitive/claims.json`](docs/competitive/claims.json),完整分析见 [`docs/COMPETITIVE-GAP-2026-09.md`](docs/COMPETITIVE-GAP-2026-09.md))。**⚠️ 三周内两张榜都换了版本 —— 文生视频先到 v2.0 又到 v2.1(Kling 3.0 1080p Pro 固定为 1000),图生视频从 v1.0 到 v1.1 —— 本 README 旧版本里 8、9 月的分数与下面这些不可直接比较。** T2V **带**音频(v2.1):**Wan 3.0 1173** > Utopai X 1166(新进,无 API)> Seedance 2.5 1159 > MiniMax H3 768p 1158 > MiniMax H3 Max 1156 > FLUX 3 1145;Gemini Omni Flash 1.1 第 8(1132),Veo 3.1 第 19(968)。T2V **不带**音频:**Wan 3.0 1134** > MiniMax H3 768p 1121 > MiniMax H3 Max 1117。图生视频带音频(v1.1):**MiniMax H3 768p 1141** > Seedance 2.5 1139 > Gemini Omni Flash 1.1 1134 > Wan 3.0 1127 > MiniMax H3 Max 1124;不带音频:Gemini Omni Flash 1368 > Bach 1.0 Pro 1362 = Wan 3.0 1362 > MiniMax H3 1356。**Vidu Q4 Preview**(10-07 发布)10-09 在旧 v1.0 榜上是带音频第 3(1179),换到 v1.1 后榜上没有它(连研究预览一起显示也没有)。**Kling 4.0** 已官宣(最长 30s / 4K / 15 路参考)但还调不到:完整版定在 10 月、Flash 版 9-28 起小范围内测、API 价格未公布 —— 所以下表那一列仍是现在真能调的 **Kling 3.0**(原生 4K / 60fps / 15s / **6 连贯镜头** / 自带多语对白+口型,$0.084–0.112/s,价格为 09-22 那轮核验)。**xAI Grok Imagine Video 1.5**(6-16)仍是 **7 路视觉参考同帧锚定**(角色+场景+道具+风格)+ 原生音频 + 语音克隆,$0.08(480p)/$0.14(720p)/$0.25/s(1080p)——**参考路数超过我们现有的 cref+sref 两路**。**Veo 3.1**(2025-10-15 首发,2026-01-13 加 4K 与竖屏)的 **Scene Extension 可把成片接到 60s+ —— 但那是拼接,单次生成上限仍是 8–10s**;内置自研音视频联合生成(**Lyria 3 是 Google 另一个独立音乐模型,不是 Veo 的音频组件**),$0.40/s 起。**✅ Sora 2 API 已于 2026-09-24 按期停服(无延期),本项目 v12.173/207 起已有防护**:退役日前每次告警、退役日后自动从模型链剔除走 fallback,链空才抛(`tests/v12-173-sora-sunset.test.ts` 守着)——**这条不是待办**。
-> **🔴 上一轮说过头了 —— 本轮把四条「独有」逐一收回(核验 2026-09-03)**。这不是被竞品追上,是**当初就说过头了**:① 「EDL/AAF 导出竞品独有」—— **Descript 早有** Timeline Export(Premiere XML · FCPXML · Reaper EDL · **Pro Tools/Logic AAF**);② 「唯一 MIT 开源可自托管的端到端短剧平台」—— **不成立**,`EvoLinkAI/ai-short-drama`(MIT + Docker + 小说→成片全链)同样满足,另有 LocalMiniDrama / Toonflow / huobao-drama 等多个活跃项目;③ 「BYO 多 provider 注册表独有」—— **PopShort.AI 已公开集成**跨厂商模型(Veo 3.1 / Kling / Seedance / Nano Banana Pro);④ 「节奏/反转审计竞品无对应项」—— **火山剧创**公开声称「多 Agent 校验 + 200+ 爆款镜头策略,智能优化冲突/反转/高潮」。**收窄之后仍然站得住的那条**:火山剧创是**生成内联优化**、Descript 有导出但无节奏审计也不开源 —— 截至 2026-09-03,**仍无一家同时具备「节奏审计固化为可拦截的独立工程门禁 + EDL/AAF 导出 + 开源自托管商用」**。请注意这比上一轮**窄**:上一轮写「节奏审计」,这一轮必须写「**独立可拦截门禁**」才成立。**⚠️ 2026-09-25 自查更正:这一条在 v12.455 之前与代码不符** —— 节奏审计当时只提示、不拦截(`writer-agent` 里的注释原话就是「非阻塞」)。v12.455 补上了真拦截:`PACING_GATE=block` 时,剧本不达标就在角色设计之前停下,不会因超时自动放行,续跑也绕不过去;请求里的 `pacingGate` 只能收紧、放松不了,要明确放行得带 `pacingOverride: true`(会在剧本资产里留痕);默认档仍是只提示(`warn`)。另外,三件套里「EDL 导出」一项在开源侧已不稀缺:[openframe](https://github.com/murongg/openframe)(AGPL)已能导出 FCPXML/EDL,[ArcReel](https://github.com/ArcReel/ArcReel)(AGPL,5.5k★)已定案做剪辑时间线模型。开源阵营规模(GitHub API,2026-10-15):OpenMontage **68.3k★**(AGPL)、ViMax **12.7k★**(MIT)、DramaClaw 6.3k★(Elastic 2.0,非 FOSS)、ArcReel 5.5k★(AGPL)、BigBanana 2.3k★(禁商用)、Novella AI 125★(MIT)。最该盯的仍是 OpenMontage,它仍没有时间线文件导出(EDL/FCPXML/AAF)—— 它说的「edit decision list」只是交给 Remotion 渲染前的内部步骤。完整分析见 [`docs/COMPETITIVE-GAP-2026-09.md`](docs/COMPETITIVE-GAP-2026-09.md)。
-> **🇨🇳 国产阵营:时长与参考路数双双突破,而我们在用的两个引擎都该升版了** —— **Seedance 2.5**(7-31)与 **Wan 3.0**(8-24 正式上线)双双做到**原生 30s 单镜头**;Seedance 支持 **50 个参考素材**、按 token 计费(¥42–70/百万 tokens);Wan 3.0 720P 折后 **¥0.42/s**,还能**文档直转视频**(PPT/Word/PDF→30s)。**Vidu Q4 Preview**(10-07)接替 Q3 成为生数的旗舰(旧版图生视频榜上短暂排第 3,换到 v1.1 后未上榜):最多 15 张参考图 + 3 段参考音频、2K/4K 10-bit 输出、1–16s,面向独立创作者、小工作室与制作团队。**⚠️ 我们自己的 Vidu 接入仍钉在 `viduq3` 系列**(`services/vidu.service.ts`)—— Q4 还没接;**PixVerse C1**(4-08)短剧垂直定位最明确(分镜宫格直出 + 多人对白口型)。**⚠️ 一条自查结论**:① 上一轮那两条自查**都已修掉** —— 默认视频模型在 v12.402 改成了 H3,两条不一致的 Vidu 调用路径在 v12.403 收成了一条。取而代之的是一道计费墙:**H3 只能按量付费,MiniMax 官方定价页明写 Token Plan 不覆盖它**(2026-09-22 复核,768P $0.08/秒、2K $0.13/秒)。Token Plan 的 key 每次调 H3 都被拒,出片因此回落 Hailuo-2.3(v12.446 才让这条回落真正走通 —— 此前它只认英文报文,空转了 16 天),而**参考视频动作迁移(v12.448)整项用不了**。健康页现在会直说这件事,不再靠一个语音合成探针把 MiniMax 显示成一片绿(v12.452);② **Sora 2 API 于 2026-09-24 退役**(2026-09-22 在 OpenAI 弃用页复核,无延期)。护栏从 v12.173/207 就在 —— 到期前告警、到期后从模型链剔除、剔完链空才抛 —— 但在 v12.452 之前,「锁住」它的两条测试只是在源码里搜字符串,**这个分支从来没被执行过**。现在用假时钟 + 模拟上游真跑了一遍,顺带暴露出一个缺口:**上游若早于我们的 UTC 零点闸门停服**,Sora 的报错原来会让整条链中止,而不是退到 veo/kling。
+> 阵容核验 **2026-12-07**(九个调研 agent;下面每一处改动涉及的厂商事实另做了一轮独立复核;四张 Artificial Analysis 榜我本人实时读了一遍,开源星数全部走 GitHub API 取。台账见 [`docs/competitive/claims.json`](docs/competitive/claims.json),本轮分析见 [`docs/COMPETITIVE-GAP-2026-12.md`](docs/COMPETITIVE-GAP-2026-12.md))。**⚠️ 图生视频榜自 10 月那次核验后从 v1.1 换到了 v2.1,本 README 旧版本里的图生视频分数与下面这些不可直接比较;**文生视频仍是 v2.1(Kling 3.0 1080p Pro 固定为 1000)。T2V **带**音频:**Utopai X 1172**(无 API)= **Wan 3.0 1172** > MiniMax H3 768p 1163 > Hyperflow H3 1156(API「即将开放」)> Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149;Kling 4.0 第 11(1143),Veo 3.1 第 30(962)。T2V **不带**音频:HeyGen Video 1 1145 = MAGI-2 1145 > Utopai X 1144 > Hyperflow H3 1141 > MiniMax H3 Max 1139 > Wan 3.0 1138。图生视频带音频:**Seedance 2.5 1163** > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144 > Seedance 2.0 1141 > Kling 4.0 1140 > MiniMax H3 768p 1136;Wan 3.0 第 16(1112),**Vidu Q4 Preview** 第 26(1028),Veo 3.1 第 32(952)。图生视频不带音频:MAGI-2 1154 > Utopai X 1147 > Kling 4.0 1134。**10 月以来变了什么。** **Kling 4.0** 现在调得到了(10 月发布,榜上列出 API 价格 $12.60/分钟),所以下表那一列从 Kling 3.0 换成 4.0:单次生成 3–30 秒、最多 10 个关键帧、9 种语言对白、15 个参考素材的上限里最多 7 个主体(Kling 官方模型指南)。**Gemini Omni Flash 1.2**(2026-11-05 正式发布)取代了 1.1:3–15 秒、720p $0.07/秒、多轮对话式编辑;12-03 起发给 1.1 的请求会被路由到 1.2。**MAGI-2**(Sand AI,2026-11-24)是新面孔:最长 30 秒、1080p、原生音频,图生视频带音频第 2。**Veo 3.1** 单次仍只生成 4、6 或 8 秒,它的 Extension 每步拼接 7 秒;没有 Veo 4。它的首尾帧模式写在接口文档里(`lastFrame`),下表那一格从 ❌ 更正为 ✅。**✅ Sora 2 API 已于 2026-09-24 按期停服**,OpenAI 没有宣布后继;本项目会自动把 Sora 从模型链里剔除(v12.173/207 起有防护,`tests/v12-452-sora-sunset-runtime.test.ts` 用假时钟真跑过这个分支)。
+> **🔴 上一轮说过头了 —— 本轮把四条「独有」逐一收回(核验 2026-09-03)**。这不是被竞品追上,是**当初就说过头了**:① 「EDL/AAF 导出竞品独有」—— **Descript 早有** Timeline Export(Premiere XML · FCPXML · Reaper EDL · **Pro Tools/Logic AAF**);② 「唯一 MIT 开源可自托管的端到端短剧平台」—— **不成立**,`EvoLinkAI/ai-short-drama`(MIT + Docker + 小说→成片全链)同样满足,另有 LocalMiniDrama / Toonflow / huobao-drama 等多个活跃项目;③ 「BYO 多 provider 注册表独有」—— **PopShort.AI 已公开集成**跨厂商模型(Veo 3.1 / Kling / Seedance / Nano Banana Pro);④ 「节奏/反转审计竞品无对应项」—— **火山剧创**公开声称「多 Agent 校验 + 200+ 爆款镜头策略,智能优化冲突/反转/高潮」。**收窄之后仍然站得住的那条**:火山剧创是**生成内联优化**、Descript 有导出但无节奏审计也不开源 —— 截至 2026-09-03,**仍无一家同时具备「节奏审计固化为可拦截的独立工程门禁 + EDL/AAF 导出 + 开源自托管商用」**。请注意这比上一轮**窄**:上一轮写「节奏审计」,这一轮必须写「**独立可拦截门禁**」才成立。**⚠️ 2026-09-25 自查更正:这一条在 v12.455 之前与代码不符** —— 节奏审计当时只提示、不拦截(`writer-agent` 里的注释原话就是「非阻塞」)。v12.455 补上了真拦截:`PACING_GATE=block` 时,剧本不达标就在角色设计之前停下,不会因超时自动放行,续跑也绕不过去;请求里的 `pacingGate` 只能收紧、放松不了,要明确放行得带 `pacingOverride: true`(会在剧本资产里留痕);默认档仍是只提示(`warn`)。另外,三件套里「EDL 导出」一项在开源侧已不稀缺:[openframe](https://github.com/murongg/openframe)(AGPL)已能导出 FCPXML/EDL,CozyClay(AGPL)按其 README 能导出 OTIO 剪辑清单,[ArcReel](https://github.com/ArcReel/ArcReel)(AGPL,7.3k★)已定案做剪辑时间线模型。**2026-12-07 复核:仍没有一家三项齐备。**开源阵营规模(GitHub API,2026-12-07):OpenMontage **86.1k★**(AGPL;53 天前是 68.3k)、Toonflow 23.9k★(MIT)、ViMax **13.2k★**(MIT)、ArcReel 7.3k★(AGPL)、DramaClaw 6.6k★(Elastic 2.0,非 FOSS)、BigBanana 2.5k★(禁商用)、aid-studio 2.0k★(MIT,本轮新进)、CozyClay 1.9k★(AGPL)。最该盯的仍是 OpenMontage,它仍没有时间线文件导出(EDL/FCPXML/AAF)—— 它说的「edit decision list」只是交给 Remotion 渲染前的内部步骤。完整分析见 [`docs/COMPETITIVE-GAP-2026-12.md`](docs/COMPETITIVE-GAP-2026-12.md)。
+> **🇨🇳 原生 30 秒单镜现在是四家 —— Seedance 2.5、Wan 3.0、Kling 4.0、MAGI-2 —— 而我们接的三个引擎都落后一代。** 我们的 Kling 调用仍是 `kling-v3`,能向 Kling 要的单镜最长 15 秒(经 provider 注册表分派时是 10 秒,那一项的声明已经过时);Vidu 调用仍钉在 `viduq3` 系列,而 **Vidu Q4** 还是预览版。Wan 3.0 仍只能走 API(没有公开权重);MiniMax H3 开放了权重,许可排除美国、欧盟、英国和韩国。**⚠️ 这一轮关于我们自己的发现,比任何竞品都要紧:** ① **我们有两个默认值指向了厂商已经下线的型号,两次都是从外面得知的。** 兜底文本模型 `MiniMax-M2.7` 于 2026-11-18 下线,一位社区贡献者的 PR(#93)指了出来,v13.21 把默认值换成 `MiniMax-M3.1-Flash`。按需开启的 GPT Image 的默认型号 `gpt-image-1` 于 **2026-10-23** 停服(OpenAI 弃用页),**这一处还没修** —— 修好之前,启用它的话请自己设 `OPENAI_IMAGE_MODEL`。两次我们这边都没人察觉:provider 报错就落到下一家,也没有任何东西拿我们的默认型号去对厂商的下线公告。② **MiniMax image-01 只收一张主体参考图,不是四张。** 带多张的请求会被拒(2013)然后悄悄落到下一个引擎;v13.20 改为只发一张,多参考图的镜头交给接得下的引擎。③ 沿用 9 月的结论、本轮未重核:MiniMax H3 视频只能按量付费,Token Plan 的 key 会回落到 Hailuo-2.3,参考视频动作迁移用不了。
+>
+> <sub>*本轮怎么核的、推翻了什么:两位读榜的调研 agent 都报 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位。下表有几格原先是错的,已更正:Veo 3.1 支持首尾帧;「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点(「Video Regeneration」是把 768P 升到 2K);ViMax 的论文和 README 都不支持「12-agent」这个数。Kling 4.0 的公开发布日和 API 开放日(10-15、10-28)只见于二手来源,所以只写月份;4K / HDR 是否已上线,Kling 自己的两个页面说法不一,两种都不写。星数取自 GitHub API,不用 agent 报的数;Novella AI 本轮找不到仓库,从名单里去掉。发版当天(12-08)四张榜又读了一遍,上面每个数字都没变。Elo 是竞技场快照,会随投票变动。*</sub>
 > **⭐ BYO 架构再次接住这波**:榜上模型基本都开放 API,填 key 即为本管线可调度引擎 —— 竞品越强,本管线越强。
-> **⚠️ 也要说清劣势**:生成质量不由我们决定(不训模型,上限即所接引擎上限);**零门槛比不过** Coze 3.0 这类零代码平台(市场 YoY +214%,差距会被放大);**当前无作曲能力**(MiniMax Music 已对新用户停服,只剩自备 BGM 通道);而且**已接入的特色能力普遍没用满** —— Veo 的 Scene Extension、Kling 的多镜连贯与自带口型、Kontext 的局部重绘都还没调用,这是当下性价比最高的一块。
+> **⚠️ 也要说清劣势**:生成质量不由我们决定(不训模型,上限即所接引擎上限);**上手门槛仍高于零代码平台** —— 一行 Docker 能起(v12.421),但还得自己配 key、看懂流水线;**作曲要自己配一家**(v12.410 起是 ElevenLabs Music → 自托管 ACE-Step / YuE → MiniMax 的回落链,MiniMax 的音乐接口已不对新用户开放);**已接入的特色能力还没用满** —— 可灵的多镜连贯在主流程里仍没有调用点,Veo 的续接只在单镜超过 8 秒时才触发。(这里原先写的「市场同比 +214%」一直找不到出处,本轮删去;「当前无作曲能力」「Scene Extension、口型、局部重绘都还没调用」是 9 月之前的状态,已过时。)
 > 结论不变:**生成层已是红海(且国内模型在领跑),Wind Comic 护城河在「制作/平台层」**——节奏审计、EDL/AAF、实时协作、发布预检、自托管、开源、BYO。
 
-| 能力 | Veo 3.1 | Kling 3.0 | Seedance 2.5 | Gemini Omni Flash | MiniMax H3 | ViMax (open-source) | **青枫漫剧 Wind Comic** |
+| 能力 | Veo 3.1 | Kling 4.0 | Seedance 2.5 | Gemini Omni Flash 1.2 | MiniMax H3 | ViMax (open-source) | **青枫漫剧 Wind Comic** |
 |---|---|---|---|---|---|---|---|
-| 一句 prompt 多镜叙事 | ⚠️ | ✅ storyboard mode | ✅ multi-shot native, 30s single take | ⚠️(单段生成,多镜叙事非强项) | ⚠️ (4~15s single take) | ✅ 12-agent script→video | **✅ 8-agent script→edit pipeline** |
+| 一句 prompt 多镜叙事 | ⚠️ | ✅ 多镜,最多 10 个关键帧,单镜 30s | ✅ multi-shot native, 30s single take | ⚠️ 单段 3–15s,多镜叙事非强项 | ⚠️ (4~15s single take) | ✅ 多智能体 script→video | **✅ 8-agent script→edit pipeline** |
 | 跨镜角色一致性 | ✅ | ✅ | ✅ up to 50 reference inputs | ✅ 多模态统一 | ✅ reference-to-video | ✅ character extractor agent | **✅ cref + sref + 8-dim DNA + vision retry** |
 | 全片画风锁定 | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | **✅ Style Bible Frame** |
-| 原生对白 + 音效 | ✅ | ✅ 多语对白+口型 | ✅ | ✅ 4 模态原生一体 | ✅ 原生立体声 | ❌ 无配音模块 | **✅ per-character TTS + lip-sync** |
+| 原生对白 + 音效 | ✅ | ✅ 9 语对白+口型,立体声 | ✅ | ✅ 4 模态原生一体 | ✅ 原生立体声 | ❌ 无配音模块 | **✅ per-character TTS + lip-sync** |
 | 中文字幕真渲染(烧入) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ libass + open-license CJK font burn** |
 | 竖屏短剧 trope | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ 12 templates + 9:16 default** |
 | 实时协作时间线 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ Yjs CRDT + Y.Map locks + cursors** |
-| 可自部署 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重开放(排除美/欧/英/韩) | ✅ 本地部署 | **✅ Next.js + SQLite/Postgres** |
+| 可自部署 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重开放(排除美/欧/英/韩) | ✅ 本地部署(生成环节调云端 API,与我们相同) | **✅ Next.js + SQLite/Postgres** |
 | 接你自己 LLM(OpenAI / Claude / DeepSeek / 本地) | ❌ | ❌ | ❌ | ❌(它自己就是模型) | ❌ | ⚠️ 需改代码 | **✅ 12+ providers via .env** |
 | 开源 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **✅ MIT** |
-| 单镜改 prompt 重生 | ⚠️ | ✅ | ✅ 区域编辑(选时间点 + 圈画面,2.5) | ✅ motion brush | ✅ 对话式迭代编辑(招牌能力) | ✅ video-edit 端点 | **✅ + reference image upload** |
+| 单镜改 prompt 重生 | ⚠️ | ✅ | ✅ 区域编辑(选时间点 + 圈画面,2.5) | ✅ 多轮对话式编辑 | ⚠️ 参考引导重生;官方接口文档里没有按指令改片的端点 | ✅ video-edit 端点 | **✅ + reference image upload** |
 | 节奏 / 冲突审计 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ v2 (v12.275): shot score + reversal detection **plus** conflict-curve shape (escalating / flat / front-loaded / no-climax), drag-segment localisation to exact shot ranges, opening-density check, and duration-rhythm analysis — every finding names the shots to fix** · optional hard gate `PACING_GATE=block` (v12.455; default only warns) |
 | 可剪辑时间线导出(EDL / FCP7 XML) | ❌ | ❌ | ⚠️ 即梦可把素材送进剪映,但不是时间线 | ❌ | ❌ | ❌ | **✅ EDL (CMX 3600) + FCP7 XML (Premiere / DaVinci) + built-in multi-track timeline** |
-| 智能剪辑(卡点 + 情绪节奏 + 一句指令调风格) | ❌ | ❌ | ❌ | ❌ | ⚠️(对话式改片,非结构化卡点/情绪剪辑) | ❌ | **✅ beat-snap · emotion pacing · emphasis · transition aesthetics · "fast & hype/slow & lyrical" in one line (BYO LLM)** |
-| 首尾帧锁定(image_tail 镜间衔接) | ❌ | ✅ | ✅ | ⚠️ | ✅ (I2V) | ❌ | **✅ Kling FLF wired into main pipeline, per-shot tail-frame picker** |
-| 多角色人脸卡司库(成片后可改) | ❌ | ✅ 主体库 | ✅ 角色管理 | ⚠️ | ⚠️ | ❌ | **✅ 3-slot cast + cross-shot subject_reference injection** |
+| 智能剪辑(卡点 + 情绪节奏 + 一句指令调风格) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ beat-snap · emotion pacing · emphasis · transition aesthetics · "fast & hype/slow & lyrical" in one line (BYO LLM)** |
+| 首尾帧锁定(image_tail 镜间衔接) | ✅ | ✅ | ✅ | ⚠️ 支持,仅 3–10s | ✅ (I2V) | ❌ | **✅ Kling FLF wired into main pipeline, per-shot tail-frame picker** |
+| 多角色人脸卡司库(成片后可改) | ❌ | ✅ 每次生成最多 7 个主体 | ✅ 角色管理 | ⚠️ | ⚠️ | ❌ | **✅ 3-slot cast + cross-shot subject_reference injection** |
 | 一键本地化(译稿 + 重配音) | ❌ | ⚠️ dub only | ❌ | ❌ | ❌ | ❌ | **✅ 8-lang translate → apply → re-TTS, honest degradation** |
 | 按剧生成免版税 AI 配乐 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ ElevenLabs Music → self-hosted ACE-Step / YuE → MiniMax fallback chain (v12.410; needs one of them configured — MiniMax music-2.6 is closed to new accounts)** |
 | 逐镜可审计决策日志(引擎/成本/一致性) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ decision log + cost drill-down + quality score** |
@@ -519,7 +521,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 7165/7165 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 7173/7173 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

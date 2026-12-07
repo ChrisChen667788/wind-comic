@@ -11,7 +11,7 @@
     "scripts/competitive-scan.mjs 读它:超过 14 天就报警,并据此生成本轮任务书。",
     "每轮分析完必须更新 lastReviewedOn,否则下一轮的到期检查就是假的。"
   ],
-  "lastReviewedOn": "2026-10-15",
+  "lastReviewedOn": "2026-12-07",
   "reviewIntervalDays": 14,
   "methodology": {
     "sources": "必须联网核实;每个数值给来源 URL + 检索日期;查不到写「未核实」,不猜",
@@ -29,13 +29,13 @@
       "falsifyBy": "任一 FOSS 许可项目同时具备这三项;或 OpenMontage 补上 EDL/AAF 与情绪节奏审计(它最接近,重点盯它)",
       "trend": "边界在收窄 —— OpenMontage 半年内 24k→54.7k★ 且补上了 TTS 与多语(GitHub API:10-14 68.2k★、10-15 68.3k★,增速未减)",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-10-15",
-      "lastVerdictNote": "2026-10-09 / 10-14 复核:仍成立,两条限定照旧(我方拦截档要 PACING_GATE=block 才开;「EDL 导出」一项开源侧已不稀缺)。OpenMontage 68.2k★(GitHub API,10-14)—— README 与代码搜索都没有时间线文件导出,它说的 edit decision list 是交给 Remotion 渲染前的内部步骤;ArcReel 5.5k★,#2671 调研已关,但仓库里还搜不到 FCPXML/OTIO 代码或 PR;DramaClaw 6.3k★ 许可非 FOSS;BigBanana 2.3k★ 禁商用;没找到三项同时具备的新项目。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:逐项重查了 9 个点名项目和 3 个新项目,仍没有一家 FOSS 许可的项目三项齐备。最接近的三个各缺一项:openframe(AGPL,FCPXML/EDL,无节奏审计)、CozyClay(AGPL,按其 README 能导出 OTIO 剪辑清单,无节奏审计)、OpenMontage(AGPL,86.1k★,仍无时间线文件导出、无可拦截的节奏门禁)。ArcReel 的商用 / 白标要另行联系授权,不算「FOSS 条款下可商用」。BigBanana 宣布以后只发 Docker 镜像、不再同步源码。",
       "lastVerdictSources": [
-        "https://github.com/calesthio/OpenMontage",
-        "https://github.com/ArcReel/ArcReel/issues/2671",
+        "https://github.com/OpenMontageInc/OpenMontage",
         "https://github.com/murongg/openframe",
-        "https://github.com/dramaclaw/dramaclaw"
+        "https://github.com/HaD0Yun/CozyClay",
+        "https://github.com/ArcReel/ArcReel"
       ]
     },
     {
@@ -46,13 +46,13 @@
       "evidence": "T2V 带音频(AA-Video-T2V v2.1,2026-10-14 实时读取,10-15 再读分数不变):Wan 3.0 1173 > Utopai X 1166(无 API)> Seedance 2.5 1159 > MiniMax H3 768p 1158 > MiniMax H3 Max 1156 > FLUX 3 1145 > Seedance 2.0 1138 > Gemini Omni Flash 1.1 1132;Kling 3.0 1080p Pro 1000(锚点);Veo 3.1 968(10-14 第 20;10-15 SkyReels V4 下榜后第 19)。T2V 不带音频(v2.1):Wan 3.0 1134 > MiniMax H3 768p 1121 > MiniMax H3 Max 1117 > Seedance 2.5 1105 > FLUX 3 1095。I2V 带音频(AA-Video-I2V v1.1):MiniMax H3 768p 1141 > Seedance 2.5 1139 > Gemini Omni Flash 1.1 1134 > Wan 3.0 1127 > MiniMax H3 Max 1124 > Seedance 2.0 1121(Vidu Q4 Preview 不在榜上,连研究预览一起显示也没有)。I2V 不带音频:Gemini Omni Flash 1368 > Bach 1.0 Pro 1362 = Wan 3.0 1362 > MiniMax H3 1356 > Vimoo 1.0 1348。",
       "falsifyBy": "出现开源可自托管且质量进入第一梯队的生成模型,使「自己跑模型」重新成为差异点",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-10-15",
-      "lastVerdictNote": "2026-10-14 复核:方向不变。10-09 到 10-14 两张榜又各换了一次版本(文生视频 v2.0→v2.1、图生视频 v1.0→v1.1),10-09 那批数字作废,本轮全部按 10-14 榜面重读。文生视频前六名次序不变、分数整体上移约 15–17;图生视频带音频洗牌最大:MiniMax H3 768p 升到第一、Seedance 2.5 第二,10-09 还在第 3 的 Vidu Q4 Preview 从榜上消失。AA 页面写着 I2V v2.1 即将上线,下一轮多半还要再换。 10-15(实际发版日)再读一次:四个分类的分数全部不变,只是 SkyReels V4 从文生视频带音频榜上消失,其后名次各上移一位。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:四张榜我本人 12-07 直读:带音频文生视频 Utopai X 1172 = Wan 3.0 1172 > MiniMax H3 768p 1163 > Hyperflow H3 1156 > Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149,Kling 4.0 第 11(1143),Veo 3.1 第 30(962)。图生视频带音频(已换 v2.1):Seedance 2.5 1163 > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144。头部仍是商用 API 模型。离证伪条件最近的是 MiniMax H3(有权重,但许可把欧盟、英国、韩国、美国列为排除地区(HuggingFace 上的 LICENSE 原文,12-08 本人读取),且 33B 参数不是随手能自托管的)和它的蒸馏版 Hyperflow H3(有权重、无托管 API)—— 还不足以让「自己跑模型」重新成为差异点。",
       "lastVerdictSources": [
         "https://artificialanalysis.ai/video/leaderboard/text-to-video",
-        "https://artificialanalysis.ai/video/leaderboard/text-to-video?audio-output=false",
         "https://artificialanalysis.ai/video/leaderboard/image-to-video",
-        "https://artificialanalysis.ai/video/leaderboard/image-to-video?audio-output=false"
+        "https://www.minimax.io/news/minimax-h3-open-source",
+        "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/LICENSE"
       ]
     },
     {
@@ -63,11 +63,11 @@
       "evidence": "已接入 MiniMax / Kling / Veo / Vidu / HappyHorse / Midjourney / flux 网关",
       "falsifyBy": "头部模型转向封闭生态(仅自家 App 可用、无公开 API),使 BYO 接不到最强的那几个",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "截至 2026-09-19,无新增「仅自家 App 可用、无公开 API」的头部模型。Seedance MPA MOU(2026-08-17)仅覆盖输出层内容过滤与 C2PA 元数据,**不限制 API 第三方编排**,与 C18 上轮结论一致。OpenAI Sora API 将于 2026-09-24 停服(C4 已覆盖)——这是目前唯一已实际关闭 API 的榜首模型。其余 Kling / Veo / MiniMax / Runway API 查询均未见封闭公告。断言「weakened」状态维持不变,主要风险仍是 Seedance 授权禁止第三方编排的历史先例。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:比 10 月又弱了一点:带音频文生视频前四名里有两个没有公开 API —— Utopai X(并列第 1,榜上写 No API available)和 Hyperflow H3(第 4,Coming soon)。10 月时只有 Utopai X 一个。其余头部(Wan 3.0、MiniMax H3、Seedance 2.5、FLUX 3 Max、Gemini Omni Flash 1.2、MAGI-2、Kling 4.0)榜上都列了 API 价格。另一层弱化在我们自己:「填 key 即可调度」的前提是我们接了 —— Kling 4.0、Seedance 2.5、MAGI-2、Gemini Omni Flash 的视频能力都还没接(见 C36)。",
       "lastVerdictSources": [
-        "https://variety.com/2026/biz/news/motion-picture-association-deal-bytedance-ip-ai-seedance-1236836240/",
-        "https://deadline.com/2026/08/mpa-tiktok-bytedance-deepfakes-1237042847/"
+        "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+        "https://artificialanalysis.ai/video/leaderboard/image-to-video"
       ]
     },
     {
@@ -78,11 +78,10 @@
       "evidence": "OpenAI deprecations 页确认(复核 accurate=true);veo.service.ts 退役日前告警/日后剔除/链空才抛;tests/v12-173-sora-sunset.test.ts",
       "falsifyBy": "2026-09-24 之后实测一次:配 Sora 模型链时是否真的自动剔除并走通 fallback",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-10-09",
-      "lastVerdictNote": "2026-10-09 复核:已按期于 2026-09-24 停服,无延期(多个独立来源确认,所有 sora-2 / sora-2-pro 别名下线)。代码侧防护照旧:到期后自动从模型链剔除、链空才抛。「停服后真机验证 fallback」仍归 C24 跟踪。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:代码里的防护仍在:`services/veo.service.ts` 过了 2026-09-24 就把 Sora 系从模型链里剔除,链空才抛;`tests/v12-452-sora-sunset-runtime.test.ts` 用假时钟真跑这个分支。OpenAI 没有宣布 Sora 的后继 API。真机验证仍没做(见 C24)。",
       "lastVerdictSources": [
-        "https://techjacksolutions.com/ai-brief/openai-videos-api-sora-2-deprecated-september-2026/",
-        "https://blog.laozhang.ai/en/posts/sora-2-api-discontinued.md"
+        "https://developers.openai.com/api/docs/deprecations"
       ]
     },
     {
@@ -94,13 +93,11 @@
       "falsifyBy": "接入 ElevenLabs Music v2 / YuE / ACE-Step 任一并跑通,或 MiniMax 恢复开放",
       "options": "ElevenLabs Music v2($0.15/min,授权语料商用最干净,与 TTS 同厂同 key)· YuE(Apache-2.0 可自托管)· ACE-Step 1.5(Apache-2.0,消费级 GPU)",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "截至 2026-09-19,已被我们自己推翻。lib/music-providers.ts (v12.410) + lib/music-providers-builtin.ts 实现了 ElevenLabs Music(priority 10) → 自托管 ACE-Step/YuE(priority 20) → MiniMax music-2.6(priority 30) 兜底链。services/agents/editor-agent.ts:647-654 已导入并调用 generateMusic。ElevenLabs Music API 对付费用户已开放(elevenlabs.io/docs 确认);ACE-Step 1.5(Apache-2.0,<4GB VRAM,<10s/song on RTX 3090)截至 2026-09-19 活跃维护;MiniMax Music 自 2026-08-20 起付费 API 进一步收紧(不再对新用户开放,免费层停服),MiniMax Music 3.0 有开源权重。原断言「Wind Comic 当前无可用的 AI 作曲能力」因 v12.410 落地而失效。falsifyBy 条件「接入 ElevenLabs Music v2 / YuE / ACE-Step 任一并跑通」已满足(代码层面),但 ElevenLabs Music 端点 /v1/music/compose 尚未有真机调通的实测记录——建议下轮补一次端到端冒烟测试。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:仍是已推翻状态(v12.410 起有 ElevenLabs Music → 自托管 ACE-Step / YuE → MiniMax 的回落链)。MiniMax 官方模型列表页 12-07 把 music-3.0 / music-2.6 等全部列为已下线,并写明音乐接口自 2026-08-20 起不对新用户开放、历史付费用户可继续用;Music 3 的权重已开源。自托管这一路有了更新的版本(YuE2、ACE-Step 1.5 XL),我们文档里写的还是旧版本名。",
       "lastVerdictSources": [
-        "https://elevenlabs.io/docs/overview/capabilities/music",
-        "https://minimax-ai.chat/models/minimax-music-3-0/",
-        "https://github.com/ace-step/ACE-Step-1.5",
-        "https://dev.to/czmilo/ace-step-15-the-complete-2026-guide-to-open-source-ai-music-generation-522e"
+        "https://platform.minimax.io/docs/faq/models.md",
+        "https://elevenlabs.io/eleven-music-api"
       ]
     },
     {
@@ -112,12 +109,11 @@
       "falsifyBy": "实测一次 MJ 出图并检查网关实际版本;若仍是 V6 则 --cref 有效,本条降级为「随时会发生」",
       "note": "**本轮无 MJ 额度可验,如实标为待实测**。可观测信号:若失效,cameo-vision-retry 触发率会异常升高",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "截至 2026-09-19:代码层修复已确认落地(v12.404),但真机出图仍无法验证(网关无 MJ 渠道)。lib/midjourney-params.ts:30 MJ_DEFAULT_VERSION='7',buildMjParams 对 version>=7 发 --oref,对 V6.x 发 --cref。services/midjourney.service.ts:84-95 走 buildMjParams。.env.example:43 MJ_VERSION 注释掉但代码默认 V7。新外部事实:MJ V8.2 于 2026-07-24 上线为当前默认;V8.1/8.2 的 Character Reference(--cref)和 Omni Reference(--oref)均不支持,改用 Edit Model(最多 4 张参考图);但在 V8.x 中调用 --oref 会退回 V7 执行。我方代码显式钉 --v 7,故在渠道可用时不受 V8 默认影响。falsifyBy「实测一次 MJ 出图并检查网关实际版本」仍未完成——网关 /v1/models 返回 629 个模型、MJ 相关 0 个(v12.428 记录);参数是否被真正采纳无法验证。追加待观测信号:V8.x Edit Model 支持多参考图,比 V7 --oref 更灵活,若渠道恢复时默认升级到 V8,需要评估是否切换路径。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:MJ 一侧:V8.2 是当前默认;`--cref` 只在 V6 有效,V7 用 `--oref`,V8.x 改用 Edit Model。我们这边:`lib/midjourney-params.ts` 显式钉 `--v 7` 并按版本发对应参数,所以原断言里「仍在发 --cref 且未指定版本」早已不成立。剩下没验证的是网关是否一直支持 V7 —— 没有可用的 MJ 网关,真调不了。",
       "lastVerdictSources": [
-        "https://blakecrosley.com/guides/midjourney",
-        "https://clipdance.ai/blog/midjourney-v8-character-consistency",
-        "https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference"
+        "https://updates.midjourney.com/v8-1-is-now-the-default-model",
+        "https://docs.midjourney.com/hc/en-us/articles/36285124473997"
       ]
     },
     {
@@ -128,8 +124,8 @@
       "evidence": "逐个核对 provider 调用点:只用了基础 t2v/i2v 与 t2i",
       "falsifyBy": "v12.402–405 落地后逐项复核调用点",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "自 2026-09-04 以来有实质变化,但断言仍部分成立,降级为 weakened。逐项核对(2026-09-19 代码):\n\n1. **Veo Scene Extension** — 已接入主管线。`hybrid-orchestrator.ts:3400` 在 `wantSec > VEO_SEGMENT_SEC(8)` 时调用 `this.veoService.generateExtended()`(v12.409 落地)。此前上轮已记录「接进主管线」,本轮复核确认无变化。\n\n2. **Kling 多镜连贯 multi_shot** — **仍为接了但主管线零调用**。`kling.service.ts` 有 `generateMultiShot` 方法,但 `hybrid-orchestrator.ts` 及所有 `app/api/` 路由均**无任何调用点**,仅 `tests/v12-406-kling-multishot.test.ts` 引用函数名做结构校验。\n\n3. **Kling 自带口型** — 已接入主管线。`editor-agent.ts:609` 调用 `lipsync.syncMouthToAudio()`,`lipsync-providers.ts` 中 Kling provider 实现了该接口。上轮已记录,本轮复核无变化。\n\n4. **Kontext 局部重绘** — 已接入主管线。`app/api/projects/[id]/regenerate-storyboard/route.ts:231` 在 `decision.mode === 'edit'` 时调用 `new FalFluxService().editImage()` 执行局部重绘(v12.409 落地)。\n\n5. **MiniMax H3 参考生视频(动作迁移)** — **新增,自 2026-09-04 后上线**。v12.448 新增 `lib/ref-video.ts` + `lib/shot-ref-video-store.ts`,`refVideoOptsFo…"
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:与上轮相同:五项里四项已接进主流程(Veo 续接、Kling 口型、Kontext 局部重绘、H3 参考视频),只剩 Kling 多镜连贯没有调用点(见 C22)。Veo 续接只在单镜超过 8 秒时触发(见 C23)。中文 README 的「劣势」一段到本轮之前还写着「都还没调用」,已改。"
     },
     {
       "id": "C8-onboarding-gap",
@@ -139,11 +135,10 @@
       "evidence": "Coze 3.0「内容创作行业技能包」+ 100 并行 agent 零代码编排;市场增速数据来自调研(标 unverified,需复核)",
       "falsifyBy": "提供一行 Docker 起 / 预置 demo 工程后,重新评估上手时间",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "C8 的证伪条件「提供一行 Docker 起 / 预置 demo 工程」已满足：README 第 541 行（`docker run -p 3100:3100 ... ghcr.io/chrischen667788/wind-comic:latest`）和 docker-compose.demo.yml 注释均确认 v12.421 起直接拉预构建镜像（image: ghcr.io/chrischen667788/wind-comic:latest，pull_policy: missing），无需本地 build，无需任何 API key（MOCK_ENGINES=1）。上手门槛从「git clone + npm ci + next build + 手动填 3 个付费 key」压到一条命令。劣势仍存但已显著收窄——与 Coze 等零代码平台的差距从「有无 Docker」变成「有无浏览器直开」。关于市场增速：claims.json 中「YoY +214%」标注为 unverified 并需复核——今日核实：中国 AI 漫剧细分 2025 年同比 +276%（艾媒咨询，来源见 README 市场节），全球短剧 app 下载量 Q1 2026 同比 +140%，海外 IAP 收入 H1 2026 同比 +13%。「+214%」这个具体数字未找到来源，方向正确但数字本身仍未核实；AI漫剧细分的真实增速（+276%）比 +214% 更高。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:Docker 一行起的缺口已在 v12.421 关闭(见 C20)。「Coze 3.0 五分钟出片」这句话在 Coze / 字节的一手来源里找不到出处,零代码做视频的工作流确实存在。新情况:字节通过 BytePlus 推出 DramaMagic(剧本→分镜→视频的全流程,企业申请制)—— 同一家公司的直接对标产品,但不是零门槛的消费级产品。「市场同比 +214%」仍无出处(见 C21),本轮已从中文 README 删去。",
       "lastVerdictSources": [
-        "https://eu.36kr.com/en/p/3923212244424320",
-        "https://powerdrill.ai/blog/the-global-short-drama-economy-is-booming"
+        "https://the-decoder.com/bytedance-launches-dramagic-a-full-pipeline-ai"
       ]
     },
     {
@@ -156,11 +151,10 @@
       "trend": "风险上升 —— MiniMax Music API 曾无预告停服(410 + 2153),同一供应商对 legacy 端点没有宽限期承诺",
       "actionVersion": "v12.402",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "原断言核心「2.3 仍是默认值」已被 v12.402 推翻:lib/minimax-video-api.ts:50 现读 `process.env.MINIMAX_VIDEO_MODEL || 'MiniMax-H3'`,默认已切 H3。次要断言「H3 只能按量付费 + Token Plan 不支持 H3」本轮再次确认成立:minimax.service.ts:388–391 注释写明「官方文档写明 H3 只走按量付费」,当前 Token Plan 文档明确将 H3 列为不支持的特殊模型,H3 V2 API 参考要求 Pay-as-You-Go。快速兜底路径(`generateVideoFast`)仍硬编码 `MiniMax-Hailuo-2.3-Fast`(minimax.service.ts:434),未随主路径升级——这是一处次级遗留。整体:依赖已更新为推荐路径,但 PAYG 约束与 Fast 路径遗留使本条处于「收窄成立」状态而非完全解除。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:主路径早已是 H3(`lib/minimax-video-api.ts` 默认 `MiniMax-H3`),原断言「默认在用 2.3」对主路径不成立;快速兜底路径仍默认 `MiniMax-Hailuo-2.3-Fast`(见 C26)。官方模型列表页 12-07 仍把 Hailuo-2.3 / 2.3-Fast / 02 列在「可用模型」里,没有标 legacy,也没有下线日期 —— 「官方降为 legacy」这半句找不到一手出处。",
       "lastVerdictSources": [
-        "https://platform.minimax.io/docs/pricing/overview",
-        "https://openrouter.ai/minimax/hailuo-3"
+        "https://platform.minimax.io/docs/faq/models.md"
       ]
     },
     {
@@ -173,11 +167,8 @@
       "trend": "与 MJ「全仓未指定版本、走网关默认」是同一个病:**不钉版本 = 供应商换默认值时我们静默改变行为且事后无从复盘**。Vidu Q3 的短剧特效包与 7 参考图多主体锁定,只有钉住版本才谈得上「用上了」。",
       "actionVersion": "v12.403",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "v12.403 已完整修复双路径漂移问题。当前 vidu.service.ts 全面重写:端点由 `/v1/video/generate`(不传 model)改为 `/ent/v2/img2video`(model 必填,第 85 行);model 字段由 `viduModel()` 解析环境变量或使用 `VIDU_DEFAULT_MODEL='viduq3-pro'` 兜底(第 43、81 行)。/ent/v2 官方文档证实接受 model 参数,可选值 viduq3-turbo/viduq3-pro/viduq2/viduq1。旧的「不传 = 走供应商默认 = 成片来自未知模型版本」问题已消除。qyt-vidu 路径(builtins.ts:184–205)保留独立运行,不受影响。本条可关闭。",
-      "lastVerdictSources": [
-        "https://platform.vidu.com/docs/text-to-video"
-      ]
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:修复仍在:`services/vidu.service.ts` 有显式的模型清单和默认值 `viduq3-pro`,`services/qyt-vidu.service.ts` 钉 `viduq3`。两条路径不再有「不传 model」的情况。"
     },
     {
       "id": "C11-native-30s-shot",
@@ -189,12 +180,13 @@
       "trend": "单镜时长这条轴国产已领先海外闭源;我们的「镜头太碎」痛点有了拼接之外的第二条解法",
       "actionVersion": "v12.407",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-10-14",
-      "lastVerdictNote": "2026-10-09 / 10-14 复核:仍成立(10-14 再查:Kling 4.0 仍未开放 API,Kling 开发者价目表仍只有 3.0 系列)。Seedance 2.5 仍是最新版(没有 3.0),Wan 3.0 仍闭源只走 API。新出现的两家都没改变结论:Kling 4.0 官宣单次最长 30s,但完整版定在 10 月、Flash 版 9-28 起小范围内测(最长 20s、720p),API 未开;Vidu Q4 Preview(10-07)单次 1–16s。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:更强了:原生 30 秒单镜现在是四家 —— Seedance 2.5、Wan 3.0、**Kling 4.0**(官方模型指南:Omni Reference 与 Keyframes 支持 3–30 秒;Flash 档上限 20 秒)、**MAGI-2**(Sand AI 官方博客:2026-11-24 发布,最长 30 秒、1080p、原生音频)。Veo 3.1 单次仍是 4 / 6 / 8 秒,官方文档里它叫 Extension,每步加 7 秒、最多 20 次。Gemini Omni Flash 1.2 是 3–15 秒。原证伪条件(实测 30 秒片段 20 秒后是否漂移)仍没人做。",
       "lastVerdictSources": [
-        "https://fal.ai/learn/tools/what-is-kling-4-0",
-        "https://www.unite.ai/vidu-releases-q4-preview-of-next-generation-flagship-ai-video-model/",
-        "https://wavespeed.ai/blog/video-model-access/is-wan-3-0-open-source/"
+        "https://kling.ai/quickstart/kling-4-model-user-guide",
+        "https://sand.ai/blog/magi-2",
+        "https://aistudio.google.com/docs/veo",
+        "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/omni-1-2-flash"
       ]
     },
     {
@@ -207,12 +199,14 @@
       "trend": "结论:单轮调研的自信度不可信,「数值经独立二次检索复核」必须保留为每轮硬要求 —— 本轮 2/N 条目被推翻",
       "actionVersion": null,
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "两处更正本身经本轮独立复核,均准确:\n\n1. **Veo 3.1 首发 2025-10-15** — Wikipedia「Veo (text-to-video model)」条目 stable release 字段注明「15 October 2025」,与多个博客来源一致;TechCrunch 2026-01-13 那篇是功能更新(竖屏 + 参考图),非首发。更正准确。\n\n2. **Runway Gen-4.5 自 2025-12-11 起有原生音频** — TechCrunch 原文(2025-12-11)明确:「The company updated its Gen 4.5 model ... adding native audio and long-form, multi-shot generation capabilities ... available to all paid plan users.」更正准确;「2025-12-11 是 beta 限量」一说查无实据,无需再降级。\n\n断言「holds」。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:本轮再次成立,而且方向反过来了一次:两位读榜的调研者都说 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位(1028)。对照表里另有几格被调研和第二轮独立复核更正:Veo 3.1 支持首尾帧(原写 ❌);「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点;ViMax 的论文和 README 都不支持「12-agent」这个数。",
       "lastVerdictSources": [
-        "https://en.wikipedia.org/wiki/Veo_(text-to-video_model)",
-        "https://techcrunch.com/2025/12/11/runway-releases-its-first-world-model-adds-native-audio-to-latest-video-model/",
-        "https://www.techcrunch.com/2026/01/13/googles-update-for-veo-3-1-lets-users-create-vertical-videos-through-reference-images/"
+        "https://artificialanalysis.ai/video/leaderboard/image-to-video",
+        "https://aistudio.google.com/docs/veo",
+        "https://aistudio.google.com/docs/omni",
+        "https://platform.minimax.io/docs/guides/video-generation",
+        "https://arxiv.org/html/2606.07649v1"
       ]
     },
     {
@@ -225,10 +219,10 @@
       "trend": "说过头本身是一种劣势:它让人低估真实竞争强度,也让真正站得住的那条(独立可拦截门禁)被淹没",
       "actionVersion": "v12.415",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "四条推翻本身均准确，推翻本身没有错误。重点核实项：Descript AAF 导出——今日直接抓取 help.descript.com/hc/en-us/articles/10255813481613，确认 AAF（Pro Tools/Logic）是 Descript 内置原生功能，不需要任何第三方插件。支持格式：Premiere XML、FCPXML、Reaper（EDL）、Audition SESX、Pro Tools/Logic（AAF）。注意事项：部分 Pro Tools 版本不支持 AAF 导入，立体声文件会被拆分为双声道 Mono。这不影响「Descript 原生支持 AAF」的事实结论。收窄后仍成立的断言（独立可拦截门禁 + EDL/AAF + 开源自托管商用，无一家同时具备）截至 2026-09-19 仍有效。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:9 月收回的四条仍然准确(Descript 的 AAF / EDL 导出是原生功能,且又加了 Resolve XML 和 Premiere .prproj 测试版)。本轮在自己的页面上又找到一处说过头:首页「接入当下最强引擎」的标签自 2026-07-24 起挂着 Gemini Omni Flash,而它的视频能力我们从没接过(见 C39)。",
       "lastVerdictSources": [
-        "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-exports"
+        "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-export"
       ]
     },
     {
@@ -241,8 +235,8 @@
       "trend": "这是「造好没接线」的变体:接口有了,但离用户真能用还差一层",
       "actionVersion": "v12.420",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "今日读 /services/selfhost-video.service.ts（全文）：确认只约定最小 HTTP 契约（POST {SELFHOST_VIDEO_URL} → 同步 {url} 或异步 {task_id}），无任何 Wan/LTX 推理服务实现。docker-compose.demo.yml 和 docker-compose.pg.yml 均无 wan/ltx/inference 相关服务。仓库根目录亦无 wan、ltx、infer 相关目录。README 写明「v12.428 已按契约起桩验通（同步 + 异步轮询，localhost 不被 SSRF 挡），仍待用户配 SELFHOST_VIDEO_URL 接真端点」——说明契约已跑通验证，但用户仍必须自行提供推理服务。上轮附加结论「30s 这一档根本没有开源权重可跑（Wan 3.0 GitHub 仓库挂 Apache-2.0 却只有 README、无 checkpoint；LTX-2.5 Fast 上限 20s）」无变化，仍成立。"
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:`services/selfhost-video.service.ts` 仍只定义最小 HTTP 契约,仓库里没有 Wan / LTX 的推理实现,compose 文件里也没有推理服务。用户仍要自己提供推理端点。"
     },
     {
       "id": "C15-cjk-text-in-frame",
@@ -254,13 +248,8 @@
       "trend": "这是短剧垂直定位下最实的一个缺口,且竞品已有成熟方案",
       "actionVersion": "v12.416",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "截至 2026-09-19,已被我们自己推翻。lib/text-in-frame.ts (v12.416) 实现 detectTextInFrame + routeTextInFrame,GLYPH_CAPABLE_ENGINES=['seedream','qwen-image']。services/hybrid-orchestrator.ts:1279-1290 在图像主管线中调用:当 onScreenText 非空时,routeTextInFrame 将 seedream 提升为 primary engine;lib/image-router.ts:77-79 appendSeedreamTier 确保 seedream 始终在路由中。falsifyBy「已接入任一具备帧内中文渲染的图像 provider 并在片头/字卡路径被调用」已满足:seedream 既在 ImageEngine 类型中,也在 hybrid-orchestrator 主管线片头/字卡路径被主动路由。注意:qwen-image 列在 GLYPH_CAPABLE_ENGINES 但不在 ImageEngine 类型(mj/minimax-multi/minimax-single/kontext/seedream/falflux),routeTextInFrame 选中它时 tryEngine 中没有对应 case 会抛异常——这是一处代码不一致,需要修正(要么实现 qwen-image engine case,要么从 GLYPH_CAPABLE_ENGINES 中移除)。外部核实:Seedream 5.0 Pro(2026-07-08)具备类别领先的中英文文字渲染能力。",
-      "lastVerdictSources": [
-        "https://www.heyuan110.com/posts/ai/2026-07-09-seedream-5-pro/",
-        "https://scholarviz.com/blog/seedream-5-0-lite-complete-model-guide",
-        "https://runware.ai/docs/models/bytedance-seedream-5-0-pro/guides/multilingual-text-rendering"
-      ]
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:修复仍在:有屏上文字的镜头会把路由候选交给 `routeTextInFrame`,Seedream 一定在候选里。"
     },
     {
       "id": "C16-lipsync-language-gap",
@@ -272,13 +261,8 @@
       "trend": "教训:**别人的结论要先自己核一遍**,尤其当它让你去「补一个缺失的东西」时 —— 我照着它差点新建第三份 Sync.so 实现",
       "actionVersion": "v12.418",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "截至 2026-09-19:门禁已实现(v12.418),语言表底层未变,条件性解锁有效。lib/lipsync-language-gate.ts LANGUAGE_AGNOSTIC_LIPSYNC=['syncso'],decideLipsyncForLanguage 检查 SYNCSO_API_KEY:配置了则 ja/ko/ru 得到 langCode='any' 走 Sync.so;未配置则继续诚实降级。services/agents/editor-agent.ts:78,599 导入并调用 gate,editor-agent.ts:610-616 正确传 language:'en' 给语种无关引擎。Sync.so 确认 language-agnostic(官方 KB 原文)。falsifyBy「ja/ko/ru 在配了 SYNCSO_API_KEY 的部署上仍拿不到口型」:代码层面已正确解锁,断言保守成立。新外部事实:Kling 3.0 lipsync 支持 zh/en/ja/ko/es 五种语言(含明确的 phoneme-to-viseme 映射),其中 ja/ko 被显式支持——但 LANGUAGE_AGNOSTIC_LIPSYNC 不含 kling(保守设计:kling 只有 5 语言,不是真正语种无关)。该保守设计正确但造成了新的小缺口:有 Kling key 但无 SYNCSO_API_KEY 的部署,ja/ko 应该可以走 Kling 却被 gate 拦住了。",
-      "lastVerdictSources": [
-        "https://support.sync.so/articles/4079312867-what-languages-does-sync-support-for-lip-syncing",
-        "https://kling.ai/blog/kling-video-3-omni-native-lip-sync-audio-guide",
-        "https://www.atlascloud.ai/blog/tips/kling-ai-lip-sync"
-      ]
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:闸门仍在:ja / ko / ru 的口型默认是 none,配了 `SYNCSO_API_KEY` 才解锁;Kling 有意不在「语种无关」名单里。只有 Kling key、没有 Sync.so key 的部署,ja / ko / ru 仍然没有口型(见 C29)。"
     },
     {
       "id": "C17-registry-overstated-caps",
@@ -290,12 +274,8 @@
       "trend": "这类失真有个共同形态:**它只在能力被真正行使时才发作**。v12.422 之前所有请求都写死 8s,所以虚报躺了很久没人发现;改成按剧本要时长的那一刻,它立刻变成「选中一个做不到的引擎、然后交回一个短片」。",
       "actionVersion": "v12.422",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "v12.422 修正的两处数值本轮独立核实仍准确:①Veo 3.1 单次 duration 枚举 4/6/8 秒,官方 Gemini API 文档明确列出这三个值,8s 为上限,60s+ 为 Scene Extension 续接非原生单次;②LTX-2.5 Pro 枚举 6/8/10 秒,最大 10s;LTX-2.5 Fast 枚举 6…20 秒,最大 20s(仅 24–25fps 时可达,48–50fps 锁 10s)。修正后注册表与实际端点一致,无新失真。如将钉住端点切换为 LTX-2.5 Fast,则可声称 maxDurationSec=20;当前钉住 Pro,正确值仍为 10。",
-      "lastVerdictSources": [
-        "https://ai.google.dev/gemini-api/docs/veo",
-        "https://docs.ltx.io/models/ltx-2-5"
-      ]
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:两处更正仍在(Veo 8 秒、LTX 默认 10 秒),注册表里没有新发现的时长虚报。但同类问题在出图注册表里又出现了一次:`minimax-multi` 声明最多 4 张参考图,实际只能发 1 张,v13.20 改正(见 C37)。"
     },
     {
       "id": "C18-seedance-mou-not-settlement",
@@ -307,11 +287,10 @@
       "trend": "v12.415 基于「纠纷未和解」写下了「不接 Seedance 2.5」。状态确实变了,但没变到「已和解」。这是**产品法律风险判断,应由 owner 定夺**,不该由实现者单方面推翻一条写下来的决定 —— v12.422 因此选了无纠纷的 Wan 3.0。",
       "actionVersion": null,
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-19",
-      "lastVerdictNote": "ByteDance-MPA MOU(2026-08-17)本轮经多源确认,定性仍与上轮一致:输出侧治理框架(内容过滤 + 面部屏蔽 + C2PA Content Credentials),明确不覆盖训练数据版权责任。TechTimes(2026-08-18)标题即为「Training Liability Stays in Court」,36Kr EN 同期报道将其定性为「输出侧治理,非训练数据授权合同」。截至 2026-09-19 无美国联邦诉讼提起/和解公告,API 未受限。风险降低但未消除的判断不变。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:字节与 MPA 的备忘录(2026-08-17)仍是最新文件:只管输出层(内容过滤、人脸遮罩、C2PA),明确不涉及训练数据。没有查到针对 Seedance 视频训练数据的联邦诉讼。相邻的两件事:EVOX 就 Seedream(出图模型)的训练数据起诉字节;MiniMax 被迪士尼等起诉一案,美国法院驳回了 MiniMax 的撤案动议,仍在审。两家都是我们在用的供应商。",
       "lastVerdictSources": [
-        "https://www.techtimes.com/articles/324834/20260818/mpa-strikes-first-ai-copyright-pact-bytedance-training-liability-stays-court.htm",
-        "https://eu.36kr.com/en/p/3947572561909380",
+        "https://newsroom.tiktok.com/mpa-and-bytedance-announce-global-agreement",
         "https://thenextweb.com/news/bytedance-mpa-ai-copyright-pact-seedance"
       ]
     },
@@ -323,10 +302,10 @@
       "falsifyBy": "OpenMontage release notes 或 README 出现 EDL/AAF 导出功能或节奏/冲突审计门禁；或其他 FOSS 项目补上三条之一",
       "assertedOn": "2026-09-19",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-10-14",
-      "lastVerdictNote": "维持 falsified(推翻依据见上轮:openframe 已有 FCPXML/EDL)。星数(GitHub API):10-09 65,622★,10-14 68,167★,5 天涨约 2.5k。10-12 那批提交(节拍蒙太奇、ElevenLabs 逐词时间戳、混音修复等)里仍没有时间线文件导出,也没有可拦截的节奏门禁。",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:增速那半句仍是错的,而且错得更远 —— GitHub API 10-15 是 68.3k★,12-07 是 86,060★,53 天涨了约 1.8 万 ≈ 每月 1 万,不是每月 2–3k。「未补上导出或节奏门禁」这半句仍成立(11–12 月的提交里没有;11-09 加了 Pika H3 Flex 作托管 provider)。仓库已迁到 OpenMontageInc/OpenMontage。",
       "lastVerdictSources": [
-        "https://github.com/calesthio/OpenMontage"
+        "https://github.com/OpenMontageInc/OpenMontage"
       ]
     },
     {
@@ -335,7 +314,10 @@
       "kind": "自身差距已关闭",
       "evidence": "README:541–542（docker run 一行命令）；docker-compose.demo.yml（image 字段 + pull_policy: missing + 注释「v12.421 起直接拉预构建镜像」）",
       "falsifyBy": "ghcr.io/chrischen667788/wind-comic:latest 拉取失败（镜像未实际推送），或 docker run 命令无法正常启动 web UI",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:README 里的 `docker run … ghcr.io/chrischen667788/wind-comic:latest` 一行命令和 `docker-compose.demo.yml` 都在。"
     },
     {
       "id": "C21-market-growth-214-unverified",
@@ -343,7 +325,13 @@
       "kind": "数字核实",
       "evidence": "36kr 英文版：H1 2026 海外 IAP +13% YoY；powerdrill.ai：AI漫剧 +276%、下载量 +140%；未找到任何来源支持「+214%」这个具体数字",
       "falsifyBy": "找到艾媒、DataEye、克劳锐等机构发布的报告，其中明确给出「AI 短剧市场 YoY +214%」这一具体数字及其口径",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:「+214%」仍找不到出处,本轮已从中文 README 删去。能找到的 2026 年数字是 DataEye 研究院 8 月的报告(中国 AI 漫剧 2026 全年预计 400 亿元、同比 +138%,上半年已过 220 亿)—— 只有一位调研者读到,没有二次核对,所以对外文案里不引用任何增速数字。上轮写的艾媒 +276% 本轮没能再核到。",
+      "lastVerdictSources": [
+        "https://m.thepaper.cn/newsDetail_forward_33627271"
+      ]
     },
     {
       "id": "C22-kling-multishot-zero-callsite",
@@ -351,7 +339,13 @@
       "kind": "自身差距(C7 子项)",
       "evidence": "grep -rn 'generateMultiShot' 在 hybrid-orchestrator.ts 及所有 app/api/ 路由下零命中;仅 tests/v12-406-kling-multishot.test.ts 引用函数名做结构校验",
       "falsifyBy": "hybrid-orchestrator.ts 或任一 app/api/ 路由中出现 klingService.generateMultiShot 的实际调用",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:主流程和 `app/api/` 里仍搜不到 `generateMultiShot` 的调用,只有测试里的结构性检查。Kling 4.0 把多镜做成了最多 10 个关键帧 —— 这个能力的上游已经换代,我们连上一代的都还没用上。",
+      "lastVerdictSources": [
+        "https://kling.ai/quickstart/kling-4-model-user-guide"
+      ]
     },
     {
       "id": "C23-veo-extension-conditional",
@@ -359,7 +353,10 @@
       "kind": "接了但触发条件过窄",
       "evidence": "hybrid-orchestrator.ts:3400 `if (wantSec > VEO_SEGMENT_SEC)`,VEO_SEGMENT_SEC=8;短剧典型镜头时长 4–8s 均低于或等于阈值",
       "falsifyBy": "短剧编排默认镜头时长改为 > 8s,或 Scene Extension 改为优先路径而非按长度条件触发",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:阈值仍是「单镜时长大于 8 秒」才走续接;4 秒、8 秒的镜头走不到。"
     },
     {
       "id": "C24-sora-fallback-verified",
@@ -369,11 +366,8 @@
       "falsifyBy": "2026-09-24 后实测一次:配 Sora 为首选引擎,触发剔除流程并确认 fallback 引擎出片成功",
       "assertedOn": "2026-09-19",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-10-09",
-      "lastVerdictNote": "2026-10-09:停服已发生(9-24),推翻条件「停服后真机走通 fallback」从此可验,但仍没有配 Sora 模型链的部署反馈;本仓 owner 的配置不走 Sora。维持 weakened,等真机证据。",
-      "lastVerdictSources": [
-        "https://techjacksolutions.com/ai-brief/openai-videos-api-sora-2-deprecated-september-2026/"
-      ]
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:代码防护在,真机验证仍没做(没有人拿配了 Sora 的项目真跑过一次)。"
     },
     {
       "id": "C25-wan3-weights-closed",
@@ -381,7 +375,13 @@
       "kind": "开源自托管能力边界",
       "evidence": "多源冲突:一说 API-only(GitHub 仓库只有 README),一说 Apache-2.0 权重已开放;C14 上轮注记(2026-09-04)倾向 API-only。未在 HuggingFace/ModelScope 确认到 Wan 3.0 checkpoint。",
       "falsifyBy": "在 HuggingFace 或 ModelScope 上找到 Wan 3.0 官方权重文件并可本地加载;或 Alibaba 官方博客宣布开源",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:两位调研者 12-07 分别查了 HuggingFace 的 Wan-AI 组织页:最高到 Wan 2.2 系列,没有 Wan 3.0 的权重。",
+      "lastVerdictSources": [
+        "https://huggingface.co/Wan-AI"
+      ]
     },
     {
       "id": "C26-minimax-fast-path-legacy",
@@ -389,7 +389,13 @@
       "kind": "自有依赖遗留(次级)",
       "evidence": "代码实测:主路径 defaultVideoModel() 已默认 MiniMax-H3;但 generateVideoFast 独立读 process.env.MINIMAX_FAST_VIDEO_MODEL || 'MiniMax-Hailuo-2.3-Fast'",
       "falsifyBy": "MiniMax 关闭 Hailuo-2.3-Fast 端点并返回 410;或 generateVideoFast 被更新为使用 H3 Fast 端点",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:`generateVideoFast` 仍默认 `MiniMax-Hailuo-2.3-Fast`。官方模型列表页 12-07 仍把它列为可用,没有下线日期 —— 但 M2.7 的下线(见 C35)说明这类默认值要有人盯。",
+      "lastVerdictSources": [
+        "https://platform.minimax.io/docs/faq/models.md"
+      ]
     },
     {
       "id": "C27-elevenlabs-music-smoke",
@@ -397,7 +403,10 @@
       "kind": "接了但没验收",
       "evidence": "lib/music-providers-builtin.ts:17-53 实现调用逻辑;elevenlabs.io/docs 确认 API 对付费用户开放;但无 passing smoke test 记录",
       "falsifyBy": "提交一次有 ELEVENLABS_API_KEY 的真机 generateMusic 调用并记录响应;或发现 /v1/music/compose 端点返回 4xx/5xx",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:实现还在,仍没有真调通过的记录。"
     },
     {
       "id": "C28-qwen-image-glyph-gap",
@@ -407,8 +416,8 @@
       "falsifyBy": "在 ImageEngine 类型中加入 qwen-image 并在 tryEngine 中实现对应 case;或从 GLYPH_CAPABLE_ENGINES 中删除 qwen-image",
       "assertedOn": "2026-09-19",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-22",
-      "lastVerdictNote": "9-19 调研原判「选中它会 fallthrough 抛异常」—— 2026-09-22 读代码核实:services/hybrid-orchestrator.ts:1286 以 [route.primary, ...route.fallbacks] 作为可选集调用 routeTextInFrame,候选里永远没有 qwen-image,所以说过头了;真实问题是死配置 + 误导文案。"
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:`qwen-image` 仍列在「能渲染中文」的名单里,而出图路由的引擎类型里没有它 —— 仍是一条不可能被选中的死配置。"
     },
     {
       "id": "C29-kling-ja-ko-lipsync-gating",
@@ -416,7 +425,13 @@
       "kind": "能力未用满(gate 过于保守)",
       "evidence": "lipsync-language-gate.ts:34 LANGUAGE_AGNOSTIC_LIPSYNC=['syncso'];Kling 3.0 官方文档确认支持 zh/en/ja/ko/es 含 phoneme-to-viseme;language-detect.ts:24-26 ja/ko/ru 的 lipsync='none'",
       "falsifyBy": "在 lipsync-language-gate.ts 加入 kling 对 ja/ko 的条件判断(kling key 存在 + 语言为 ja/ko → 允许);或实测 Kling ja/ko 口型严重错位(则保守设计成立)",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:Kling 仍不在语种无关口型名单里。Kling 4.0 的对白扩到 9 种语言(含日、韩),这道闸门挡住的东西更多了。",
+      "lastVerdictSources": [
+        "https://kling.ai/quickstart/kling-4-model-user-guide"
+      ]
     },
     {
       "id": "C30-mj-v8-edit-model",
@@ -424,7 +439,13 @@
       "kind": "供应链风险",
       "evidence": "blakecrosley.com/guides/midjourney 确认 V8.2(2026-07-24);lib/midjourney-params.ts:30 MJ_DEFAULT_VERSION='7';V8.1/8.2 不支持 --oref,使用 Edit Model",
       "falsifyBy": "MJ 网关宣布 V7 端点退役;或实测 --v 7 prompt 被网关拒绝/静默升级",
-      "assertedOn": "2026-09-19"
+      "assertedOn": "2026-09-19",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 复核:MJ 一侧三件事都还成立(V8.2 是默认;Edit Model 取代 --oref / --cref;V7 仍可选)。我们仍显式钉 `--v 7`。网关是否长期保留 V7,代码里验证不了。",
+      "lastVerdictSources": [
+        "https://updates.midjourney.com/v8-1-is-now-the-default-model"
+      ]
     },
     {
       "id": "C31-pacing-gate-was-nonblocking",
@@ -434,9 +455,9 @@
       "evidence": "services/agents/writer-agent.ts:476-507(非阻塞);lib/pacing-gate.ts;lib/create-pipeline.ts 节奏门禁段;services/hybrid-orchestrator.ts startProduction;tests/v12-455-pacing-gate.test.ts(断言下游 runCharacterDesigner/runSceneDesigner/runStoryboardArtist 未被调用,含续跑、人工闸门超时、请求放松三条绕过路径)+ 18 处注入缺陷全部被断言拦住;整季批量进程内路径:tests/v12-455-series-episode-status.test.ts",
       "falsifyBy": "block 档下不达标的中文剧本仍能走到角色设计;或人工闸门超时、续跑、请求字段 pacingGate 任一能放松/绕过;或 pacingOverride 放行没有在剧本资产留下 override 记录;或整季批量把被拦的集记成 completed;或对外文案把默认档说成「拦截」",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-25",
+      "lastVerdictOn": "2026-12-07",
       "actionVersion": "v12.455",
-      "lastVerdictNote": "冲突词典只有中文:非中文剧本在 block 档跳过审计并明示「这次没有生效」,不能宣称门禁覆盖多语种剧本。"
+      "lastVerdictNote": "2026-12-07 复核:`PACING_GATE=block` 的拦截仍在角色设计之前;放行要显式带 `pacingOverride` 并留痕;请求字段只能收紧。默认仍只提示。v13.20 在它前面又加了一道按创意要求检查剧本的关(主角、时长下限、普通话台词)。"
     },
     {
       "id": "C32-test-density-not-unique",
@@ -446,11 +467,11 @@
       "evidence": "GitHub API git/trees 递归计数(严格口径 test_*.py / *_test.py / *.test|spec.ts)2026-09-25;ArcReel .github/workflows/test.yml",
       "falsifyBy": "若按 ArcReel 自己的 audit_tests 口径,其测试文件大量为空壳/夹具,实际有效测试远少于本仓",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-09-25",
+      "lastVerdictOn": "2026-12-07",
       "lastVerdictSources": [
-        "https://github.com/ArcReel/ArcReel",
-        "https://github.com/ArcReel/ArcReel/blob/main/.github/workflows/test.yml"
-      ]
+        "https://github.com/ArcReel/ArcReel"
+      ],
+      "lastVerdictNote": "2026-12-07 复核:ArcReel 到了 v0.40.0(12-06),7,260★,测试目录仍是五个子目录,CI 仍在加严。本轮没能重数它的测试文件数。"
     },
     {
       "id": "C33-timeline-export-vs-closed",
@@ -461,12 +482,12 @@
       "falsifyBy": "四家任一上线 EDL/XML/OTIO/剪映草稿导出;或即梦所称「兼容 Premiere/Final Cut 的项目文件」被证实是时间线格式;或 ArcReel 发布 FCPXML/OTIO 导出(那时开源侧与我方持平)",
       "trend": "窗口在收窄 —— ArcReel 2026-09-24 定案做剪辑时间线,openframe 已有",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-10-09",
+      "lastVerdictOn": "2026-12-07",
       "lastVerdictSources": [
-        "https://github.com/ArcReel/ArcReel/issues/2671",
-        "https://www.unite.ai/vidu-releases-q4-preview-of-next-generation-flagship-ai-video-model/"
+        "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-export",
+        "https://kling.ai/quickstart/kling-4-model-user-guide"
       ],
-      "lastVerdictNote": "2026-10-09 复核:仍成立。新进的 Vidu Q4 Preview、Utopai X 也只交付视频文件;ArcReel #2671(时间线格式调研)已关,仓库里仍搜不到 FCPXML/OTIO 代码或 PR。"
+      "lastVerdictNote": "2026-12-07 复核:四个点名的闭源产品仍只交付视频文件。即梦官方文案说「可存为与 Premiere / Final Cut 兼容的项目文件」,具体格式仍没有得到确认,第三方评测看到的仍是「去剪映编辑」。Kling 4.0 的官方模型指南里没有时间线导出。Descript 的导出格式只增不减。"
     },
     {
       "id": "C34-vidu-q4-not-wired",
@@ -477,11 +498,92 @@
       "falsifyBy": "vidu.service 能按配置选 Q4 的模型 ID,且有一次真调出片的记录(不是模拟请求)",
       "trend": "国产图生视频头部在换代 —— 我们接的是上一代",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-10-14",
+      "lastVerdictOn": "2026-12-07",
       "lastVerdictSources": [
         "https://artificialanalysis.ai/video/leaderboard/image-to-video",
         "https://www.unite.ai/vidu-releases-q4-preview-of-next-generation-flagship-ai-video-model/"
+      ],
+      "lastVerdictNote": "2026-12-07 复核:仍没接。源码里的 Vidu 型号仍只到 viduq3 系列。Vidu Q4 仍是预览版;我直读图生视频榜(v2.1),它在第 26 位(1028,$7.20/min)—— 两位调研者都报它不在榜上,是读错了。官方文档页本轮打不开(证书过期 / 只渲染出标题),型号 ID 是 `viduq4-preview` 还是 `viduq4` 两种说法都有,接之前要先读到官方页。"
+    },
+    {
+      "id": "C35-default-model-retired-unnoticed",
+      "kind": "自有依赖已下线",
+      "statement": "截至 2026-12-07,我们有两个默认型号指向厂商已经下线的模型,而且两次都是从外面得知的:兜底文本模型 `MiniMax-M2.7`(2026-11-18 下线)和按需开启的 GPT Image 的默认型号 `gpt-image-1`(2026-10-23 停服)。仓库里没有任何东西拿我们的默认型号去对厂商的下线公告。",
+      "assertedOn": "2026-12-07",
+      "evidence": "MiniMax 官方模型列表页(国际站与国内站,12-07 本人读取):M2.5 / M2.7 系列 10-19 停止向新用户开放、11-18 正式下线,按量计费的调用不再可用,套餐用户的旧名路由到 M3.1 Flash。OpenAI 弃用页(12-07 本人读取)「Past deprecations」:`gpt-image-1` 停服日期 2026-10-23,建议替换为 gpt-image-2.5 系;`gpt-image-2` 也已进入弃用,2027-02-10 停服,建议替换为 `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare`。M2.7 一项由社区贡献者的 PR #93 指出,v13.21 换成 `MiniMax-M3.1-Flash`;`gpt-image-1` 一项是本轮竞品调研顺带发现的,**还没修**(`lib/image-providers/openai-gpt-image.ts` 的默认值仍是它)。",
+      "falsifyBy": "① GPT Image 的默认值换成在役型号,并真调一次;② 有一道检查(测试或定时任务)在任何默认型号出现在厂商下线清单上时报红 —— 两条都满足,这条才算关闭",
+      "trend": "这是 C9 / C26 / C34 的同一类问题发作到了「已经调不通」的程度。provider 报错会落到下一家,所以下线不会让任何东西变红 —— 得主动去对公告",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 立项:M2.7 已在 v13.21 修;gpt-image-1 未修;对照下线公告的检查不存在。",
+      "lastVerdictSources": [
+        "https://platform.minimax.io/docs/faq/models.md",
+        "https://platform.minimax.cn/docs/faq/models.md",
+        "https://developers.openai.com/api/docs/deprecations"
       ]
+    },
+    {
+      "id": "C36-flagships-not-wired",
+      "kind": "自有依赖已落后",
+      "statement": "截至 2026-12-07,榜上能调用的新一代里有四个我们没接:Kling 4.0(我们的 Kling 调用默认 `kling-v3`,单镜上限 15 秒;经 provider 注册表分派时是 10 秒)、Seedance 2.5(注册表里是 Seedance 2.0)、MAGI-2、Gemini Omni Flash 1.2 的视频能力(我们只接了 Gemini 的出图)。",
+      "assertedOn": "2026-12-07",
+      "evidence": "`services/kling.service.ts`:默认型号 `kling-v3`,按型号前缀把单镜上限定为 15 秒,多镜连贯也限定 kling-v3。注册表里 Kling 那一项(`lib/video-providers/builtins.ts`)名称还写着「Kling v1 / v1-6」、`maxDurationSec: 10` —— 比直调路径的实际能力低,是 C17 那类失真的反方向(少报)。`lib/video-providers/builtins.ts` 注册的视频 provider:veo、kling、qyt-vidu、minimax-video、selfhost、wan、vidu、grok-imagine、seedance(名称写明 Seedance 2.0)、ltx —— 没有 MAGI-2,也没有 Gemini 的视频。Kling 4.0:官方模型指南写单次 3–30 秒、最多 10 个关键帧、9 种对白语言;AA 榜上列出 API 价格 $12.60/分钟。不接 Seedance 2.5 是 v12.415 基于版权纠纷状态做的决定(见 C18),不是遗漏。",
+      "falsifyBy": "其中任意一个接进视频 provider 注册表,并有一次真调出片的记录(Kling 4.0 要有一条超过 15 秒的单镜)",
+      "trend": "BYO 架构「竞品越强、我们越强」只对接了的引擎成立(见 C3)。四家原生 30 秒里我们能调到的只有 Wan 3.0",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 立项。Kling 4.0 的 API 型号 ID、Vidu Q4 的型号 ID 本轮都没有从官方页读到,接之前先读文档。",
+      "lastVerdictSources": [
+        "https://kling.ai/quickstart/kling-4-model-user-guide",
+        "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+        "https://artificialanalysis.ai/video/leaderboard/image-to-video",
+        "https://sand.ai/blog/magi-2"
+      ]
+    },
+    {
+      "id": "C37-minimax-image01-single-ref",
+      "kind": "自有配置失真",
+      "statement": "MiniMax image-01 的 `subject_reference` 只接受一张图。我们从 v2.20 起按「最多 4 张」设计出图选路和注册表声明,带多张的请求被上游拒绝(2013)后静默落到下一个引擎。v13.20 改为只发一张,并把三张以上参考图的镜头交给接得下的引擎。",
+      "assertedOn": "2026-12-07",
+      "evidence": "PR #94 的真调记录(2026-12-05):同一接口带多张参考图返回 2013,只带一张成功。官方图生图接口文档只给了一张的示例,写「人物主体参考」「为获得最佳效果,请上传单人正面照片」,没有写数量上限。v13.20:`MinimaxService.generateImageWithRefs` 只发第一张;出图注册表里 `minimax-multi` 的 `maxRefImages` 4 → 1;`tests/v13-20-minimax-ref-capacity` 把「声明的张数 = 真发出去的张数」钉在一起。",
+      "falsifyBy": "官方文档写明支持多张主体参考,或者再真调一次带多张的请求成功 —— 那就应当把上限放回去",
+      "trend": "与 C17 同一种失真(声明的能力高于实际),只是这次在出图侧。官方模型列表页现在把 MiniMax-H3-Image 写成支持 1–16 张参考图的图片编辑 —— 多角色镜头的出路可能在那里",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 立项。「多张被拒」只有一次真调的观察,下一轮有机会就再调一次。",
+      "lastVerdictSources": [
+        "https://platform.minimax.cn/docs/api-reference/image-generation-i2i",
+        "https://platform.minimax.io/docs/faq/models.md"
+      ]
+    },
+    {
+      "id": "C38-v1321-not-live-verified",
+      "kind": "接了但没验收",
+      "statement": "v13.21 合入的两项都没有用真实 key 调过:按需开启的 MiniMax H3 文生图(`minimax-h3`),以及新的默认兜底文本模型 `MiniMax-M3.1-Flash`。",
+      "assertedOn": "2026-12-07",
+      "evidence": "两项的依据都是官方文档逐项核对加替身 HTTP 测试。H3 文生图:端点、主机、字段、返回形状、600 秒等待和「断开仍计费」的说明都与官方接口文档一致;按量计费,只给 aspect_ratio 时默认出 4K。M3.1 Flash:官方文档写默认按 max 强度思考,OpenAI 兼容协议下思考内容放在 `reasoning_content`、`content` 里只有答案。",
+      "falsifyBy": "H3 文生图真调出一张图并经过落盘;兜底模型在健康页的探针上真调通过一次 —— 各留一条记录",
+      "trend": "与 C27 同类。v12.465 的教训是替身请求全绿而真调每次被拒,所以没真调之前不能说「可用」",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 立项。真调要花 owner 的钱(H3 文生图按量计费),等他同意。",
+      "lastVerdictSources": [
+        "https://platform.minimax.io/docs/api-reference/image-generation-h3-generations.md",
+        "https://platform.minimax.io/docs/guides/text-generation.md"
+      ]
+    },
+    {
+      "id": "C39-landing-chips-overclaim",
+      "kind": "自我校准",
+      "statement": "首页「生成层 · 接入当下最强引擎」那一排标签,自 2026-07-24 起挂着 Gemini Omni Flash,而它的视频能力我们从没接过(接的是 Gemini 的出图)。本轮改为只列视频 provider 注册表里真有的引擎,并加了一条测试守着。",
+      "assertedOn": "2026-12-07",
+      "evidence": "`app/page.tsx` 的标签原为 Gemini Omni Flash / Seedance 2.0 / Kling 3.0 / Veo 3.1 / HappyHorse-1.1 / LTX-2;全仓搜不到 Gemini 视频的调用。现为 Wan 3.0 / MiniMax H3 / Seedance 2.0 / Kling 3.0 / Veo 3.1 / LTX-2.3,`tests/landing-engine-chips.test.ts` 要求每个标签都对得上一个已注册的视频 provider。",
+      "falsifyBy": "首页标签里再出现注册表里没有的引擎(那条测试会红)",
+      "trend": "和 C13 是同一种毛病:写文案时想的是「榜上谁最强」,不是「我们接了谁」",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-07",
+      "lastVerdictNote": "2026-12-07 立项并当轮修正。",
+      "lastVerdictSources": []
     }
   ],
   "watchlist": [
@@ -495,14 +597,19 @@
         "xAI Grok Imagine",
         "Adobe Firefly Video",
         "Meta Movie Gen",
-        "Utopai X(9 月,T2V 带音频第 2,无 API)",
-        "Black Forest Labs FLUX 3 Video"
+        "Utopai X(带音频文生视频并列第 1,无 API)",
+        "Black Forest Labs FLUX 3 Video",
+        "Sand AI MAGI-2(11-24,原生 30 秒,图生视频带音频第 2)",
+        "HeyGen Video 1(10 月,不带音频文生视频第 1)",
+        "Hyperflow H3(MiniMax H3 的蒸馏版,有权重、托管 API 未开)",
+        "Creatify Boreal-H3(图生视频带音频第 4)",
+        "Google Gemini Omni Flash(1.2 于 11-05 发布)"
       ]
     },
     {
       "area": "国内视频模型",
       "targets": [
-        "快手可灵 Kling(4.0 定在 10 月全量)",
+        "快手可灵 Kling(4.0 已可调用,我们还在 kling-v3)",
         "字节 Seedance/即梦",
         "生数 Vidu",
         "阿里通义万相 Wan",
@@ -516,12 +623,13 @@
       "area": "开源同构竞品",
       "targets": [
         "港大 ViMax",
-        "OpenMontage",
+        "OpenMontageInc/OpenMontage(仓库已迁组织,86.1k★)",
         "GitHub 新出现的 multi-agent video / AI short drama 项目",
         "ArcReel(AGPL,剪映草稿+费用追踪,时间线在做)",
         "murongg/openframe(AGPL,FCPXML/EDL)",
-        "NomaDamas/CozyClay(AGPL,浏览器 3D 预演)",
-        "HBAI-Ltd/Toonflow-app(MIT,16k★)"
+        "HaD0Yun/CozyClay(原 NomaDamas;AGPL,浏览器 3D 预演,README 称可导出 OTIO)",
+        "HBAI-Ltd/Toonflow-app(MIT,23.9k★)",
+        "shijue-aid/aid-studio(MIT,2.0k★,Java;时间线画布 + Provider 接入指南)"
       ]
     },
     {
@@ -548,7 +656,17 @@
       "targets": [
         "国内 AI 短剧平台",
         "Captions/HeyGen/Descript/Opus Clip",
-        "抖音/快手/小红书自带 AI 创作工具"
+        "抖音/快手/小红书自带 AI 创作工具",
+        "字节 DramaMagic(BytePlus,剧本→分镜→视频,企业申请制)"
+      ]
+    },
+    {
+      "area": "厂商下线公告(每轮拿我们的默认型号去对一遍)",
+      "targets": [
+        "MiniMax 模型列表页的「已下线模型」表",
+        "OpenAI deprecations 页",
+        "Google Gemini API deprecations 页",
+        "可灵 / Vidu / 火山方舟的模型文档"
       ]
     }
   ]

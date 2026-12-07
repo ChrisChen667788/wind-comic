@@ -1,5 +1,8 @@
 # 竞品功能缺口 · 2026-09 轮
 
+> ⏳ **这是一份历史轮次的分析,不代表当前状态。** 最新一轮见 [`COMPETITIVE-GAP-2026-12.md`](./COMPETITIVE-GAP-2026-12.md)(结论台账:[`competitive/claims.json`](./competitive/claims.json))。
+> 保留它是因为**每一轮的结论都是下一轮的可证伪假设** —— 要判断某条判断是变准了还是变错了,得看得见它当初是怎么写的。
+
 > 基础:[COMPETITIVE-GAP-2026-08.md](./COMPETITIVE-GAP-2026-08.md) · 结论台账 [`competitive/claims.json`](./competitive/claims.json)
 > 本轮核验 **2026-09-02 → 09-03**(上一轮 2026-08-31)。
 > 方法:**8 视角并行联网调研 + 26 条高风险数值独立二次检索复核 + 上轮 12 条可证伪断言逐条证伪检验**(45 个 agent 全部完成)。
