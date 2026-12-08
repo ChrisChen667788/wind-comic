@@ -67,7 +67,7 @@ export interface TTSProvider {
   priority: number;
 
   // ─── Capability flags ───────────────────────────────────────────
-  /** 支持 emotion 字段 (Minimax / OpenAI gpt-4o-mini-tts 支持; ElevenLabs 通过 voice 选择). */
+  /** 支持 emotion 字段 (Minimax 支持; ElevenLabs 通过 voice 选择). */
   supportsEmotion: boolean;
   /** 支持 voice cloning (ElevenLabs / Coqui XTTS). 此 plugin 自身的 voiceId 命名空间. */
   supportsCloning: boolean;

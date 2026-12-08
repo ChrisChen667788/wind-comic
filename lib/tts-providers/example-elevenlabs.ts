@@ -6,7 +6,7 @@
  *   2. import './example-elevenlabs' 一次 (或扔 TTS_PROVIDERS_DIR 由 autoDiscover 加载)
  *   3. 调度链按 priority 自动包含 ElevenLabs
  *
- * 接 OpenAI gpt-4o-mini-tts / Azure Cognitive 也是一样模板.
+ * 接 OpenAI 兼容语音端点 / Azure Cognitive 也是一样模板.
  */
 
 import { registerTTSProvider } from './registry';

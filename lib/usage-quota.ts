@@ -14,6 +14,14 @@ export function tierMonthlyCeilingCny(tierId: string | null | undefined): number
   return tier?.limits.monthlyCostCeilingCny ?? 5;
 }
 
+/** 本机开发实例可为一个指定的测试用户单独配置月度成本策略。 */
+export function accountMonthlyCeilingCny(tierId: string, userId?: string): number {
+  if (process.env.NODE_ENV === 'development' && userId && userId === process.env.WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID) {
+    return -1;
+  }
+  return tierMonthlyCeilingCny(tierId);
+}
+
 /** 当前自然月起点 ISO(用于按月汇总)。testNow 便于测试注入。 */
 export function monthStartISO(testNow?: Date): string {
   const now = testNow ?? new Date();
@@ -41,8 +49,7 @@ export interface QuotaStatus {
 }
 
 /** 纯函数:给定 used + tier 算配额状态(便于单测,不碰 DB)。 */
-export function computeQuotaStatus(tierId: string, usedCny: number): QuotaStatus {
-  const ceilingCny = tierMonthlyCeilingCny(tierId);
+export function computeQuotaStatus(tierId: string, usedCny: number, ceilingCny = tierMonthlyCeilingCny(tierId)): QuotaStatus {
   const unlimited = ceilingCny < 0;
   if (unlimited) {
     return { tierId, usedCny, ceilingCny: -1, remainingCny: Infinity, ratio: 0, exceeded: false, nearLimit: false, unlimited: true };
@@ -63,5 +70,5 @@ export function computeQuotaStatus(tierId: string, usedCny: number): QuotaStatus
 /** 查某用户本月配额状态(DB)。 */
 export async function checkMonthlyQuota(userId: string, tierId: string, testNow?: Date): Promise<QuotaStatus> {
   const used = await getMonthlyCostCny(userId, testNow);
-  return computeQuotaStatus(tierId, used);
+  return computeQuotaStatus(tierId, used, accountMonthlyCeilingCny(tierId, userId));
 }

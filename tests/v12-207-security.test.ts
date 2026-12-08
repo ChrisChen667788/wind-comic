@@ -16,11 +16,10 @@ describe('v12.207 · 安全可靠性', () => {
     expect(w).toContain('job.attempts <= 1'); // 仅首次尝试查,续跑跳过
     expect(w).toContain('预算超限,任务拦截');
   });
-  it('Sora 退役日门控:过期自动剔除,链空才抛', () => {
+  it('已下线的视频型号不再靠写死的日期判断:走下线清单(行为由 v12-452 真跑)', () => {
     const v = fs.readFileSync('services/veo.service.ts', 'utf-8');
-    expect(v).toContain("new Date('2026-09-24T00:00:00Z')");
-    expect(v).toContain('自动剔除走 fallback');
-    expect(v).toContain('仅含已退役的 Sora');
+    expect(v).toContain('isRetiredVideoModel(m, today)');
+    expect(v).not.toMatch(/new Date\('2026-09-24/);
   });
   it('cost CSV:BOM + 逗号/引号转义 + 附件头', () => {
     const c = fs.readFileSync('app/api/projects/[id]/cost/route.ts', 'utf-8');

@@ -9,6 +9,12 @@
  * choices[0].message.images[0].image_url.url(data:base64)。纯请求构造可单测。
  */
 
+/**
+ * 默认型号。原来的 `google/gemini-2.5-flash-image` 已被 Google 公告 2027-03-15 停服,官方指定的替换型号是这一个;
+ * OpenRouter 公开型号表里有它,请求与返回的形状不变。没有真调过(没有授权花 OpenRouter 的额度)。
+ */
+export const DEFAULT_OPENROUTER_IMAGE_MODEL = 'google/gemini-3.1-flash-lite-image';
+
 export function buildOpenRouterImageRequest(prompt: string, aspectRatio?: string, model?: string): {
   model: string; messages: Array<{ role: string; content: string }>; modalities: string[];
 } {
@@ -16,7 +22,7 @@ export function buildOpenRouterImageRequest(prompt: string, aspectRatio?: string
     ? ' Vertical 9:16 portrait composition.'
     : aspectRatio === '1:1' ? ' Square 1:1 composition.' : ' Wide 16:9 cinematic composition.';
   return {
-    model: model || 'google/gemini-2.5-flash-image',
+    model: model || DEFAULT_OPENROUTER_IMAGE_MODEL,
     messages: [{ role: 'user', content: `${prompt}${aspectHint}` }],
     modalities: ['image', 'text'],
   };

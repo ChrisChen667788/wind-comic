@@ -31,20 +31,22 @@ OPENAI_MAX_TOKENS=8192
 
 | Provider | `OPENAI_BASE_URL` | `OPENAI_MODEL` 示例 | 备注 |
 |---|---|---|---|
-| **OpenAI 官方** | `https://api.openai.com/v1` | `gpt-4o` / `gpt-5-mini` / `o3` | 全官方支持 |
+| **OpenAI 官方** | `https://api.openai.com/v1` | `gpt-6-luna` / `gpt-6.2-astra` | 全官方支持 |
 | **Anthropic Claude** | 走第三方代理 (Anthropic 原生 API 不是 OpenAI-compat) | `claude-opus-4-7` (via proxy) | 推荐用 vectorengine.ai / openrouter.ai 中转 |
-| **Minimax (海螺)** | `https://api.minimaxi.com/v1` | `MiniMax-M2` / `MiniMax-Text-01` | 本项目默认配置 (2026-05) |
-| **DeepSeek** | `https://api.deepseek.com/v1` | `deepseek-chat` / `deepseek-r1` | r1 是 reasoning 模型, callLLM 已自动剥 `<think>` 块 |
+| **Minimax (海螺)** | `https://api.minimaxi.com/v1` | `MiniMax-M3.1-Flash` / `MiniMax-M4` | 本项目的兜底文本模型用 M3.1-Flash;默认带思考,思考内容在 `reasoning_content` 里、不混进正文 |
+| **DeepSeek** | `https://api.deepseek.com/v1` | `deepseek-flash` / `deepseek-v4-pro` | v4-pro 是推理档,callLLM 会给它更长的超时 |
 | **阿里通义 (Qwen)** | `https://dashscope.aliyuncs.com/compatible-mode/v1` | `qwen-max` / `qwen-plus` | 中文场景实测好 |
 | **智谱 ChatGLM** | `https://open.bigmodel.cn/api/paas/v4/` | `glm-4` / `glm-4.5-air` | 阶跃星辰也类似 |
 | **Moonshot Kimi** | `https://api.moonshot.cn/v1` | `moonshot-v1-128k` | 长上下文场景适用 |
-| **OpenRouter** | `https://openrouter.ai/api/v1` | `anthropic/claude-opus-4` / `google/gemini-2.5-pro` / 任意 model | **强烈推荐** — 一个 key 通所有 LLM |
+| **OpenRouter** | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-5.5` / 任意 model | **强烈推荐** — 一个 key 通所有 LLM |
 | **Together AI** | `https://api.together.xyz/v1` | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | 开源模型托管 |
 | **Groq** | `https://api.groq.com/openai/v1` | `llama-3.3-70b-versatile` / `kimi-k2` | 超快推理 (500+ tok/s) |
 | **Mistral** | `https://api.mistral.ai/v1` | `mistral-large-latest` | 欧洲合规场景 |
 | **本地 Ollama** | `http://localhost:11434/v1` | `llama3.3:70b` / `qwen2.5:32b` | 0 成本完全离线 |
 | **vLLM / TGI / FastChat** | 你自部署的 endpoint | 自托模型名 | 私有部署 |
 
+> 表里的型号是写这一版时各家在役的示例,型号会换代,以各家自己的文档为准。
+>
 > **不在表里? 只要 provider 暴露 `POST /chat/completions` 接 OpenAI body schema, 大概率能跑.**
 > *Not listed? Any provider that implements `POST /chat/completions` with OpenAI's body schema will likely work.*
 
@@ -52,14 +54,14 @@ OPENAI_MAX_TOKENS=8192
 
 ## 详细配置示例
 
-### 例 1: 改用 OpenAI gpt-4o
+### 例 1: 改用 OpenAI
 
 ```bash
 # .env.local
 OPENAI_API_KEY=sk-proj-xxxxxxxxxxxx
 OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_MODEL=gpt-4o
-OPENAI_CREATIVE_MODEL=gpt-4o
+OPENAI_MODEL=gpt-6-luna
+OPENAI_CREATIVE_MODEL=gpt-6.2-astra
 ```
 
 ### 例 2: 改用 DeepSeek (推理模型)
@@ -68,10 +70,10 @@ OPENAI_CREATIVE_MODEL=gpt-4o
 # .env.local
 OPENAI_API_KEY=sk-deepseek-xxxxxxxxxxxx
 OPENAI_BASE_URL=https://api.deepseek.com/v1
-OPENAI_MODEL=deepseek-chat
-OPENAI_CREATIVE_MODEL=deepseek-r1   # r1 推理模型, 创意场景更强
+OPENAI_MODEL=deepseek-flash
+OPENAI_CREATIVE_MODEL=deepseek-v4-pro   # 推理档, 创意场景更强
 ```
-`callLLM` (`services/hybrid-orchestrator.ts`) 会自动检测 reasoning 模型 (`isReasoningModelName` 命中 r1) 并:
+`callLLM` (`services/hybrid-orchestrator.ts`) 会自动检测推理模型 (`isReasoningModelName` 命中 `deepseek-v4-pro`) 并:
 - 把超时从 300s 拉到 420s (推理块要时间)
 - 剥掉输出里的 `<think>...</think>` 块, 只保留答案
 
@@ -171,7 +173,7 @@ OPENAI_MAX_TOKENS=4096      # 本地模型 context 通常小, 降一下省 RAM
 
 ### ❌ `insufficient_quota` / 余额耗尽 / `2061: token plan not support`
 - `insufficient_quota` → 充值 / 换 key
-- `2061` (Minimax) → 该模型在你的 plan 上 EOL, 改 `OPENAI_MODEL` 到你能用的 (例如 `MiniMax-Text-01`)
+- `2061` (Minimax) → 该模型在你的 plan 上 EOL, 改 `OPENAI_MODEL` 到你能用的 (例如 `MiniMax-M3.1-Flash`)
 - dashboard 顶部会自动弹 API 配额告警 banner (v2.17 P0)
 
 ### ❌ `Request timeout` (300s+)

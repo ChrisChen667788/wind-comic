@@ -146,9 +146,11 @@ describe('源码里没有把已停服的型号当值用', () => {
     }
   });
 
-  it('已公告停服日、还在用的型号:就是下面这几个(多了一个或少了一个都要来这里改,等于逼人看一眼)', () => {
+  it('已公告停服日、还在用的型号:现在一个都没有(多了一个就要来这里登记,等于逼人看一眼)', () => {
     const upcoming = [...new Set(all.filter((h) => h.m.status === 'deprecated' && !isShutDown(h.m, TODAY)).map((h) => `${h.m.id} → ${h.m.on}`))].sort();
-    expect(upcoming).toEqual(['google/gemini-2.5-flash-image → 2027-03-15', 'gpt-4o-mini-tts → 2027-01-06']);
+    // v13.25:原来名单上的两个(OpenAI 的语音默认型号、OpenRouter 出图默认型号)都换掉了,现在是空的。
+    // 以后清单里新登记一个已公告停服日的型号、而代码还在用它,这里就会红。
+    expect(upcoming).toEqual([]);
   });
 
   it('环境变量示例文件真的被读到了:两份都在,而且取得出已知的示例值(含注释掉的那种)', () => {
@@ -171,7 +173,7 @@ describe('源码里没有把已停服的型号当值用', () => {
     expect(bad, bad.join('\n')).toEqual([]);
   });
 
-  it('环境变量示例文件里已公告停服日的示例值:就是下面这几个(到了那天上一条会红)', () => {
+  it('环境变量示例文件里没有已公告停服日的示例值(有了就要来这里登记,等于逼人看一眼)', () => {
     const upcoming: string[] = [];
     for (const file of envExampleFiles()) {
       for (const v of envExampleValues(file)) {
@@ -179,10 +181,7 @@ describe('源码里没有把已停服的型号当值用', () => {
         if (r && !isShutDown(r, TODAY)) upcoming.push(`${file} ${v.key}=${v.value} → ${r.on}`);
       }
     }
-    expect(upcoming.sort()).toEqual([
-      '.env.example OPENAI_MODEL=gpt-4o-mini → 2027-01-14',
-      'deploy/.env.example OPENAI_MODEL=gpt-4o → 2027-01-14',
-    ]);
+    expect(upcoming.sort()).toEqual([]); // v13.25:两份示例文件里的旧示例型号都换成了在役的
   });
 });
 

@@ -77,8 +77,9 @@ import { recordCostLog, estimateVideoCostCny, estimateImageCostCny, videoRateFor
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
 import { decideLipsyncForLanguage } from '@/lib/lipsync-language-gate';
-// v12.7.0:editor TTS 走注册表(vectorengine-tts 50 > minimax-tts 100),vectorengine 进主路径。
+// v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
 import { dispatchTTSGenerate, ttsEngineConfigured } from '@/lib/tts-providers/registry';
+import { missingVoiceWarning } from '@/lib/tts-providers/no-voice-hint';
 // v12.29.0(P1):原生音画一体 —— NATIVE_AV=1 时,真由原生音频引擎出片的有台词镜跳 TTS,用成片自带音轨。
 import { nativeAudioEnabled, isNativeAudioProvider, nativeAudioShotNumbers, partitionDialogueShots } from '@/lib/native-av';
 // v12.32.0:可调生成并发(场景/分镜/视频),默认 2 零回归;视频高并发会弱化关键帧链(见 gen-concurrency 注释)。
@@ -359,7 +360,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
     const voiceoverDurations: Record<number, number> = {}; // v12.68 镜号→TTS 真实时长(karaoke 对齐)
     // v2.11 #B1: 收集音频相关的降级信号, 最后带入 final payload 让前端明示"哪些镜头降级了"
     const audioWarnings: string[] = [];
-    // v12.7.0: 配音走 TTS 注册表 —— 不再只认 minimax;任一 TTS provider 可用即跑(vectorengine-tts 等也能出声)。
+    // v12.7.0: 配音走 TTS 注册表 —— 不再只认 minimax;任一 TTS provider 可用即跑。
     if (ctx.minimaxService || ttsEngineConfigured()) {
       // v12.29.0(P1):原生音频镜跳 TTS(成片自带音轨,composer 取真音轨);其余仍走 TTS(零回归)。
       const allDialogueShots = timeline.filter(t => t.dialogue && t.dialogue.trim().length > 0);
@@ -629,6 +630,10 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
           console.warn('[LipSync] block failed (non-blocking):', e instanceof Error ? e.message : e);
         }
       }
+    } else {
+      // v13.25:没有任何可用的配音服务时,此前这里什么都不说,成片就没有配音。把原因带给前端和日志。
+      const warn = missingVoiceWarning({ hasDialogue: timeline.some((t) => !!t.dialogue && t.dialogue.trim().length > 0), ttsAvailable: false });
+      if (warn) { audioWarnings.push(warn); console.warn(`[Editor] ${warn}`); }
     }
 
     // ═══ 第4步：配乐生成（Minimax音乐API）═══

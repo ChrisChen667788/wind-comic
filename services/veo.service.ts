@@ -3,8 +3,8 @@ import {
   type ExtendOutcome,
 } from '@/lib/veo-scene-extension';
 import { API_CONFIG } from '@/lib/config';
+import { retirementOf, isShutDown } from '@/lib/model-retirements';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
-import { veoSizeFromAspect } from '@/lib/video-aspect'; // v12.14.0 横竖屏
 
 /** 带超时的 fetch */
 // v12.304:本地那份 fetchWithTimeout 已收口到 lib/fetch-timeout(两处曾是一字不差的复制)
@@ -27,7 +27,7 @@ interface VeoQueryResponse {
   thumbnail_url?: string;
   progress?: number;
   error?: string | { code?: string; message?: string };
-  // OpenAI 异步格式（sora-2）
+  // 部分网关把成片地址放在这些字段里
   result_url?: string;
   result?: { video_url?: string; url?: string };
   task_result?: { videos?: Array<{ url: string }> };
@@ -52,6 +52,16 @@ function _trackVeoError(error: unknown, model: string, method: string): void {
   })();
 }
 
+/**
+ * 这个视频型号是不是已经被厂商下线了。清单里登记的按清单判;Sora 整个系列已于 2026-09-24 停服,
+ * 网关给它起过不止一个名字,所以按前缀认。
+ */
+export function isRetiredVideoModel(model: string, today = new Date().toISOString().slice(0, 10)): boolean {
+  const r = retirementOf(model);
+  if (r && isShutDown(r, today)) return true;
+  return model.trim().toLowerCase().startsWith('sora');
+}
+
 export class VeoService {
   private apiKey: string;
   private baseURL: string;
@@ -59,7 +69,6 @@ export class VeoService {
   /** v12.407:最近一次成功建任务的 id / 模型 —— Scene Extension 的入参 */
   public lastTaskId?: string;
   public lastTaskModel?: string;
-  private format: 'unified' | 'openai';
   /** 模型级 fallback 链 — 主模型失败时依次尝试 */
   private fallbackModels: string[];
 
@@ -67,7 +76,6 @@ export class VeoService {
     this.apiKey = API_CONFIG.veo.apiKey;
     this.baseURL = API_CONFIG.veo.baseURL;
     this.model = API_CONFIG.veo.model || 'veo3.1';
-    this.format = (API_CONFIG.veo.format as 'unified' | 'openai') || 'unified';
     this.fallbackModels = (API_CONFIG.veo as any).fallbackModels || [];
   }
 
@@ -101,41 +109,31 @@ export class VeoService {
 
     // ═══ 模型级 fallback 链: 主模型 + 配置的 fallback ═══
     // 如果主模型报"整池饱和"类错误, 立刻换 fallback 模型重试,
-    // 避免用户看到"整条 Veo 引擎都坏了"的假象 (其实只是 sora-2 池子满了)
+    // 避免用户看到"整条 Veo 引擎都坏了"的假象 (其实只是某一个型号的池子满了)
     let modelChain = [this.model, ...this.fallbackModels.filter(m => m !== this.model)];
-    // v12.173/207:Sora-2 API 2026-09-24 退役。退役日前:显式配仍可用但每次告警;退役日后:
-    // 自动从链中剔除(走 veo/kling fallback),剔完若链空才抛,免到期日静默 401 白等。
-    const soraModels = modelChain.filter((m) => m.toLowerCase().startsWith('sora'));
-    if (soraModels.length > 0) {
-      const retired = new Date() >= new Date('2026-09-24T00:00:00Z');
-      if (retired) {
-        modelChain = modelChain.filter((m) => !m.toLowerCase().startsWith('sora'));
-        console.warn(`[Veo] ⚠️ Sora 系(${soraModels.join(',')})已过 2026-09-24 退役日,自动剔除走 fallback`);
-        if (modelChain.length === 0) {
-          throw new Error('Veo: 模型链仅含已退役的 Sora 系(2026-09-24 停服),请改 VEO_MODEL/VEO_FALLBACK_MODELS 为 veo3.1 / kling');
-        }
-      } else {
-        console.warn(`[Veo] ⚠️ 模型链含即将退役的 Sora 系(${soraModels.join(',')}):OpenAI Sora-2 API 将于 2026-09-24 停服,请迁移到 veo3.1 / kling(改 VEO_MODEL / VEO_FALLBACK_MODELS)`);
+    // 模型链里若还配着已经下线的型号(比如旧配置里的 Sora 系),先剔掉再跑:它们只会白等一轮超时。
+    // 剔完链空了才抛,并说清该改哪两个变量。清单见 lib/model-retirements.ts。
+    const today = new Date().toISOString().slice(0, 10);
+    const gone = modelChain.filter((m) => isRetiredVideoModel(m, today));
+    if (gone.length > 0) {
+      modelChain = modelChain.filter((m) => !gone.includes(m));
+      console.warn(`[Veo] ⚠️ 模型链里的 ${gone.join(',')} 已被厂商下线,自动剔除,走后面的型号`);
+      if (modelChain.length === 0) {
+        throw new Error(`Veo: 模型链里只有已下线的型号(${gone.join(',')}),请把 VEO_MODEL / VEO_FALLBACK_MODELS 改成在役的型号(如 veo3.1)`);
       }
     }
     const originalModel = this.model;
-    const originalFormat = this.format;
     let lastError: Error | null = null;
 
     for (let i = 0; i < modelChain.length; i++) {
       const m = modelChain[i];
-      // sora 系走 openai 格式, veo 系走 unified 格式 (qingyuntop 的实际路由)
-      const fmt: 'unified' | 'openai' = m.toLowerCase().startsWith('sora') ? 'openai' : 'unified';
       this.model = m;
-      this.format = fmt;
 
       try {
-        console.log(`[Veo] [${i + 1}/${modelChain.length}] Trying model=${m} format=${fmt} duration=${options?.duration || 8}s`);
+        console.log(`[Veo] [${i + 1}/${modelChain.length}] Trying model=${m} duration=${options?.duration || 8}s`);
         console.log(`[Veo] Prompt: ${prompt.slice(0, 100)}...`);
 
-        const taskId = fmt === 'openai'
-          ? await this.createTaskOpenAI(prompt, imageUrl, options)
-          : await this.createTaskUnified(prompt, imageUrl, options);
+        const taskId = await this.createTaskUnified(prompt, imageUrl, options);
 
         console.log(`[Veo] Task created on ${m}: ${taskId}`);
         // v12.407:续接需要**前一次任务的 task_id**(不是视频 URL)。
@@ -146,7 +144,6 @@ export class VeoService {
 
         // 成功, 恢复原始配置 (下次调用仍然先用用户选定的主模型)
         this.model = originalModel;
-        this.format = originalFormat;
         return videoUrl;
       } catch (error) {
         lastError = error as Error;
@@ -154,13 +151,8 @@ export class VeoService {
         console.warn(`[Veo] Model ${m} failed: ${lastError.message?.slice(0, 150)} (transient=${transient})`);
 
         // 非 transient 错误 (比如协议/校验错误) 就没必要再试其他模型了
-        // v12.452:**Sora 系例外** —— 它 2026-09-24 停服,停服后上游具体回什么(410?404 model_not_found?网关自定义?)
-        // 在那天之前没法实探,不能编一个报文去认。而下面的日期闸门按 UTC 零点翻,上游若提前停,
-        // 这中间 Sora 报的「非 transient」错误会让整条链中止、连 veo 兜底都不试。Sora 失败一律换下一个模型。
-        const soraFamily = m.toLowerCase().startsWith('sora');
-        if (!transient && !soraFamily) {
+        if (!transient) {
           this.model = originalModel;
-          this.format = originalFormat;
           _trackVeoError(lastError, m, 'generateVideo'); // v12.149 引擎天气埋点
           throw lastError;
         }
@@ -170,7 +162,6 @@ export class VeoService {
 
     // 恢复原始配置
     this.model = originalModel;
-    this.format = originalFormat;
     // 所有模型都失败了, 抛出最后一个错误
     console.error('[Veo] All models exhausted:', modelChain.join(', '));
     _trackVeoError(lastError || new Error('all fallback models failed'), modelChain.join('|'), 'generateVideo'); // v12.149
@@ -211,10 +202,7 @@ export class VeoService {
 
     // v12.14.0 横竖屏:把项目比例传给引擎,否则默认出 16:9(竖屏短剧也变横屏)。
     // size 由比例映射(竖屏 720x1280);同时带通用 aspect_ratio 字段,网关取它认识的那个。
-    if (this.model.toLowerCase().startsWith('sora')) {
-      // sora-2 在 unified 通道也要求 size,不显式设置会被网关回 "size is required for sora-2"
-      body.size = options?.resolution || veoSizeFromAspect(options?.aspectRatio);
-    } else if (options?.resolution) {
+    if (options?.resolution) {
       body.size = options.resolution;
     }
     if (options?.aspectRatio) body.aspect_ratio = options.aspectRatio;
@@ -227,7 +215,7 @@ export class VeoService {
     }
 
     // v2.8 (Seedance 2.0 同款): 把"主角图+次要角色图+风格图"打包成多参考图,
-    // 交给 Veo 3.1 ingredient-to-video / Sora 2 multi-reference 通道。
+    // 交给 Veo 3.1 ingredient-to-video 通道。
     // 去重 + 过滤 data URI + 剔除和 first_frame 重复的 URL。
     const refs = (options?.referenceImages || [])
       .filter((u): u is string => typeof u === 'string' && !!u && !u.startsWith('data:'))
@@ -363,45 +351,6 @@ export class VeoService {
     return taskId;
   }
 
-  // ─── OpenAI async format: POST /v1/videos ───
-
-  private async createTaskOpenAI(
-    prompt: string,
-    imageUrl: string,
-    options?: { duration?: number; aspectRatio?: string }
-  ): Promise<string> {
-    const body: Record<string, any> = {
-      model: this.model,
-      prompt: prompt,
-      seconds: String(options?.duration || 8),
-      // v12.14.0 横竖屏:size 跟项目比例(竖屏 720x1280),不再写死 16:9
-      size: veoSizeFromAspect(options?.aspectRatio),
-    };
-
-    const response = await fetchWithTimeout(`${this.baseURL}/v1/videos`, {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${this.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(body),
-    });
-
-    if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Veo API error (${response.status}): ${error.slice(0, 500)}`);
-    }
-
-    const data = await response.json();
-    // qingyuntop sora-2 返回 { id, task_id, object, status, progress, size }
-    // 两个字段都有时优先用 id（查询路径是 /v1/videos/<id>）
-    const taskId = data.id || data.task_id;
-    if (!taskId) {
-      throw new Error(`Veo: no task_id in response: ${JSON.stringify(data).slice(0, 300)}`);
-    }
-    return taskId;
-  }
-
   // ─── Polling ───
 
   private async pollResult(
@@ -412,9 +361,7 @@ export class VeoService {
     for (let i = 0; i < maxAttempts; i++) {
       await this.sleep(5000);
 
-      const data = this.format === 'openai'
-        ? await this.queryTaskOpenAI(taskId)
-        : await this.queryTaskUnified(taskId);
+      const data = await this.queryTaskUnified(taskId);
 
       const progress = data.progress || Math.round((i / maxAttempts) * 90);
       const normalizedStatus = this.normalizeStatus(data.status);
@@ -455,22 +402,6 @@ export class VeoService {
     return response.json();
   }
 
-  private async queryTaskOpenAI(taskId: string): Promise<VeoQueryResponse> {
-    const response = await fetchWithTimeout(
-      `${this.baseURL}/v1/videos/${encodeURIComponent(taskId)}`,
-      {
-        method: 'GET',
-        headers: { 'Authorization': `Bearer ${this.apiKey}` },
-      }, 15_000
-    );
-
-    if (!response.ok) {
-      throw new Error(`Veo query error: ${response.status} ${response.statusText}`);
-    }
-
-    return response.json();
-  }
-
   // ─── Helpers ───
 
   private normalizeStatus(status: string): string {
@@ -496,7 +427,7 @@ export class VeoService {
 
   private extractVideoUrl(data: VeoQueryResponse): string | null {
     return data.video_url
-      || data.result_url                      // qingyuntop sora-2 主字段
+      || data.result_url                      // 部分网关的主字段
       || data.result?.video_url
       || data.result?.url
       || data.task_result?.videos?.[0]?.url

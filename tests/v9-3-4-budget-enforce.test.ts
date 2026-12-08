@@ -2,9 +2,10 @@
  * v9.3.4 — lib/budget-enforce 单测 (用户预算持久化 + 当月花费 + assertBudget 裁决).
  * 用真 SQLite 种 user(含 budget 列) + cost_log。
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { db } from '@/lib/db';
 import { getUserBudget, setUserBudget, monthSpentCny, assertBudget } from '@/lib/budget-enforce';
+import { checkMonthlyQuota, accountMonthlyCeilingCny, tierMonthlyCeilingCny } from '@/lib/usage-quota';
 
 const U = 'bg_test_user';
 let _n = 0;
@@ -39,6 +40,47 @@ describe('v9.3.4 · budget-enforce', () => {
     expect(await getUserBudget(U)).toEqual({ capCny: 5, hardCapCny: null });
     await setUserBudget(U, { capCny: 0 });
     expect((await getUserBudget(U)).capCny).toBe(5);
+  });
+
+  it('本机验收开关:月度配额查询这条路也只对那一个账号、只在 development 下放开', async () => {
+    try {
+      const normal = tierMonthlyCeilingCny('free');
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.stubEnv('WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID', U);
+      expect((await checkMonthlyQuota(U, 'free')).unlimited).toBe(true);
+      expect((await checkMonthlyQuota('someone_else', 'free')).unlimited).toBe(false);   // 别的账号不受影响
+      expect(accountMonthlyCeilingCny('free', 'someone_else')).toBe(normal);
+      expect(accountMonthlyCeilingCny('free', undefined)).toBe(normal);                  // 没有用户 id 时不放开
+      vi.stubEnv('WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID', '');
+      expect(accountMonthlyCeilingCny('free', '')).toBe(normal);                         // 变量空着时,空 id 不会「相等」而放开
+      vi.stubEnv('WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID', U);
+      for (const env of ['production', 'test']) {
+        vi.stubEnv('NODE_ENV', env);
+        expect(accountMonthlyCeilingCny('free', U), `NODE_ENV=${env} 时必须忽略这个开关`).toBe(normal);
+        expect((await checkMonthlyQuota(U, 'free')).unlimited).toBe(false);
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it('limits the local budget policy to the configured existing development account', async () => {
+    try {
+      vi.stubEnv('NODE_ENV', 'development');
+      vi.stubEnv('WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID', U);
+      expect((await assertBudget({ userId: U, pendingCostCny: 20 })).guard.level).toBe('none');
+      await setUserBudget(U, { capCny: 8 });
+      expect((await assertBudget({ userId: U, pendingCostCny: 20 })).allow).toBe(false);
+      await setUserBudget(U, { capCny: null });
+      vi.stubEnv('WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID', 'missing_user');
+      expect((await getUserBudget(U)).capCny).toBe(5);
+      expect((await getUserBudget('missing_user')).capCny).toBe(5);
+      vi.stubEnv('WIND_COMIC_LOCAL_BUDGET_TEST_USER_ID', U);
+      vi.stubEnv('NODE_ENV', 'production');
+      expect((await getUserBudget(U)).capCny).toBe(5);
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('monthSpentCny 只算当月, 跨月不计', async () => {

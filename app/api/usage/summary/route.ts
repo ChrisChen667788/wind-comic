@@ -15,7 +15,7 @@ import { buildCostSummary, computeBudget, totalCostCny, type CostLogRow } from '
 import { evaluateBudgetGuard } from '@/lib/budget-guard';
 import { getUserBudget } from '@/lib/budget-enforce';
 import { listActiveQuotaAlerts } from '@/lib/api-usage-tracker';
-import { computeQuotaStatus } from '@/lib/usage-quota';
+import { accountMonthlyCeilingCny, computeQuotaStatus } from '@/lib/usage-quota';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -94,7 +94,9 @@ export async function GET(request: Request) {
   const tierRow = await driver.get<{ subscription_tier?: string }>(
     `SELECT subscription_tier FROM users WHERE id = ?`, [scopeUserId || userId],
   );
-  const quota = computeQuotaStatus((tierRow?.subscription_tier as string) || 'free', budget.spentCny);
+  const tierId = tierRow?.subscription_tier || 'free';
+  const ceiling = accountMonthlyCeilingCny(tierId, tierRow ? (scopeUserId || userId) : undefined);
+  const quota = computeQuotaStatus(tierId, budget.spentCny, ceiling);
 
   return NextResponse.json({
     scope: isAdmin ? (scopeUserId ? 'admin:user' : 'admin:all') : 'self',

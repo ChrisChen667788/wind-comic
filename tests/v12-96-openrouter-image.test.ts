@@ -7,7 +7,7 @@ import { buildOpenRouterImageRequest, generateOpenRouterImage } from '@/lib/imag
 describe('v12.96 · openrouter-image', () => {
   it('请求构造:modalities 带 image + 画幅提示注入 + 模型可覆盖', () => {
     const b = buildOpenRouterImageRequest('a coffee bottle', '9:16');
-    expect(b.model).toBe('google/gemini-2.5-flash-image');
+    expect(b.model).toBe('google/gemini-3.1-flash-lite-image'); // v13.25:原默认型号已被 Google 公告停服,换成官方指定的替换型号
     expect(b.modalities).toEqual(['image', 'text']);
     expect(b.messages[0].content).toContain('a coffee bottle');
     expect(b.messages[0].content).toContain('9:16 portrait');

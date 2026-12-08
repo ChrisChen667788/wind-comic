@@ -95,19 +95,17 @@ export const API_CONFIG = {
     pricing: 0.2  // ¥/秒
   },
 
-  // Veo / Sora 视频生成 —— 通过 qingyuntop 聚合网关
+  // Veo 视频生成 —— 通过 qingyuntop 聚合网关
   // 文档: https://api.qingyuntop.top/about
   // 路径:
-  //   unified 格式: POST /v1/video/create  → GET /v1/video/query?id=<id>
-  //   openai  格式: POST /v1/videos        → GET /v1/videos/<id>
+  //   POST /v1/video/create  → GET /v1/video/query?id=<id>
   veo: {
     apiKey: process.env.VEO_API_KEY || '',
     baseURL: process.env.VEO_BASE_URL || 'https://api.qingyuntop.top',
     // v6.8: 默认升到最强 Veo 3.1 Pro; unified 通道 (qingyuntop /v1/video/create)
     get model() { return process.env.VEO_MODEL || 'veo3.1-pro'; },
-    format: process.env.VEO_API_FORMAT || 'unified', // 'unified' | 'openai'
     get fallbackModels() {
-      return (process.env.VEO_FALLBACK_MODELS || 'veo3.1') /* sora-2 退役:API 2026-09-24 停服 */
+      return (process.env.VEO_FALLBACK_MODELS || 'veo3.1')
         .split(',').map(s => s.trim()).filter(Boolean);
     },
     pricing: 0.25  // ¥/秒（估算）

@@ -16,6 +16,11 @@ describe('v2.19 P1.2 · isReasoningModelName', () => {
     ['minimax-m2', true],
     ['MiniMax-M2-Pro', true],
     ['some-m2', true],
+    ['MiniMax-M3', true],            // v13.25:现行的 M 系列默认带思考
+    ['MiniMax-M3.1-Flash', true],
+    ['MiniMax-M4', true],
+    ['deepseek-v4-pro', true],
+    ['deepseek-reasoner', true],
     ['deepseek-r1', true],
     ['deepseek-r1-distill', true],
     ['o1', true],
@@ -36,6 +41,10 @@ describe('v2.19 P1.2 · isReasoningModelName', () => {
     ['claude-opus-4-6', false],
     ['claude-sonnet-4-20250514', false],
     ['MiniMax-Hailuo-2.3', false],
+    ['deepseek-flash', false],
+    ['deepseek-v4-flash', false],
+    ['gpt-6-luna', false],
+    ['bge-m3x', false],
     ['m2x-rocket', false],         // m2 not word-bounded
     ['boom2bust', false],          // m2 not word-bounded
     ['orca-model', false],         // 'o' followed by other letters

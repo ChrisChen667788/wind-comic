@@ -11,7 +11,7 @@
 ## 〇. v6 产品介绍页 (ModelScope「介绍」可直接粘贴 · 图片走 GitHub raw 绝对链)
 
 > **Wind Comic 🌬️ 风之漫剧 —— 一句话进,整片短剧出。**
-> 不是再给你一个 5 秒片段,而是一条**诚实的多 Agent 流水线** + 一个**生产级创作工作室**:剧本 → 角色 → 分镜 → 配音 → 多轨时间线 → 成片 mp4,全部从同一句创意开始。MIT 开源,**7274 单测全过**,所有功能都在 `main` 里跑得起来,不是 PPT。
+> 不是再给你一个 5 秒片段,而是一条**诚实的多 Agent 流水线** + 一个**生产级创作工作室**:剧本 → 角色 → 分镜 → 配音 → 多轨时间线 → 成片 mp4,全部从同一句创意开始。MIT 开源,**7297 单测全过**,所有功能都在 `main` 里跑得起来,不是 PPT。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ChrisChen667788/wind-comic/main/assets/v6/wind-comic-v6-tour.gif" alt="Wind Comic v6 巡览" width="100%" />
@@ -68,16 +68,16 @@
 | LLM 通用 | `claude-sonnet-4-6` | — | **MiniMax-M3.1-Flash** |
 | 视频 | `veo3.1-pro` | Kling | MiniMax Hailuo |
 | 图像 | `flux-2-pro` | Midjourney | MiniMax image-01 |
-| 配音 | `gpt-4o-mini-tts` | — | MiniMax T2A |
+| 配音 | MiniMax T2A(`speech-2.8-hd`) | — | — |
 
-> 框架 Next.js 16 + React 19 + Tailwind v4 · SQLite/Postgres 双驱动 · Yjs 实时协作 · 4 语言 i18n · 内置 API 健康看板(各网关用量/余额/欠费一屏看清) · 7274 单测全过
+> 框架 Next.js 16 + React 19 + Tailwind v4 · SQLite/Postgres 双驱动 · Yjs 实时协作 · 4 语言 i18n · 内置 API 健康看板(各网关用量/余额/欠费一屏看清) · 7297 单测全过
 
 ---
 
 ### English
 
 > **Wind Comic 🌬️ — one sentence in, a finished short-form drama out.**
-> Not another 5-second clip — an **honest multi-agent pipeline** + a **production-grade studio**: script → cast → storyboards → voiceover → multi-track timeline → final mp4, all from one idea. MIT open-source, **7274 tests passing**, every feature live in `main` (no slideware).
+> Not another 5-second clip — an **honest multi-agent pipeline** + a **production-grade studio**: script → cast → storyboards → voiceover → multi-track timeline → final mp4, all from one idea. MIT open-source, **7297 tests passing**, every feature live in `main` (no slideware).
 
 **v6 turned it from a runnable demo into a usable studio —**
 
@@ -89,7 +89,7 @@
 - 🩺 **API Health Board** — see every gateway healthy / out-of-credits / misconfigured at a glance, with live balance
 - 🔌 **BYO LLM + universal fallback** — swap any OpenAI-compatible model in 3 env lines; **DeepSeek `deepseek-v4-pro`** drives Writer/Director, with **MiniMax** as the global fallback on any error/out-of-credits
 
-> Stack: Next.js 16 + React 19 + Tailwind v4 · SQLite/Postgres dual-driver · Yjs realtime collab · 4-language i18n · built-in API health board · 7274 tests passing
+> Stack: Next.js 16 + React 19 + Tailwind v4 · SQLite/Postgres dual-driver · Yjs realtime collab · 4-language i18n · built-in API health board · 7297 tests passing
 
 > 🔗 GitHub (full code + docs + screenshots): **github.com/ChrisChen667788/wind-comic** · 🪪 MIT · ⭐ Star it if it helps
 
@@ -101,7 +101,7 @@
 
 > **Wind Comic 🌬️ — 开源多 Agent AI 漫剧 / 短剧流水线作者**
 >
-> 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 + 锁画风 + 中文字幕真烧入 + Logic Pro 风时间线 + 实时多人协作 + 接你自己的 LLM. MIT 开源, 7274 单测全过.
+> 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 + 锁画风 + 中文字幕真烧入 + Logic Pro 风时间线 + 实时多人协作 + 接你自己的 LLM. MIT 开源, 7297 单测全过.
 >
 > 🔗 GitHub: github.com/ChrisChen667788/wind-comic
 > 🎬 适合: 竖屏短剧创作者 · 内容营销团队 · 漫画/漫剧工作室 · 独立电影人 · AI 开源开发者
@@ -112,7 +112,7 @@
 
 > **Wind Comic 🌬️ — Author of the open-source multi-agent AI short-drama pipeline**
 >
-> One sentence in. Finished short drama out. 8-agent pipeline · character DNA lock · style bible · real CJK subtitles · Logic Pro-style timeline · real-time multiplayer · BYO LLM. MIT licensed. 7274 tests passing.
+> One sentence in. Finished short drama out. 8-agent pipeline · character DNA lock · style bible · real CJK subtitles · Logic Pro-style timeline · real-time multiplayer · BYO LLM. MIT licensed. 7297 tests passing.
 >
 > 🔗 GitHub: github.com/ChrisChen667788/wind-comic
 > 🎬 Built for: vertical-drama creators · content marketing teams · comic/manhua studios · indie filmmakers · open-source builders
@@ -166,14 +166,14 @@
 **vs 主流竞品** (阵容核验 2026-12-07, 四张榜实时读取 + 有改动的厂商事实独立复核 + 开源星数走 GitHub API):
 - 文生视频仍是 v2.1、图生视频换到了 v2.1: 带音频文生视频 **Utopai X(无 API)与 Wan 3.0** 并列第一(1172), **MiniMax H3 768p** 第 3(1163), **Gemini Omni Flash 1.2** 第 7, **Kling 4.0** 第 11
 - 图生视频带音频: **Seedance 2.5** 第一(1163)、新进的 **MAGI-2** 第二(1162, 原生 30 秒); **Kling 4.0** 已可调用(单次 3–30 秒), 而我们的 Kling 接入还是 `kling-v3`、Vidu 接入还停在 Q3(**Vidu Q4 Preview** 在榜上第 26)
-- **Sora 2 API 已于 2026-09-24 按期停服**, 本项目自动从模型链剔除
+- 模型链里已被厂商下线的型号会被自动剔除
 - 「开源」本身已非差异点: OpenMontage(86.1k★, AGPL) · Toonflow(23.9k★, MIT) · ViMax(13.2k★, MIT) · ArcReel(7.3k★, AGPL); 仍无一家同时具备「可拦截的独立节奏门禁 + EDL/AAF 导出 + 开源自托管商用」(我们的拦截档要 `PACING_GATE=block` 才开)
 - **我们的差异(逐项核对后)**: ViMax 无配音/TTS 模块、无节奏审计、无 EDL/AAF、无协作 — 我们另有中文字幕烧入、自带 LLM、实时协作时间线
 
 **为什么相信我们**:
-- 7274 个单测全过
+- 7297 个单测全过
 - TypeScript 严格模式
-- 21 个 sprint 迭代 (v2.0 → v13.24)
+- 21 个 sprint 迭代 (v2.0 → v13.25)
 - 完整 changelog 见 ROADMAP.md
 - 自己写了 docs/COMPETITIVE-GAP.md 客观对照差距 (我们坦白哪里还输)
 
@@ -208,7 +208,7 @@ Repo: github.com/ChrisChen667788/wind-comic
 
 **vs Competitors** (verified 2026-12-07: all four Artificial Analysis boards read live, every vendor fact that changed checked a second time, and every open-source star count pulled from the GitHub API — reading the board directly overturned two research agents on one entry). Text-to-video is still on v2.1 (Kling 3.0 1080p Pro = 1000); image-to-video moved to v2.1. **With audio, Utopai X (no API) and Wan 3.0 tie at 1172 on T2V**, ahead of MiniMax H3 768p (1163); **Seedance 2.5 leads I2V** (1163) just ahead of newcomer **MAGI-2** (1162; Sand AI, native 30s). **Kling 4.0 is now callable** (3–30s per generation, up to 10 keyframes, 9 dialogue languages) and sits at #11 on T2V and #6 on I2V; **Gemini Omni Flash 1.2** (3–15s) is #7 on T2V. Native 30-second single takes are now offered by four models (Seedance 2.5, Wan 3.0, Kling 4.0, MAGI-2) — and our own Kling and Vidu integrations are still a generation behind (`kling-v3`, `viduq3`). **The Sora 2 API shut down on 2026-09-24 as announced**; this project drops it from the model chain automatically. **Open source alone is no longer the differentiator**: OpenMontage (86.1k★, AGPL), Toonflow (23.9k★, MIT), ViMax (13.2k★, MIT) and ArcReel (7.3k★, AGPL) all cover script-to-video. What still holds, stated narrowly: **no product we could find combines a pacing audit that can block as an independent gate + EDL/AAF timeline export + open-source self-hosting for commercial use** (our blocking mode is opt-in via `PACING_GATE=block`; the default only warns).
 
-**Trust signals**: 7274 vitest tests · TypeScript strict · 21 sprints (v2.0 → v13.24) · Honest self-audit in `docs/COMPETITIVE-GAP-2026-05.md`.
+**Trust signals**: 7297 vitest tests · TypeScript strict · 21 sprints (v2.0 → v13.25) · Honest self-audit in `docs/COMPETITIVE-GAP-2026-05.md`.
 
 ---
 
@@ -232,7 +232,7 @@ Repo: github.com/ChrisChen667788/wind-comic
 > 视频后期烧入真正的中文字幕. ffmpeg subtitles filter + libass + 自动找系统 CJK 字体 (PingFang/Noto). 视频 prompt 同步剥掉文字 + 加狠负向 prompt 让模型不画字. v2.22 落地.
 
 ### 卡 6: BYO LLM 🔌
-> 任意 OpenAI 兼容 provider 通过 3 行 .env 切换. 实测 12+ provider: OpenAI/Anthropic-via-OpenRouter/DeepSeek-r1/Qwen-Max/GLM-4.5/Kimi/Mistral/Groq/Together/本地 Ollama/自部署 vLLM. v3.1.3 文档化.
+> 任意 OpenAI 兼容 provider 通过 3 行 .env 切换. 实测 12+ provider: OpenAI/Anthropic-via-OpenRouter/DeepSeek/Qwen/GLM/Kimi/Mistral/Groq/Together/本地 Ollama/自部署 vLLM. v3.1.3 文档化.
 
 ---
 
@@ -270,7 +270,7 @@ Wind Comic 是一条**开源的多 Agent AI 短剧生成流水线**. 一句创�
 
 **为什么不是又一个 "AI 视频" 工具**
 
-主流 AI 视频工具 (Sora, Kling, Vidu, Runway) 都是"输入 prompt, 输出短片"的黑盒模型. 痛点:
+主流 AI 视频工具 (Kling, Vidu, Runway) 都是"输入 prompt, 输出短片"的黑盒模型. 痛点:
 - 一段连续镜头, 没法做"6 镜短剧"
 - 角色跨镜变脸
 - 画风每镜不同
@@ -290,7 +290,7 @@ Wind Comic 走相反路线: **流水线 + 多 Agent + 严格契约**. 每个 age
 
 4. **Logic Pro 风格多轨道时间线** — 3 轨布局 (分镜/BGM/字幕), 拖拽改时间, 双击改字幕文字, 拖边沿改时长, 自动吸附邻居, 真 BGM 波形 (Web Audio API decode). 加一层**实时多人协作**: Yjs CRDT, 你能看到其他用户的鼠标光标 + 名字标 + 头像下方显示对方在哪个 tab, Y.Map 锁防止两人编辑同段.
 
-5. **接你自己的 LLM** — 整条流水线对 LLM 无绑定. 改 3 行 `.env` 就能换 provider: gpt-4o / Claude (via OpenRouter) / DeepSeek-r1 / 通义 Qwen-Max / 智谱 GLM-4.5 / Moonshot Kimi / 本地 Ollama. **0 改代码**. Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3) 自动检测 + 拉超时 + 剥 `<think>` 块.
+5. **接你自己的 LLM** — 整条流水线对 LLM 无绑定. 改 3 行 `.env` 就能换 provider: OpenAI / Claude (via OpenRouter) / DeepSeek / 通义千问 / 智谱 GLM / Moonshot Kimi / 本地 Ollama. **0 改代码**. 推理模型 (DeepSeek 的推理档、MiniMax 的 M 系列等) 自动检测 + 拉超时 + 剥 `<think>` 块.
 
 **适合谁**
 
@@ -304,11 +304,11 @@ Wind Comic 走相反路线: **流水线 + 多 Agent + 严格契约**. 每个 age
 **链接**
 
 - GitHub: https://github.com/ChrisChen667788/wind-comic
-- ROADMAP: 完整 21 个 sprint changelog (v2.0 → v13.24)
+- ROADMAP: 完整 21 个 sprint changelog (v2.0 → v13.25)
 - LLM 接入文档: `docs/llm-providers.md`
 - 竞品对照: `docs/COMPETITIVE-GAP-2026-05.md`
 
-⭐ MIT 开源, 7274 单测, 持续迭代中.
+⭐ MIT 开源, 7297 单测, 持续迭代中.
 
 ### English version
 
@@ -318,7 +318,7 @@ Wind Comic is an **open-source multi-agent AI pipeline for short-form drama gene
 
 **Why not just another "AI video" tool**
 
-Mainstream tools (Sora, Kling, Vidu, Runway) are all "prompt-in, clip-out" black boxes:
+Mainstream tools (Kling, Vidu, Runway) are all "prompt-in, clip-out" black boxes:
 - One continuous clip, can't do 6-shot narratives
 - Characters change faces between shots
 - Visual style drifts
@@ -338,7 +338,7 @@ Wind Comic takes the opposite approach: **pipeline + multi-agent + strict contra
 
 4. **Logic Pro-style multi-track timeline** — 3 tracks (shots / BGM / subtitle), drag to retime, double-click to edit subtitles, drag edges to resize, auto-snap to neighbors, real BGM waveform (Web Audio API decode). Plus **real-time multiplayer** via Yjs CRDT: live cursors with name labels, presence chips showing each collaborator's current tab, Y.Map segment locks preventing two users editing the same segment.
 
-5. **Bring your own LLM** — zero vendor lock. Edit 3 `.env` lines to swap to gpt-4o / Claude (via OpenRouter) / DeepSeek-r1 / Qwen-Max / GLM-4.5 / Kimi / local Ollama. **Zero code change.** Reasoning models (DeepSeek-r1, MiniMax-M2, o1/o3) auto-detected with extended timeout and `<think>` block stripping.
+5. **Bring your own LLM** — zero vendor lock. Edit 3 `.env` lines to swap between OpenAI / Claude (via OpenRouter) / DeepSeek / Qwen / GLM / Kimi / local Ollama. **Zero code change.** Reasoning models (DeepSeek's reasoning tier, MiniMax's M series, etc.) auto-detected with extended timeout and `<think>` block stripping.
 
 **Who it's for**
 
@@ -352,11 +352,11 @@ Wind Comic takes the opposite approach: **pipeline + multi-agent + strict contra
 **Links**
 
 - GitHub: https://github.com/ChrisChen667788/wind-comic
-- ROADMAP: 21 sprints documented (v2.0 → v13.24)
+- ROADMAP: 21 sprints documented (v2.0 → v13.25)
 - LLM swap docs: `docs/llm-providers.md`
 - Competitive self-audit: `docs/COMPETITIVE-GAP-2026-05.md`
 
-⭐ MIT licensed. 7274 tests passing. Shipping continuously.
+⭐ MIT licensed. 7297 tests passing. Shipping continuously.
 
 ---
 

@@ -478,7 +478,7 @@ legacy-aspect-repaired.json  # v13.3 旧项目画幅改正的账本(见 5.1;只�
 | `DEEPSEEK_API_KEY` | 可选 | 见上回退链 | DeepSeek 专用密钥（与 CREATIVE_API_KEY 同链） |
 | `LLM_FALLBACK_BASE_URL` | 可选 | `https://api.minimaxi.com/v1` | 全局 LLM 兜底端点（主 LLM 异常/欠费时路由到此） |
 | `LLM_FALLBACK_API_KEY` | 可选 | `MINIMAX_API_KEY` | 全局 LLM 兜底密钥 |
-| `LLM_FALLBACK_MODEL` | 可选 | `MiniMax-M3.1-Flash` | 全局 LLM 兜底模型 ID；可被 `model_overrides` 表覆盖。原默认 `MiniMax-M2.7` 已于 2026-11-18 被官方下线(按量计费的调用不再可用;套餐用户的旧名会被路由到 M3.1 Flash) |
+| `LLM_FALLBACK_MODEL` | 可选 | `MiniMax-M3.1-Flash` | 全局 LLM 兜底模型 ID；可被 `model_overrides` 表覆盖 |
 
 **回退链说明（lib/config.ts）**
 ```
@@ -525,11 +525,10 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | `KELING_API_KEY` | 可选 | — | 可灵（快手）视频生成密钥；也被 vectorengine-tts 引用 |
 | `KELING_BASE_URL` | 可选 | `https://api.klingai.com` | 可灵 API 端点 |
 | `KELING_4K_MODEL` | 可选 | `kling-v1-6` | 可灵 4K 视频模型名称 |
-| `VEO_API_KEY` | 可选 | — | Veo/Sora 视频生成密钥（通过 qingyuntop 网关）；也被图像路由引用 |
-| `VEO_BASE_URL` | 可选 | `https://api.qingyuntop.top` | Veo/Sora 网关地址 |
+| `VEO_API_KEY` | 可选 | — | Veo 视频生成密钥（通过 qingyuntop 网关）；也被图像路由引用 |
+| `VEO_BASE_URL` | 可选 | `https://api.qingyuntop.top` | Veo 网关地址 |
 | `VEO_MODEL` | 可选 | `veo3.1-pro` | 主视频模型 ID；可被 `model_overrides` 表覆盖 |
-| `VEO_API_FORMAT` | 可选 | `unified` | API 调用格式：`unified`（/v1/video/create）或 `openai`（/v1/videos） |
-| `VEO_FALLBACK_MODELS` | 可选 | `veo3.1` | 主模型失败时的降级模型列表（逗号分隔）。v12.333 更正文档：此前写作 `veo3.1,sora-2-pro`，而 Sora-2 API 已于 2026-09-24 停服、v12.173 起就从代码默认值里摘掉了 |
+| `VEO_FALLBACK_MODELS` | 可选 | `veo3.1` | 主模型失败时的降级模型列表（逗号分隔）。链里已被厂商下线的型号会被自动剔除 |
 | `QINGYUNTOP_API_KEY` | 可选 | `VEO_API_KEY` | qingyuntop 聚合网关统一密钥（可被视频+图像服务共用） |
 | `QINGYUNTOP_BASE_URL` | 可选 | `https://api.qingyuntop.top` | qingyuntop 网关端点 |
 | `ENABLE_RUNWAY` | 可选 | — | `1` 启用 Runway 视频提供商插件 |
@@ -571,7 +570,7 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | 变量名 | 必填/可选 | 默认值 | 一句话作用 |
 |---|---|---|---|
 | `MINIMAX_TTS_MODEL` | 可选 | `speech-2.8-hd` | MiniMax TTS 模型 ID(运行时与健康页探针共用;v12.211 起默认 speech-2.8-hd) |
-| `VE_TTS_MODEL` | 可选 | `gpt-4o-mini-tts` | vectorengine TTS 模型 ID（lib/tts-providers/vectorengine-tts.ts） |
+| `VE_TTS_MODEL` | 可选 | —（不设 = 不启用） | 按需开启 OpenAI 兼容语音端点（`/v1/audio/speech`）并指定型号；不设时默认配音是 MiniMax T2A（lib/tts-providers/vectorengine-tts.ts） |
 | `ENABLE_ELEVENLABS` | 可选 | — | `1` 启用 ElevenLabs TTS 提供商插件 |
 | `ELEVENLABS_API_KEY` | 可选 | — | ElevenLabs 配音密钥（需同时设 `ENABLE_ELEVENLABS=1`） |
 | `ELEVENLABS_BASE_URL` | 可选 | `https://api.elevenlabs.io` | ElevenLabs API 端点 |
@@ -645,7 +644,7 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 
 | 变量名 | 必填/可选 | 默认值 | 一句话作用 |
 |---|---|---|---|
-| `JWT_SECRET` | **生产必填（fail-fast）** | `qingfeng-manju-secret`（仅 dev） | JWT 签名密钥；`NODE_ENV=production` 时未设置直接抛错，源码内置兜底值是公开的（app/api/auth/lib.ts） |
+| `JWT_SECRET` | **生产必填（fail-fast）** | 无 | JWT 签名密钥。生产环境没设或设成公开占位值，登录 / 注册返回 503 并说明原因；开发环境没设时每次启动生成一个随机密钥（重启后旧登录态失效）。源码里没有内置的兜底值 |
 | `API_KEYS` | 可选 | — | 公开 REST API（/api/v1/*）访问密钥列表（逗号分隔）；空串等同于「禁用公开 API」，返回 503 |
 | `BETA_INVITE_REQUIRED` | 可选 | `true` | `false`/`0`/`off` 关闭 Beta 邀请码门禁（开发环境方便注册） |
 | `COOKIE_SECURE` | 可选 | `auto` | 会话 cookie 的 `Secure` 属性：`auto` 按请求是否 HTTPS 决定（局域网 `http://IP:端口` 直连可用），`true` 恒加，`false` 恒不加；见 [§12](#12-会话-cookie-与-https) |

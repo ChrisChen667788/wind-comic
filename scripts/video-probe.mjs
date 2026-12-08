@@ -47,8 +47,7 @@ if (!API_KEY) {
 }
 
 // ── 候选模型列表 ──
-// format: 'openai' = POST /v1/videos + GET /v1/videos/<id>
-// format: 'unified' = POST /v1/video/create + GET /v1/video/query?id=<id>
+// 请求形状:POST /v1/video/create + GET /v1/video/query?id=<id>
 const CANDIDATES = [
   // Sora 2 已于 2026-09-24 被 OpenAI 下线(官方:没有一对一的替代),不再列为候选
   // 谷歌系列
@@ -104,18 +103,7 @@ async function httpJSON(url, init, timeoutMs = 30_000) {
 
 // ── 创建任务 ──
 async function createTask(cand) {
-  if (cand.format === 'openai') {
-    const body = { model: cand.model, prompt: PROMPT, seconds: cand.seconds || '4', size: cand.size || '720x1280' };
-    const r = await httpJSON(`${BASE_URL}/v1/videos`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    if (!r.ok) return { ok: false, step: 'create', status: r.status, error: (r.text || '').slice(0, 300) };
-    const id = r.json?.id || r.json?.task_id;
-    if (!id) return { ok: false, step: 'create', error: 'no id', body: r.text?.slice(0, 300) };
-    return { ok: true, id, initial: r.json };
-  } else {
+  {
     const body = { model: cand.model, prompt: PROMPT };
     if (cand.duration) body.duration = cand.duration;
     const r = await httpJSON(`${BASE_URL}/v1/video/create`, {
@@ -132,13 +120,7 @@ async function createTask(cand) {
 
 // ── 查询任务 ──
 async function queryTask(cand, id) {
-  if (cand.format === 'openai') {
-    const r = await httpJSON(`${BASE_URL}/v1/videos/${encodeURIComponent(id)}`, {
-      headers: { 'Authorization': `Bearer ${API_KEY}` },
-    }, 15_000);
-    if (!r.ok) return { ok: false, status: r.status, error: (r.text || '').slice(0, 300) };
-    return { ok: true, data: r.json };
-  } else {
+  {
     const r = await httpJSON(`${BASE_URL}/v1/video/query?id=${encodeURIComponent(id)}`, {
       headers: { 'Authorization': `Bearer ${API_KEY}` },
     }, 15_000);

@@ -3,12 +3,12 @@
  *   1. minimax-tts    (Minimax T2A-v2 / speech-2.8-hd, 默认)
  *
  * Minimax 一家就够覆盖 99% 短剧 TTS 场景 (中文 + 4 个 default voice + emotion).
- * 其他引擎 (ElevenLabs / OpenAI gpt-4o-mini-tts) 在 example-elevenlabs.ts 里给二开范本.
+ * 其他引擎 (ElevenLabs / OpenAI 兼容语音端点) 在 example-elevenlabs.ts 里给二开范本.
  */
 
 import { registerTTSProvider } from './registry';
 import type { TTSGenerateInput } from './types';
-import './vectorengine-tts'; // v6.9: vectorengine gpt-4o-mini-tts (主), minimax 兜底
+import './vectorengine-tts'; // OpenAI 兼容语音端点:按需开启(设了 VE_TTS_MODEL 才参与),默认配音是下面的 MiniMax
 import '@/lib/mock-providers'; // v10.4.0: mock 三件套常驻注册(MOCK_ENGINES=1 才 available)
 
 let ttsSvc: any = null;

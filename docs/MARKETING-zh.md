@@ -8,7 +8,7 @@
 ## 🔥 一句话 (1 line)
 
 > **一句话, 出完整短剧 — 不是 5 秒 demo, 是上头 30 秒漫剧.**
-> Wind Comic — 开源多 Agent AI 流水线, 比 Sora 多 6 个 agent, 比 Kling 多一个时间线编辑器, 比 Higgsfield 开源.
+> Wind Comic — 开源多 Agent AI 流水线, 一个视频模型只是其中一个环节, 我们有 8 个 agent; 比 Kling 多一个时间线编辑器, 比 Higgsfield 开源.
 
 ---
 
@@ -27,7 +27,7 @@
 
 ## 🔥 知乎 / 即刻 中长文案 (500 字)
 
-**"我用一句话生成了一部完整的短剧, 然后跟 Sora 对了一遍 — 它给了 5 秒, 我们给了 30 秒 + 字幕 + BGM + 配音 + 真人嘴型对齐."**
+**"我用一句话生成了一部完整的短剧, 然后跟单个视频模型对了一遍 — 它给几秒, 我们给了 30 秒 + 字幕 + BGM + 配音 + 真人嘴型对齐."**
 
 最近开源了 [Wind Comic](https://github.com/ChrisChen667788/wind-comic), 一条诚实的多 Agent AI 流水线, 不是"超大模型把全干了". 8 个 agent 各司其职:
 
@@ -40,7 +40,7 @@
 7. **视频制片** — 多引擎竞速 (Minimax / Veo / Kling)
 8. **剪辑师** — j-cut / l-cut 按情绪节奏切, BGM 按幕分段, **真中文字幕 ffmpeg 烧入**
 
-为什么这套思路赢: 你单走任何一家 (Sora / Kling / Vidu / Runway) 都会卡在"6 镜画风不一致 / 角色变脸 / 中文字幕变鬼画符 / 没节奏感". Wind Comic 给每一个问题都加了一层"显式契约":
+为什么这套思路赢: 你单走任何一家 (Kling / Vidu / Runway) 都会卡在"6 镜画风不一致 / 角色变脸 / 中文字幕变鬼画符 / 没节奏感". Wind Comic 给每一个问题都加了一层"显式契约":
 
 - 角色一致性: cref + sref + DNA + Cameo retry 四重锁
 - 画风一致性: Style Bible 帧固定首位 sref
@@ -49,9 +49,9 @@
 
 还做了 **Logic Pro 风格的多轨道时间线** — 拖拽改片, 真 BGM 波形 (Web Audio API decode), 实时多人协作 (Yjs CRDT + Y.Map 段锁), 邀请协作者三档权限.
 
-最大尊重: **接你自己的 LLM**. 改 3 行 `.env` 就能从 gpt-4o 换 DeepSeek-r1 / Claude (via OpenRouter) / 通义 / Kimi / 本地 Ollama. 不绑定 provider, 不薅你羊毛.
+最大尊重: **接你自己的 LLM**. 改 3 行 `.env` 就能在 OpenAI / DeepSeek / Claude (via OpenRouter) / 通义 / Kimi / 本地 Ollama 之间换. 不绑定 provider, 不薅你羊毛.
 
-7274 个单测全过 / TypeScript 严格模式 / MIT 开源.
+7297 个单测全过 / TypeScript 严格模式 / MIT 开源.
 
 GitHub: https://github.com/ChrisChen667788/wind-comic
 
@@ -59,7 +59,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 ## 🔥 公众号长文 (1500 字)
 
-# Wind Comic: 我开源了一个"一句话出整片短剧"的 AI 流水线 — 比 Sora 多 6 个 agent
+# Wind Comic: 我开源了一个"一句话出整片短剧"的 AI 流水线 — 8 个 agent 的流水线
 
 ## 缘起
 
@@ -70,12 +70,12 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 > **⭐ BYO 架构再次接住这波**:榜上模型基本都开放 API,填 key 即为本管线可调度引擎 —— 竞品越强,本管线越强。
 - **Wan 3.0(阿里)** 带音频文生视频并列第一、原生 30s,但闭源只走 API;**Seedance 2.5(字节)** 带音频图生视频第一、30s 单镜 + 50 路参考;**Kling 4.0(快手)** 单次 3–30s、最多 10 个关键帧、9 语对白;**MAGI-2(Sand AI)** 新进,图生视频带音频第 2、不带音频第 1;**Gemini Omni Flash 1.2(谷歌)** 3–15s、多轮对话式编辑.
 - **Veo 3.1** 单次仍只生成 4 / 6 / 8 秒(带音频文生视频榜第 30);**Runway Gen-4.5** 本轮未复核 —— 这些闭源模型**都不烧中文字幕、不开源、不能自托管、没多人协作时间线**,单段/单流程为主.
-- (Sora 2 已停服:App 2026-04-26 / API 2026-09-24,移出对比;HappyHorse-1.0 阿里 4 月匿名登顶后退居前列.)**结论不变:生成层是红海,Wind Comic 护城河在「制作/平台层」—— 节奏审计、智能剪辑、字幕烧入、协作、自托管、开源、BYO 当下最强引擎.**
+- (HappyHorse-1.0 阿里 4 月匿名登顶后退居前列.)**结论不变:生成层是红海,Wind Comic 护城河在「制作/平台层」—— 节奏审计、智能剪辑、字幕烧入、协作、自托管、开源、BYO 当下最强引擎.**
 - 共同缺口 (= Wind Comic 的护城河): 真·中文字幕烧入 · 竖屏短剧套路 · 自托管 · 自带 LLM · 开源 · 实时协作 · 节奏审计 · 智能剪辑.
 
 我想要的: **开源 + 多 Agent 协同 + 中文优先 + 自带 LLM + 实时多人协作**. 都没有. 自己造一个.
 
-8 个月, v2.0 → v13.24, 7274 个单测, MIT 开源. 这就是 **Wind Comic**.
+8 个月, v2.0 → v13.25, 7297 个单测, MIT 开源. 这就是 **Wind Comic**.
 
 ## 核心架构
 
@@ -103,7 +103,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 ### 3. 真正能用的中文字幕
 
-如果你试过让任何视频模型 (Sora / Kling / Minimax) 直接在画面里画中文 — 你知道结果有多惨. 全是糊成一团的鬼画符.
+如果你试过让任何视频模型 (Kling / Minimax 等) 直接在画面里画中文 — 你知道结果有多惨. 全是糊成一团的鬼画符.
 
 我们做法: **从视频 prompt 里彻底剥掉对白文字**, 加狠的负向 prompt (`--no text --no chinese --no captions --no calligraphy --no signage`), 让模型只画"角色在说话"的动作. 然后后期用 ffmpeg `subtitles` filter + libass + 系统 CJK 字体 (PingFang / Noto Sans CJK) **真烧字幕**.
 
@@ -136,9 +136,9 @@ OPENAI_BASE_URL=<provider 端点>
 OPENAI_MODEL=<模型名>
 ```
 
-实测可用 12+ provider: OpenAI / Anthropic (via OpenRouter) / DeepSeek-r1 / 通义 Qwen-Max / 智谱 GLM-4.5 / Moonshot Kimi / Mistral / Groq / Together / **本地 Ollama** / 自部署 vLLM. **0 改代码**.
+实测可用 12+ provider: OpenAI / Anthropic (via OpenRouter) / DeepSeek / 通义千问 / 智谱 GLM / Moonshot Kimi / Mistral / Groq / Together / **本地 Ollama** / 自部署 vLLM. **0 改代码**.
 
-Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3 系列) 也无缝支持 — `callLLM` 自动检测 + 拉超时到 420s + 剥 `<think>` 推理块.
+推理模型 (DeepSeek 的推理档、MiniMax 的 M 系列等) 也无缝支持 — `callLLM` 自动检测 + 拉超时到 420s + 剥 `<think>` 推理块.
 
 ## 还有什么
 
@@ -154,8 +154,8 @@ Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3 系列) 也无缝支持 — `ca
 ## 数据
 
 - 8 个月 21 个 sprint
-- v2.0 → v13.24
-- **7274 个单测全过**
+- v2.0 → v13.25
+- **7297 个单测全过**
 - **TypeScript 严格模式, 0 错误**
 - **MIT 开源**
 - **0 强制依赖外部 API key** (没配 Minimax 也能跑, 自动 fallback)
@@ -172,7 +172,7 @@ Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3 系列) 也无缝支持 — `ca
 
 ## 🔥 视频号 / 抖音 评论区 短钩子
 
-> 别再用 Sora 拍 5 秒了. 我用开源工具一句话出 30 秒短剧, 还能多人协作改片. GitHub 搜 wind-comic.
+> 别再只拍 5 秒了. 我用开源工具一句话出 30 秒短剧, 还能多人协作改片. GitHub 搜 wind-comic.
 
 > 漫剧创作者必看: 锁脸 + 中文字幕 + BGM + 实时协作 + 接你自己的 LLM. 全是开源的. 链接 GitHub: ChrisChen667788/wind-comic.
 
@@ -189,7 +189,7 @@ Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3 系列) 也无缝支持 — `ca
 > · Style Bible 锁画风 / DNA 锁脸 / ffmpeg 烧中文字幕
 > · Logic Pro 风时间线 + 实时多人协作 (Yjs)
 > · 接你自己的 LLM (12+ provider, 0 改代码)
-> · 7274 测试全过 / MIT 开源
+> · 7297 测试全过 / MIT 开源
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -204,7 +204,7 @@ Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3 系列) 也无缝支持 — `ca
 > 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 / 锁画风 / 中文字幕真烧入 / 实时多人协作 / 接你自己的 LLM. MIT 开源.
 >
 > GitHub: github.com/ChrisChen667788/wind-comic
-> v13.24 · 7274 单测全过 · 0 API key 强制依赖.
+> v13.25 · 7297 单测全过 · 0 API key 强制依赖.
 
 详细全文 → 看 [`docs/modelscope-profile.md`](modelscope-profile.md).
 
@@ -233,10 +233,10 @@ Reasoning 模型 (DeepSeek-r1, MiniMax-M2, o1/o3 系列) 也无缝支持 — `ca
 
 ## 🔥 GitHub 简介 (about)
 
-> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · open source · 7274 tests passing.
+> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · open source · 7297 tests passing.
 
 ---
 
 ## 🔥 GitHub topics tags
 
-`ai` `agents` `video-generation` `text-to-video` `multi-agent` `pipeline` `next-js` `typescript` `cinema` `storyboard` `yjs` `crdt` `realtime-collaboration` `chinese-ai` `short-drama` `comic-generation` `midjourney` `minimax` `kling` `veo` `sora` `llm-agnostic` `byo-llm`
+`ai` `agents` `video-generation` `text-to-video` `multi-agent` `pipeline` `next-js` `typescript` `cinema` `storyboard` `yjs` `crdt` `realtime-collaboration` `chinese-ai` `short-drama` `comic-generation` `midjourney` `minimax` `kling` `veo` `llm-agnostic` `byo-llm`

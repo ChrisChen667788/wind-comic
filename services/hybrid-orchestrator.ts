@@ -87,7 +87,7 @@ import { recordCostLog, estimateVideoCostCny, estimateImageCostCny, videoRateFor
 import { makePlaceholderImage } from '@/lib/placeholder-provenance';
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
-// v12.7.0:editor TTS 走注册表(vectorengine-tts 50 > minimax-tts 100),vectorengine 进主路径。
+// v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
 import { dispatchTTSGenerate, ttsEngineConfigured } from '@/lib/tts-providers/registry';
 // v12.29.0(P1):原生音画一体 —— NATIVE_AV=1 时,真由原生音频引擎出片的有台词镜跳 TTS,用成片自带音轨。
 import { nativeAudioEnabled, isNativeAudioProvider, nativeAudioShotNumbers, partitionDialogueShots } from '@/lib/native-av';
@@ -284,14 +284,14 @@ function buildCharacterAnchorPrompt(anchors: CharacterVisualAnchor[], shotCharac
  * 整段响应时间显著高于普通模型, 默认 LLM_TIMEOUT 需要从 300s 拉到 420s.
  *
  * 命中:
- *   - MiniMax-M2 (/m2\b/ — 注意词边界, 否则会把 'm2-foo' 也错配)
- *   - deepseek-r1 系列
+ *   - MiniMax 的 M 系列(MiniMax-M3 / M3.1-Flash / M4 …,默认带思考)
+ *   - DeepSeek 的推理档(deepseek-v4-pro、deepseek-reasoner、deepseek-r1)
  *   - OpenAI o1 / o3 / o4 系列
  *   - 任何包含 "reasoning" 关键词的别名
  */
 export function isReasoningModelName(model: string | null | undefined): boolean {
   if (!model) return false;
-  return /\bm2\b|deepseek-r1|^o1$|^o1-|^o3$|^o3-|^o4$|^o4-|reasoning/i.test(model);
+  return /\bm\d+(?:\.\d+)?\b|deepseek-(?:r1|reasoner|v\d+-pro)|^o1$|^o1-|^o3$|^o3-|^o4$|^o4-|reasoning/i.test(model);
 }
 
 /**

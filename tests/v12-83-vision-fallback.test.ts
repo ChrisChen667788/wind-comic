@@ -10,7 +10,7 @@ describe('v12.83 · resolveVisionFallback', () => {
     expect(r).toEqual({ baseURL: 'https://x/v1', apiKey: 'k', model: 'MiniMax-M3.1-Flash' });
   });
 
-  it('无显式 env 但有 MINIMAX_API_KEY → MiniMax 直连 abab7', () => {
+  it('无显式 env 但有 MINIMAX_API_KEY → MiniMax 直连的在役型号', () => {
     const r = resolveVisionFallback({ MINIMAX_API_KEY: 'mk' } as any);
     expect(r!.baseURL).toBe('https://api.minimaxi.com/v1');
     expect(r!.model).toBe('MiniMax-M3.1-Flash');

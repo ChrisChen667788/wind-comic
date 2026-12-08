@@ -46,8 +46,8 @@ export async function getUserBudget(userId: string): Promise<UserBudget> {
     // 而 `'__no_auth__'` 这个匿名哨兵在 20+ 路由里用,它永远查不到 DB 行 ——
     // 等于「匿名 = 无限额度」,把刚建的预算护栏在匿名场景下整个架空。
     // 现在:查不到行 → 按 free 档兜底(最严),而不是按「不设防」兜底。护栏要 fail-closed。
-    const { tierMonthlyCeilingCny } = await import('./usage-quota');
-    const tierCap = tierMonthlyCeilingCny(row?.subscription_tier || 'free');
+    const { accountMonthlyCeilingCny } = await import('./usage-quota');
+    const tierCap = accountMonthlyCeilingCny(row?.subscription_tier || 'free', row ? userId : undefined);
     if (tierCap > 0) capCny = tierCap;   // -1(企业)= 显式不设防,保持 null
   }
   return {

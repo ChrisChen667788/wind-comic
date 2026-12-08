@@ -19,7 +19,7 @@
  * 这种在 note 里写明),`source` 写那个页面,`checkedOn` 写哪天读的。
  * 还没到停服日的写 `deprecated` —— 到了那一天测试会自己变红,那正是提醒。
  *
- * 经聚合网关调的型号(Seedream、gpt-4o-mini-tts、OpenRouter 上的各家)记的是**上游厂商**的状态:
+ * 经聚合网关调的型号(Seedream、OpenRouter 上的各家)记的是**上游厂商**的状态:
  * 上游关停后网关还供不供、换没换名字,要看网关自己 —— 清单管不到,note 里会写明。
  *
  * 这份清单只会让「已经知道下线的型号」不再被写回代码;**新的下线仍然要有人去读公告**。
@@ -90,8 +90,10 @@ export const MODEL_RETIREMENTS: ModelRetirement[] = [
   { id: 'gpt-4o-2024-05-13', vendor: 'OpenAI', status: 'retired', on: '2026-10-23', source: OPENAI, checkedOn: '2026-12-08' },
   { id: 'chatgpt-4o-latest', vendor: 'OpenAI', status: 'retired', on: '2026-02-17', source: OPENAI, checkedOn: '2026-12-08' },
   // ── OpenAI 语音 ──
-  { id: 'gpt-4o-mini-tts', vendor: 'OpenAI', status: 'deprecated', on: '2027-01-06', replacement: 'gpt-realtime-2.1-mini', source: OPENAI, checkedOn: '2026-12-07',
-    note: '我们经 vectorengine 网关调它(VE_TTS_MODEL 的默认值);网关到期后还供不供,要另看网关的公告' },
+  ...['gpt-4o-mini-tts', 'tts-1', 'tts-1-hd'].map((id): ModelRetirement => ({
+    id, vendor: 'OpenAI', status: 'deprecated', on: '2027-01-06', replacement: 'gpt-realtime-2.1-mini', source: OPENAI, checkedOn: '2026-12-08',
+    note: '官方指定的替代走实时接口,不是 /v1/audio/speech。v13.25 起 OpenAI 兼容语音端点不再有默认型号',
+  })),
   // ── OpenAI 视频 ──
   ...['sora-2', 'sora-2-pro'].map((id): ModelRetirement => ({
     id, vendor: 'OpenAI', status: 'retired', on: '2026-09-24', source: OPENAI, checkedOn: '2026-12-07',
