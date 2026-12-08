@@ -8,7 +8,7 @@
  *
  * 纯逻辑(解析 + 判定)可单测;真正调 VLM 在 scoreShotStyle(复用 cameo-vision 的 vision 入口)。
  */
-import { API_CONFIG } from '@/lib/config';
+import { API_CONFIG, DEFAULT_VISION_FALLBACK_MODEL } from '@/lib/config';
 import { normalizeBaseURL } from '@/lib/base-url';
 
 export interface ShotStyleScore {
@@ -99,7 +99,7 @@ export function gateFixHint(reasons: string[]): string {
  * v12.83.0 视觉兜底网关解析(纯函数可测)。主网关(qingyuntop)vision 通道整组饱和时
  * (实测连续 >24h 429),同网关换模型救不了 —— 需要**跨网关**视觉兜底。
  * 优先显式 env(VISION_FALLBACK_BASE_URL/KEY/MODEL);否则有 MINIMAX_API_KEY 时用
- * MiniMax 直连 `abab7-chat-preview`(实测 OpenAI-compat image_url 正常回答,~1s)。
+ * MiniMax 直连(默认型号见 lib/config 的 DEFAULT_VISION_FALLBACK_MODEL;原先的 abab7-chat-preview 已下线)。
  */
 export function resolveVisionFallback(env: NodeJS.ProcessEnv = process.env): { baseURL: string; apiKey: string; model: string } | null {
   return resolveVisionFallbacks(env)[0] || null;
@@ -113,7 +113,7 @@ export function resolveVisionFallback(env: NodeJS.ProcessEnv = process.env): { b
 export function resolveVisionFallbacks(env: NodeJS.ProcessEnv = process.env): Array<{ baseURL: string; apiKey: string; model: string }> {
   const out: Array<{ baseURL: string; apiKey: string; model: string }> = [];
   if (env.VISION_FALLBACK_BASE_URL && env.VISION_FALLBACK_API_KEY) {
-    out.push({ baseURL: env.VISION_FALLBACK_BASE_URL, apiKey: env.VISION_FALLBACK_API_KEY, model: env.VISION_FALLBACK_MODEL || 'abab7-chat-preview' });
+    out.push({ baseURL: env.VISION_FALLBACK_BASE_URL, apiKey: env.VISION_FALLBACK_API_KEY, model: env.VISION_FALLBACK_MODEL || DEFAULT_VISION_FALLBACK_MODEL });
   }
   if (env.OPENROUTER_API_KEY) {
     out.push({
@@ -129,7 +129,7 @@ export function resolveVisionFallbacks(env: NodeJS.ProcessEnv = process.env): Ar
     // 视觉兜底会拿网关的 key 去敲官方门 —— 稳定 401,而日志只说「视觉兜底失败」。
     // key 与 host 必须成对:base 跟着配置走,模型仍可用 VISION_FALLBACK_MODEL 覆盖。
     const mmBase = normalizeBaseURL(env.MINIMAX_BASE_URL || 'https://api.minimaxi.com', { stripApiVersion: true });
-    out.push({ baseURL: `${mmBase}/v1`, apiKey: env.MINIMAX_API_KEY, model: env.VISION_FALLBACK_MODEL || 'abab7-chat-preview' });
+    out.push({ baseURL: `${mmBase}/v1`, apiKey: env.MINIMAX_API_KEY, model: env.VISION_FALLBACK_MODEL || DEFAULT_VISION_FALLBACK_MODEL });
   }
   return out;
 }

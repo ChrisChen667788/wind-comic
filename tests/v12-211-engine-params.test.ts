@@ -4,6 +4,7 @@
 import { describe, it, expect } from 'vitest';
 import { emotionToMinimaxEmotion, EMOTION_TAGS } from '@/lib/emotion-tag';
 import fs from 'fs';
+import { DEFAULT_MINIMAX_TTS_MODEL } from '@/lib/config';
 
 describe('v12.211 · 引擎参数升级', () => {
   it('中文情绪 → MiniMax 7 枚举', () => {
@@ -31,7 +32,9 @@ describe('v12.211 · 引擎参数升级', () => {
     // 行为不变、断言却红了 —— 典型的锁写法不锁行为。改成验行为:
     expect(tts).toMatch(/emotion: (?:emotionToMinimaxEmotion|_resolveEmotion)\(options\.emotion\)/);
     expect(tts).not.toMatch(/emotion: options\.emotion\b/);   // 关键:不许原样透传中文
-    expect(tts).toContain("'speech-2.8-hd'");
+    // v13.24:型号收成了 lib/config 的常量(运行时与健康页探针共用),这里改验「用的是那个常量、常量的值没退回去」
+    expect(tts).toMatch(/model: process\.env\.MINIMAX_TTS_MODEL \|\| DEFAULT_MINIMAX_TTS_MODEL/);
+    expect(DEFAULT_MINIMAX_TTS_MODEL).toBe('speech-2.8-hd');
     const mm = fs.readFileSync('services/minimax.service.ts', 'utf-8');
     // v12.363:原断言锁的是**函数名字面量**,而它要守的**行为**是
     //「中文情绪要被映射成 MiniMax 枚举后再发出去,不能原样透传」。

@@ -570,7 +570,7 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 
 | 变量名 | 必填/可选 | 默认值 | 一句话作用 |
 |---|---|---|---|
-| `MINIMAX_TTS_MODEL` | 可选 | `speech-02-hd` | MiniMax TTS 模型 ID（services/tts.service.ts） |
+| `MINIMAX_TTS_MODEL` | 可选 | `speech-2.8-hd` | MiniMax TTS 模型 ID(运行时与健康页探针共用;v12.211 起默认 speech-2.8-hd) |
 | `VE_TTS_MODEL` | 可选 | `gpt-4o-mini-tts` | vectorengine TTS 模型 ID（lib/tts-providers/vectorengine-tts.ts） |
 | `ENABLE_ELEVENLABS` | 可选 | — | `1` 启用 ElevenLabs TTS 提供商插件 |
 | `ELEVENLABS_API_KEY` | 可选 | — | ElevenLabs 配音密钥（需同时设 `ENABLE_ELEVENLABS=1`） |

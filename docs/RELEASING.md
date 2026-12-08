@@ -151,13 +151,15 @@ git merge --no-ff refs/remotes/pr/93 -m "Merge pull request #93: <PR 标题>"
 
 ## 5. tag 和镜像
 
-- 从 **v13.23.0** 起每次发版都有 tag。更早的版本只有零星几个(`v13.18.0`、`v13.0.0`、`v12.460.0` 等),
-  要回到某一版,去 `VERSIONS.md` 找提交号。
+- 从 **v13.23.0** 起每次发版都有 tag。更早的版本在 2026-12-08 补过一次:主表里有提交号的(v12.373.0 起)都有 tag 了;
+  再早的版本没有,要回到某一版,去 `VERSIONS.md` 找提交号。
 - 推 tag 会让 Docker 工作流再构建一次,产出带版本号的镜像(`ghcr.io/chrischen667788/wind-comic:13.23.0`);
   推 `main` 那一次产出 `latest`。所以每次发版是两次镜像构建。
 - `npm run release -- tags` 列出主表里还没有 tag 的版本,`--apply` 只在本地建。
-  **给历史版本补 tag 要不要推上去,由 owner 决定** —— 这份工具不替你推。
-  要推的话一次推完(`git push origin --tags`):按 GitHub 文档,一次推送超过三个 tag 时不会触发工作流,
+  **给历史版本补 tag 要不要推上去,由 owner 决定** —— 这份工具不替你推,只把推送命令打印出来。
+  那条命令逐个点名新建的 tag(`git push origin refs/tags/vX.Y.Z …`)。**不要用 `git push origin --tags`**:
+  它会把本机所有 tag 一起推上去,而本机 checkout 里可能有不该公开的(改写历史前的备份 tag、早期带日期的旧 tag)。
+  一次推完即可:按 GitHub 文档,一次推送超过三个 tag 时不会触发工作流,
   所以不会引出上百次镜像构建;相应地,那些历史版本也不会有带版本号的镜像。
 - GitHub Release 只给里程碑版本发,由 owner 决定;不是每一版都发。
 

@@ -1,4 +1,4 @@
-import { API_CONFIG } from '@/lib/config';
+import { API_CONFIG, DEFAULT_MINIMAX_TTS_MODEL } from '@/lib/config';
 import { classifyEmotion } from '@/lib/emotion-tag';
 
 /**
@@ -203,7 +203,7 @@ export class TTSService {
 
     // v12.211:默认升 speech-2.8-hd(支持情感 emotion 枚举,live 探测可用),可被 MINIMAX_TTS_MODEL 覆盖
     const body: Record<string, any> = {
-      model: process.env.MINIMAX_TTS_MODEL || 'speech-2.8-hd',
+      model: process.env.MINIMAX_TTS_MODEL || DEFAULT_MINIMAX_TTS_MODEL,
       text,
       voice_setting: {
         // v12.229:内部别名 → MiniMax 真实音色 id(原样下发会得 2054 voice id not exist)

@@ -9,7 +9,7 @@ import { isH3KnownUnavailable, markH3Unavailable, h3UnavailableReason } from '@/
 import { planH3RefImages, withRefVideoHint, type RefVideoOutcome } from '@/lib/ref-video';
 import { toEngineImage } from '@/lib/first-frame';
 import { refsForEngine } from '@/lib/image-router';
-import { API_CONFIG } from '@/lib/config';
+import { API_CONFIG, DEFAULT_MINIMAX_TTS_MODEL } from '@/lib/config';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
 import { classifyEmotion } from '@/lib/emotion-tag';
 
@@ -1078,7 +1078,7 @@ export class MinimaxService {
       console.log(`[Minimax] TTS: voice=${voiceId}, text="${text.slice(0, 50)}..."`);
 
       const body = {
-        model: process.env.MINIMAX_TTS_MODEL || 'speech-2.8-hd', // v12.211:升情感版
+        model: process.env.MINIMAX_TTS_MODEL || DEFAULT_MINIMAX_TTS_MODEL, // v12.211:升情感版
         text: text,
         stream: false,
         voice_setting: {

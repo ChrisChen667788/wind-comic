@@ -6,9 +6,9 @@
  *
  * 用法:
  *   node scripts/video-probe.mjs
- *   node scripts/video-probe.mjs --quick        # 只测 sora-2
+ *   node scripts/video-probe.mjs --quick        # 只测 veo3.1-fast
  *   node scripts/video-probe.mjs --all          # 测全部候选模型
- *   node scripts/video-probe.mjs --models sora-2,veo3.1-fast
+ *   node scripts/video-probe.mjs --models veo3.1,veo3.1-fast
  *
  * 环境变量:
  *   QINGYUNTOP_API_KEY 或 VEO_API_KEY   必填
@@ -50,8 +50,7 @@ if (!API_KEY) {
 // format: 'openai' = POST /v1/videos + GET /v1/videos/<id>
 // format: 'unified' = POST /v1/video/create + GET /v1/video/query?id=<id>
 const CANDIDATES = [
-  // 已实测稳定
-  { model: 'sora-2',         format: 'openai',  seconds: '4',  size: '720x1280', tier: 'primary' },
+  // Sora 2 已于 2026-09-24 被 OpenAI 下线(官方:没有一对一的替代),不再列为候选
   // 谷歌系列
   { model: 'veo3.1-fast',    format: 'unified', duration: 4, tier: 'primary' },
   { model: 'veo3.1',         format: 'unified', duration: 4, tier: 'secondary' },
@@ -59,7 +58,7 @@ const CANDIDATES = [
   { model: 'veo2-fast',      format: 'unified', duration: 4, tier: 'secondary' },
   // 字节/Minimax/Vidu 等（通过 unified 协议）
   { model: 'MiniMax-Hailuo-02',            format: 'unified', duration: 6, tier: 'tertiary' },
-  { model: 'doubao-seedance-1-0-lite-t2v-250428', format: 'unified', duration: 5, tier: 'tertiary' },
+  { model: 'doubao-seedance-2-0-fast-260128',     format: 'unified', duration: 5, tier: 'tertiary' }, // 1.0 lite 已于 2026-05-11 下线,这是火山指定的替换型号
   { model: 'viduq1',         format: 'unified', duration: 4, tier: 'tertiary' },
 ];
 
@@ -67,7 +66,7 @@ const CANDIDATES = [
 const args = process.argv.slice(2);
 let models = CANDIDATES;
 if (args.includes('--quick')) {
-  models = CANDIDATES.filter(c => c.model === 'sora-2');
+  models = CANDIDATES.filter(c => c.model === 'veo3.1-fast');
 } else if (args.includes('--all')) {
   models = CANDIDATES;
 } else {

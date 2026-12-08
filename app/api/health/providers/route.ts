@@ -5,7 +5,7 @@ import {
   type ProviderHealth, type ProviderKind,
 } from '@/lib/provider-health';
 import { probeMinimaxVideo } from '@/lib/minimax-video-probe';
-import { API_CONFIG } from '@/lib/config';
+import { API_CONFIG, DEFAULT_MINIMAX_TTS_MODEL } from '@/lib/config';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -45,9 +45,10 @@ async function probeMinimaxTTS(): Promise<ProviderHealth> {
   const base = { id: 'minimax-tts', label: 'MiniMax TTS (兜底·主走 vectorengine)', kind: 'tts' as ProviderKind, baseUrl: process.env.MINIMAX_BASE_URL };
   const key = process.env.MINIMAX_API_KEY;
   if (isPlaceholder(key)) return { ...base, status: 'not_configured', detail: '未设置 MINIMAX_API_KEY' };
-  // v7.0.1: 新 sk-cp- key 走 t2a_v2 无需 GroupId; 用账户 plan 支持的模型 (speech-02-hd)
+  // v7.0.1: 新 sk-cp- key 走 t2a_v2 无需 GroupId。
+  // 探的型号要和运行时真用的一致(此前这里写死 speech-02-hd,而运行时默认早已是 speech-2.8-hd)。
   const t0 = Date.now();
-  const ttsModel = process.env.MINIMAX_TTS_MODEL || 'speech-02-hd';
+  const ttsModel = process.env.MINIMAX_TTS_MODEL || DEFAULT_MINIMAX_TTS_MODEL;
   const r = await timedFetch(`${process.env.MINIMAX_BASE_URL || 'https://api.minimaxi.com'}/v1/t2a_v2`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify({ model: ttsModel, text: '测试', stream: false, voice_setting: { voice_id: 'male-qn-qingse', speed: 1, vol: 1, pitch: 0 }, audio_setting: { format: 'mp3' } }),

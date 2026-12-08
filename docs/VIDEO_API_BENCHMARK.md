@@ -123,8 +123,8 @@ VEO_FALLBACK_MODELS=veo3.1-fast,veo3-fast,veo3.1,veo2-fast
 
 ```bash
 # 单模型快速探测
-node scripts/video-probe.mjs --quick                          # 只测 sora-2
-node scripts/video-probe.mjs --models sora-2,veo3.1-fast      # 自定义子集
+node scripts/video-probe.mjs --quick                          # 只测 veo3.1-fast(sora-2 已于 2026-09-24 下线,脚本不再列它)
+node scripts/video-probe.mjs --models veo3.1,veo3.1-fast      # 自定义子集
 
 # 全量探测 + 落 JSON
 PROBE_TIMEOUT_MS=15000 node scripts/video-probe.mjs --all > /tmp/video-probe.json

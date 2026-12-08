@@ -1,5 +1,6 @@
 import OpenAI from 'openai';
 import { API_CONFIG } from '@/lib/config';
+import { DEFAULT_GPT_IMAGE_MODEL } from '@/lib/image-providers/openai-gpt-image';
 
 export class OpenAIImageService {
   private openai: OpenAI;
@@ -19,7 +20,8 @@ export class OpenAIImageService {
   }): Promise<string> {
     try {
       const response = await this.openai.images.generate({
-        model: 'gpt-image-1',
+        // 与 provider 注册表里的 GPT Image 用同一个默认型号(原来这里另写了一份 gpt-image-1,已停服)
+        model: process.env.OPENAI_IMAGE_MODEL || DEFAULT_GPT_IMAGE_MODEL,
         prompt,
         size: options?.size || '1024x1024',
         quality: options?.quality || 'medium',
@@ -29,7 +31,7 @@ export class OpenAIImageService {
       const imageData = response.data?.[0];
       if (!imageData) throw new Error('No image data in response');
 
-      // gpt-image-1 返回 b64_json
+      // Image API 返回 b64_json
       if (imageData.b64_json) {
         return `data:image/png;base64,${imageData.b64_json}`;
       }
@@ -41,29 +43,8 @@ export class OpenAIImageService {
 
       throw new Error('No image data in response');
     } catch (error: any) {
+      // 这里原先会再用 dall-e-3 试一次 —— 它已于 2026-05-12 被 OpenAI 停服,那次重试只会多失败一回,删掉了。
       console.error('OpenAI image generation error:', error?.message || error);
-
-      // 如果 gpt-image-1 不可用，尝试 dall-e-3
-      try {
-        console.log('Falling back to dall-e-3...');
-        const response = await this.openai.images.generate({
-          model: 'dall-e-3',
-          prompt,
-          size: '1024x1024',
-          quality: 'standard',
-          n: 1,
-        });
-
-        if (response.data?.[0]?.url) {
-          return response.data[0].url;
-        }
-        if (response.data?.[0]?.b64_json) {
-          return `data:image/png;base64,${response.data[0].b64_json}`;
-        }
-      } catch (fallbackError: any) {
-        console.error('DALL-E 3 fallback also failed:', fallbackError?.message);
-      }
-
       throw error;
     }
   }

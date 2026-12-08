@@ -239,6 +239,17 @@ export function suspiciousFiles(paths) {
   return paths.filter((p) => SECRET_LIKE.test(p) && !EXAMPLE_ENV.test(p));
 }
 
+/**
+ * 推一批版本 tag 的命令:逐个点名,**不用 `--tags`**。
+ * `git push --tags` 会把本机所有 tag 一起推上去 —— 这个仓库的本机 checkout 里有不该公开的 tag
+ * (改写历史前的备份、早期带日期的旧 tag),2026-12-08 补历史 tag 时差一点就照着旧提示把它们推上去。
+ */
+export function tagPushCommand(versions, remote = 'origin') {
+  // 一个都没有就不给命令:`git push origin`(后面什么都不跟)推的是当前分支,不是「什么都不推」
+  if (!versions.length) return '';
+  return `git push ${remote} ${versions.map((v) => `refs/tags/v${String(v).replace(/^v/, '')}`).join(' ')}`;
+}
+
 /** 发布前另外要成立的两件事:号比远端新;最后一次提交的标题是这一版的发版标题 */
 export function auditReleaseCommit({ pkgVersion, originVersion, headSubject }) {
   const problems = [];
@@ -606,8 +617,9 @@ function cmdTags(args) {
   for (const t of missing) console.log(`  v${t.version}  ${t.hash}`);
   if (args.includes('--apply')) {
     for (const t of missing) git(['tag', '-a', `v${t.version}`, t.hash, '-m', `Wind Comic v${t.version}`]);
-    console.log(`\n✓ 已在本地建了 ${missing.length} 个 tag(没有推送)。要推,由仓库 owner 决定后执行:`);
-    console.log('   git push origin --tags');
+    console.log(`\n✓ 已在本地建了 ${missing.length} 个 tag(没有推送)。要推,由仓库 owner 决定后执行下面这一条 ——`);
+    console.log('   只点名这次新建的 tag。别用 git push --tags:它会把本机所有 tag 都推上去,包括不该公开的。\n');
+    console.log(`   ${tagPushCommand(missing.map((t) => t.version))}`);
   } else {
     console.log('\n只是列出来。加 --apply 在本地建 tag(不推送)。');
   }

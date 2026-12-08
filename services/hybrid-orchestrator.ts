@@ -5,7 +5,7 @@ import { angleRefUrls, findAngleRefs } from '@/lib/locked-characters';
 import { refVideoOptsForShot, refVideoNoticeText, type RefVideoEvent } from '@/lib/shot-ref-video-store';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
-import { API_CONFIG } from '@/lib/config';
+import { API_CONFIG, DEFAULT_SEEDREAM_MODEL } from '@/lib/config';
 import { imageStageTimeout } from '@/lib/minimax-h3-image';
 import { withVerticalHints } from '@/lib/vertical-composition';
 // v2.18.1: 复用 polish 那套 4 级 JSON fallback (LLM 对中文长文本经常返回非法 JSON)
@@ -1311,7 +1311,7 @@ export class HybridOrchestrator {
           // v12.109:Seedream 4.5(Dreamina 同家,I2V 双榜第一的 t2i)—— 实测 14s 出图,
           // 竖屏 720x1280 直出(画幅比 MJ 准);qingyuntop images/generations 形态。
           if (!qytKey) throw new Error('no qingyuntop key for seedream');
-          const sm = process.env.IMAGE_SEEDREAM_MODEL || 'doubao-seedream-4-5-251128';
+          const sm = process.env.IMAGE_SEEDREAM_MODEL || DEFAULT_SEEDREAM_MODEL; // 4.5 已于 2026-11-24 关停,见 lib/config
           const size = opts?.aspectRatio === '9:16' ? '720x1280' : opts?.aspectRatio === '1:1' ? '1024x1024' : '1280x720';
           // v12.140(P0-3):有参考图先走 i2i(角色/草图参考直达);网关拒 image 字段自动退纯 t2i
           if (hasRefImages && validRefs.length > 0 && process.env.SEEDREAM_I2I_DISABLE !== '1') {

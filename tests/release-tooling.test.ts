@@ -17,7 +17,7 @@ import path from 'node:path';
 import {
   parseVersion, compareVersions, nextVersion, subjectPrefix, subjectMatchesVersion,
   splitCells, versionRows, mainTable, auditLedger, auditReleaseCommit,
-  scaffoldRow, pendingLocalRows, renumberRow, normalizeRows, suspiciousFiles,
+  scaffoldRow, pendingLocalRows, renumberRow, normalizeRows, suspiciousFiles, tagPushCommand,
 } from '../scripts/release.mjs';
 
 const TODAY = '2026-12-08';
@@ -296,6 +296,47 @@ describe('改 VERSIONS.md 的三个动作', () => {
     const { md, fixed } = normalizeRows(broken, '13.23.0');
     expect(fixed).toBe(1);
     expect(audit(md)).toEqual([]);
+  });
+});
+
+describe('补 tag:推送命令逐个点名,不把本机所有 tag 都带上去', () => {
+  it('每个版本一个 refs/tags/vX.Y.Z,带不带 v 前缀都认', () => {
+    expect(tagPushCommand(['13.1.0', 'v13.2.0'])).toBe('git push origin refs/tags/v13.1.0 refs/tags/v13.2.0');
+    expect(tagPushCommand(['12.373.0'], 'upstream')).toBe('git push upstream refs/tags/v12.373.0');
+  });
+
+  it('一个 tag 都没有时不给命令(光秃秃的 git push origin 推的是当前分支)', () => {
+    expect(tagPushCommand([])).toBe('');
+  });
+
+  it('命令里没有 --tags(它会把备份 tag、旧 tag 一起公开)', () => {
+    const cmd = tagPushCommand(['13.1.0', '13.2.0', '13.3.0']);
+    expect(cmd.split(' ')).not.toContain('--tags');
+    expect(cmd.split(' ').filter((a) => a.startsWith('refs/tags/'))).toHaveLength(3);
+  });
+
+  it('真跑一次 tags --apply:打印出来的推送命令只点名新建的那个 tag', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wc-tags-'));
+    try {
+      const g = (...a: string[]) => execFileSync('git', a, { cwd: dir, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+      g('init', '-q', '-b', 'main'); g('config', 'user.email', 't@example.com'); g('config', 'user.name', 't');
+      fs.mkdirSync(path.join(dir, 'scripts/lib'), { recursive: true });
+      for (const f of ['scripts/release.mjs', 'scripts/lib/is-main.mjs']) fs.copyFileSync(path.join(process.cwd(), f), path.join(dir, f));
+      fs.writeFileSync(path.join(dir, 'scripts/release-ledger.json'), JSON.stringify({ tagsFrom: '1.2.0', retired: [] }));
+      fs.writeFileSync(path.join(dir, 'package.json'), JSON.stringify({ name: 'x', version: '1.1.0' }));
+      fs.writeFileSync(path.join(dir, 'VERSIONS.md'), ledger(row('1.1.0', '2026-12-01', '`待填`')));
+      g('add', '-A'); g('commit', '-q', '-m', 'v1.1: 第一版');
+      const hash = g('rev-parse', '--short=8', 'HEAD');
+      g('tag', 'backup-private-1'); // 本机才有、不该公开的 tag
+      fs.writeFileSync(path.join(dir, 'VERSIONS.md'), ledger(row('1.1.0', '2026-12-01', `\`${hash}\``)));
+      const out = execFileSync('node', ['scripts/release.mjs', 'tags', '--apply'], { cwd: dir, encoding: 'utf-8' });
+      expect(out).toContain('git push origin refs/tags/v1.1.0');
+      expect(out).not.toMatch(/git push \S+ --tags/);
+      expect(out).not.toContain('backup-private-1');
+      expect(g('tag', '-l')).toContain('v1.1.0');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

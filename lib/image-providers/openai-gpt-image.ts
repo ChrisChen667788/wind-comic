@@ -1,5 +1,12 @@
 /**
- * GPT Image(OpenAI `gpt-image-1`)图像 provider。
+ * GPT Image(OpenAI 出图)图像 provider。
+ *
+ * **默认型号(v13.24 起)是 `gpt-image-2.6-flare`**。原来的默认 `gpt-image-1` 已于 2026-10-23 被 OpenAI 停服
+ * (弃用页「Past deprecations」),而这里的默认值一直没动 —— 开了这个 provider 的人每次请求都失败,
+ * 然后悄悄落回内置引擎链。官方现役的两个是 Flare(快,适合反复出图)和 Sunburst(细,适合成品);
+ * 分镜要成批出图,所以默认取 Flare,想要更细的设 `OPENAI_IMAGE_MODEL=gpt-image-2.6-sunburst`。
+ * 请求形状没变:`POST /v1/images/generations`,三种推荐尺寸原样可用,返回仍是 base64(默认 png)。
+ * (2026-12-08 按官方文档核对;本项目没有用真实 key 调过 2.6 这两个型号。)
  *
  * **来源:@flobo3 在 issue #11 提出并设计**
  * (https://github.com/ChrisChen667788/wind-comic/issues/11)。
@@ -16,7 +23,7 @@
  *
  * 端点:`POST {OPENAI_BASE_URL}/images/generations`
  *   - 请求:{ model, prompt, size, n:1 }
- *   - 响应:`data[0].b64_json`(gpt-image-1 固定返 base64)或 `data[0].url`(部分兼容网关)
+ *   - 响应:`data[0].b64_json`(Image API 返回 base64,默认 png)或 `data[0].url`(部分兼容网关)
  *
  * 参考图(i2i):OpenAI 的图生图走的是**另一个端点** `/images/edits` 且要求 multipart 上传
  * 真实图片字节,与本 provider 的 JSON 形态不同。当前实现**只做文生图**并如实声明
@@ -27,7 +34,11 @@
 import { registerImageProvider } from './registry';
 import type { ImageGenerateInput, AspectRatio } from './types';
 
-/** 画幅 → gpt-image-1 支持的 size(它只认这三种;其余按最接近的取)。 */
+/**
+ * 画幅 → 官方推荐的三种 size(其余画幅按最接近的取)。
+ * 2.5 / 2.6 两代还支持自定义 `宽x高`(16 的倍数,如 `1536x864`),这里没用 —— 用户可能把型号覆盖成
+ * 只认这三种的老型号或兼容网关,发自定义尺寸会被拒。
+ */
 export function gptImageSize(aspect?: AspectRatio): string {
   switch (aspect) {
     case '9:16':
@@ -40,20 +51,23 @@ export function gptImageSize(aspect?: AspectRatio): string {
   }
 }
 
+/** 默认型号。换它之前先去 lib/model-retirements.ts 看一眼它在不在下线清单上(测试也会查)。 */
+export const DEFAULT_GPT_IMAGE_MODEL = 'gpt-image-2.6-flare';
+
 /** 纯函数:构造请求体,便于单测(不打网络)。 */
 export function buildGptImageRequest(
   input: ImageGenerateInput,
   env: NodeJS.ProcessEnv = process.env,
 ): { model: string; prompt: string; size: string; n: number } {
   return {
-    model: env.OPENAI_IMAGE_MODEL || 'gpt-image-1',
+    model: env.OPENAI_IMAGE_MODEL || DEFAULT_GPT_IMAGE_MODEL,
     prompt: input.prompt,
     size: gptImageSize(input.aspectRatio),
     n: 1,
   };
 }
 
-/** 从响应里取图:优先 b64_json(gpt-image-1 默认),兼容返 url 的网关。 */
+/** 从响应里取图:优先 b64_json(Image API 的默认返回),兼容返 url 的网关。 */
 export function extractGptImageUrl(data: unknown): string {
   const d = data as { data?: Array<{ b64_json?: string; url?: string }> };
   const first = d?.data?.[0];
@@ -78,7 +92,7 @@ export function hasGptImage(env: NodeJS.ProcessEnv = process.env): boolean {
 
 registerImageProvider({
   id: 'openai-gpt-image',
-  name: 'GPT Image (gpt-image-1)',
+  name: 'GPT Image',
   supportsRefs: false, // 见文件头:i2i 需 /images/edits multipart,当前不做 → 有参考图时自动跳过
   maxRefImages: 0,
   priority: 60, // 内置默认 100;设 60 = 用户显式开启时优先于内置链,但让位于更专精的自定义档

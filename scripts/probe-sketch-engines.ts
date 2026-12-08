@@ -104,10 +104,10 @@ async function main() {
     if (d?.url) return d.url as string;
     throw new Error(`没返回图: ${text.slice(0, 200)}`);
   };
-  const { API_CONFIG } = await import('@/lib/config');
+  const { API_CONFIG, DEFAULT_SEEDREAM_MODEL } = await import('@/lib/config');
   // Seedream:故意要横版 —— 参考图生图的输出跟随参考图尺寸(v12.148 实测),出来是竖版即说明草图被吃进去了
   await run('seedream', () => gateway(API_CONFIG.qingyuntop.baseURL, API_CONFIG.qingyuntop.apiKey, {
-    model: process.env.IMAGE_SEEDREAM_MODEL || 'doubao-seedream-4-5-251128', prompt, n: 1, size: '1280x720', image: sketch,
+    model: process.env.IMAGE_SEEDREAM_MODEL || DEFAULT_SEEDREAM_MODEL, prompt, n: 1, size: '1280x720', image: sketch,
   }));
   // kontext:要方图 —— Kontext 按输入图比例出图,出来是竖版即说明草图被吃进去了
   await run('kontext', () => gateway('https://api.vectorengine.ai', API_CONFIG.openai.apiKey, {

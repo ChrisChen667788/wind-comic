@@ -25,7 +25,7 @@ beforeEach(() => {
 afterEach(() => { process.env = { ...SAVED }; });
 
 describe('v12.238 GPT Image provider', () => {
-  it('画幅映射到 gpt-image-1 支持的三种 size', () => {
+  it('画幅映射到 GPT Image 支持的三种 size', () => {
     expect(gptImageSize('9:16')).toBe('1024x1536');
     expect(gptImageSize('3:4')).toBe('1024x1536');
     expect(gptImageSize('1:1')).toBe('1024x1024');
@@ -35,7 +35,7 @@ describe('v12.238 GPT Image provider', () => {
 
   it('请求体带 model/prompt/size,模型名可由 env 覆盖', () => {
     const r = buildGptImageRequest({ prompt: '一只猫', aspectRatio: '9:16' }, {} as NodeJS.ProcessEnv);
-    expect(r.model).toBe('gpt-image-1');
+    expect(r.model).toBe('gpt-image-2.6-flare'); // v13.24:gpt-image-1 已于 2026-10-23 停服
     expect(r.prompt).toBe('一只猫');
     expect(r.size).toBe('1024x1536');
     expect(r.n).toBe(1);

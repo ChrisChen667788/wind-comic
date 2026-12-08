@@ -9,7 +9,7 @@
  *   QINGYUNTOP_API_KEY=sk-... node scripts/generate-marketing-assets.mjs
  *   # or
  *   OPENAI_API_KEY=sk-... OPENAI_BASE_URL=https://api.openai.com/v1 \
- *     IMAGE_MODEL=dall-e-3 node scripts/generate-marketing-assets.mjs
+ *     IMAGE_MODEL=gpt-image-2.6-flare node scripts/generate-marketing-assets.mjs
  *
  * Outputs to ./assets/.
  */

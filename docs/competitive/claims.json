@@ -513,13 +513,18 @@
       "evidence": "MiniMax 官方模型列表页(国际站与国内站,12-07 本人读取):M2.5 / M2.7 系列 10-19 停止向新用户开放、11-18 正式下线,按量计费的调用不再可用,套餐用户的旧名路由到 M3.1 Flash。OpenAI 弃用页(12-07 本人读取)「Past deprecations」:`gpt-image-1` 停服日期 2026-10-23,建议替换为 gpt-image-2.5 系;`gpt-image-2` 也已进入弃用,2027-02-10 停服,建议替换为 `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare`。M2.7 一项由社区贡献者的 PR #93 指出,v13.21 换成 `MiniMax-M3.1-Flash`;`gpt-image-1` 一项是本轮竞品调研顺带发现的,**还没修**(`lib/image-providers/openai-gpt-image.ts` 的默认值仍是它)。",
       "falsifyBy": "① GPT Image 的默认值换成在役型号,并真调一次;② 有一道检查(测试或定时任务)在任何默认型号出现在厂商下线清单上时报红 —— 两条都满足,这条才算关闭",
       "trend": "这是 C9 / C26 / C34 的同一类问题发作到了「已经调不通」的程度。provider 报错会落到下一家,所以下线不会让任何东西变红 —— 得主动去对公告",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 立项:M2.7 已在 v13.21 修;gpt-image-1 未修;对照下线公告的检查不存在。",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-08",
+      "lastVerdictNote": "2026-12-08(v13.24):两个条件满足了一个半。② 检查有了:`lib/model-retirements.ts` 记各家已下线 / 已公告停服日的型号(只记从厂商页面读到的),`tests/default-models-not-retired.test.ts` 解析全部受 git 管的源码(测试除外)的字符串字面量和两份环境变量示例文件去对它,到停服日当天自己变红。它第一次跑就又翻出四处:视觉质检兜底的 `abab7-chat-preview`(真调返回 404「no longer available」)、经网关调的 Seedream 4.5(火山 2026-11-24 关停)、OpenRouter 兜底档的 `anthropic/claude-sonnet-4`(OpenRouter 型号表里已没有)、`.env.example` 里的 `claude-sonnet-4-20250514` —— 都换了。① GPT Image 默认值已换成 `gpt-image-2.6-flare`(请求形状对过官方文档),旧出图服务里兜底的 `dall-e-3` 也删了,**但没有真调**:本机没有 OpenAI 直连的 key。四处新换的里只有视觉兜底(`MiniMax-M3.1-Flash`)真调过;Seedream 5.0 Pro 和 OpenRouter 的 Sonnet 5.5 只对了官方文档 / 型号表。还剩几个已公告停服日的在用:`gpt-4o-mini-tts`(2027-01-06)、两份示例文件里的 `gpt-4o-mini` / `gpt-4o`(2027-01-14)、OpenRouter 出图的 `google/gemini-2.5-flash-image`(2027-03-15)。这份清单只拦「已经知道下线的」;新的下线仍要每轮去读公告。",
       "lastVerdictSources": [
         "https://platform.minimax.io/docs/faq/models.md",
         "https://platform.minimax.cn/docs/faq/models.md",
-        "https://developers.openai.com/api/docs/deprecations"
+        "https://developers.openai.com/api/docs/deprecations",
+        "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+        "https://ai.google.dev/gemini-api/docs/deprecations",
+        "https://www.volcengine.com/docs/82379/1350667",
+        "https://api-docs.deepseek.com/updates/",
+        "https://openrouter.ai/api/v1/models"
       ]
     },
     {
@@ -564,9 +569,9 @@
       "evidence": "两项的依据都是官方文档逐项核对加替身 HTTP 测试。H3 文生图:端点、主机、字段、返回形状、600 秒等待和「断开仍计费」的说明都与官方接口文档一致;按量计费,只给 aspect_ratio 时默认出 4K。M3.1 Flash:官方文档写默认按 max 强度思考,OpenAI 兼容协议下思考内容放在 `reasoning_content`、`content` 里只有答案。",
       "falsifyBy": "H3 文生图真调出一张图并经过落盘;兜底模型在健康页的探针上真调通过一次 —— 各留一条记录",
       "trend": "与 C27 同类。v12.465 的教训是替身请求全绿而真调每次被拒,所以没真调之前不能说「可用」",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 立项。真调要花 owner 的钱(H3 文生图按量计费),等他同意。",
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-08",
+      "lastVerdictNote": "2026-12-08:owner 同意后两项都用真实 key 调过了。H3 文生图:经仓库里的 `minimax-h3` provider 调 `https://api.minimax.cn/v1/images/generations`,15.4 秒出图,5472×3072 JPEG(4.21 MB),画面与提示词相符(招牌上的中文字也对),图已落盘。文本:`MiniMax-M3.1-Flash` 3.5 秒、`MiniMax-M4` 3.8 秒,思考内容在 `reasoning_content`、`content` 里没有 `<think>`。说明:文本这次是经 `scripts/llm-call.mjs` 调的(同一主机、同一型号),不是经健康页的探针 —— 立项时写的是后者。顺带真调了视觉兜底:`abab7-chat-preview` 返回 404「no longer available (2069)」,同样的请求换 `MiniMax-M3.1-Flash` 4.2 秒正确描述了图片(v13.24 据此改了默认值)。",
       "lastVerdictSources": [
         "https://platform.minimax.io/docs/api-reference/image-generation-h3-generations.md",
         "https://platform.minimax.io/docs/guides/text-generation.md"
@@ -665,8 +670,13 @@
       "targets": [
         "MiniMax 模型列表页的「已下线模型」表",
         "OpenAI deprecations 页",
+        "Anthropic model-deprecations 页",
         "Google Gemini API deprecations 页",
-        "可灵 / Vidu / 火山方舟的模型文档"
+        "火山方舟「模型下线公告」",
+        "DeepSeek 更新日志",
+        "OpenRouter 公开型号表(我们写死的 OpenRouter ID 还在不在)",
+        "可灵 / Vidu 的模型文档",
+        "读到的新下线记进 lib/model-retirements.ts —— 测试拿它去扫代码"
       ]
     }
   ]

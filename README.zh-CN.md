@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.23</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.24</sup></sub></h1>
 
 <p align="center">
   <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
@@ -273,7 +273,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek-r1 / GPT-4o / Claude (via OpenRouter) / 通义 Max / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **7255 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **7274 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -282,7 +282,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 
 > 阵容核验 **2026-12-07**(九个调研 agent;下面每一处改动涉及的厂商事实另做了一轮独立复核;四张 Artificial Analysis 榜我本人实时读了一遍,开源星数全部走 GitHub API 取。台账见 [`docs/competitive/claims.json`](docs/competitive/claims.json),本轮分析见 [`docs/COMPETITIVE-GAP-2026-12.md`](docs/COMPETITIVE-GAP-2026-12.md))。**⚠️ 图生视频榜自 10 月那次核验后从 v1.1 换到了 v2.1,本 README 旧版本里的图生视频分数与下面这些不可直接比较;**文生视频仍是 v2.1(Kling 3.0 1080p Pro 固定为 1000)。T2V **带**音频:**Utopai X 1172**(无 API)= **Wan 3.0 1172** > MiniMax H3 768p 1163 > Hyperflow H3 1156(API「即将开放」)> Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149;Kling 4.0 第 11(1143),Veo 3.1 第 30(962)。T2V **不带**音频:HeyGen Video 1 1145 = MAGI-2 1145 > Utopai X 1144 > Hyperflow H3 1141 > MiniMax H3 Max 1139 > Wan 3.0 1138。图生视频带音频:**Seedance 2.5 1163** > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144 > Seedance 2.0 1141 > Kling 4.0 1140 > MiniMax H3 768p 1136;Wan 3.0 第 16(1112),**Vidu Q4 Preview** 第 26(1028),Veo 3.1 第 32(952)。图生视频不带音频:MAGI-2 1154 > Utopai X 1147 > Kling 4.0 1134。**10 月以来变了什么。** **Kling 4.0** 现在调得到了(10 月发布,榜上列出 API 价格 $12.60/分钟),所以下表那一列从 Kling 3.0 换成 4.0:单次生成 3–30 秒、最多 10 个关键帧、9 种语言对白、15 个参考素材的上限里最多 7 个主体(Kling 官方模型指南)。**Gemini Omni Flash 1.2**(2026-11-05 正式发布)取代了 1.1:3–15 秒、720p $0.07/秒、多轮对话式编辑;12-03 起发给 1.1 的请求会被路由到 1.2。**MAGI-2**(Sand AI,2026-11-24)是新面孔:最长 30 秒、1080p、原生音频,图生视频带音频第 2。**Veo 3.1** 单次仍只生成 4、6 或 8 秒,它的 Extension 每步拼接 7 秒;没有 Veo 4。它的首尾帧模式写在接口文档里(`lastFrame`),下表那一格从 ❌ 更正为 ✅。**✅ Sora 2 API 已于 2026-09-24 按期停服**,OpenAI 没有宣布后继;本项目会自动把 Sora 从模型链里剔除(v12.173/207 起有防护,`tests/v12-452-sora-sunset-runtime.test.ts` 用假时钟真跑过这个分支)。
 > **🔴 上一轮说过头了 —— 本轮把四条「独有」逐一收回(核验 2026-09-03)**。这不是被竞品追上,是**当初就说过头了**:① 「EDL/AAF 导出竞品独有」—— **Descript 早有** Timeline Export(Premiere XML · FCPXML · Reaper EDL · **Pro Tools/Logic AAF**);② 「唯一 MIT 开源可自托管的端到端短剧平台」—— **不成立**,`EvoLinkAI/ai-short-drama`(MIT + Docker + 小说→成片全链)同样满足,另有 LocalMiniDrama / Toonflow / huobao-drama 等多个活跃项目;③ 「BYO 多 provider 注册表独有」—— **PopShort.AI 已公开集成**跨厂商模型(Veo 3.1 / Kling / Seedance / Nano Banana Pro);④ 「节奏/反转审计竞品无对应项」—— **火山剧创**公开声称「多 Agent 校验 + 200+ 爆款镜头策略,智能优化冲突/反转/高潮」。**收窄之后仍然站得住的那条**:火山剧创是**生成内联优化**、Descript 有导出但无节奏审计也不开源 —— 截至 2026-09-03,**仍无一家同时具备「节奏审计固化为可拦截的独立工程门禁 + EDL/AAF 导出 + 开源自托管商用」**。请注意这比上一轮**窄**:上一轮写「节奏审计」,这一轮必须写「**独立可拦截门禁**」才成立。**⚠️ 2026-09-25 自查更正:这一条在 v12.455 之前与代码不符** —— 节奏审计当时只提示、不拦截(`writer-agent` 里的注释原话就是「非阻塞」)。v12.455 补上了真拦截:`PACING_GATE=block` 时,剧本不达标就在角色设计之前停下,不会因超时自动放行,续跑也绕不过去;请求里的 `pacingGate` 只能收紧、放松不了,要明确放行得带 `pacingOverride: true`(会在剧本资产里留痕);默认档仍是只提示(`warn`)。另外,三件套里「EDL 导出」一项在开源侧已不稀缺:[openframe](https://github.com/murongg/openframe)(AGPL)已能导出 FCPXML/EDL,CozyClay(AGPL)按其 README 能导出 OTIO 剪辑清单,[ArcReel](https://github.com/ArcReel/ArcReel)(AGPL,7.3k★)已定案做剪辑时间线模型。**2026-12-07 复核:仍没有一家三项齐备。**开源阵营规模(GitHub API,2026-12-07):OpenMontage **86.1k★**(AGPL;53 天前是 68.3k)、Toonflow 23.9k★(MIT)、ViMax **13.2k★**(MIT)、ArcReel 7.3k★(AGPL)、DramaClaw 6.6k★(Elastic 2.0,非 FOSS)、BigBanana 2.5k★(禁商用)、aid-studio 2.0k★(MIT,本轮新进)、CozyClay 1.9k★(AGPL)。最该盯的仍是 OpenMontage,它仍没有时间线文件导出(EDL/FCPXML/AAF)—— 它说的「edit decision list」只是交给 Remotion 渲染前的内部步骤。完整分析见 [`docs/COMPETITIVE-GAP-2026-12.md`](docs/COMPETITIVE-GAP-2026-12.md)。
-> **🇨🇳 原生 30 秒单镜现在是四家 —— Seedance 2.5、Wan 3.0、Kling 4.0、MAGI-2 —— 而我们接的三个引擎都落后一代。** 我们的 Kling 调用仍是 `kling-v3`,能向 Kling 要的单镜最长 15 秒(经 provider 注册表分派时是 10 秒,那一项的声明已经过时);Vidu 调用仍钉在 `viduq3` 系列,而 **Vidu Q4** 还是预览版。Wan 3.0 仍只能走 API(没有公开权重);MiniMax H3 开放了权重,许可排除美国、欧盟、英国和韩国。**⚠️ 这一轮关于我们自己的发现,比任何竞品都要紧:** ① **我们有两个默认值指向了厂商已经下线的型号,两次都是从外面得知的。** 兜底文本模型 `MiniMax-M2.7` 于 2026-11-18 下线,一位社区贡献者的 PR(#93)指了出来,v13.21 把默认值换成 `MiniMax-M3.1-Flash`。按需开启的 GPT Image 的默认型号 `gpt-image-1` 于 **2026-10-23** 停服(OpenAI 弃用页),**这一处还没修** —— 修好之前,启用它的话请自己设 `OPENAI_IMAGE_MODEL`。两次我们这边都没人察觉:provider 报错就落到下一家,也没有任何东西拿我们的默认型号去对厂商的下线公告。② **MiniMax image-01 只收一张主体参考图,不是四张。** 带多张的请求会被拒(2013)然后悄悄落到下一个引擎;v13.20 改为只发一张,多参考图的镜头交给接得下的引擎。③ 沿用 9 月的结论、本轮未重核:MiniMax H3 视频只能按量付费,Token Plan 的 key 会回落到 Hailuo-2.3,参考视频动作迁移用不了。
+> **🇨🇳 原生 30 秒单镜现在是四家 —— Seedance 2.5、Wan 3.0、Kling 4.0、MAGI-2 —— 而我们接的三个引擎都落后一代。** 我们的 Kling 调用仍是 `kling-v3`,能向 Kling 要的单镜最长 15 秒(经 provider 注册表分派时是 10 秒,那一项的声明已经过时);Vidu 调用仍钉在 `viduq3` 系列,而 **Vidu Q4** 还是预览版。Wan 3.0 仍只能走 API(没有公开权重);MiniMax H3 开放了权重,许可排除美国、欧盟、英国和韩国。**⚠️ 这一轮关于我们自己的发现,比任何竞品都要紧:** ① **我们有六处写死的型号指向了厂商已经下线的模型,头两处都是从外面得知的。** 兜底文本模型 `MiniMax-M2.7` 于 2026-11-18 下线,一位社区贡献者的 PR(#93)指了出来,v13.21 把默认值换成 `MiniMax-M3.1-Flash`。按需开启的 GPT Image 的默认型号 `gpt-image-1` 于 **2026-10-23** 停服(OpenAI 弃用页),v13.24 换成 `gpt-image-2.6-flare`。两次我们这边都没人察觉:provider 报错就落到下一家,当时也没有任何东西拿我们的型号去对厂商的下线公告。v13.24 把这道检查补上了 —— 一份从厂商自己的页面读来的下线清单,加一条拿全部写死的型号去对它的测试 —— 它第一次跑又翻出四处:视觉质检兜底的 `abab7-chat-preview`(真调返回 404)、经网关调的 Seedream 4.5(火山方舟 2026-11-24 关停)、OpenRouter 兜底档的 `anthropic/claude-sonnet-4`、`.env.example` 里的示例值 `claude-sonnet-4-20250514`。都换了。换上去的型号里只有 MiniMax 的用真实 key 调过;GPT Image 2.6、Seedream 5.0 Pro、OpenRouter 上的 Sonnet 5.5 只对过厂商文档。这份清单只拦已经知道下线的,新的下线仍要有人去读公告。② **MiniMax image-01 只收一张主体参考图,不是四张。** 带多张的请求会被拒(2013)然后悄悄落到下一个引擎;v13.20 改为只发一张,多参考图的镜头交给接得下的引擎。③ 沿用 9 月的结论、本轮未重核:MiniMax H3 视频只能按量付费,Token Plan 的 key 会回落到 Hailuo-2.3,参考视频动作迁移用不了。
 >
 > <sub>*本轮怎么核的、推翻了什么:两位读榜的调研 agent 都报 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位。下表有几格原先是错的,已更正:Veo 3.1 支持首尾帧;「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点(「Video Regeneration」是把 768P 升到 2K);ViMax 的论文和 README 都不支持「12-agent」这个数。Kling 4.0 的公开发布日和 API 开放日(10-15、10-28)只见于二手来源,所以只写月份;4K / HDR 是否已上线,Kling 自己的两个页面说法不一,两种都不写。星数取自 GitHub API,不用 agent 报的数;Novella AI 本轮找不到仓库,从名单里去掉。发版当天(12-08)四张榜又读了一遍,上面每个数字都没变。Elo 是竞技场快照,会随投票变动。*</sub>
 > **⭐ BYO 架构再次接住这波**:榜上模型基本都开放 API,填 key 即为本管线可调度引擎 —— 竞品越强,本管线越强。
@@ -521,7 +521,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 7255/7255 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 7274/7274 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 
