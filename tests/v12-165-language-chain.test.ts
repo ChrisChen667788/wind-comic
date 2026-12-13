@@ -63,7 +63,8 @@ describe('v12.165 · 语言体系', () => {
     const gen = fs.readFileSync('app/api/series/[id]/generate/route.ts', 'utf-8');
     expect(gen).toContain("body?.language === 'string'");
     expect(gen).not.toContain('reqBody = await request.json'); // 禁二次读 body
-    expect(gen).toContain('language, // v12.165');
+    // issue #2 起:显式选的仍原样透传;没选时每集用项目里记着的(真跑见 tests/project-language-routes)
+    expect(gen).toContain('(seriesLanguage ?? language)');
     expect(fs.readFileSync('app/dashboard/create/page.tsx', 'utf-8')).toContain('<LanguagePicker');
     expect(fs.readFileSync('app/dashboard/short-video/page.tsx', 'utf-8')).toContain('sv-language');
     expect(fs.readFileSync('app/dashboard/series/[id]/page.tsx', 'utf-8')).toContain('language: getSystemLanguage()');

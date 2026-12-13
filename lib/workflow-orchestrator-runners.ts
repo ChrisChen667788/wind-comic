@@ -13,6 +13,7 @@
 import type { StepContext, StepRunner } from './workflow-engine';
 import { registerStepRunner } from './workflow-engine';
 import type { StepKind } from './agent-workflow';
+import type { TargetLanguage } from './language-detect';
 
 /** 适配器只需要这些方法; 真 HybridOrchestrator 是其超集. */
 export interface OrchestratorLike {
@@ -27,6 +28,8 @@ export interface OrchestratorLike {
   runDirectorReview?(script: any, videos: any, editResult?: any, storyboards?: any): Promise<any>;
   /** v12.448:让导演台站位 / 参考视频 / 成本归属读到项目(调用方须已校验归属) */
   setProjectId?(id: string): void;
+  /** issue #2:项目记着剧本语言时沿用(不设的话编排器拿这次的 idea 现判,只分得出中 / 英) */
+  setTargetLanguage?(lang: TargetLanguage): void;
 }
 
 /**

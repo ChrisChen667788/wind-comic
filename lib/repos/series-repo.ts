@@ -4,6 +4,7 @@
  */
 import { getDbDriver, isUniqueViolation } from '@/lib/db-driver';
 import type { EpisodeShellSpec } from '@/lib/series';
+import { recordProjectLanguage, withLanguageColumn } from './project-repo';
 
 export interface EpisodeRow {
   id: string;
@@ -35,6 +36,17 @@ export async function insertEpisodeProject(input: {
       s.seriesId, s.episodeNumber, ts, ts,
     ],
   );
+  await recordProjectLanguage(input.id, s.language); // issue #2:继承锚点集的剧本语言;写不进去不拦建集(见 recordProjectLanguage)
+}
+
+/** issue #2:某系列各集记着的剧本语言(项目 id → 列里的值),限本人。库里没有这一列 → 空表。 */
+export async function listSeriesLanguages(seriesId: string, userId: string): Promise<Map<string, string | null>> {
+  const rows = await withLanguageColumn(
+    () => getDbDriver().query<{ id: string; script_language: string | null }>(
+      'SELECT id, script_language FROM projects WHERE series_id = ? AND user_id = ?', [seriesId, userId]),
+    [],
+  );
+  return new Map(rows.map((r) => [r.id, r.script_language ?? null]));
 }
 
 /** 把一个已有项目接成系列的锚点集(ep1):写 series_id + episode_number(缺省 1)。 */

@@ -231,6 +231,7 @@ export async function importDemoProject(userId: string): Promise<{ projectId: st
       styleId: 'cyberpunk',
       primaryCharacterRef: null,
       lockedCharacters: [],
+      language: 'zh', // issue #2:演示工程的剧本是中文
     });
     try {
       await insert(projectId);

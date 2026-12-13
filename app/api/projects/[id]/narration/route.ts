@@ -6,6 +6,8 @@ import { synthesizeNarrationTrack } from '@/lib/narration-synth';
 import { persistAsset } from '@/lib/asset-storage';
 import { cuesToSrt, narrationToTimelineSegments, type RenderedNarrationLike } from '@/lib/narration-timeline';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { getProjectLanguage } from '@/lib/repos/project-repo';
+import { parseStoredLanguage } from '@/lib/project-language';
 
 export const runtime = 'nodejs';
 
@@ -57,7 +59,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!plan.enabled) {
     return NextResponse.json({ enabled: false, message: '该叙事模式不生成解说音轨' }, { status: 400 });
   }
-  const rendered = await synthesizeNarrationTrack(plan, { concurrency: 4 });
+  // issue #2:解说按项目的剧本语言配(文字对不上时仍按文字判,见 lib/project-language 的 lineLanguage)
+  const projectLanguage = parseStoredLanguage(await getProjectLanguage(id));
+  const rendered = await synthesizeNarrationTrack(plan, { concurrency: 4, projectLanguage });
 
   // 1) 每段音频落盘
   let persistedAudio = 0;

@@ -69,10 +69,12 @@ describe('v12.311 · ②③ 本地化项目不再被强行按中文发音', () =
   });
 
   it('改为按台词自检语种,且与 narration-synth 同一口径', () => {
-    expect(SHOT).toContain('ttsLangCode(detectLanguage(');
-    expect(RETAKE).toContain('ttsLangCode(detectLanguage(');
+    // issue #2 起三处都经 lineLanguage:台词和项目语言对得上用项目语言,否则仍按台词自检(detectLanguage)。
+    // 真跑(配音引擎收到的语种码)见 tests/project-language-routes
+    expect(SHOT).toContain('ttsLangCode(lineLanguage(projectLanguage, ');
+    expect(RETAKE).toContain('ttsLangCode(lineLanguage(projectLanguage, ');
     const ref = fs.readFileSync('lib/narration-synth.ts', 'utf-8');
-    expect(ref, '参考实现口径').toContain('ttsLangCode(detectLanguage(text))');
+    expect(ref, '参考实现口径').toContain('ttsLangCode(lineLanguage(projectLanguage, text))');
   });
 
   it('检测器行为:中/日/英各自给出不同语种码', () => {

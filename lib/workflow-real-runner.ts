@@ -70,6 +70,17 @@ export async function runWorkflowReal(
   // v12.448:把项目号交给编排器 —— 此前只放进工作流输入,runVideoProducer 读的是编排器身上的,
   // 导演台站位与参考视频在真跑模式下都被静默跳过。归属已由调用路由校验(见 app/api/workflows/[id]/execute*)。
   if (typeof input.projectId === 'string' && input.projectId) orch.setProjectId?.(input.projectId);
+  // issue #2:项目记着剧本语言就沿用。读不到不拦这次运行(和下面的落盘一样是尽力而为),但要留一行日志。
+  if (typeof input.projectId === 'string' && input.projectId && orch.setTargetLanguage) {
+    try {
+      const { getProjectLanguage } = await import('./repos/project-repo');
+      const { parseStoredLanguage } = await import('./project-language');
+      const lang = parseStoredLanguage(await getProjectLanguage(input.projectId));
+      if (lang) orch.setTargetLanguage(lang);
+    } catch (e) {
+      console.warn('[workflow] 读项目的剧本语言失败,这次按 idea 文字判:', e instanceof Error ? e.message.slice(0, 120) : e);
+    }
+  }
 
   // per-call runners — 不动全局注册表, 并发安全
   const runners = buildOrchestratorRunners(orch);

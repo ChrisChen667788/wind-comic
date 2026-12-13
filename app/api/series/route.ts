@@ -12,6 +12,7 @@ import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../auth/lib';
 import { buildSeriesPlan, validateSeriesInput, deriveSeriesId, type EpisodeOutline, type SeriesAnchor } from '@/lib/series';
 import { insertEpisodeProject, linkAnchorEpisode, listUserSeries, maxEpisodeNumber } from '@/lib/repos/series-repo';
+import { getProjectLanguage } from '@/lib/repos/project-repo';
 import { buildSeasonBatch } from '@/lib/season-batch';
 
 export const runtime = 'nodejs';
@@ -75,6 +76,7 @@ export async function POST(request: Request) {
       styleId: ap.style_id ?? null,
       primaryCharacterRef: ap.primary_character_ref ?? null,
       lockedCharacters: ap.locked_characters ?? null,
+      language: await getProjectLanguage(anchorProjectId), // issue #2:后续各集继承锚点集的剧本语言
     };
     seriesId = deriveSeriesId(anchorProjectId);
     await linkAnchorEpisode(anchorProjectId, seriesId, userId);

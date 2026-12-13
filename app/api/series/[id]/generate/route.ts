@@ -10,7 +10,8 @@
  */
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../../auth/lib';
-import { listSeriesEpisodesFull, setEpisodeStatus } from '@/lib/repos/series-repo';
+import { listSeriesEpisodesFull, listSeriesLanguages, setEpisodeStatus } from '@/lib/repos/series-repo';
+import { parseStoredLanguage } from '@/lib/project-language';
 import { runSeriesEpisodeOnce } from '@/lib/series-episode-run';
 import { selectGeneratableEpisodes } from '@/lib/series';
 import { buildSeriesRecap, buildRecapDirective } from '@/lib/series-recap';
@@ -41,6 +42,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // v12.165:整季统一制作语言(俄/日/韩等)—— 透传每集 CreatePipelineInput → Writer 铁律 + TTS 配音语种。
   // 注意复用上面已读的 body(Request body 只能读一次,二次 .json() 恒拿 {})。
   const language = typeof body?.language === 'string' && body.language !== 'auto' ? body.language : undefined;
+  // issue #2:请求里的 language 是系列页带来的「浏览器默认制作语言」(那一页没有语言选择,见 lib/system-language),
+  // 不是针对这个系列选的。所以它排在系列自己记着的语言后面:
+  //   每集自己记着的(不传,创建管线从项目行取)> 本系列里记着的(集号最小的那一集,通常是锚点集)> 请求带来的默认语言。
+  // 修前只有最后一项 —— 第 1 集选俄语做完,换一台浏览器(默认语言是「自动」或别的)点整季生成,后面几集就不是俄语了。
+  const storedLanguages = await listSeriesLanguages(id, userId);
+  const seriesLanguage = all.map((e) => parseStoredLanguage(storedLanguages.get(e.id))).find(Boolean) ?? undefined;
 
   // v12.23.0(评审):预算护栏 —— 整片生成很重,批量更要拦,否则 force 反复重生会无上限超支。
   // 每集粗估 ¥6(图+视频+音),与单集管线同源预算控制。
@@ -65,7 +72,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     primaryCharacterRef: ep.primary_character_ref || undefined,
     lockedCharacters: parseArr(ep.locked_characters),
     enableGates: false,
-    language, // v12.165:整季统一制作语言
+    language: parseStoredLanguage(storedLanguages.get(ep.id)) ? undefined : (seriesLanguage ?? language), // v12.165:整季统一制作语言;issue #2:优先级见上
     };
   };
 

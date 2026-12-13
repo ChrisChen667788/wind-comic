@@ -19,7 +19,9 @@ import { getUserFromRequest } from '../../../auth/lib';
 import { recordCostLog, estimateTtsCostCny } from '@/lib/repos/cost-log-repo';
 import type { ScriptShot } from '@/types/agents';
 import { requireProjectAccess } from '@/lib/auth-guard';
-import { detectLanguage, ttsLangCode } from '@/lib/language-detect';
+import { ttsLangCode } from '@/lib/language-detect';
+import { getProjectLanguage } from '@/lib/repos/project-repo';
+import { lineLanguage, parseStoredLanguage } from '@/lib/project-language';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -82,6 +84,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await import('@/lib/tts-providers/builtins'); // 副作用:注册内置 TTS provider
   const { dispatchTTSGenerate } = await import('@/lib/tts-providers/registry');
 
+  // issue #2:项目记着的剧本语言。按台词现判只分得出中 / 英(俄日韩判成中文,西法德葡判成英文)
+  const projectLanguage = parseStoredLanguage(await getProjectLanguage(id));
+
   await deleteAssetsByType(id, 'shot-audio'); // 覆盖式重合成
   let synthesized = 0;
   const results: Array<{ shotNumber: number; ok: boolean; audioUrl?: string; error?: string }> = [];
@@ -93,8 +98,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       const prosody = deriveProsody({ emotion: s.emotion, emotionTemperature: s.emotionTemperature });
       // v12.311:此前硬编码 'zh-CN' —— 项目经 /localize 翻成日/英/韩后,
       // 「合成配音」仍以中文语种模式发给 TTS,发音混乱。按台词自检语种,
-      // 与 lib/narration-synth.ts:129 同一口径(那处 v12.6.1 就修过,这条路径漏了)。
-      const _lang = ttsLangCode(detectLanguage(s.dialogue!));
+      // 与 lib/narration-synth.ts 同一口径(那处 v12.6.1 就修过,这条路径漏了)。
+      // issue #2:台词和项目语言对得上就用项目语言;对不上(翻译稿)仍按台词判。
+      const _lang = ttsLangCode(lineLanguage(projectLanguage, s.dialogue!));
       const r = await dispatchTTSGenerate({ text: s.dialogue!, voiceId, language: _lang, speed: prosody.speed, pitch: prosody.pitch });
       if (!r.result) { results.push({ shotNumber: s.shotNumber, ok: false, error: 'no-engine' }); continue; }
       const p = await persistAsset(r.result.audioUrl, { ext: '.mp3', contentType: 'audio/mpeg' });

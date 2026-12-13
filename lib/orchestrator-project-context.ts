@@ -8,15 +8,21 @@
  *
  * v12.467:画幅(`projects.aspect`)也走这里。此前只有整片管线(lib/create-pipeline)调 setAspect,
  * 单镜重生 / 自愈补拍 / 片段重拍的编排器停在默认 16:9 —— 9:16 项目重生出来是横屏片。
+ *
+ * issue #2:剧本语言(`projects.script_language`)也走这里。这几条入口现在只重出画面、用不到语言,
+ * 但新建的编排器不设语言就会按空创意判成中文 —— 哪天它们开始出台词或配音,拿到的就是错的。
  */
 
 import { parseRequestedAspect, type VideoAspect } from './video-aspect';
+import { parseStoredLanguage } from './project-language';
+import type { TargetLanguage } from './language-detect';
 
 export interface ProjectContextRow {
   style_id?: string | null;
   primary_character_ref?: string | null;
   locked_characters?: string | null; // JSON 字符串
   aspect?: string | null;
+  script_language?: string | null;
 }
 
 export interface ProjectContext {
@@ -24,10 +30,11 @@ export interface ProjectContext {
   primaryRef?: string;
   lockedCharacters: Array<{ name: string; role: string; cw: number; imageUrl: string; traits?: unknown; refs?: Array<{ role: string; url: string }> }>;
   aspect?: string;
+  language?: TargetLanguage;
 }
 
 /** 供各重生入口统一取列的 SELECT(列名与 projects 表一致)。 */
-export const PROJECT_CONTEXT_COLUMNS = 'style_id, primary_character_ref, locked_characters, aspect';
+export const PROJECT_CONTEXT_COLUMNS = 'style_id, primary_character_ref, locked_characters, aspect, script_language';
 
 /**
  * 项目画幅 → 出片画幅。v12.468 起直接复用 `parseRequestedAspect`(与 orchestrator.setAspect 同一个函数,
@@ -53,6 +60,8 @@ export function parseProjectContext(row: ProjectContextRow | undefined | null): 
   }
   const aspect = parseProjectAspect(row.aspect);
   if (aspect) out.aspect = aspect;
+  const language = parseStoredLanguage(row.script_language);
+  if (language) out.language = language;
   return out;
 }
 
@@ -62,14 +71,16 @@ export interface OrchestratorContextSink {
   setPrimaryCharacterRef(url: string): void;
   setLockedCharacters(arr: ProjectContext['lockedCharacters']): void;
   setAspect(aspect: string): void;
+  setTargetLanguage(lang: TargetLanguage): void;
 }
 
-/** 把项目上下文(画风 + 角色参考 + 画幅)贯通进 orchestrator。返回实际贯通了哪些(便于日志)。 */
-export function applyProjectContext(orchestrator: OrchestratorContextSink, ctx: ProjectContext): { style: boolean; primaryRef: boolean; locked: number; aspect: string | null } {
-  const applied = { style: false, primaryRef: false, locked: 0, aspect: null as string | null };
+/** 把项目上下文(画风 + 角色参考 + 画幅 + 剧本语言)贯通进 orchestrator。返回实际贯通了哪些(便于日志)。 */
+export function applyProjectContext(orchestrator: OrchestratorContextSink, ctx: ProjectContext): { style: boolean; primaryRef: boolean; locked: number; aspect: string | null; language: TargetLanguage | null } {
+  const applied = { style: false, primaryRef: false, locked: 0, aspect: null as string | null, language: null as TargetLanguage | null };
   if (ctx.styleId) { orchestrator.setUserStyle(ctx.styleId); applied.style = true; }
   if (ctx.primaryRef) { orchestrator.setPrimaryCharacterRef(ctx.primaryRef); applied.primaryRef = true; }
   if (ctx.lockedCharacters.length > 0) { orchestrator.setLockedCharacters(ctx.lockedCharacters); applied.locked = ctx.lockedCharacters.length; }
   if (ctx.aspect) { orchestrator.setAspect(ctx.aspect); applied.aspect = ctx.aspect; }
+  if (ctx.language) { orchestrator.setTargetLanguage(ctx.language); applied.language = ctx.language; }
   return applied;
 }

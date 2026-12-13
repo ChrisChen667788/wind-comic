@@ -109,9 +109,13 @@ export async function synthesizeRetake(input: RetakeInput): Promise<RetakeResult
     await import('./tts-providers/builtins'); // 副作用:注册内置 TTS provider
     const { dispatchTTSGenerate } = await import('./tts-providers/registry');
     // v12.311:同上 —— 已本地化项目点「重录」时,硬编码 zh-CN 会让输出语音与台词语种不符
-    const { detectLanguage, ttsLangCode } = await import('./language-detect');
+    // issue #2:台词和项目语言对得上就用项目语言(按文字现判分不出俄 / 日 / 韩 / 西 / 法 / 德 / 葡)
+    const { ttsLangCode } = await import('./language-detect');
+    const { lineLanguage, parseStoredLanguage } = await import('./project-language');
+    const { getProjectLanguage } = await import('./repos/project-repo');
+    const projectLanguage = parseStoredLanguage(await getProjectLanguage(projectId));
     const r = await dispatchTTSGenerate({
-      text: shot.text, voiceId, language: ttsLangCode(detectLanguage(shot.text)), speed: prosody.speed, pitch: prosody.pitch,
+      text: shot.text, voiceId, language: ttsLangCode(lineLanguage(projectLanguage, shot.text)), speed: prosody.speed, pitch: prosody.pitch,
     });
     if (!r.result) return { ok: false, shotNumber, error: 'TTS 无可用引擎(需配 MINIMAX_API_KEY)' };
 

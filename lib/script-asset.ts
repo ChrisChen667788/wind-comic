@@ -46,7 +46,7 @@ export function isPrimaryScript(name: string | null | undefined): boolean {
 /**
  * 从一组 script 资产里选出该用哪一条。
  *
- * @param language 目标语种(zh 或空 = 主稿)。有对应翻译稿就用它,没有就退回主稿 ——
+ * @param language 目标语种(空,或等于主稿语言 = 主稿)。有对应翻译稿就用它,没有就退回主稿 ——
  *                 **退回时要让调用方知道**(fellBack),否则「我选了英语却出了别的语种」
  *                 又会变成一次静默降级。注意主稿本身是什么语种**并不确定**,
  *                 所以退回时只说「回退到主稿」,不承诺它是中文。
@@ -54,10 +54,14 @@ export function isPrimaryScript(name: string | null | undefined): boolean {
 export function pickScriptAsset<T extends ScriptRowLike>(
   rows: T[] | null | undefined,
   language?: string | null | undefined,
+  /** 主稿的语言。issue #2 起项目记着自己的剧本语言(lib/project-language 的 primaryScriptLanguage);
+   *  不传 = 沿用原来的假定(中文)。要的语言就是主稿语言时用主稿,不去找翻译稿、也不算回退。 */
+  primaryLanguage?: string | null,
 ): { row: T | null; usedLanguage: string | null; requested: string | null; fellBack: boolean } {
   const list = Array.isArray(rows) ? rows.filter(Boolean) : [];
   const want = String(language || '').trim().toLowerCase();
-  const wantsTranslation = !!want && want !== 'zh';
+  const primaryLang = String(primaryLanguage || 'zh').trim().toLowerCase();
+  const wantsTranslation = !!want && want !== primaryLang;
 
   if (wantsTranslation) {
     const hit = list.find((r) => localizedLangOf(r.name) === want);

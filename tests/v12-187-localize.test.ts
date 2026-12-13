@@ -15,8 +15,11 @@ describe('v12.187 · 一键多语版', () => {
     expect(r).toContain("'script-original'");
     expect(r).toContain('regenVoiceover');
   });
-  it('recompose:regenVoiceover TTS 语种可传(默认 zh 保旧)', () => {
+  it('recompose:regenVoiceover TTS 语种可传(没传、项目也没记语言时默认 zh 保旧)', () => {
     const r = fs.readFileSync('app/api/projects/[id]/recompose/route.ts', 'utf-8');
-    expect(r).toContain("normalizeLanguage(String(body?.language || 'zh')");
+    // issue #2 起缺省值不再写死在路由里:请求的 > 项目记着的 > zh,判法收在 lib/project-language,
+    // 真跑(配音引擎收到的语种码)见 tests/project-language-routes
+    expect(r).toContain('recomposeTtsLanguage({ requested: body?.language, projectLanguage');
+    expect(r).not.toContain("body?.language || 'zh'");
   });
 });

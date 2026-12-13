@@ -7,6 +7,7 @@ import { getOwnedProject, deleteProjectCascade, setProjectArchived } from '@/lib
 import { NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { safeJsonParse } from '@/lib/safe-json';
+import { parseStoredLanguage } from '@/lib/project-language';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -56,6 +57,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     // 但这里**从来没吐过这个字段** —— 27 个竖屏项目的项目页一直按横屏显示,导演台也按横屏算。
     // 缺省同库列默认值 16:9(老项目零回归)。
     aspect: row.aspect || '16:9',
+    // issue #2:项目记着的剧本语言(语种码);这一版之前建的项目是 null
+    language: parseStoredLanguage(row.script_language),
     // v2.9: 把 style_id / primary_character_ref 吐给前端,UI 能按项目锁死风格与主角脸
     styleId: row.style_id || null,
     primaryCharacterRef: row.primary_character_ref || null,

@@ -162,6 +162,8 @@ export interface InsertProjectFullInput {
   primaryCharacterRef?: string | null;
   /** 锁定角色数组 (repo 负责 JSON 序列化). */
   lockedCharacters?: unknown[];
+  /** issue #2 剧本语言(语种码);不传 = 不记 */
+  language?: string | null;
 }
 
 export async function insertProjectFull(input: InsertProjectFullInput): Promise<ProjectRow> {
@@ -180,8 +182,76 @@ export async function insertProjectFull(input: InsertProjectFullInput): Promise<
   );
   const row = await getProject(input.id);
   if (!row) throw new Error('insertProjectFull: 插入后读取失败');
+  await recordProjectLanguage(input.id, input.language); // issue #2:单独一条 UPDATE(理由见 getProjectLanguage 上方),写不进去不拦创建
   await upsertLockedCharacters(input.id, input.lockedCharacters as any[]); // v12.2.5 双写归一表
   return row;
+}
+
+// ─── issue #2: 项目的剧本语言(projects.script_language) ─────────────────────────────
+// 单独读写,不进 COLS / INSERT:PostgreSQL 部署升级后要重跑一次 `npm run pg:migrate` 才有这一列,
+// 没跑的库上把它写进每条 SELECT / INSERT 会让项目列表和创建一起坏掉。分开之后,那样的库只是不记语言、
+// 行为和升级前一样,并在日志里说一次该跑迁移。
+
+/** 这个错是不是「库里没有这一列」(SQLite: no such column / has no column named;PG: 42703 does not exist)。 */
+export function isMissingColumnError(e: unknown, column: string): boolean {
+  const msg = e instanceof Error ? e.message : String(e ?? '');
+  if (!msg.includes(column)) return false;
+  return /no such column|has no column named|does not exist/i.test(msg);
+}
+
+let warnedNoLanguageColumn = false;
+/** 让那行「该跑迁移」的日志能再打一次。只给测试用:重置模块会换一个测试库,不能靠它。 */
+export function resetLanguageColumnWarning(): void { warnedNoLanguageColumn = false; }
+function languageColumnMissing(e: unknown): boolean {
+  if (!isMissingColumnError(e, 'script_language')) return false;
+  if (!warnedNoLanguageColumn) {
+    warnedNoLanguageColumn = true;
+    console.warn('[DB] projects 表没有 script_language 列,项目的剧本语言不会被记住 —— PostgreSQL 部署请重跑一次 `npm run pg:migrate`(可重复执行)');
+  }
+  return true;
+}
+
+/** 跑一条碰 script_language 列的语句;库里没有这一列 → 返回 fallback(别的错照抛)。 */
+export async function withLanguageColumn<T>(run: () => Promise<T>, fallback: T): Promise<T> {
+  try {
+    return await run();
+  } catch (e) {
+    if (languageColumnMissing(e)) return fallback;
+    throw e;
+  }
+}
+
+/** 项目记着的剧本语言(原样返回列里的值,用 lib/project-language 的 parseStoredLanguage 解析)。没记 / 没有这一列 → null。 */
+export async function getProjectLanguage(id: string): Promise<string | null> {
+  return withLanguageColumn(async () => {
+    const row = await getDbDriver().get<{ script_language: string | null }>('SELECT script_language FROM projects WHERE id = ?', [id]);
+    return row?.script_language ?? null;
+  }, null);
+}
+
+/** 记下项目的剧本语言。没有这一列(见上)→ 返回 false,不抛。 */
+export async function setProjectLanguage(id: string, language: string | null): Promise<boolean> {
+  return withLanguageColumn(async () => {
+    const r = await getDbDriver().run('UPDATE projects SET script_language = ? WHERE id = ?', [language, id]);
+    return r.changes > 0;
+  }, false);
+}
+
+/**
+ * 尽力记下项目的剧本语言:写不进去只留一行日志,不抛;没给语言就什么都不做。
+ *
+ * 建项目、建系列的后续集、创建管线重跑,都是在项目行已经落库之后才记语言。语言是项目设置,
+ * 这一步出错(库瞬时连不上之类)不该让建项目、建系列或这次出片跟着失败 —— 下一次创建或续跑会再记一遍。
+ * 三处都走这里,免得各写各的兜底、漏掉一处。要知道写没写成的调用方用 setProjectLanguage。
+ */
+export async function recordProjectLanguage(id: string, language: string | null | undefined): Promise<boolean> {
+  if (!language) return false;
+  try {
+    return await setProjectLanguage(id, language);
+  } catch (e) {
+    console.warn(`[DB] script_language write failed for ${id}:`, e instanceof Error ? e.message : e);
+    return false;
+  }
 }
 
 /** v9.0.2: 允许 updateProjectById 写的列白名单 (挡 key 注入; JSON 列由调用方先 stringify). */

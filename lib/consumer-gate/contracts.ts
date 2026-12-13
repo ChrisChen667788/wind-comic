@@ -394,6 +394,20 @@ export const CONTRACTS: GateContract[] = [
       { file: 'scripts/license-check.mjs', why: '许可证门禁的已登记 copyleft 名单以包名为键(ffmpeg-static),只读 license 字段、不调二进制' },
     ],
   },
+  {
+    id: 'tts-language-must-follow-project',
+    rule: '给一句台词定配音语种必须走 lib/project-language 的 lineLanguage(项目语言, 文字),禁止直接 ttsLangCode(detectLanguage(文字))',
+    incident:
+      'issue #2:创建时选的剧本语言原来不落库,整片配音(shot-audio)、单句重录(voice-retake)、项目解说(narration-synth)' +
+      '各自按这句文字现判语种 —— detectLanguage 只分得出中 / 英:俄语、日语、韩语判成中文,西法德葡判成英文,' +
+      '于是俄语项目重配一句,发给配音引擎的语种码是 zh-CN。按文字现判最早是 v12.6.1 写进 narration-synth 的,' +
+      'v12.311 把另外两处从写死 zh-CN 改成同样的写法(「与 narration-synth 同一口径」)—— 一处的局限抄成了三处。',
+    entry: 'lineLanguage(projectLanguage, text) from lib/project-language(项目记了语言且和文字对得上 → 项目语言;否则仍按文字判)。' +
+      '没有项目的调用方传 null / 不传即可',
+    forbid: /\bttsLangCode\(\s*detectLanguage\(/,
+    scope: ['app/', 'lib/', 'services/'],
+    allow: [],
+  },
 ];
 
 /**

@@ -10,10 +10,13 @@
 import { runPool } from './season-orchestrator';
 import type { NarrationTrack, NarrationSegment, SubtitleCue } from './narration-track';
 import type { NarrationMode } from './story-intake';
+import type { TargetLanguage } from './language-detect';
 
 export interface SynthInput {
   text: string;
   voiceId: string;
+  /** issue #2:项目的剧本语言(没有项目、或项目没记 → 不传,按文字判) */
+  projectLanguage?: TargetLanguage | null;
 }
 export interface SynthOutput {
   audioUrl: string;
@@ -65,7 +68,7 @@ export function retimeFromDurations(durations: number[]): Array<{ start: number;
  */
 export async function synthesizeNarrationTrack(
   track: NarrationTrack,
-  opts: { synth?: SynthFn; concurrency?: number } = {},
+  opts: { synth?: SynthFn; concurrency?: number; projectLanguage?: TargetLanguage | null } = {},
 ): Promise<RenderedNarrationTrack> {
   const base = {
     mode: track.mode, enabled: track.enabled,
@@ -78,7 +81,7 @@ export async function synthesizeNarrationTrack(
   const synth = opts.synth ?? defaultSynth;
   const pool = await runPool(
     track.segments,
-    (seg) => synth({ text: seg.text, voiceId: track.voiceId }),
+    (seg) => synth({ text: seg.text, voiceId: track.voiceId, projectLanguage: opts.projectLanguage }),
     { concurrency: opts.concurrency ?? 3, continueOnError: true },
   );
   const byIndex = new Map(pool.results.map((r) => [r.index, r]));
@@ -121,12 +124,14 @@ export async function synthesizeNarrationTrack(
  * 默认合成器: 走 tts-providers 注册表 (Minimax T2A 等), 失败抛错由上层降级.
  * 仅服务端可用 (动态 import, 浏览器侧不会被打进 bundle).
  */
-const defaultSynth: SynthFn = async ({ text, voiceId }) => {
+const defaultSynth: SynthFn = async ({ text, voiceId, projectLanguage }) => {
   await import('./tts-providers/builtins'); // 确保内置 provider 注册 (side-effect)
   const { dispatchTTSGenerate } = await import('./tts-providers/registry');
   // v12.6.1(#2):按旁白文本自检语种(中文→zh-CN / 英文→en-US),不再硬编码 zh-CN
-  const { detectLanguage, ttsLangCode } = await import('./language-detect');
-  const r = await dispatchTTSGenerate({ text, voiceId, language: ttsLangCode(detectLanguage(text)) });
+  // issue #2 续:文字和项目语言对得上就用项目语言;没有项目的调用方不传,仍按文字判
+  const { ttsLangCode } = await import('./language-detect');
+  const { lineLanguage } = await import('./project-language');
+  const r = await dispatchTTSGenerate({ text, voiceId, language: ttsLangCode(lineLanguage(projectLanguage, text)) });
   if (!r.result) {
     const reason = r.tried.map((t) => t.error).join(' | ').slice(0, 80);
     throw new Error(`TTS 无可用引擎: ${reason || '未配置 provider (需 MINIMAX_API_KEY)'}`);

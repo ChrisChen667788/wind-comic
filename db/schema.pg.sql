@@ -769,6 +769,7 @@ ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "primary_character_ref" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "locked_characters" TEXT DEFAULT '[]' NOT NULL;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "share_token" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "share_created_at" TEXT;
+ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "script_language" TEXT;
 ALTER TABLE "publish_records" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "publish_records" ADD COLUMN IF NOT EXISTS "platform" TEXT;
 ALTER TABLE "publish_records" ADD COLUMN IF NOT EXISTS "status" TEXT DEFAULT 'packaged' NOT NULL;

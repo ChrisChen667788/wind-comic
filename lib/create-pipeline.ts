@@ -13,7 +13,8 @@ import { HybridOrchestrator } from '@/services/hybrid-orchestrator';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { db, now } from '@/lib/db';
 import { updateAssetBySelector, listAssetsByType, upsertAsset } from '@/lib/repos/asset-repo';
-import { getProject, insertProjectFull, updateProjectById, upsertLockedCharacters } from '@/lib/repos/project-repo';
+import { getProject, getProjectLanguage, insertProjectFull, recordProjectLanguage, updateProjectById, upsertLockedCharacters } from '@/lib/repos/project-repo';
+import { resolveProductionLanguage } from '@/lib/project-language';
 import { sanitizeLockedCharacters } from '@/lib/locked-characters';
 import { createUser } from '@/lib/repos/user-repo';
 import { storyTemplates } from '@/lib/story-templates';
@@ -204,13 +205,25 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       }
     } catch (e) { console.warn('[SeriesAnchor] 注入失败(不阻塞):', e instanceof Error ? e.message.slice(0, 60) : e); }
 
-    // ── v12.134(issue #2):显式选剧本语言(覆盖自动检测)──
-    // language 命中支持语种 → 用它;'auto'/空/未知 → normalizeLanguage 回退到按 idea 自动检测。
-    if (language && typeof language === 'string' && language.trim() && language.trim().toLowerCase() !== 'auto') {
-      const { normalizeLanguage, ttsReliable, languageDisplayName } = await import('@/lib/language-detect');
-      const lang = normalizeLanguage(language, idea);
-      orchestrator.setTargetLanguage(lang);
-      send('status', { message: `🌐 剧本语言:${languageDisplayName(lang)}${ttsReliable(lang) ? '' : '(配音降级:仅字幕/近似音色)'}` });
+    // ── 剧本语言(issue #2):这次显式选的 > 项目里记着的 > 按创意文字判 ──
+    // 原来只在显式选了的时候告诉编排器,没选就等它在导演环节拿创意自己判。可续跑和拉片复刻不走导演环节,
+    // 编排器手里的创意是空的,判出来恒为中文;项目也不记当初选的是什么。现在在这里一次定下来、告诉编排器,
+    // 下面建 / 更新项目行时写进 projects.script_language,之后的重新合成、单镜配音、整季生成都从那里取。
+    //
+    // 按文字判时只看用户写的创意(idea),不看交给导演的那一份(directorIdea)。后者末尾拼着我们自己写的
+    // 中文要求(「默认单镜 5 秒。」之类,v13.20 起),编排器原来拿它判 —— 创建页每次都带单镜时长,
+    // 于是不超过 20 个字母的英文创意(A cat wakes up)被这几个汉字压成了中文。
+    const directorIdea = [idea, writerRequirements(requirements)].filter(Boolean).join('\n');
+    const productionLanguage = resolveProductionLanguage({
+      requested: language,
+      stored: await getProjectLanguage(projectId),
+      ideaText: idea,
+    });
+    orchestrator.setTargetLanguage(productionLanguage.language);
+    if (productionLanguage.source !== 'detected') {
+      const { ttsReliable, languageDisplayName } = await import('@/lib/language-detect');
+      const lang = productionLanguage.language;
+      send('status', { message: `🌐 剧本语言:${languageDisplayName(lang)}${productionLanguage.source === 'project' ? '(沿用项目设置)' : ''}${ttsReliable(lang) ? '' : '(配音降级:仅字幕/近似音色)'}` });
     }
 
     // ── v12.193:题材镜头包 —— 按 idea 检测题材,一键注入「运镜+剪辑风格+BGM 风格」组合拳;
@@ -364,6 +377,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           aspect: orchestrator.getAspect(), // v10.6.0 项目级画幅;v12.468 起与编排器实际所用一致(没指定时题材翻转在 Style Bible 后回写)
           styleId: style || null, primaryCharacterRef: effectiveCameoRef || null,
           lockedCharacters: sanitizedLocked,
+          language: productionLanguage.language, // issue #2:这次出片用的语言
         });
         recordedAspect = orchestrator.getAspect();
         console.log(`[DB] Project created: ${projectId}${style ? ` (style=${style})` : ''}${sanitizedLocked.length ? ` lockedChars=${sanitizedLocked.length}` : ''}`);
@@ -384,6 +398,9 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
         } catch (e) {
           console.warn(`[DB] style/locked_characters update failed for ${projectId}:`, e);
         }
+        // issue #2:续跑 / 重跑也记下这次实际用的语言(这一版之前建的项目借此补上)。
+        // 和上面的画风 / 锁脸一样是项目设置,写不进去不拦这次出片(编排器已经拿到语言了),只留一行日志。
+        await recordProjectLanguage(projectId, productionLanguage.language);
         console.log(`[DB] Project exists: ${projectId}${style ? ` (style updated=${style})` : ''}${sanitizedLocked.length ? ` lockedChars=${sanitizedLocked.length}` : ''}`);
       }
 
@@ -464,7 +481,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     } else try {
       send('step', { step: 'director' });
       send('status', { message: 'AI 导演正在分析创意...' });
-      plan = await orchestrator.runDirector([idea, writerRequirements(requirements)].filter(Boolean).join('\n'));
+      plan = await orchestrator.runDirector(directorIdea);
       // v10.4.2: 计划落库 —— 此前只在内存,续跑会被迫重跑导演(多一次 LLM 计费)
       await saveAsset(projectId, 'plan', '导演计划', plan);
       send('agents', orchestrator.getAllAgents());
@@ -546,8 +563,8 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           }
           // v12.72.0 CTA 收尾保障:末镜无号召则补确定性 CTA(片尾卡与口播都吃它)
           // v12.118:按创意语种补对应语言的 CTA(英文片此前会被塞中文 CTA)
-          const { detectLanguage } = await import('@/lib/language-detect');
-          const ctaFix = ensureCtaEnding((script as any).shots, (script as any).title || '', detectLanguage(idea));
+          // issue #2:用这次定下的剧本语言,不再拿创意文字现判 —— 中文创意、选了俄语的广告,原来会被补一句中文 CTA
+          const ctaFix = ensureCtaEnding((script as any).shots, (script as any).title || '', productionLanguage.language);
           if (ctaFix.added) {
             console.log(`[create] v12.72 CTA 收尾已补: ${ctaFix.cta}`);
             send('status', { message: `📣 已为广告补 CTA 收尾:「${ctaFix.cta}」` });

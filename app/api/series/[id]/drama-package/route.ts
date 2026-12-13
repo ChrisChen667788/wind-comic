@@ -5,6 +5,8 @@
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../../auth/lib';
 import { listSeriesEpisodesFull } from '@/lib/repos/series-repo';
+import { getProjectLanguage } from '@/lib/repos/project-repo';
+import { parseStoredLanguage } from '@/lib/project-language';
 import { listAssetsByType } from '@/lib/repos/asset-repo';
 import { buildDramaPackage } from '@/lib/drama-package';
 import { probeMediaFull } from '@/lib/film-health';
@@ -52,6 +54,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     coverUrl = covers[0] ? (covers[0].persistent_url || firstUrl(covers[0].media_urls)) || null : null;
   }
 
-  const lang = new URL(request.url).searchParams.get('language') || 'zh';
+  // issue #2:没指定时用锚点集记着的剧本语言(原来一律写 zh,而前端从不传这个参数)
+  const lang = new URL(request.url).searchParams.get('language')
+    || parseStoredLanguage(anchor ? await getProjectLanguage(anchor.id) : null)
+    || 'zh';
   return NextResponse.json(buildDramaPackage({ seriesTitle: anchor?.title?.replace(/第.*集.*$/, '').trim() || '未命名系列', language: lang, coverUrl, episodes }));
 }

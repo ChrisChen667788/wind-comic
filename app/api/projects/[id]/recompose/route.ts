@@ -5,7 +5,8 @@ import { pickScriptAsset } from '@/lib/script-asset';
 import { NextResponse } from 'next/server';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
 import { getUserFromRequest } from '@/app/api/auth/lib';
-import { getOwnedProject } from '@/lib/repos/project-repo';
+import { getOwnedProject, getProjectLanguage } from '@/lib/repos/project-repo';
+import { parseStoredLanguage, primaryScriptLanguage, recomposeTtsLanguage } from '@/lib/project-language';
 import { listAssetsByType, upsertAsset } from '@/lib/repos/asset-repo';
 import { dimsForAspect } from '@/lib/video-reframe';
 import { parseRequestedAspect } from '@/lib/video-aspect';
@@ -65,7 +66,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // v12.381:按目标语种选剧本,而不是「取第一条」。
   // v12.187 给本端点加了 body.language 让 TTS 按语种发音,但**台词来源没跟着切** ——
   // 传 language:'en' 的结果是用英语嗓念中文台词,烧上去的字幕也还是中文。
-  const scriptPick = pickScriptAsset(scriptAssets, body?.language);
+  // issue #2:项目记着自己的剧本语言。主稿就是那个语言的 —— 请求的语言和它相同时用主稿,不去找翻译稿;
+  // 不传语言时,下面重配音按项目语言,不再一律按中文(广告工坊、自愈补拍、对话改片调这里都不传语言)。
+  const projectLanguage = parseStoredLanguage(await getProjectLanguage(id));
+  const scriptPick = pickScriptAsset(scriptAssets, body?.language, primaryScriptLanguage(projectLanguage));
   if (scriptPick.fellBack) {
     // 静默降级正是本系列一直在消灭的东西:选了英语却出中文片,得让调用方知道
     console.warn(`[recompose] 没有 ${scriptPick.requested} 版剧本,已回退主稿 —— 台词与字幕将是主稿语种,未必是所请求的语种`);
@@ -213,9 +217,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // 「哪一镜、用哪个音色、报什么错」三样齐了才叫可排查。
       const voiceId = pickShotVoice(c, cast);
       try {
-        // v12.187:TTS 语种可传(一键多语版:翻译稿重配即该语种配音;默认 zh 保旧)
+        // v12.187:TTS 语种可传(一键多语版:翻译稿重配即该语种配音)。
+        // issue #2:没传 → 项目语言;项目没记才是中文。要的翻译稿不存在、退回了主稿时,也按项目语言配。
         const { normalizeLanguage } = await import('@/lib/language-detect');
-        const ttsLang = ttsLangCode(normalizeLanguage(String(body?.language || 'zh'), line));
+        const ttsLang = ttsLangCode(normalizeLanguage(recomposeTtsLanguage({ requested: body?.language, projectLanguage, scriptFellBack: scriptPick.fellBack }), line));
         // v12.374:走和主管线同一套选路。原来写死的 'female-zh' 不在 VOICE_CATALOG 内,
         // MiniMax 直接回 2054 voice id not exist —— 这条重生路径至今一次都没成过。
         // v12.400:韵律也要带上。主路径 shot-audio 会按情绪推导语速/音高

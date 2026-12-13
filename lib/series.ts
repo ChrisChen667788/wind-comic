@@ -25,6 +25,8 @@ export interface SeriesAnchor {
   primaryCharacterRef?: string | null;
   /** 锁定角色 JSON 串(原样透传) */
   lockedCharacters?: string | null;
+  /** issue #2:锚点集的剧本语言(语种码) */
+  language?: string | null;
 }
 
 export interface EpisodeShellSpec {
@@ -36,6 +38,8 @@ export interface EpisodeShellSpec {
   styleId: string | null;
   primaryCharacterRef: string | null;
   lockedCharacters: string | null;
+  /** issue #2:本集的剧本语言,继承锚点集;null = 不记 */
+  language: string | null;
 }
 
 /** 剧集标题:「<系列> 第N集 [本集名]」。 */
@@ -73,6 +77,7 @@ export function buildSeriesPlan(input: {
       styleId: a.styleId ?? null,
       primaryCharacterRef: a.primaryCharacterRef ?? null,
       lockedCharacters: a.lockedCharacters ?? null,
+      language: a.language ?? null,
     };
   });
 }

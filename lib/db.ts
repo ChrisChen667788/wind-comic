@@ -550,6 +550,9 @@ function initSchema(db: Database.Database): void {
   // 与 PG export 都带上这两列, share 写路径才能走 project-repo 双驱动 (见 v9.0.2b)。
   addColumnIfMissing('projects', 'share_token', 'TEXT');
   addColumnIfMissing('projects', 'share_created_at', 'TEXT');
+  // issue #2:项目的剧本语言(zh / en / ja / ko / es / fr / ru / de / pt)。创建时选的语言原来只随那一次请求走,
+  // 续跑、重新合成、单镜配音、整季生成都拿不到。空 = 这一版之前建的项目,各处照旧。读写见 lib/project-language。
+  addColumnIfMissing('projects', 'script_language', 'TEXT');
 
   // v2.12 Sprint C.2 (2026-04-26): Stripe 4 档订阅
   // subscription_tier: 'free' | 'creator' | 'pro' | 'enterprise', 默认 free

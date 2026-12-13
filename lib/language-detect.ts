@@ -58,13 +58,17 @@ export function isSupportedLanguage(x: unknown): x is TargetLanguage {
   return typeof x === 'string' && x in SUPPORTED_LANGUAGES;
 }
 
+/** 用户给的语种(code / 别名 / 母语名)认不认得:认得 → 该语种;'auto' / 空 / 不认识 → null。 */
+export function matchLanguage(input: string | null | undefined): TargetLanguage | null {
+  const key = (input || '').trim().toLowerCase();
+  if (!key || key === 'auto') return null;
+  if (isSupportedLanguage(key)) return key;
+  return LANG_ALIASES[key] ?? null;
+}
+
 /** 规范化用户选择:命中注册表/别名 → 该语种;'auto'/空/未知 → 按 fallbackText 自动检测。 */
 export function normalizeLanguage(input: string | null | undefined, fallbackText?: string | null): TargetLanguage {
-  const key = (input || '').trim().toLowerCase();
-  if (!key || key === 'auto') return detectLanguage(fallbackText);
-  if (isSupportedLanguage(key)) return key;
-  if (LANG_ALIASES[key]) return LANG_ALIASES[key];
-  return detectLanguage(fallbackText);
+  return matchLanguage(input) ?? detectLanguage(fallbackText);
 }
 
 /** TTS 语种码(minimax / openai 兼容)。 */
