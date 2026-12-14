@@ -50,13 +50,13 @@
       <a href="https://metaso.cn/minimax-h3/?s=wind-comic" target="_blank" rel="noopener"><img src="assets/sponsors/metaso.png" width="163" alt="秘塔科技 MetaSota"></a>
     </td>
     <td>
-      <strong>MiniMax H3 视频生成 API｜秘塔科技</strong><br/>
-      秘塔科技提供高性价比的 MiniMax H3 视频生成服务：<br/>
-      视频生成1分钱一秒，我们准备了8000张GPU支撑服务：<br/>
+      <strong>视频生成 API｜秘塔科技</strong><br/>
+      【MiniMax H3】视频生成1分钱一秒，我们准备了8000张GPU支撑服务：<br/>
       <strong>768P 低至0.01元/秒，1080P 低至0.016元/秒。</strong><br/>
       支持直出30秒视频、API 兼容 OpenAI 协议、ComfyUI，比本地部署还便宜。<br/>
+      <strong>【HappyWan】限时折扣：5.8折！</strong><br/><br/>
       🎁 通过 <a href="https://metaso.cn/minimax-h3/?s=wind-comic" target="_blank" rel="noopener noreferrer">wind-comic专属链接注册</a>，即可领取赠送额度及专属优惠。<br/><br/>
-      <sub><strong>MiniMax H3 video-generation API — MetaSota (秘塔科技).</strong> We’ve prepared 8,000 GPUs to power the service. Generate video from ¥0.01 per second at 768P or ¥0.016 per second at 1080P. Generate 30-second videos in one go with an OpenAI-compatible API and ComfyUI support, for less than running it locally. 🎁 Sign up through the <a href="https://metaso.cn/minimax-h3/?s=wind-comic" target="_blank" rel="noopener noreferrer">wind-comic link</a> for bonus credits and a partner discount.</sub>
+      <sub><strong>Video generation API by MetaSota (秘塔科技).</strong> We’ve dedicated 8,000 GPUs to MiniMax H3. Generate videos from ¥0.01 per second at 768P or ¥0.016 per second at 1080P. Create 30-second videos in one go with an OpenAI-compatible API and ComfyUI support for less than running the model locally. <strong>Get 42% off HappyWan for a limited time!</strong> 🎁 Sign up through the <a href="https://metaso.cn/minimax-h3/?s=wind-comic" target="_blank" rel="noopener noreferrer">wind-comic link</a> for bonus credits and a partner discount.</sub>
     </td>
   </tr>
 </table>
