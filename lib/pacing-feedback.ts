@@ -121,8 +121,10 @@ export async function getLatestPacingReport(projectId: string): Promise<any | nu
   try {
     const { listAssetsByType } = await import('@/lib/repos/asset-repo');
     const rows = await listAssetsByType(projectId, 'script');
-    if (!rows || rows.length === 0) return null;
-    const data = JSON.parse((rows[0] as any)?.data || '{}');
+    const { pickScriptAsset } = await import('@/lib/script-asset');
+    const main = pickScriptAsset(rows).row; // 取主稿:第一条可能是翻译稿
+    if (!main) return null;
+    const data = JSON.parse(main.data || '{}');
     return data?.pacingReport ?? null;
   } catch {
     return null; // 读不到就当没有 —— 反馈是增强项,不该阻塞创作

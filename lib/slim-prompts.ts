@@ -11,12 +11,15 @@
  *
  * 纯函数, 单测 tests/v9-2-2-slim-prompts.test.ts (骨架要素 + 体积上限 + JSON 契约)。
  */
+import { buildLanguageDirective, type TargetLanguage } from './language-detect';
 
 export interface SlimWriterOptions {
   minShots?: number;
   maxShots?: number;
   /** 进 prompt 尾部的附注 (如 "草稿 #2 · 温度 0.95") */
   note?: string;
+  /** issue #2:剧本语言。不是中文时在末尾追加编剧用的语种铁律(与主管线 Writer 同一份 buildLanguageDirective) */
+  language?: TargetLanguage | null;
 }
 
 /** 草稿严格 JSON 输出契约 (与 lib/script-drafts 的 normalizeShots 字段对齐)。 */
@@ -47,5 +50,6 @@ export function getSlimWriterPrompt(style: string, opts: SlimWriterOptions = {})
     DRAFT_JSON_CONTRACT,
   ];
   if (opts.note) lines.push('', `附注: ${opts.note}`);
-  return lines.join('\n');
+  const langDirective = opts.language && opts.language !== 'zh' ? buildLanguageDirective(opts.language) : '';
+  return lines.join('\n') + langDirective;
 }

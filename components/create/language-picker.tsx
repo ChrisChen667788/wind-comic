@@ -38,7 +38,8 @@ export function LanguagePicker({ value, onChange, label = '制作语言 · 台�
         onChange={(e) => onChange(e.target.value)}
         className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[var(--cinema-amber)] transition-colors"
       >
-        <option value="auto">自动检测(按创意文字)</option>
+        {/* issue #2:按文字能分出中 / 英 / 日 / 韩 / 俄;西法德葡和英文同一套字母,会被认成英文 */}
+        <option value="auto">自动识别(按创意文字;西 / 法 / 德 / 葡请手动选)</option>
         {listSupportedLanguages().map((l) => (
           <option key={l.code} value={l.code}>
             {l.nativeName}{l.ttsReliable ? '' : ' · 配音降级'}

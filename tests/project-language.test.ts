@@ -38,7 +38,7 @@ import {
 } from '@/lib/repos/project-repo';
 import { insertEpisodeProject } from '@/lib/repos/series-repo';
 import {
-  parseStoredLanguage, resolveProductionLanguage, lineLanguage, primaryScriptLanguage, recomposeTtsLanguage,
+  parseStoredLanguage, resolveProductionLanguage, lineLanguage, primaryScriptLanguage, recomposeLineLanguage,
 } from '@/lib/project-language';
 import { matchLanguage, normalizeLanguage, detectLanguage, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
 import { parseProjectContext, applyProjectContext, PROJECT_CONTEXT_COLUMNS } from '@/lib/orchestrator-project-context';
@@ -190,7 +190,7 @@ describe('这次出片用什么语言:显式选的 > 项目记着的 > 按创意
     expect(resolveProductionLanguage({ requested: 'klingon', stored: null, ideaText: EN })).toEqual({ language: 'en', source: 'detected' });
   });
 
-  it('都没有 → 按创意文字判(和编排器原来自己判的结果一样:只分中 / 英)', () => {
+  it('都没有 → 按创意文字判(和编排器自己判的结果一样)', () => {
     expect(resolveProductionLanguage({ ideaText: ZH })).toEqual({ language: 'zh', source: 'detected' });
     expect(resolveProductionLanguage({ ideaText: EN })).toEqual({ language: 'en', source: 'detected' });
     expect(resolveProductionLanguage({ stored: 'not-a-language', ideaText: EN })).toEqual({ language: 'en', source: 'detected' });
@@ -221,12 +221,15 @@ describe('认语种:matchLanguage,以及 normalizeLanguage 行为不变', () => 
 });
 
 describe('一句台词按什么语言配', () => {
-  it('项目语言和这句文字对得上 → 项目语言(按文字现判:俄日韩判成中文,西语判成英文)', () => {
+  it('项目语言和这句文字对得上 → 项目语言', () => {
     const cases: Array<[TargetLanguage, string]> = [['ru', RU], ['ja', JA], ['ko', KO], ['es', ES]];
-    for (const [lang, text] of cases) {
-      expect(lineLanguage(lang, text), lang).toBe(lang);
-      expect(detectLanguage(text), `对照:${lang} 按文字现判`).not.toBe(lang);
-    }
+    for (const [lang, text] of cases) expect(lineLanguage(lang, text), lang).toBe(lang);
+  });
+
+  it('西班牙文这类和英文同字母的:按文字只判得出英文,项目语言才分得开', () => {
+    expect(detectLanguage(ES), '对照:按文字判').toBe('en');
+    expect(lineLanguage('es', ES)).toBe('es');
+    expect(lineLanguage(null, ES)).toBe('en');
   });
 
   it('项目没记语言 → 按文字判,和以前一样', () => {
@@ -242,10 +245,20 @@ describe('一句台词按什么语言配', () => {
     expect(lineLanguage('ja', EN)).toBe('en');
   });
 
+  it('句子里外文品牌名更长,但有项目语言自己的文字 → 还是项目语言', () => {
+    const cases: Array<[TargetLanguage, string]> = [
+      ['zh', 'iPhone 17 Pro Max 来了'], ['ru', 'iPhone 17 Pro Max уже здесь'], ['ko', 'iPhone 17 Pro Max 왔다'], ['es', 'Bienvenidos a 上海'],
+    ];
+    for (const [lang, text] of cases) {
+      expect(detectLanguage(text), `对照:${text} 只按文字判是英文`).toBe('en');
+      expect(lineLanguage(lang, text), text).toBe(lang);
+    }
+  });
+
   it('很短的句子(拟声、感叹)分不出文种 → 跟项目语言', () => {
     expect(lineLanguage('ru', 'Да!')).toBe('ru');
     expect(lineLanguage('zh', 'OK!')).toBe('zh');
-    expect(detectLanguage('Да!'), '对照:按文字现判').toBe('zh');
+    expect(detectLanguage('OK!'), '对照:按文字判').toBe('en');
   });
 });
 
@@ -284,29 +297,46 @@ describe('重新合成:选哪份剧本、配音按什么语言', () => {
     expect(pickScriptAsset(rows, 'ja').fellBack).toBe(true);
   });
 
-  it('配音语言:请求指定了认得的语言 → 用请求的', () => {
-    expect(recomposeTtsLanguage({ requested: 'en', projectLanguage: 'ru' })).toBe('en');
-    expect(recomposeTtsLanguage({ requested: 'en', projectLanguage: null })).toBe('en');
-    expect(recomposeTtsLanguage({ requested: '日语', projectLanguage: 'zh' })).toBe('ja');
+  it('项目语言改过、主稿还是旧语言 → 以主稿台词为准,「用俄语合成」才会去找刚出的俄文稿', () => {
+    expect(primaryScriptLanguage('ru', [ZH, '谁在那里?马上回答我!'])).toBe('zh');
+    expect(primaryScriptLanguage('ru', [RU]), '对得上就是项目语言').toBe('ru');
+    expect(primaryScriptLanguage('es', [ES]), '西班牙文按文字判是英文,但对得上项目语言').toBe('es');
+    expect(primaryScriptLanguage('ru', ['Да!']), '台词太少不下结论').toBe('ru');
+    expect(primaryScriptLanguage(null, [RU]), '项目没记:沿用原来的假定').toBe('zh');
+    const withRu = [...rows, { name: 'script-ru', data: 'ru' }];
+    expect(pickScriptAsset(withRu, 'ru', primaryScriptLanguage('ru', [ZH])).row?.data).toBe('ru');
+  });
+
+  it('配音语言:请求指定了认得的语言、台词也是 → 用请求的', () => {
+    expect(recomposeLineLanguage({ requested: 'en', projectLanguage: 'ru' }, EN)).toBe('en');
+    expect(recomposeLineLanguage({ requested: 'en', projectLanguage: null }, EN)).toBe('en');
+    expect(recomposeLineLanguage({ requested: '日语', projectLanguage: 'zh' }, JA)).toBe('ja');
+    expect(recomposeLineLanguage({ requested: 'es', projectLanguage: 'zh' }, ES)).toBe('es');
   });
 
   it('配音语言:请求没指定(不传、空、auto、不认识)→ 项目语言', () => {
     for (const requested of [undefined, null, '', 'auto', 'klingon', 7]) {
-      expect(recomposeTtsLanguage({ requested, projectLanguage: 'ru' }), String(requested)).toBe('ru');
+      expect(recomposeLineLanguage({ requested, projectLanguage: 'es' }, ES), String(requested)).toBe('es');
     }
   });
 
-  it('配音语言:要的翻译稿没有、退回了主稿 → 台词是主稿的语言,按项目语言配', () => {
-    expect(recomposeTtsLanguage({ requested: 'en', projectLanguage: 'ru', scriptFellBack: true })).toBe('ru');
-    expect(recomposeTtsLanguage({ requested: 'en', projectLanguage: 'ru', scriptFellBack: false })).toBe('en');
+  it('配音语言:要的翻译稿没有、退回了主稿 → 按项目语言配,不按请求的', () => {
+    expect(recomposeLineLanguage({ requested: 'fr', projectLanguage: 'es', scriptFellBack: true }, ES)).toBe('es');
+    expect(recomposeLineLanguage({ requested: 'fr', projectLanguage: 'es', scriptFellBack: false }, ES), '没退回就用请求的').toBe('fr');
   });
 
-  it('项目没记语言 → 逐例和以前一样:原样用请求的值,空就是中文', () => {
-    expect(recomposeTtsLanguage({ requested: undefined, projectLanguage: null })).toBe('zh');
-    expect(recomposeTtsLanguage({ requested: '', projectLanguage: null })).toBe('zh');
-    expect(recomposeTtsLanguage({ requested: 'auto', projectLanguage: null })).toBe('auto');
-    expect(recomposeTtsLanguage({ requested: 'klingon', projectLanguage: null })).toBe('klingon');
-    expect(recomposeTtsLanguage({ requested: 'en', projectLanguage: null, scriptFellBack: true })).toBe('en');
+  it('**台词明显是另一种语言 → 按台词念**(项目语言改过、剧本没重写;修前会用俄语嗓念中文)', () => {
+    expect(recomposeLineLanguage({ requested: undefined, projectLanguage: 'ru' }, ZH)).toBe('zh');
+    expect(recomposeLineLanguage({ requested: 'ru', projectLanguage: 'ru' }, ZH)).toBe('zh');
+    expect(recomposeLineLanguage({ requested: 'zh', projectLanguage: 'ru', scriptFellBack: true }, ZH)).toBe('zh');
+    expect(recomposeLineLanguage({ requested: 'en', projectLanguage: null, scriptFellBack: true }, RU)).toBe('ru');
+  });
+
+  it('项目没记语言、请求也没给 → 按这句台词判', () => {
+    for (const requested of [undefined, '', 'auto', 'klingon']) {
+      expect(recomposeLineLanguage({ requested, projectLanguage: null }, RU), String(requested)).toBe('ru');
+      expect(recomposeLineLanguage({ requested, projectLanguage: null }, ZH), String(requested)).toBe('zh');
+    }
   });
 });
 
@@ -366,7 +396,7 @@ describe('以后新加的配音入口也得走同一个口', () => {
     expect(contract!.forbid.test('ttsLangCode( detectLanguage(text))')).toBe(true);
     expect(contract!.forbid.test('ttsLangCode(lineLanguage(projectLanguage, text))')).toBe(false);
     expect(contract!.forbid.test('ttsLangCode(ctx.targetLanguage())')).toBe(false);
-    expect(contract!.forbid.test('ttsLangCode(normalizeLanguage(recomposeTtsLanguage({ requested }), line))')).toBe(false);
+    expect(contract!.forbid.test('ttsLangCode(recomposeLineLanguage({ requested }, line))')).toBe(false);
   });
 });
 

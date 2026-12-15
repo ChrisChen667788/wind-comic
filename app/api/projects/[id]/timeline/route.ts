@@ -16,16 +16,20 @@ import type { Script, ScriptShot } from '@/types/agents';
 import { computeTracks, applyTrackEdits, resetTrackEdit, type SegmentOverride } from '@/lib/timeline-tracks';
 import { updateAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 function loadScript(projectId: string): { row: any; script: Script | null } {
-  const row = db.prepare(
-    `SELECT id, data FROM project_assets
+  // 取主稿(有多条时取最近改过的)。原来直接取最近改过的一条:出过多语版之后,拿到的是翻译稿 ——
+  // 时间线上显示外语台词,调顺序、改时长也写进了翻译稿,主稿一字未动。
+  const rows = db.prepare(
+    `SELECT id, name, data FROM project_assets
      WHERE project_id = ? AND type = 'script'
-     ORDER BY updated_at DESC LIMIT 1`,
-  ).get(projectId) as { id: string; data: string } | undefined;
+     ORDER BY updated_at DESC`,
+  ).all(projectId) as Array<{ id: string; name: string; data: string }>;
+  const row = pickScriptAsset(rows).row;
   if (!row) return { row: null, script: null };
   try {
     const script = JSON.parse(row.data) as Script;

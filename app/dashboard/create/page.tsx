@@ -783,6 +783,7 @@ export default function DashboardCreatePage() {
         <ScriptDraftsCompare
           idea={idea}
           style={style}
+          language={scriptLanguage}
           count={draftCount}
           onPick={handleDraftPicked}
           onCancel={() => setShowDraftCompare(false)}

@@ -6,6 +6,7 @@
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../auth/lib';
 import { splitSeriesIntoEpisodes } from '@/lib/series-ai';
+import { matchLanguage, detectLanguage } from '@/lib/language-detect';
 import { rateLimit, isRateLimitActive } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
@@ -28,7 +29,9 @@ export async function POST(request: Request) {
   if (count < 1 || count > 50) return NextResponse.json({ error: '集数需在 1–50' }, { status: 400 });
 
   try {
-    const episodes = await splitSeriesIntoEpisodes(premise, count);
+    // issue #2:集标题和梗概跟系列的语言走 —— 显式给了认得的语言就用它,否则按系列设定的文字判
+    const language = matchLanguage(body?.language) ?? detectLanguage(premise);
+    const episodes = await splitSeriesIntoEpisodes(premise, count, language);
     // v12.24.0:回传请求集数,前端据此提示「拆集不足」(LLM 偶尔少拆)
     return NextResponse.json({ ok: true, episodes, requested: count, shortfall: Math.max(0, count - episodes.length) });
   } catch (e) {

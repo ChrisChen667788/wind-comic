@@ -1,6 +1,8 @@
 import OpenAI from 'openai';
 import { API_CONFIG } from '@/lib/config';
 import { AgentRole } from '@/types/agents';
+import { viewerLanguageRule } from '@/lib/project-language';
+import type { TargetLanguage } from '@/lib/language-detect';
 
 // 每个 Agent 的 system prompt
 const AGENT_PROMPTS: Record<string, string> = {
@@ -89,9 +91,13 @@ export class AgentChatService {
       characters?: any[];
       storyboards?: any[];
       chatHistory?: { role: string; content: string }[];
+      /** issue #2:项目的剧本语言。不是中文时,要写进剧本、给观众看的文字用它写;和创作者说话照常用中文 */
+      scriptLanguage?: TargetLanguage | null;
     }
   ): AsyncGenerator<{ type: string; content?: string; action?: AgentAction; error?: string }> {
-    const systemPrompt = AGENT_PROMPTS[agentRole] || '你是一位AI助手。';
+    const systemPrompt = (AGENT_PROMPTS[agentRole] || '你是一位AI助手。') +
+      viewerLanguageRule(context.scriptLanguage, '凡是要写进剧本、给观众看的文字(台词、旁白、字幕、标题、Hook)') +
+      (context.scriptLanguage && context.scriptLanguage !== 'zh' ? '\n和创作者交流的解释、建议照常用中文。' : '');
 
     // 构建上下文
     let contextStr = '';

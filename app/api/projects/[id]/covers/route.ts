@@ -16,6 +16,7 @@ import {
   type CoverCandidate,
 } from '@/lib/cover-candidates';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -52,10 +53,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // 片名 / 主角 (剧本优先, project meta 兜底) + 画风
   let title = (proj.title || '').trim();
   let protagonist = '';
-  const scripts = await listAssetsByType(id, 'script');
-  if (scripts.length) {
+  const mainScript = pickScriptAsset(await listAssetsByType(id, 'script')).row; // 取主稿:第一条可能是翻译稿
+  if (mainScript) {
     try {
-      const d = JSON.parse(scripts[0].data || '{}');
+      const d = JSON.parse(mainScript.data || '{}');
       if (d.title) title = String(d.title).trim();
       protagonist = pickProtagonist(d.shots);
     } catch { /* 用 project meta 兜底 */ }

@@ -8,6 +8,8 @@
  *
  * 单测: tests/v9-1-distribution.test.ts.
  */
+import { viewerLanguageRule } from './project-language';
+import type { TargetLanguage } from './language-detect';
 
 export type PlatformId = 'douyin' | 'kuaishou' | 'shipinhao' | 'xiaohongshu' | 'youtube_shorts' | 'bilibili' | 'tiktok';
 
@@ -57,8 +59,10 @@ export interface DistributionInput {
   platforms: PlatformId[];
 }
 
-/** 构造分发包提示词 (要求 LLM 输出严格 JSON). */
-export function buildDistributionPrompt(input: DistributionInput): string {
+/** 构造分发包提示词 (要求 LLM 输出严格 JSON).
+ *  issue #2:language 不是中文时末尾追加「输出语言」要求(标题、标签、封面钩子、简介跟项目语言走;
+ *  发布建议是给创作者看的,照常中文)。平台字数是平台自己的上限,按字符算,不随语言换算。 */
+export function buildDistributionPrompt(input: DistributionInput & { language?: TargetLanguage | null }): string {
   const platforms = input.platforms.filter(isPlatformId);
   const used = platforms.length > 0 ? platforms : (['douyin'] as PlatformId[]);
   const specLines = used.map((p) => {
@@ -84,7 +88,7 @@ export function buildDistributionPrompt(input: DistributionInput): string {
     '严格只输出 JSON, 形如:',
     '{"platforms":{"<平台id>":{"titles":["..."],"tags":["..."],"hook":"...","description":"...","tips":"..."}}}',
     '不要输出 JSON 以外任何文字。',
-  ].join('\n');
+  ].join('\n') + viewerLanguageRule(input.language, '每个平台的标题、标签、封面钩子和简介(发布建议 tips 照常用中文写给创作者)');
 }
 
 export interface PlatformPack {

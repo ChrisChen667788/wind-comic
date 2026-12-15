@@ -115,7 +115,11 @@ export const CONTRACTS: GateContract[] = [
     entry: 'pickScriptAsset(rows, language) from lib/script-asset',
     // 只拦「script 资产数组取第一条」这个具体写法。变量名两种拼法都收 ——
     // 实测仓库里 recompose 叫 scriptAssets、pull-sheet 系叫 scriptRows。
-    forbid: /\bscript(Assets|Rows)\s*\[\s*0\s*\]/,
+    // issue #2 第二部分又挖出 9 处换了写法的:covers 叫 scripts[0]、自愈补拍 (await listAssetsByType(…))[0]、
+    // 导演评审 .find(type === 'script')、续跑断点取**最后**一条 scriptRows[length - 1](拿到的正是翻译稿)、
+    // 时间线 / 导出 / 项目列表用 SQL ORDER BY updated_at。变量名千变万化,正则只收得住这几种;
+    // 其余由 tests/script-asset-readers.test.ts 按文件查(读 script 资产的文件必须引用 lib/script-asset)。
+    forbid: /\bscripts?(Assets|Rows)?\s*\[\s*0\s*\]|\bscript(Assets|Rows)\s*\[\s*script(Assets|Rows)\.length|listAssetsByType\([^)]*['"]script['"]\s*\)\s*\)\s*\[|\.find\(\s*(?:\([^()]*\)|\w+)\s*=>[^)]*\.type\s*===\s*['"]script['"]/,
     scope: ['app/api', 'lib', 'services'],
     allow: [],
   },
@@ -399,8 +403,8 @@ export const CONTRACTS: GateContract[] = [
     rule: '给一句台词定配音语种必须走 lib/project-language 的 lineLanguage(项目语言, 文字),禁止直接 ttsLangCode(detectLanguage(文字))',
     incident:
       'issue #2:创建时选的剧本语言原来不落库,整片配音(shot-audio)、单句重录(voice-retake)、项目解说(narration-synth)' +
-      '各自按这句文字现判语种 —— detectLanguage 只分得出中 / 英:俄语、日语、韩语判成中文,西法德葡判成英文,' +
-      '于是俄语项目重配一句,发给配音引擎的语种码是 zh-CN。按文字现判最早是 v12.6.1 写进 narration-synth 的,' +
+      '各自按这句文字现判语种 —— 当时 detectLanguage 只分得出中 / 英:俄语、日语、韩语判成中文,西法德葡判成英文' +
+      '(现在能分出日、韩、俄,西法德葡仍然判成英文),于是俄语项目重配一句,发给配音引擎的语种码是 zh-CN。按文字现判最早是 v12.6.1 写进 narration-synth 的,' +
       'v12.311 把另外两处从写死 zh-CN 改成同样的写法(「与 narration-synth 同一口径」)—— 一处的局限抄成了三处。',
     entry: 'lineLanguage(projectLanguage, text) from lib/project-language(项目记了语言且和文字对得上 → 项目语言;否则仍按文字判)。' +
       '没有项目的调用方传 null / 不传即可',

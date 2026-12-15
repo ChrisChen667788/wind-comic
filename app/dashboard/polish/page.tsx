@@ -150,6 +150,8 @@ export default function PolishPage() {
           style: style || undefined,
           intensity,
           focus: focus.trim() || undefined,
+          // issue #2:从项目跳进来的,带上项目号 —— 服务端按项目的剧本语言润色,不把外语剧本改写成中文
+          projectId: projectId || undefined,
         }),
         signal: ac.signal,
       });

@@ -134,9 +134,17 @@ describe('重新合成 · 重配音', { timeout: 60_000 }, () => {
     expect(calls.map((c) => c.language)).toEqual(['ru-RU', 'ru-RU']);
   });
 
-  it('对照:同样的俄语台词,项目没记语言 → 和以前一样按中文配', async () => {
+  it('项目没记语言、请求也没给 → 按每句台词判:俄语台词 ru-RU(原来一律 zh-CN)', async () => {
     const calls = await recompose(await seedProject({ lines: RU }), {});
-    expect(calls.map((c) => c.language)).toEqual(['zh-CN', 'zh-CN']);
+    expect(calls.map((c) => c.language)).toEqual(['ru-RU', 'ru-RU']);
+  });
+
+  it('对照:同样没记语言的中文项目仍是 zh-CN;西班牙文台词按字母只判得出 en-US(要靠项目语言)', async () => {
+    const zh = await recompose(await seedProject({ lines: ['他慢慢推开门,在门口停住了。', '谁在那里?马上回答我!'] }), {});
+    expect(zh.map((c) => c.language)).toEqual(['zh-CN', 'zh-CN']);
+    h.tts.length = 0;
+    const es = await recompose(await seedProject({ lines: ES }), {});
+    expect(es.map((c) => c.language)).toEqual(['en-US', 'en-US']);
   });
 
   it('西班牙语项目不传语言 → es-ES(按文字现判只会得到英文)', async () => {
@@ -175,14 +183,55 @@ describe('重新合成 · 重配音', { timeout: 60_000 }, () => {
     }
   });
 
-  it('对照:项目没记语言时,同样的回退仍按请求的语种配(和以前一样)', async () => {
+  it('西班牙语项目要法语版但没有法文稿:退回西班牙文主稿,按西班牙语配(两种文字按字母分不出,只能靠「退回了」这件事)', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const calls = await recompose(await seedProject({ lines: RU }), { language: 'en' });
-      expect(calls.map((c) => c.language)).toEqual(['en-US', 'en-US']);
+      const calls = await recompose(await seedProject({ language: 'es', lines: ES }), { language: 'fr' });
+      expect(calls.map((c) => c.language)).toEqual(['es-ES', 'es-ES']);
     } finally {
       warn.mockRestore();
     }
+  });
+
+  it('项目没记语言时,同样的回退也按台词念:俄语台词 ru-RU(修前用英语嗓念)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const calls = await recompose(await seedProject({ lines: RU }), { language: 'en' });
+      expect(calls.map((c) => c.language)).toEqual(['ru-RU', 'ru-RU']);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe('项目语言在界面上改过、剧本还是旧语言', { timeout: 60_000 }, () => {
+  const ZH = ['他慢慢推开门,在门口停住了。', '谁在那里?马上回答我!'];
+  async function recompose(pid: string, body: Record<string, unknown>) {
+    const { POST } = await import('@/app/api/projects/[id]/recompose/route');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await POST(jsonReq(`http://localhost/api/projects/${pid}/recompose`, { regenVoiceover: true, ...body }), params(pid)).catch(() => null);
+      return { calls: h.tts.map((t) => ({ ...t })), warned: warn.mock.calls.flat().join(' ') };
+    } finally { warn.mockRestore(); }
+  }
+
+  it('**中文剧本、项目改成俄语:重新合成仍用中文念**(修前用俄语嗓念中文台词)', async () => {
+    const r = await recompose(await seedProject({ language: 'ru', lines: ZH }), {});
+    expect(r.calls.map((c) => c.language)).toEqual(['zh-CN', 'zh-CN']);
+  });
+
+  it('**又出了一份俄语多语版:「用俄语合成」念俄文稿**(修前以为中文主稿就是俄语的)', async () => {
+    const r = await recompose(await seedProject({ language: 'ru', lines: ZH, translated: { ru: RU } }), { language: 'ru' });
+    expect(r.calls.map((c) => c.text)).toEqual(RU);
+    expect(r.calls.map((c) => c.language)).toEqual(['ru-RU', 'ru-RU']);
+    expect(r.warned).not.toContain('已回退主稿');
+  });
+
+  it('要中文版:主稿本来就是中文,直接用,不算回退', async () => {
+    const r = await recompose(await seedProject({ language: 'ru', lines: ZH }), { language: 'zh' });
+    expect(r.calls.map((c) => c.text)).toEqual(ZH);
+    expect(r.calls.map((c) => c.language)).toEqual(['zh-CN', 'zh-CN']);
+    expect(r.warned).not.toContain('已回退主稿');
   });
 });
 
@@ -199,9 +248,12 @@ describe('整片配音(shot-audio)、单句重录、项目解说', { timeout: 60
     expect(r.calls.map((c) => c.language)).toEqual(['ru-RU', 'ru-RU']);
   });
 
-  it('整片配音 · 对照:项目没记语言 → 按文字现判(俄语判成中文),和以前一样', async () => {
-    const r = await shotAudio(await seedProject({ lines: RU }));
-    expect(r.calls.map((c) => c.language)).toEqual(['zh-CN', 'zh-CN']);
+  it('整片配音 · 项目没记语言 → 按文字判:俄语 ru-RU;西班牙文只判得出 en-US', async () => {
+    const ru = await shotAudio(await seedProject({ lines: RU }));
+    expect(ru.calls.map((c) => c.language)).toEqual(['ru-RU', 'ru-RU']);
+    h.tts.length = 0;
+    const es = await shotAudio(await seedProject({ lines: ES }));
+    expect(es.calls.map((c) => c.language)).toEqual(['en-US', 'en-US']);
   });
 
   it('整片配音:台词和项目语言对不上(中文项目里是英文台词)→ 仍按文字判,不硬套项目语言', async () => {
@@ -209,29 +261,40 @@ describe('整片配音(shot-audio)、单句重录、项目解说', { timeout: 60
     expect(r.calls.map((c) => c.language)).toEqual(['en-US', 'en-US']);
   });
 
-  it('单句重录:俄语项目 → ru-RU;对照(没记语言)→ zh-CN', async () => {
+  it('单句重录:西班牙文项目 → es-ES;对照(没记语言)→ 按字母只判得出 en-US', async () => {
     const { synthesizeRetake } = await import('@/lib/voice-retake');
-    const ru = await synthesizeRetake({ projectId: await seedProject({ language: 'ru', lines: RU }), shotNumber: 2, userId: h.uid });
-    expect(ru.ok).toBe(true);
-    expect(h.tts.map((c) => c.language)).toEqual(['ru-RU']);
+    const es = await synthesizeRetake({ projectId: await seedProject({ language: 'es', lines: ES }), shotNumber: 2, userId: h.uid });
+    expect(es.ok).toBe(true);
+    expect(h.tts.map((c) => c.language)).toEqual(['es-ES']);
     h.tts.length = 0;
-    const none = await synthesizeRetake({ projectId: await seedProject({ lines: RU }), shotNumber: 2, userId: h.uid });
+    const none = await synthesizeRetake({ projectId: await seedProject({ lines: ES }), shotNumber: 2, userId: h.uid });
     expect(none.ok).toBe(true);
-    expect(h.tts.map((c) => c.language)).toEqual(['zh-CN']);
+    expect(h.tts.map((c) => c.language)).toEqual(['en-US']);
   });
 
-  it('项目解说:俄语项目 → ru-RU;对照(没记语言)→ zh-CN', async () => {
+  it('单句重录、项目解说:没记语言的俄语台词 → ru-RU(修前 zh-CN)', async () => {
+    const { synthesizeRetake } = await import('@/lib/voice-retake');
+    await synthesizeRetake({ projectId: await seedProject({ lines: RU }), shotNumber: 2, userId: h.uid });
+    expect(h.tts.map((c) => c.language)).toEqual(['ru-RU']);
+    h.tts.length = 0;
+    const { POST } = await import('@/app/api/projects/[id]/narration/route');
+    const pid = await seedProject({ lines: RU });
+    await POST(jsonReq(`http://localhost/api/projects/${pid}/narration`, { text: RU.join('\n'), mode: 'narrator' }), params(pid));
+    expect([...new Set(h.tts.map((c) => c.language))]).toEqual(['ru-RU']);
+  });
+
+  it('项目解说:西班牙文项目 → es-ES;对照(没记语言)→ en-US', async () => {
     const { POST } = await import('@/app/api/projects/[id]/narration/route');
     const narrate = async (pid: string) => {
       h.tts.length = 0;
-      const res = await POST(jsonReq(`http://localhost/api/projects/${pid}/narration`, { text: RU.join('\n'), mode: 'narrator' }), params(pid));
+      const res = await POST(jsonReq(`http://localhost/api/projects/${pid}/narration`, { text: ES.join('\n'), mode: 'narrator' }), params(pid));
       return { status: res.status, languages: [...new Set(h.tts.map((c) => c.language))] };
     };
-    const ru = await narrate(await seedProject({ language: 'ru', lines: RU }));
-    expect(ru.status).toBe(200);
-    expect(ru.languages).toEqual(['ru-RU']);
-    const none = await narrate(await seedProject({ lines: RU }));
-    expect(none.languages).toEqual(['zh-CN']);
+    const es = await narrate(await seedProject({ language: 'es', lines: ES }));
+    expect(es.status).toBe(200);
+    expect(es.languages).toEqual(['es-ES']);
+    const none = await narrate(await seedProject({ lines: ES }));
+    expect(none.languages).toEqual(['en-US']);
   });
 
   it('没有项目的解说入口(整季旁白、试听)不传项目语言 → 仍按文字判', async () => {
@@ -431,5 +494,19 @@ describe('工作流真跑、项目详情接口', { timeout: 60_000 }, () => {
     expect(none.language).toBeNull();
     const dirty = await read(await seedProject({ language: 'not-a-language', lines: RU }));
     expect(dirty.language).toBeNull();
+  });
+
+  it('项目详情接口吐出 canEdit:属主、editor 协作者 true,只读协作者 false(项目页据此显示「修改」)', async () => {
+    const { GET } = await import('@/app/api/projects/[id]/route');
+    const read = async (pid: string) => (await (await GET(new Request(`http://localhost/api/projects/${pid}`) as never, params(pid))).json() as Record<string, unknown>).canEdit;
+    expect(await read(await seedProject({ lines: RU }))).toBe(true);
+    const owner = `u-owner-${nanoid(8)}`;
+    db.prepare(`INSERT INTO users (id, email, password_hash, name, role, created_at) VALUES (?, ?, ?, ?, 'user', ?)`).run(owner, `${owner}@test.local`, 'x', owner, now());
+    for (const [role, want] of [['viewer', false], ['commenter', false], ['editor', true]] as const) {
+      const pid = (await createProject({ userId: owner, title: `shared ${role}`, description: 'd', coverUrls: [] })).id;
+      db.prepare(`INSERT INTO project_collaborators (id, project_id, user_id, role, invited_by_user_id, joined_at) VALUES (?, ?, ?, ?, ?, ?)`)
+        .run(nanoid(), pid, h.uid, role, owner, now());
+      expect(await read(pid), role).toBe(want);
+    }
   });
 });

@@ -185,7 +185,7 @@ export default function ShortVideoStudioPage() {
             className="cinema-input !py-1.5 !text-xs w-28"
             data-testid="sv-language"
           >
-            <option value="auto">语言:自动</option>
+            <option value="auto" title="按创意文字识别中 / 英 / 日 / 韩 / 俄;西 / 法 / 德 / 葡请手动选">语言:自动</option>
             {['zh', 'en', 'ja', 'ko', 'ru', 'es', 'fr', 'de', 'pt'].map((c) => (
               <option key={c} value={c}>{c === 'zh' ? '中文' : c === 'en' ? 'English' : c === 'ja' ? '日本語' : c === 'ko' ? '한국어' : c === 'ru' ? 'Русский' : c.toUpperCase()}</option>
             ))}

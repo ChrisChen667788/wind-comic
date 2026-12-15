@@ -76,6 +76,7 @@ import { getLatestQualityScore, buildWriterFeedbackHint } from '@/lib/quality-sc
 import { recordCostLog, estimateVideoCostCny, estimateImageCostCny, videoRateForProvider } from '@/lib/repos/cost-log-repo';
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
+import { voiceLineFor } from '@/lib/project-language';
 import { decideLipsyncForLanguage } from '@/lib/lipsync-language-gate';
 // v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
 import { dispatchTTSGenerate, ttsEngineConfigured } from '@/lib/tts-providers/registry';
@@ -358,6 +359,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
     const nativeShotsSet = new Set(nativeAudioShotNumbers(videos));
     const voiceoverClips: Array<{ shotNumber: number; audioUrl: string }> = [];
     const voiceoverDurations: Record<number, number> = {}; // v12.68 镜号→TTS 真实时长(karaoke 对齐)
+    const voiceLanguages = new Map<number, TargetLanguage>(); // 镜号→这段配音念的语言
     // v2.11 #B1: 收集音频相关的降级信号, 最后带入 final payload 让前端明示"哪些镜头降级了"
     const audioWarnings: string[] = [];
     // v12.7.0: 配音走 TTS 注册表 —— 不再只认 minimax;任一 TTS provider 可用即跑。
@@ -401,6 +403,10 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
         // 那比串行更糟。可用 TTS_CONCURRENCY 调,夹在 1..6。
         type TtsOut = {
           clip?: { shotNumber: number; audioUrl: string };
+          /** 这一段配音念的是什么语言(口型引擎按它选音素表) */
+          language?: TargetLanguage;
+          /** 有文字、但按语言规矩没配音(中文项目里整句英文) */
+          skippedText?: boolean;
           duration?: number;
           warnings: string[];
           emits: string[];
@@ -416,22 +422,20 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
         const runShot = async (t: any, i: number): Promise<TtsOut> => {
           const out: TtsOut = { warnings: [], emits: [] };
             try {
-              // ── 语言统一：过滤纯英文对白 → 仅为中文/含中文对白生成配音 ──
               // v12.41:\u5148\u5254\u9664\u97f3\u6548/\u914d\u4e50/\u52a8\u4f5c\u62ec\u53f7\u63d0\u793a(\u4e0e\u5b57\u5e55\u540c\u6e90),\u907f\u514d TTS \u5ff5\u51fa\u300c\u91d1\u5c5e\u8f70\u54cd\u300d\u8fd9\u7c7b\u63d0\u793a
               const { stripNonDialogueBrackets } = await import('@/lib/text-control');
               const spokenDialogue = stripNonDialogueBrackets(t.dialogue);
               if (!spokenDialogue) { console.log(`[Editor] TTS skip (\u4ec5\u97f3\u6548/\u821e\u53f0\u63d0\u793a): "${t.dialogue.slice(0, 30)}"`); return out; }
-              const hasChinese = /[\u4e00-\u9fa5]/.test(spokenDialogue);
-              if (!hasChinese) {
-                console.log(`[Editor] TTS skip (non-Chinese): "${t.dialogue.slice(0, 30)}"`);
+              // issue #2:配哪些、念什么、按什么语言,都看项目语言(lib/project-language 的 voiceLineFor)。
+              // 原来这里「没有汉字就跳过」,英语 / 俄语 / 韩语项目首次出片一句配音都没有。
+              const voiced = voiceLineFor(ctx.targetLanguage(), spokenDialogue);
+              if (!voiced) {
+                console.log(`[Editor] TTS skip (中文项目里没有中文的台词,或没有可念的文字): "${t.dialogue.slice(0, 30)}"`);
+                out.skippedText = /\p{L}/u.test(spokenDialogue);
                 return out;
               }
-              // 替换对白中的英文片段为中文发音提示（避免 TTS 中英文混杂）
-              const cleanedDialogue = spokenDialogue
-                .replace(/[a-zA-Z]+/g, (match: string) => match.length <= 3 ? match : '')  // 保留短缩写如 AI、OK
-                .replace(/\s{2,}/g, ' ')
-                .trim();
-              if (!cleanedDialogue) return out;
+              const cleanedDialogue = voiced.text;
+              const _ttsLang = ttsLangCode(voiced.language);
 
               // v2.9 Bug 3: 从 emotion + emotionTemperature 推导 speed/pitch/vol
               // 之前所有配音都是 1.0/0/0.85 的死板默认,声画脱节;现在画面走情绪,配音也跟着走
@@ -491,7 +495,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
                   speed: prosody.speed,
                   pitch: prosody.pitch,
                   volume: prosody.vol,
-                  language: ttsLangCode(ctx.targetLanguage()), // v12.6.1: 按目标语种(zh-CN/en-US)
+                  language: _ttsLang,
                   label: `shot-${t.shotNumber}`,
                 },
                 async () => {
@@ -504,7 +508,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
                     speed: prosody.speed,
                     pitch: prosody.pitch,
                     volume: prosody.vol,
-                    language: ttsLangCode(ctx.targetLanguage()),
+                    language: _ttsLang,
                   });
                   if (d.result?.audioUrl) {
                     return { audioUrl: d.result.audioUrl, duration: d.result.duration ?? 0, subtitle: d.result.subtitle ?? [], provider: d.result.provider ?? 'registry' };
@@ -520,6 +524,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
               );
               const audioUrl = _ttsResult.audioUrl;
               out.clip = { shotNumber: t.shotNumber || 0, audioUrl };
+              out.language = voiced.language;
               if (_ttsResult.duration && _ttsResult.duration > 0) out.duration = _ttsResult.duration; // v12.68
               out.emits.push(`🎙️ 配音 ${i + 1}/${dialogueShots.length}: "${t.dialogue.slice(0, 15)}..." ✓`);
             } catch (e) {
@@ -554,9 +559,18 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
           const r = _slots[i];
           if (!r) continue;
           if (r.clip) voiceoverClips.push(r.clip);
+          if (r.clip && r.language) voiceLanguages.set(r.clip.shotNumber, r.language);
           if (r.clip && r.duration && r.duration > 0) voiceoverDurations[r.clip.shotNumber] = r.duration;
           for (const w of r.warnings) audioWarnings.push(w);
           for (const m of r.emits) ctx.emit('agentTalk', { role: AgentRole.EDITOR, text: m });
+        }
+
+        // 一句都没配、而且全是按语言规矩跳过的:多半是项目语言记错了。只在日志里说,用户只会看到一部没有人声的片子
+        const skippedText = _slots.filter((r) => r?.skippedText).length;
+        if (voiceoverClips.length === 0 && skippedText > 0 && !_slots.some((r) => r && r.warnings.length > 0)) {
+          const warn = `🔇 ${skippedText} 句台词没有配音:项目语言是中文,而这些台词里没有中文。片子如果本来就是别的语言,请在项目页把「剧本语言」改对,再重新配音`;
+          audioWarnings.push(warn);
+          ctx.emit('agentTalk', { role: AgentRole.EDITOR, text: warn });
         }
 
         if (voiceoverClips.length > 0) {
@@ -598,7 +612,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
               // 口型模型只有 zh/en 音素表。v12.418 起,若装了**语种无关**引擎
               // (Sync.so lipsync-2,对齐波形而非音素),ja/ko/ru 就能解开 ——
               // 「有没有口型」不再只由语言决定,而是 语言 × 当前装了什么引擎。
-              const lsDecision = decideLipsyncForLanguage(ctx.targetLanguage());
+              // issue #2:按这一段配音实际念的语言选,不按项目语言 —— 两者可以不同(项目语言改过、剧本没重写)
+              const lsDecision = decideLipsyncForLanguage(voiceLanguages.get(v.shotNumber) ?? ctx.targetLanguage());
               if (!lsDecision.enabled) {
                 console.log(`[Lipsync] ${lsDecision.reason}`);
                 continue;

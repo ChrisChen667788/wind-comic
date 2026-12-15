@@ -25,13 +25,15 @@ import type { ScriptDraft } from '@/lib/script-drafts';
 export interface ScriptDraftsCompareProps {
   idea: string;
   style?: string;
+  /** issue #2:创建页选的剧本语言('auto' 或不传 = 由服务端按创意文字判) */
+  language?: string;
   count: 1 | 2 | 3;
   onPick: (draft: ScriptDraft) => void;
   onCancel: () => void;
 }
 
 export function ScriptDraftsCompare({
-  idea, style, count, onPick, onCancel,
+  idea, style, language, count, onPick, onCancel,
 }: ScriptDraftsCompareProps) {
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<ScriptDraft[]>([]);
@@ -46,7 +48,7 @@ export function ScriptDraftsCompare({
       const res = await fetch('/api/script-drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idea, style, count }),
+        body: JSON.stringify({ idea, style, count, ...(language && language !== 'auto' ? { language } : {}) }),
       });
       const body = await res.json();
       if (!res.ok) {

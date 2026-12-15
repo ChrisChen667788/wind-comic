@@ -7,15 +7,19 @@
 
 import { callLLMWithFallback, stripThink } from '@/lib/llm-client';
 import type { EpisodeOutline } from '@/lib/series';
+import { copyCharLimit, viewerLanguageRule } from '@/lib/project-language';
+import type { TargetLanguage } from '@/lib/language-detect';
 
-export function buildSplitSystemPrompt(): string {
+/** issue #2:language 不是中文时末尾追加「输出语言」要求(集标题、梗概会显示在集列表里,也会成为各集的项目标题和创意)。 */
+export function buildSplitSystemPrompt(language?: TargetLanguage | null): string {
   return [
     '你是资深系列剧/短剧编剧。把用户给的「一句系列设定」拆成连贯的多集大纲。',
     '要求:① 每集一个清晰的剧情梗概(40-120 字),有本集冲突与小高潮;',
     '② 集与集递进,前后呼应,集尾留钩子;③ 全系列共享同一批主角与世界观(跨集一致);',
     '④ 只输出 JSON,不要任何解释。',
     '输出格式:{"episodes":[{"title":"本集标题(≤12字)","premise":"本集剧情梗概"}, ...]}',
-  ].join('\n');
+  ].join('\n') + viewerLanguageRule(language, '集标题和剧情梗概',
+    `集标题≤${copyCharLimit(12, language, 'text')} 个字符,梗概 ${copyCharLimit(40, language, 'text')}-${copyCharLimit(120, language, 'text')} 个字符`);
 }
 
 export function buildSplitUserPrompt(premise: string, count: number): string {
@@ -51,9 +55,9 @@ export function parseEpisodeOutlines(content: string, max?: number): EpisodeOutl
 }
 
 /** 一句系列设定 → N 集梗概(创意 LLM,jsonMode)。失败抛错(调用方决定降级)。 */
-export async function splitSeriesIntoEpisodes(premise: string, count: number): Promise<EpisodeOutline[]> {
+export async function splitSeriesIntoEpisodes(premise: string, count: number, language?: TargetLanguage | null): Promise<EpisodeOutline[]> {
   const res = await callLLMWithFallback({
-    system: buildSplitSystemPrompt(),
+    system: buildSplitSystemPrompt(language),
     user: buildSplitUserPrompt(premise, count),
     useCreative: true,
     jsonMode: true,

@@ -15,6 +15,7 @@ import { db } from '@/lib/db';
 import { canEditProject } from '@/lib/project-share';
 import { listAssetsByType, updateAssetBySelector, createAsset, getLatestStoryboard, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { identifyHealableShots } from '@/lib/heal-shots';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -95,7 +96,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   } catch { /* ignore */ }
 
   // 取剧本拿每镜 prompt/时长
-  const scriptRow = (await listAssetsByType(id, 'script'))[0];
+  const scriptRow = pickScriptAsset(await listAssetsByType(id, 'script')).row; // 取主稿:第一条可能是翻译稿
   const shots = parse(scriptRow?.data)?.shots || [];
   const shotMeta = (n: number) => shots.find((s: any) => (s.shotNumber ?? 0) === n) || {};
 

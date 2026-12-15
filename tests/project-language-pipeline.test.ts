@@ -133,7 +133,7 @@ describe('创建管线定语言并写进项目行', { timeout: 60_000 }, () => {
     expect(r.stored).toBe('ja');
   });
 
-  it('没选语言:按创意文字判(中文 / 英文),判出来的也写进项目行;不额外提示', async () => {
+  it('没选语言:按创意文字判,判出来的也写进项目行;判成中文不提示,判成英文提示「按创意文字识别」并提醒西法德葡', async () => {
     const zh = await run({ idea: ZH_IDEA });
     expect(zh.used).toBe('zh');
     expect(zh.stored).toBe('zh');
@@ -141,7 +141,19 @@ describe('创建管线定语言并写进项目行', { timeout: 60_000 }, () => {
     const en = await run({ idea: EN_IDEA, language: 'auto' });
     expect(en.used).toBe('en');
     expect(en.stored).toBe('en');
-    expect(en.languageNotes).toEqual([]);
+    expect(en.languageNotes).toHaveLength(1);
+    expect(en.languageNotes[0]).toContain('按创意文字识别');
+    expect(en.languageNotes[0]).toContain('西 / 法 / 德 / 葡');
+  });
+
+  it('没选语言、俄文创意:判成俄语(原来判成中文),提示里不提西法德葡', async () => {
+    const r = await run({ idea: RU_IDEA });
+    expect(r.used).toBe('ru');
+    expect(r.stored).toBe('ru');
+    expect(r.languageNotes).toHaveLength(1);
+    expect(r.languageNotes[0]).toContain('Русский');
+    expect(r.languageNotes[0]).toContain('按创意文字识别');
+    expect(r.languageNotes[0]).not.toContain('西 / 法');
   });
 
   it('短的英文创意 + 创建页带的单镜时长:仍判成英文 —— 修前被系统追加的那句中文要求压成中文', async () => {

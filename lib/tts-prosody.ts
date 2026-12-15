@@ -210,12 +210,15 @@ function round2(v: number): number {
 // 说不完就在 MiniMax 合法区间内提速(上限 1.3,再快像倒带),仍不够 → 如实返回 overflow
 // 让调用方记账告警(不擅自删词)。
 
-/** 估算一句台词的语音时长(秒,speed=1.0 基准)。CJK 逐字 4.3 字/s;ASCII 词按 2.8 词/s。 */
+/**
+ * 估算一句台词的语音时长(秒,speed=1.0 基准)。汉字、假名、谚文逐字 4.3 字/s;字母文字(拉丁、西里尔)按 2.8 词/s。
+ * 原来词只认 ASCII、字不认谚文:俄文和韩文估成 0 秒(永远判「说得完」),带重音的词被拆成几个(café 算两个)。
+ */
 export function estimateSpeechSec(text: string): number {
   const t = (text || '').trim();
   if (!t) return 0;
-  const cjk = (t.match(/[一-鿿぀-ヿ]/g) || []).length;
-  const words = (t.match(/[A-Za-z0-9]+/g) || []).length;
+  const cjk = (t.match(/[一-鿿぀-ヿ가-힯]/g) || []).length;
+  const words = (t.match(/[\p{Script=Latin}\p{Script=Cyrillic}\p{M}0-9]+/gu) || []).length;
   const punct = (t.match(/[,。!?、,.!?;;]/g) || []).length;
   return cjk / 4.3 + words / 2.8 + punct * 0.12;
 }

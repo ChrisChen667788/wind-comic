@@ -5,6 +5,7 @@ import { db } from '@/lib/db';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { storyboardText } from '@/lib/storyboard-text';
 import { latestStoryboardByShot } from '@/lib/storyboard-latest';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,7 +30,7 @@ function loadProjectContext(projectId: string): {
       `SELECT id, type, name, data, shot_number, created_at, updated_at FROM project_assets WHERE project_id = ? ORDER BY type, shot_number`
     ).all(projectId) as Array<{ id: string; type: string; name: string; data: string; shot_number: number | null; created_at: string; updated_at: string }>;
 
-    const script = rows.find(r => r.type === 'script');
+    const script = pickScriptAsset(rows.filter(r => r.type === 'script')).row; // 取主稿:第一条可能是翻译稿
     const characters = rows.filter(r => r.type === 'character');
     const scenes = rows.filter(r => r.type === 'scene');
     // v13.10:原来同镜多行全列进摘要(旧稿和重生稿各一条「镜头N」),模型审的是一份重复的分镜表

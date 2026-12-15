@@ -42,12 +42,13 @@ export function assTime(sec: number): string {
   return `${h}:${String(m).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${String(cs2).padStart(2, '0')}`;
 }
 
-/** 把一行切成 token:CJK/标点逐字;连续 ASCII 字母数字合成一个词(英文整词高亮)。 */
+/** 把一行切成 token:汉字、假名、谚文和标点逐字;连续的字母数字合成一个词(拉丁字母含重音、西里尔字母,整词高亮)。
+ *  原来词只认 ASCII:俄文逐个字母闪亮,折行时从词中间断开;西班牙文的 Dónde 被拆成三段。 */
 export function tokenizeForKaraoke(text: string): string[] {
   const out: string[] = [];
   let buf = '';
   for (const ch of (text || '').trim()) {
-    if (/[A-Za-z0-9'’]/.test(ch)) {
+    if (/[\p{Script=Latin}\p{Script=Cyrillic}\p{M}0-9'’]/u.test(ch)) {
       buf += ch;
     } else {
       if (buf) { out.push(buf); buf = ''; }
@@ -59,10 +60,10 @@ export function tokenizeForKaraoke(text: string): string[] {
   return out;
 }
 
-/** v12.117:token 显示宽(以字号为单位):CJK≈1,ASCII/半角≈0.5。 */
+/** v12.117:token 显示宽(以字号为单位):CJK≈1,ASCII/半角≈0.5,西里尔字母≈0.6(原来当成 1,俄文字幕会无谓折行、缩字号)。 */
 export function tokenDisplayWidth(t: string): number {
   let w = 0;
-  for (const ch of t) w += ch.charCodeAt(0) <= 0xff ? 0.5 : 1;
+  for (const ch of t) w += ch.charCodeAt(0) <= 0xff ? 0.5 : /\p{Script=Cyrillic}/u.test(ch) ? 0.6 : /[\p{Script=Latin}\p{M}]/u.test(ch) ? 0.5 : 1;
   return w;
 }
 

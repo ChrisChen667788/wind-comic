@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { safeJsonParse } from '@/lib/safe-json';
 import { parseStoredLanguage } from '@/lib/project-language';
+import { canEditProject } from '@/lib/project-share';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -59,6 +60,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     aspect: row.aspect || '16:9',
     // issue #2:项目记着的剧本语言(语种码);这一版之前建的项目是 null
     language: parseStoredLanguage(row.script_language),
+    // 当前用户能不能改这个项目(属主或 editor 协作者)。只读协作者的页面不显示改了必被拒绝的按钮
+    canEdit: await canEditProject(id, g.userId),
     // v2.9: 把 style_id / primary_character_ref 吐给前端,UI 能按项目锁死风格与主角脸
     styleId: row.style_id || null,
     primaryCharacterRef: row.primary_character_ref || null,

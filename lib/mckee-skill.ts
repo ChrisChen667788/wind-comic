@@ -12,6 +12,7 @@ import { buildDirectorCinemaPromptBlock } from './director-enhance';
 import { buildProducerReviewPromptBlock } from './producer-enhance';
 import { buildWriterCinemaPromptBlock, validateWriterCinematography, buildBeatSheetBlock } from './writer-enhance';
 import { buildLanguageDirective, type TargetLanguage } from './language-detect';
+import { dialogueCharLimit, dialogueLengthNote } from './project-language';
 // v2.20 P0.2: drama-tropes 在 Writer prompt 里注入短剧强约束
 import { buildDramaTropeBlock } from './drama-tropes';
 // v2.23 P0.4: 对话覆盖度硬规则 — 强制正反打
@@ -213,7 +214,7 @@ ${options?.characterAppearances ? '\n### 角色外貌参考（必须在 visualPr
   // 多角色对话场景缺反打是 "AI 感" 最大来源, 不只是短剧问题.
   const dialogueCoverageBlock = buildDialogueCoverageBlock();
 
-  const langDirective = buildLanguageDirective(options?.language ?? 'zh');
+  const langDirective = buildLanguageDirective(options?.language ?? 'zh') + dialogueLengthNote(options?.language);
 
   return `你是一位同时精通罗伯特·麦基叙事理论和短视频编剧的顶级AI编剧。
 ${langDirective}
@@ -1174,10 +1175,12 @@ export function validateDirectorOutput(plan: any): ValidationResult {
 }
 
 /**
- * 验证 Writer 输出的剧本是否达标
+ * 验证 Writer 输出的剧本是否达标。language:剧本语言,不传 = 中文。
+ * 台词上限按语言换算 —— 原来一律 25 个字符,俄文、英文四五个词就算「超长」:几乎每部非中文片子都多调一次模型重写,台词还被压成电报体。
  */
-export function validateWriterOutput(script: any): ValidationResult {
+export function validateWriterOutput(script: any, language?: TargetLanguage | null): ValidationResult {
   const issues: string[] = [];
+  const maxDialogue = dialogueCharLimit(language);
 
   const synopsis = script.synopsis || '';
   if (synopsis.length < 200) {
@@ -1205,8 +1208,8 @@ export function validateWriterOutput(script: any): ValidationResult {
       }
 
       const dialogue = shot.dialogue || '';
-      if (dialogue.length > 25) {
-        issues.push(`镜头${num}的dialogue超过25字(${dialogue.length}字)，请精炼`);
+      if (dialogue.length > maxDialogue) {
+        issues.push(`镜头${num}的dialogue超过${maxDialogue}字(${dialogue.length}字)，请精炼`);
       }
     }
   } else {

@@ -78,6 +78,7 @@ import { buildPacingFeedbackHint, getLatestPacingReport } from '@/lib/pacing-fee
 import { recordCostLog, estimateVideoCostCny, estimateImageCostCny, videoRateForProvider } from '@/lib/repos/cost-log-repo';
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
+import { dialogueLengthNote } from '@/lib/project-language';
 // v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
 import { dispatchTTSGenerate, ttsEngineConfigured } from '@/lib/tts-providers/registry';
 // v12.29.0(P1):原生音画一体 —— NATIVE_AV=1 时,真由原生音频引擎出片的有台词镜跳 TTS,用成片自带音轨。
@@ -322,7 +323,7 @@ export async function runWriter(ctx: WriterAgentCtx, plan: DirectorPlan): Promis
       const budgetRule = `\n══ 输出预算铁律 ══\n完整闭合的 JSON 比描述丰富度更重要。visualPrompt ≤ 60 英文词;globalLighting/negativePrompt ≤ 12 英文词;禁止在任何字段里写散文式长段。若篇幅紧张,优先精简修饰字段,绝不截断 JSON 结构。`
         // v12.166:目标语种 ≠ 中文时,user 消息末尾再注一次语言铁律 —— system 端铁律会被
         // 大段中文素材带偏(live 实测 language=ja 出稿全中文台词);LLM 对 user 末尾指令遵从度最高。
-        + (ctx.targetLanguage() !== 'zh' ? buildLanguageDirective(ctx.targetLanguage()) : '');
+        + (ctx.targetLanguage() !== 'zh' ? buildLanguageDirective(ctx.targetLanguage()) + dialogueLengthNote(ctx.targetLanguage()) : '');
       const pass2Context = (shotPlan
         ? `══ 镜头规划（严格按照此规划生成 JSON）══\n${shotPlan}\n\n══ 素材 ══\n${trimmedUserCtx}\n\n══ 指令 ══\nshots 数组必须有 ${planShotCount || minShotsRequired} 个镜头。`
         : `${trimmedUserCtx}\n\nshots 数组必须有 ${minShotsRequired}-${maxShotsAllowed} 个镜头。`) + budgetRule;
@@ -392,7 +393,7 @@ ${raw.slice(0, 2000)}
         }
 
         // ── P3: 输出质量验证 + 自动修正 ──
-        const validation = validateWriterOutput(script);
+        const validation = validateWriterOutput(script, ctx.targetLanguage());
         if (!validation.passed) {
           console.log(`[Writer] 输出验证未通过 (${validation.issues.length}个问题)，请求修正...`);
           ctx.update(AgentRole.WRITER, { currentTask: '检查字数标准，补充不足内容', progress: 80 });

@@ -20,6 +20,7 @@ import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import { generateScriptDrafts } from '@/lib/script-drafts';
+import { matchLanguage, detectLanguage } from '@/lib/language-detect';
 import { API_CONFIG } from '@/lib/config';
 
 export const runtime = 'nodejs';
@@ -72,10 +73,14 @@ export async function POST(request: NextRequest) {
 
   try {
     const t0 = Date.now();
+    // issue #2:草稿的台词就是将来成片的台词,要和这次选的剧本语言一致(和创建管线同一个定法:
+    // 显式选的 > 按创意文字判)。原来不带语言,日 / 韩 / 俄创意的用户先看到的是中文草稿。
+    const language = matchLanguage(body?.language) ?? detectLanguage(verdict.sanitized);
     const drafts = await generateScriptDrafts({
       idea: verdict.sanitized,
       style,
       count,
+      language,
     });
     const elapsedMs = Date.now() - t0;
     const okCount = drafts.filter((d) => d.script).length;

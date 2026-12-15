@@ -22,6 +22,7 @@ import { isPlaceholderAsset } from './placeholder-provenance';
 import { listAssetsByType, listLatestStoryboards, type AssetRow } from './repos/asset-repo';
 import { db } from './db';
 import { storyboardText } from './storyboard-text';
+import { isPrimaryScript } from './script-asset';
 
 export interface PipelineCheckpoints {
   plan: any | null;
@@ -88,8 +89,11 @@ export async function loadCheckpoints(projectId: string): Promise<PipelineCheckp
     ]);
 
   if (planRows.length) cp.plan = parseData(planRows[planRows.length - 1]);
-  if (scriptRows.length) {
-    const s = parseData(scriptRows[scriptRows.length - 1]);
+  // 只看主稿(有多条时取最后插入的那条)。「出海多语版」的翻译稿和原稿备份也是 type='script',而且后插入 ——
+  // 原来直接取最后一条:出过多语版的项目一续跑,就拿着英文 / 俄文稿往下做,并把它写回「剧本」。
+  const mainScripts = scriptRows.filter((r) => isPrimaryScript(r.name));
+  if (mainScripts.length) {
+    const s = parseData(mainScripts[mainScripts.length - 1]);
     // 剧本必须有 shots 才算可续跑的断点(空壳剧本不如重生成)
     if (Array.isArray(s.shots) && s.shots.length > 0) cp.script = s;
   }

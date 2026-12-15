@@ -21,6 +21,7 @@ import {
 import type { ScriptShot } from '@/types/agents';
 import { requireUser, requireProjectAccess } from '@/lib/auth-guard';
 import { recordPluginEvent } from '@/lib/plugin-chain-telemetry';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -87,7 +88,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!visemes && typeof body.shotNumber === 'number') {
     const rows = await listAssetsByType(id, 'script');
     let script: { shots?: ScriptShot[] } = {};
-    try { script = JSON.parse(rows[0]?.data || '{}'); } catch { script = {}; }
+    try { script = JSON.parse(pickScriptAsset(rows).row?.data || '{}'); } catch { script = {}; } // 取主稿:配音念的是它
     const line = dialogueLinesFromShots(Array.isArray(script.shots) ? script.shots : []).find((l) => l.shotNumber === body.shotNumber);
     if (line) visemes = planVisemes(line).map((f) => ({ t: f.t, viseme: f.viseme, mouthOpen: f.mouthOpen }));
   }

@@ -5,6 +5,8 @@ import { now } from '@/lib/db';
 import { getDbDriver } from '@/lib/db-driver';
 import { nanoid } from 'nanoid';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { getProjectLanguage } from '@/lib/repos/project-repo';
+import { parseStoredLanguage } from '@/lib/project-language';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -90,9 +92,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         // 从数据库加载最近 10 条该 agent 的对话历史,维持上下文
         const chatHistory = await loadChatHistory(projectId, agentRole, 10);
+        // issue #2:项目的剧本语言交给对话服务(要写进剧本的台词用它写,和创作者说话照常中文)。
+        // 读不到就不带 —— 和以前一样,对话不能因为这个失败。
+        let scriptLanguage = null as ReturnType<typeof parseStoredLanguage>;
+        try { scriptLanguage = parseStoredLanguage(await getProjectLanguage(projectId)); } catch { /* 照旧 */ }
         const context = {
           projectId,
           chatHistory,
+          scriptLanguage,
         };
 
         // 记录用户消息（非 demo 模式）

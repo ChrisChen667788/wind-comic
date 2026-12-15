@@ -8,6 +8,7 @@ import { isValidResolution, transcodeToResolution } from '@/lib/video-transcode'
 import { checkPlan, planRejection, requiredTierForResolution } from '@/lib/plan-gate';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { auditAssetsForExport, exportAuditHeaders, exportAuditNote } from '@/lib/export-audit';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -194,9 +195,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (type === 'script') {
-    const sa = db.prepare(
-      `SELECT data FROM project_assets WHERE project_id = ? AND type = 'script' ORDER BY updated_at DESC LIMIT 1`
-    ).get(projectId) as { data: string } | undefined;
+    // 取主稿(有多条时取最近改过的);原来取最近改过的一条,出过多语版之后导出的是翻译稿
+    const sa = pickScriptAsset(db.prepare(
+      `SELECT name, data FROM project_assets WHERE project_id = ? AND type = 'script' ORDER BY updated_at DESC`
+    ).all(projectId) as Array<{ name: string; data: string }>).row;
     if (!sa) return NextResponse.json({ error: '剧本尚未生成' }, { status: 404 });
 
     let script: any = {};

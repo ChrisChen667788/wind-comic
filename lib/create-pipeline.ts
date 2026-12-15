@@ -220,10 +220,16 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       ideaText: idea,
     });
     orchestrator.setTargetLanguage(productionLanguage.language);
-    if (productionLanguage.source !== 'detected') {
+    // 显式选的、沿用项目的都告诉用户;按文字判的只在判成非中文时说(中文是默认,原来就不提示),
+    // 判成英文时提醒西 / 法 / 德 / 葡文也会被判成英文 —— 判错了用户能在开始烧钱前发现。
+    if (productionLanguage.source !== 'detected' || productionLanguage.language !== 'zh') {
       const { ttsReliable, languageDisplayName } = await import('@/lib/language-detect');
       const lang = productionLanguage.language;
-      send('status', { message: `🌐 剧本语言:${languageDisplayName(lang)}${productionLanguage.source === 'project' ? '(沿用项目设置)' : ''}${ttsReliable(lang) ? '' : '(配音降级:仅字幕/近似音色)'}` });
+      const how = productionLanguage.source === 'project' ? '(沿用项目设置)'
+        : productionLanguage.source === 'detected'
+          ? (lang === 'en' ? '(按创意文字识别;西 / 法 / 德 / 葡文也会被认成英文,不对请在创建页手动选)' : '(按创意文字识别,不对请在创建页手动选)')
+          : '';
+      send('status', { message: `🌐 剧本语言:${languageDisplayName(lang)}${how}${ttsReliable(lang) ? '' : '(配音降级:仅字幕/近似音色)'}` });
     }
 
     // ── v12.193:题材镜头包 —— 按 idea 检测题材,一键注入「运镜+剪辑风格+BGM 风格」组合拳;

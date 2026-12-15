@@ -13,6 +13,7 @@ import { getUserFromRequest } from '../auth/lib';
 import { buildSeriesPlan, validateSeriesInput, deriveSeriesId, type EpisodeOutline, type SeriesAnchor } from '@/lib/series';
 import { insertEpisodeProject, linkAnchorEpisode, listUserSeries, maxEpisodeNumber } from '@/lib/repos/series-repo';
 import { getProjectLanguage } from '@/lib/repos/project-repo';
+import { matchLanguage, detectLanguage } from '@/lib/language-detect';
 import { buildSeasonBatch } from '@/lib/season-batch';
 
 export const runtime = 'nodejs';
@@ -45,7 +46,9 @@ export async function POST(request: Request) {
     if (count < 1 || count > 50) return NextResponse.json({ error: '集数需在 1–50' }, { status: 400 });
     try {
       const { splitSeriesIntoEpisodes } = await import('@/lib/series-ai');
-      episodes = await splitSeriesIntoEpisodes(body.premise.trim().slice(0, 1000), count);
+      // issue #2:同 /api/series/split —— 显式给了认得的语言就用它,否则按系列设定的文字判
+      const splitPremise = body.premise.trim().slice(0, 1000);
+      episodes = await splitSeriesIntoEpisodes(splitPremise, count, matchLanguage(body?.language) ?? detectLanguage(splitPremise));
       autoSplit = true;
     } catch (e) {
       return NextResponse.json({ error: (e instanceof Error ? e.message : String(e)).slice(0, 200) }, { status: 502 });

@@ -7,7 +7,10 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { listAssetsByType, deleteAssetsByType, createAsset } from '@/lib/repos/asset-repo';
-import { getProject } from '@/lib/repos/project-repo';
+import { getProject, getProjectLanguage } from '@/lib/repos/project-repo';
+import { matchLanguage } from '@/lib/language-detect';
+import { parseStoredLanguage } from '@/lib/project-language';
+import { pickScriptAsset } from '@/lib/script-asset';
 import { callLLMWithFallback } from '@/lib/llm-client';
 import {
   buildDistributionPrompt, parseDistributionPack, distributionPackToText,
@@ -51,9 +54,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let genre = '';
   let hooks: string[] = [];
   const scripts = await listAssetsByType(id, 'script');
-  if (scripts.length) {
+  const mainScript = pickScriptAsset(scripts).row; // issue #2:取主稿(第一条可能是翻译稿 script-en)
+  if (mainScript) {
     try {
-      const d = JSON.parse(scripts[0].data || '{}');
+      const d = JSON.parse(mainScript.data || '{}');
       if (d.title) title = d.title;
       if (d.synopsis) synopsis = d.synopsis;
       if (d.theme) genre = d.theme;
@@ -66,7 +70,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ error: '该项目还没有可用剧本/梗概, 先生成剧本再做分发包' }, { status: 400 });
   }
 
-  const prompt = buildDistributionPrompt({ title, synopsis, genre, hooks, platforms });
+  // issue #2:分发包给观众看的部分跟项目的剧本语言走;请求里显式给了认得的语言就用它
+  const language = matchLanguage(body?.language) ?? parseStoredLanguage(await getProjectLanguage(id));
+  const prompt = buildDistributionPrompt({ title, synopsis, genre, hooks, platforms, language });
   const res = await callLLMWithFallback({
     system: '你是资深短剧分发运营, 精通各平台标题/标签/钩子玩法。严格只输出 JSON, 不要任何多余文字。',
     user: prompt,

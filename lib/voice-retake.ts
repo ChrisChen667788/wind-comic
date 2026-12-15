@@ -26,6 +26,7 @@ import { deriveProsody, type ProsodyParams } from './tts-prosody';
 import { effectiveVoice } from './voice-routing';
 import { resolveAndPersistCast } from './voice-cast';
 import { recordCostLog, estimateTtsCostCny } from './repos/cost-log-repo';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 export const TAKE_TYPE = 'shot-audio-take';
 export const ACTIVE_TYPE = 'shot-audio';
@@ -64,7 +65,7 @@ function parseJson(raw: string | null | undefined): any {
 /** 对白镜清单:script 资产优先,缺了(如演示工程)回退 projects.script_data。 */
 export async function loadDialogueShots(projectId: string): Promise<DialogueShot[]> {
   const rows = await listAssetsByType(projectId, 'script');
-  let shots: any[] = parseJson(rows[0]?.data)?.shots;
+  let shots: any[] = parseJson(pickScriptAsset(rows).row?.data)?.shots; // 取主稿:第一条可能是翻译稿
   if (!Array.isArray(shots)) {
     const r = db.prepare('SELECT script_data FROM projects WHERE id = ?').get(projectId) as { script_data?: string } | undefined;
     shots = parseJson(r?.script_data)?.shots ?? [];

@@ -19,8 +19,11 @@ export async function GET(request: Request) {
   // 顺带把「用户定版封面」和「本项目仍活着的一张分镜」一起带出来,免得每张卡再发请求。
   const rows = db.prepare(`
     SELECT p.*, (
+      -- 只看主稿:翻译稿(script-en)和备份(script-original)口径见 lib/script-asset 的 isPrimaryScript。
+      -- 列表页一次 SQL 取全部项目,不逐个载入剧本行,所以这里是 SQL 写的同一口径
       SELECT data FROM project_assets
       WHERE project_id = p.id AND type = 'script'
+        AND COALESCE(name, '') <> 'script-original' AND COALESCE(name, '') NOT GLOB 'script-[a-zA-Z][a-zA-Z]'
       ORDER BY updated_at DESC LIMIT 1
     ) AS script_asset_data, (
       SELECT media_urls FROM project_assets

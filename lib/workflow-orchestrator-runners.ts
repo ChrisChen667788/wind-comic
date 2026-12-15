@@ -28,7 +28,7 @@ export interface OrchestratorLike {
   runDirectorReview?(script: any, videos: any, editResult?: any, storyboards?: any): Promise<any>;
   /** v12.448:让导演台站位 / 参考视频 / 成本归属读到项目(调用方须已校验归属) */
   setProjectId?(id: string): void;
-  /** issue #2:项目记着剧本语言时沿用(不设的话编排器拿这次的 idea 现判,只分得出中 / 英) */
+  /** issue #2:项目记着剧本语言时沿用(不设的话编排器拿这次的 idea 现判;创意可以用中文写、成片却要别的语言,西 / 法 / 德 / 葡也分不出) */
   setTargetLanguage?(lang: TargetLanguage): void;
 }
 

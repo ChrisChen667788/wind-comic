@@ -13,6 +13,7 @@ import { CameoPanel } from '@/components/CameoPanel';
 import { CharacterCastPanel } from '@/components/project/character-cast-panel';
 import { DistributionPanel } from '@/components/project/distribution-panel';
 import { LocalizePanel } from '@/components/project/localize-panel';
+import { ProjectLanguageControl } from '@/components/project/project-language-control';
 import { MusicGenPanel } from '@/components/project/music-gen-panel';
 import { CoverCandidatesPanel } from '@/components/project/cover-candidates-panel';
 import { DirectorConsole } from '@/components/director-console';
@@ -57,6 +58,7 @@ import { MonitorTab } from '@/components/project/monitor-tab';
 import { ParamLinkagePanel } from '@/components/project/param-linkage-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { projectStatusMeta } from '@/lib/project-status';
+import { pickScriptAsset } from '@/lib/script-asset';
 
 // 代码分割:时间线是 projects 详情页里最重的组件(~1182 行 + 拖拽/音频依赖),
 // 且仅在 activeTab==='timeline' 时渲染 → 动态懒加载,移出首屏 bundle。
@@ -249,7 +251,7 @@ export default function ProjectDetailPage() {
   const saveShot = async (shotIndex: number) => {
     if (!project) return;
     const assets = project.assets || [];
-    const scriptAsset = assets.find((a: any) => a.type === 'script');
+    const scriptAsset: any = pickScriptAsset(assets.filter((a: any) => a.type === 'script') as any[]).row; // 主稿:第一条可能是翻译稿
     if (!scriptAsset) return;
 
     const script = project.scriptData || scriptAsset?.data;
@@ -347,7 +349,7 @@ export default function ProjectDetailPage() {
   );
 
   const assets = project.assets || [];
-  const scriptAsset = assets.find((a: any) => a.type === 'script');
+  const scriptAsset: any = pickScriptAsset(assets.filter((a: any) => a.type === 'script') as any[]).row; // 主稿:第一条可能是翻译稿
   const characters = assets.filter((a: any) => a.type === 'character');
   const scenes = assets.filter((a: any) => a.type === 'scene');
   // v13.10:每镜一张卡(当前那行,选行口径见 lib/storyboard-latest)。原来同镜多行全列成卡片 ——
@@ -525,6 +527,13 @@ export default function ProjectDetailPage() {
                 <dd className="cinema-mono text-base tabular-nums mt-0.5">{m.value}</dd>
               </div>
             ))}
+            {/* issue #2:项目的剧本语言 —— 看、改;没记时按台词给建议,确认才保存 */}
+            <ProjectLanguageControl
+              projectId={id}
+              language={project.language}
+              canEdit={!!project.canEdit}
+              onSaved={(language) => setProject((p: any) => (p ? { ...p, language } : p))}
+            />
           </dl>
         </motion.header>
 

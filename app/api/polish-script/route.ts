@@ -33,6 +33,8 @@ import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { API_CONFIG } from '@/lib/config';
 import { robustJsonParse, stripJsonWrapper } from '@/lib/polish-json';
 import { buildPolishPrompt, type PolishMode } from '@/lib/polish-prompts';
+import { matchLanguage } from '@/lib/language-detect';
+import { parseStoredLanguage, polishLanguageRule } from '@/lib/project-language';
 import { stripThink, isTransientLLMError } from '@/lib/llm-client';
 
 export const runtime = 'nodejs';
@@ -115,7 +117,22 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: 'LLM 未配置 (DEEPSEEK_API_KEY / OPENAI_API_KEY 均缺), 润色暂不可用' }, { status: 503 });
   }
 
-  const systemPrompt = buildPolishPrompt({ mode, style, intensity, focus });
+  // issue #2:润色不能把俄文 / 日文剧本改写成中文。语言:请求里显式给的 > 从项目读(带了 projectId 且有权限)
+  // > 按原文判。读项目语言失败不拦润色。
+  let knownLanguage = matchLanguage(body?.language);
+  if (!knownLanguage && typeof body?.projectId === 'string' && body.projectId) {
+    try {
+      const { requireProjectAccess } = await import('@/lib/auth-guard');
+      const g = await requireProjectAccess(request, body.projectId, 'view');
+      if (g.ok) {
+        const { getProjectLanguage } = await import('@/lib/repos/project-repo');
+        knownLanguage = parseStoredLanguage(await getProjectLanguage(body.projectId));
+      }
+    } catch (e) {
+      console.warn('[polish-script] 读项目的剧本语言失败,按原文判:', e instanceof Error ? e.message.slice(0, 120) : e);
+    }
+  }
+  const systemPrompt = buildPolishPrompt({ mode, style, intensity, focus }) + polishLanguageRule(knownLanguage, rawScript);
 
   // Pro 模式: 更低温度 (行业诊断要求稳定), 更大 token 预算 (要额外输出 audit), 更长超时
   const temperature = mode === 'pro' ? 0.5 : 0.7;

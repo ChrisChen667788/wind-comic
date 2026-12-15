@@ -23,6 +23,7 @@
 import { API_CONFIG } from './config';
 import { callLLMWithFallback } from './llm-client';
 import { getSlimWriterPrompt } from './slim-prompts';
+import type { TargetLanguage } from './language-detect';
 import { robustJsonParse } from './polish-json';
 import type { Script, ScriptShot } from '@/types/agents';
 
@@ -34,6 +35,8 @@ export interface ScriptDraftRequest {
   count: number;
   /** 上层取消 */
   signal?: AbortSignal;
+  /** issue #2:剧本语言(创建页选的;选「自动」时由路由按创意文字判) */
+  language?: TargetLanguage | null;
 }
 
 export interface ScriptDraft {
@@ -80,6 +83,7 @@ export async function generateScriptDrafts(
       temperature,
       draftIndex: i,
       signal: req.signal,
+      language: req.language,
     }),
   );
 
@@ -113,6 +117,7 @@ async function generateOneDraft(opts: {
   temperature: number;
   draftIndex: number;
   signal?: AbortSignal;
+  language?: TargetLanguage | null;
 }): Promise<Script> {
   // v9.2.2: 精简编剧 system prompt (~0.5KB) 替代完整 McKee (8.9KB) —— flash 推理负担骤降,
   //   单稿目标 <20s (此前 McKee 重提示 ~50-70s)。三幕骨架 (钩子/反转/悬念) + 严格 JSON 契约保留;
@@ -121,6 +126,7 @@ async function generateOneDraft(opts: {
     minShots: 4,
     maxShots: 8,
     note: `草稿 #${opts.draftIndex + 1} · 温度 ${opts.temperature}`,
+    language: opts.language,
   });
 
   const userMessage =

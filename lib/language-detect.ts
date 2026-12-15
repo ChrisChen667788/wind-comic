@@ -30,15 +30,54 @@ export const SUPPORTED_LANGUAGES: Record<TargetLanguage, LangMeta> = {
   pt: { ttsCode: 'pt-BR', lipsync: 'en', enName: 'Portuguese', nativeName: 'Português', ttsReliable: true },
 };
 
-/** 从创意文本判主语种:几乎纯拉丁→en,含相当量 CJK→zh(漫剧默认 zh)。仅区分 zh/en(细分语种靠显式选)。 */
+/**
+ * 从一段文字判主语种:中文、英文、日文、韩文、俄文。
+ *
+ * 先分「东亚文字」和「字母文字」两大块(与 v12.6.1 起的判据相同:汉字、假名、谚文每个按 4 个字母算,
+ * 多者胜;平局判东亚),再在块内细分:
+ *   · 东亚:谚文不少于汉字加假名 → 韩文;假名占(假名 + 汉字)两成以上 → 日文;否则中文。
+ *     两成这个线和剧本守门(lib/language-guard 的 textMatchesLanguage)判日文用的是同一个。
+ *     假名只有「の」时不算日文(「真红の剑」「你の心」是中文里常见的装饰写法),再短的句子也一样。
+ *     全是汉字、或只带「の」的日文句子分不出,只能判成中文(靠项目语言兜,见 lineLanguage)。
+ *   · 字母:西里尔字母多于拉丁字母 → 俄文;否则英文。
+ *     西班牙文、法文、德文、葡萄牙文和英文用的是同一套字母,这里分不出,都会判成英文 —— 要用户自己选。
+ * 空、只有数字和标点 → 中文(漫剧的默认)。
+ *
+ * issue #2 第二部分之前这里只分中 / 英:俄文没有被计数(判成中文),日文和韩文被当成汉字(判成中文)。
+ * 只含汉字和拉丁字母的文字,结果和那时逐例相同。
+ */
 export function detectLanguage(text: string | null | undefined): TargetLanguage {
   if (!text) return 'zh';
-  const cjk = (text.match(/[一-鿿぀-ヿ가-힯]/g) || []).length;
-  const latin = (text.match(/[a-zA-Z]/g) || []).length;
-  if (cjk === 0 && latin > 0) return 'en';      // 纯拉丁 → 英文
-  if (cjk === 0 && latin === 0) return 'zh';     // 无字母(纯标点/数字)→ 默认中文
-  // CJK 信息密度高:CJK 字数 ×4 ≥ 拉丁字母数 即判中文(容忍少量英文品牌名/术语)
-  return cjk * 4 >= latin ? 'zh' : 'en';
+  const c = countScripts(text);
+  const eastAsian = c.han + c.kana + c.hangul;
+  const alphabet = c.latin + c.cyrillic;
+  if (eastAsian === 0 && alphabet === 0) return 'zh';
+  if (eastAsian * 4 >= alphabet) {
+    if (c.hangul > 0 && c.hangul >= c.han + c.kana) return 'ko';
+    if (c.kana > 0 && !kanaIsOnlyNo(text, c.kana) && c.kana / (c.kana + c.han) >= 0.2) return 'ja';
+    return 'zh';
+  }
+  return c.cyrillic > c.latin ? 'ru' : 'en';
+}
+
+/** 这段文字里的假名是不是只有「の」。中文里拿它当「的」用很常见,单凭它不能说是日文。 */
+export function kanaIsOnlyNo(text: string, kanaCount = countScripts(text).kana): boolean {
+  return kanaCount > 0 && (text.match(/の/g) || []).length === kanaCount;
+}
+
+/**
+ * 各类文字的字数。假名只算平假名和片假名本身,不算「・」(片假名中点)和「ー」(长音符):
+ * 中文译名常用「・」隔开(汤姆・克鲁斯),「ー」也会出现在中文网络用语里,它们不说明这是日文。
+ */
+export function countScripts(text: string): { han: number; kana: number; hangul: number; latin: number; cyrillic: number } {
+  const n = (re: RegExp) => (text.match(re) || []).length;
+  return {
+    han: n(/[\u4e00-\u9fff]/g),
+    kana: n(/[\u3041-\u3096\u30a1-\u30fa]/g),
+    hangul: n(/[\uac00-\ud7af]/g),
+    latin: n(/[a-zA-Z]/g),
+    cyrillic: n(/[\u0400-\u04ff]/g),
+  };
 }
 
 /** 用户输入(code/别名/母语名)→ 规范语种。'auto'/空/不认识 → 回退到文本自动检测。 */

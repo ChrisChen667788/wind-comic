@@ -23,7 +23,7 @@ describe('v12.134 · 语种规范化', () => {
     expect(normalizeLanguage('klingon', 'plain english text here')).toBe('en');
     expect(normalizeLanguage(null, null)).toBe('zh');
   });
-  it('detectLanguage 行为回归不变(仍只 zh/en)', () => {
+  it('detectLanguage:中文、英文的判定不变(日韩俄见 tests/language-detect-ja-ko-ru)', () => {
     expect(detectLanguage('纯中文')).toBe('zh');
     expect(detectLanguage('pure english')).toBe('en');
     expect(detectLanguage('')).toBe('zh');

@@ -84,7 +84,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   await import('@/lib/tts-providers/builtins'); // 副作用:注册内置 TTS provider
   const { dispatchTTSGenerate } = await import('@/lib/tts-providers/registry');
 
-  // issue #2:项目记着的剧本语言。按台词现判只分得出中 / 英(俄日韩判成中文,西法德葡判成英文)
+  // issue #2:项目记着的剧本语言。没有它只能按台词文字判,而西 / 法 / 德 / 葡文判出来都是英文
   const projectLanguage = parseStoredLanguage(await getProjectLanguage(id));
 
   await deleteAssetsByType(id, 'shot-audio'); // 覆盖式重合成

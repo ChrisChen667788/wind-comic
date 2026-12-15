@@ -70,8 +70,11 @@ describe('v12.165 · 语言体系', () => {
     expect(fs.readFileSync('app/dashboard/series/[id]/page.tsx', 'utf-8')).toContain('language: getSystemLanguage()');
     expect(fs.readFileSync('app/api/short-video/plan/route.ts', 'utf-8')).toContain('languageDisplayName');
   });
-  it('TTS 下达链:orchestrator 配音按 targetLanguage 的 ttsLangCode', () => {
-    const src = (fs.readFileSync('services/hybrid-orchestrator.ts','utf-8')+fs.readFileSync('services/agents/writer-agent.ts','utf-8')+fs.readFileSync('services/agents/editor-agent.ts','utf-8'));
-    expect(src).toContain('ttsLangCode(ctx.targetLanguage())');
+  // issue #2:这条原来只查源码里有没有 `ttsLangCode(ctx.targetLanguage())` 这行字,所以一直是绿的 ——
+  // 而那一行前面有「没有汉字就跳过」,英语 / 俄语 / 韩语项目根本走不到它。真跑的断言在 tests/pipeline-voice-language。
+  it('TTS 下达链:主管线的配音文字和语言都来自 voiceLineFor(项目语言, 台词)', () => {
+    const src = fs.readFileSync('services/agents/editor-agent.ts', 'utf-8');
+    expect(src).toContain('voiceLineFor(ctx.targetLanguage(), spokenDialogue)');
+    expect(src).toContain('ttsLangCode(voiced.language)');
   });
 });
