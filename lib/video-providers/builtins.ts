@@ -127,14 +127,15 @@ registerVideoProvider({
 // 优先级 70 — 通常 Veo 后第二选择. FLF 首尾帧融合是其独家 ability.
 registerVideoProvider({
   id: 'kling',
-  name: 'Kling v1 / v1-6 (FLF + 4K Master + Elements)',
+  name: 'Kling (FLF + 4K)',
   priority: 70,
   supportsImage2Video: true,
   supportsText2Video: true,
   supportsLastFrame: true,        // ← 独家
-  // v12.78.0:KLING_ELEMENTS=1 时支持多参考图跨镜锁定(Elements,一致性 SOTA 路线);
-  // getter 动态求值 —— dispatch 的 hasSubjectReference 过滤在开关开启时不再把 kling 踢出链。
-  get supportsSubjectReference() { return process.env.KLING_ELEMENTS === '1'; },
+  // 首帧 / 尾帧收内嵌图:官方 image 字段「URL 或 Base64」,服务层去掉 data: 前缀发纯 base64(kling.service)
+  acceptsInlineImages: true,
+  // v12.78.0 起 KLING_ELEMENTS=1 时算支持多参考图;2026-12-16 可灵的多图接口和 kling-v1-6 都已下线(lib/kling-elements),不再算
+  supportsSubjectReference: false,
   maxDurationSec: 10,
   supportsNativeAudio: true, // v12.29.0(P1):Kling 3.0 Omni 跨镜音画同步
   available: () => {
@@ -216,6 +217,9 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: false,
   supportsSubjectReference: true,  // ← 独家
+  // 首帧收内嵌图:官方 first_frame_image「支持公网 URL 或 Base64 编码的 Data URL」;
+  // S2V-01 的主体参考图官方没写,2026-12-16 真调一次确认收(见 VERSIONS v13.30)
+  acceptsInlineImages: true,
   maxDurationSec: 10,
   available: () => {
     try {
@@ -257,6 +261,8 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: false,
   supportsSubjectReference: false,
+  // 首帧收不收内嵌图由你的服务决定:SELFHOST_VIDEO_INLINE_IMAGES=1(仓库自带的参考实现收)
+  get acceptsInlineImages() { return process.env.SELFHOST_VIDEO_INLINE_IMAGES === '1'; },
   // Wan 2.7 官方 1080p 最长 15s;自建服务可用 SELFHOST_VIDEO_MAX_SEC 覆盖
   maxDurationSec: Number(process.env.SELFHOST_VIDEO_MAX_SEC) || 15,
   available: () => {
@@ -328,6 +334,8 @@ registerVideoProvider({
   supportsText2Video: false,
   supportsLastFrame: false,
   supportsSubjectReference: false,
+  // 首帧收内嵌图:官方 images「Accepts Base64-encoded image or image URL」(带 content type 的 data URL),服务层原样发
+  acceptsInlineImages: true,
   // v12.403:Q3 官方支持 1–16s(此前写死 8,把 Q3 的长镜能力挡在门外)
   maxDurationSec: 16,
   available: () => !!process.env.VIDU_API_KEY,

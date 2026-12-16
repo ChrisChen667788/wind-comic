@@ -29,6 +29,7 @@
  *
  *   POST {SELFHOST_VIDEO_URL}
  *     { prompt, image_url?, duration, aspect_ratio, model? }
+ *     image_url:公网地址;设了 SELFHOST_VIDEO_INLINE_IMAGES=1 时也可能是内嵌图 data:image/…;base64,…
  *   → 同步:  { url } | { video_url } | { video_base64 }
  *   → 异步:  { task_id }  然后 GET {SELFHOST_VIDEO_URL}/{task_id} → 同上 + { status }
  *
@@ -38,6 +39,14 @@ import { safeFetch } from '@/lib/ssrf-guard';
 
 export function hasSelfhostVideo(): boolean {
   return !!process.env.SELFHOST_VIDEO_URL;
+}
+
+/**
+ * 你的服务收不收内嵌图做首帧(`image_url` 是 `data:image/…;base64,…`)。SELFHOST_VIDEO_INLINE_IMAGES=1 才算收。
+ * 用本机存储时分镜图只能内嵌着发;没开的话,这时不带首帧、按文字出(页面上会说明)。仓库自带的参考实现收(存成临时文件)。
+ */
+export function selfhostAcceptsInlineImages(): boolean {
+  return process.env.SELFHOST_VIDEO_INLINE_IMAGES === '1';
 }
 
 /** 自托管端点跑的是哪个模型 —— 只用于日志与决策记录,不参与请求构造。 */
@@ -71,7 +80,9 @@ export class SelfhostVideoService {
       aspect_ratio: options?.aspectRatio || '9:16',
       model: selfhostVideoModel(),
     };
-    if (options?.imageUrl && /^https?:/.test(options.imageUrl)) body.image_url = options.imageUrl;
+    if (options?.imageUrl && (/^https?:/.test(options.imageUrl) || (selfhostAcceptsInlineImages() && options.imageUrl.startsWith('data:image/')))) {
+      body.image_url = options.imageUrl;
+    }
 
     const res = await safeFetch(this.baseURL, {
       method: 'POST',

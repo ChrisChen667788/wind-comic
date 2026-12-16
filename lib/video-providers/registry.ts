@@ -69,6 +69,7 @@ export function selectProviders(input: VideoSelectInput): VideoProvider[] {
     if (wantS2V && !p.supportsSubjectReference) return false;
     if (want != null && p.maxDurationSec < want) return false;
     if (input.exclude && input.exclude.has(p.id)) return false;
+    if (input.inlineImages && (wantI2V || wantS2V || wantFLF) && !p.acceptsInlineImages) return false; // 内嵌图它收不了,选了等于没带图
     return true;
   });
 
@@ -186,29 +187,51 @@ export function isTransientVideoError(msg: string): boolean {
 
 const VIDEO_TRANSIENT_RETRY_DELAY_MS = 3000;
 
+const isInline = (u?: string) => typeof u === 'string' && u.startsWith('data:image/');
+
+/** 首帧、尾帧或角色正面图是内嵌图 —— 这时只有声明了 acceptsInlineImages 的引擎能带着它出片 */
+export function hasInlineImages(input: Pick<VideoGenerateInput, 'firstFrameUrl' | 'lastFrameUrl' | 'subjectReferences'>): boolean {
+  return isInline(input.firstFrameUrl) || isInline(input.lastFrameUrl) || (input.subjectReferences || []).some((s) => isInline(s?.imageUrl));
+}
+
+/**
+ * 交给不收内嵌图的引擎前,把内嵌图都拿掉:首帧 / 尾帧是内嵌的就不给,角色正面图是内嵌的那位整个不给,
+ * 附带的内嵌参考图、角度图去掉。公网地址的照给。
+ */
+function stripInline(input: VideoGenerateInput): VideoGenerateInput {
+  const subjects = input.subjectReferences
+    ?.filter((s) => !isInline(s?.imageUrl))
+    .map((s) => (s.refImageUrls ? { ...s, refImageUrls: s.refImageUrls.filter((u) => !isInline(u)) } : s));
+  const refs = input.referenceImages?.filter((u) => !isInline(u));
+  return {
+    ...input,
+    firstFrameUrl: isInline(input.firstFrameUrl) ? undefined : input.firstFrameUrl,
+    lastFrameUrl: isInline(input.lastFrameUrl) ? undefined : input.lastFrameUrl,
+    subjectReferences: subjects?.length ? subjects : undefined,
+    referenceImages: refs?.length ? refs : undefined,
+  };
+}
+
 export async function dispatchVideoGenerate(
   input: VideoGenerateInput,
   selection?: VideoSelectInput,
 ): Promise<VideoDispatchResult> {
-  const chain = selectProviders(selection ?? {
+  const sel: VideoSelectInput = selection ?? {
     hasFirstFrame: !!input.firstFrameUrl,
     hasLastFrame: !!input.lastFrameUrl,
     hasSubjectReference: !!(input.subjectReferences && input.subjectReferences.length > 0),
     durationSec: input.durationSec,
-  });
+    inlineImages: hasInlineImages(input),
+  };
+  const chain = selectProviders(sel);
 
   const tried: VideoDispatchResult['tried'] = [];
 
   // v12.422:链为空时,`tried` 此前是**空数组** —— 上游据此拼出的原因是空串,
   // 最终报「no providers」。而真因往往是「没有引擎做得了这个时长」,
   // 那是个静态可知的事实,不该让人去猜。空链就把诊断塞进 tried,让它一路传到错误信息里。
-  if (chain.length === 0) {
-    const d = diagnoseEmptyChain(selection ?? {
-      hasFirstFrame: !!input.firstFrameUrl,
-      hasLastFrame: !!input.lastFrameUrl,
-      hasSubjectReference: !!(input.subjectReferences && input.subjectReferences.length > 0),
-      durationSec: input.durationSec,
-    });
+  if (chain.length === 0 && !sel.inlineImages) {
+    const d = diagnoseEmptyChain(sel);
     tried.push({ id: '(chain-empty)', error: d.reason });
     return { result: null, tried };
   }
@@ -217,26 +240,49 @@ export async function dispatchVideoGenerate(
   // 而视频引擎的画幅走 aspectRatio 字段 —— 竖屏项目发出去的正文却写着 16:9。
   // 与图像注册表同一处收口:只有声明认 MJ 语法的 provider 收原文,其余转纯文本。
   const plain = { ...input, prompt: toPlainPrompt(input.prompt) };
+  const r1 = await runChain(chain, input, plain, tried);
+  if (r1 || !sel.inlineImages) return { result: r1, tried };
+
+  // 首帧 / 角色图是内嵌图、收得下的都没出成(或一个都没有)→ 拿掉内嵌图(公网的照给),让收不了内嵌图的引擎再出一次,并标出来。
+  // 与图像注册表 v12.397 的「丢掉参考图再试一轮」同理:有一条没带上这些图的片,好过这一镜没有;但必须说出来。
+  const bare = stripInline(input);
+  // 这一轮本来就是降级:只按首帧挑(有公网首帧要 I2V,没有要 T2V),不再要求尾帧 / 多主体 —— 剩下的公网角色图收得下的用,收不下的忽略
+  const textOnly = selectProviders({ ...sel, hasFirstFrame: !!bare.firstFrameUrl, hasLastFrame: false, hasSubjectReference: false, inlineImages: false })
+    .filter((p) => !chain.some((c) => c.id === p.id));
+  if (!textOnly.length) {
+    if (!chain.length) tried.push({ id: '(chain-empty)', error: `首帧 / 角色图存在本机(内嵌图),能带着它们出片的引擎一个都没有(要声明 acceptsInlineImages);${diagnoseEmptyChain({ ...sel, inlineImages: false }).reason}` });
+    return { result: null, tried };
+  }
+  const r2 = await runChain(textOnly, bare, { ...bare, prompt: plain.prompt }, tried, '(no-frame)');
+  if (r2) console.warn(`[VideoDispatch] 能收内嵌图的引擎都没出成,${r2.provider} 没带本机的分镜图 / 角色图出了这一条(它收不了内嵌图)`);
+  return { result: r2 ? { ...r2, framesIgnored: true } : null, tried };
+}
+
+/** 按链顺序试,第一个成功的返回;失败都记进 tried。suffix 给「不带图那一轮」的记录加标记 */
+async function runChain(
+  chain: VideoProvider[], input: VideoGenerateInput, plain: VideoGenerateInput, tried: VideoDispatchResult['tried'], suffix = '',
+): Promise<VideoGenerateResult | null> {
   for (const p of chain) {
     // v12.63.0:瞬时错误(引擎偶发生成失败/超时/网络/5xx)同 provider 重试 1 次(3s 后)——
     // 此前一败即跳下家甚至掉光,Minimax video-01 error 这类偶发把 10 分镜拖成 3 成片。
     // 非瞬时(鉴权/额度/限流/参数/审核)不重试,交给熔断 + 下家。
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
-        const r = await p.generate(p.acceptsMjParams ? input : plain);
+        const given = p.acceptsMjParams ? input : plain;
+        const r = await p.generate(p.acceptsInlineImages ? given : stripInline(given));
         if (!r || !r.videoUrl) {
-          tried.push({ id: p.id, error: 'empty result' });
+          tried.push({ id: p.id + suffix, error: 'empty result' });
           break; // 空结果非瞬时语义,跳下家
         }
         const ok = r.videoUrl.startsWith('http') || r.videoUrl.startsWith('data:video');
         if (!ok) {
-          tried.push({ id: p.id, error: `invalid videoUrl: ${r.videoUrl.slice(0, 40)}` });
+          tried.push({ id: p.id + suffix, error: `invalid videoUrl: ${r.videoUrl.slice(0, 40)}` });
           break;
         }
-        return { result: r, tried };
+        return r;
       } catch (e) {
         const _msg = e instanceof Error ? e.message : String(e);
-        tried.push({ id: p.id, error: _msg });
+        tried.push({ id: p.id + suffix, error: _msg });
         if (attempt === 0 && isTransientVideoError(_msg)) {
           console.log(`[VideoDispatch] ${p.id} 瞬时错误,3s 后同引擎重试一次: ${_msg.slice(0, 80)}`);
           await new Promise((res) => setTimeout(res, VIDEO_TRANSIENT_RETRY_DELAY_MS));
@@ -247,7 +293,7 @@ export async function dispatchVideoGenerate(
       }
     }
   }
-  return { result: null, tried };
+  return null;
 }
 
 /**

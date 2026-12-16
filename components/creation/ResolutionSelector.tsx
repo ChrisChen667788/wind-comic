@@ -10,7 +10,7 @@
  *  - 可选时长联动计算本次生成的成本
  *  - 显示 aspect ratio 切换（16:9 / 9:16 / 1:1）
  *  - 创建档不含 4K(本期决议:引擎创建最高 720P)。4K 走成片后**单镜「4K 重渲」**
- *    (`regenerate-shot-4k`,Kling Master 1080p → lanczos 2160p,plan-gated)——已上线、非"敬请期待"。
+ *    (`regenerate-shot-4k`,可灵 kling-v3 4k 档,plan-gated;v13.30 前发的模型已下线、模式可灵不认,从没出过片)——已上线、非"敬请期待"。
  *
  * 使用：
  *   <ResolutionSelector
@@ -107,7 +107,7 @@ export function ResolutionSelector({
         <div className="mb-2 flex items-baseline justify-between">
           <h4 className="text-sm font-semibold text-white">分辨率</h4>
           <span className="text-xs text-neutral-400">
-            创建最高 720P · 成片后单镜可「4K 重渲」(Kling Master · plan-gated)
+            创建最高 720P · 成片后单镜可「4K 重渲」(可灵 4K · plan-gated)
           </span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="resolution-grid">

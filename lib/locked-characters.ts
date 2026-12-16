@@ -6,6 +6,7 @@
  * 硬上限 3 个(与前端 UI 一致)。create-pipeline 与项目详情页「角色档案」API 共用,
  * 保证两条写入路径的净化语义逐字节一致。
  */
+import { matchCharacterName } from './consistency-policy';
 
 /** 角度参考图(v12.447):正面之外的其它角度,给多图参考引擎用 */
 export interface CharacterAngleRef {
@@ -42,16 +43,30 @@ export interface SanitizedLockedCharacter {
   };
 }
 
-/** v12.447:角度图里能发给引擎的地址(只收 http(s))—— 编排器几处共用这一份过滤,不各写一份 */
-export function angleRefUrls(refs: ReadonlyArray<{ url?: unknown }> | undefined): string[] {
-  return (refs || []).map((r) => r?.url).filter((u): u is string => typeof u === 'string' && /^https?:\/\//.test(u));
+/**
+ * 角度图地址收不收:公网地址,或者本站存的图 —— 本机存储时上传接口返回的是 `/api/serve-file?key=…`。
+ * 原来只收 http(s),自部署默认的本机存储下上传的角度图在这里就被丢掉,界面上看得见、出片时一张都没用上(issue #2)。
+ * 本站的图交给引擎前由 lib/engine-refs 转成内嵌图。别的站内路径不收(上传只会给出这两种),内嵌图(data:)也不收(太大,不往库里存)。
+ */
+export function isAngleRefAddress(u: unknown): u is string {
+  if (typeof u !== 'string' || !u) return false;
+  return /^https?:\/\//i.test(u) || u.startsWith('/api/serve-file?');
 }
 
-/** v12.447:按角色名取锁定角色的角度图 —— 整片生成的 mrBundle 与元素注册表手里只有名字 */
+/** v12.447:角度图里能交给引擎通道的地址 —— 编排器几处共用这一份过滤,不各写一份 */
+export function angleRefUrls(refs: ReadonlyArray<{ url?: unknown }> | undefined): string[] {
+  return (refs || []).map((r) => r?.url).filter(isAngleRefAddress);
+}
+
+/**
+ * v12.447:按角色名取锁定角色的角度图 —— 整片生成的 mrBundle 与元素注册表手里只有名字。
+ * 名字按 matchCharacterName 认(繁简、全半角、标点不算不同;说不准就不认),与「这一镜锁谁」同一套规则。
+ */
 export function findAngleRefs<T extends { url: string }>(
-  locked: ReadonlyArray<{ name?: string; refs?: T[] }> | undefined, name: string | undefined,
+  locked: ReadonlyArray<{ name?: string; refs?: T[] }> | undefined, name: string | undefined, known?: Iterable<string>,
 ): T[] | undefined {
-  const refs = (locked || []).find((l) => l?.name === name)?.refs;
+  const list = (locked || []).filter((l): l is { name: string; refs?: T[] } => typeof l?.name === 'string');
+  const refs = matchCharacterName(name, list, known)?.refs;
   return refs && refs.length ? refs : undefined;
 }
 
@@ -59,7 +74,7 @@ const ROLES = ['lead', 'antagonist', 'supporting', 'cameo'];
 const ANGLE_ROLES = ['frontal', 'side', 'three_quarter', 'primary', 'detail'];
 
 /**
- * 净化角度图:只收 http(s) URL、角色名必须在词表内、去重、截前 3。
+ * 净化角度图:只收公网地址和本站存的图(isAngleRefAddress)、角色名必须在词表内、去重、截前 3。
  * 不认识的角色名归一到 'detail' 而不是丢弃 —— 用户传了图却整张消失,比标签不准更糟。
  */
 function sanitizeAngleRefs(v: unknown, frontUrl: string): CharacterAngleRef[] | undefined {
@@ -68,7 +83,7 @@ function sanitizeAngleRefs(v: unknown, frontUrl: string): CharacterAngleRef[] | 
   const out: CharacterAngleRef[] = [];
   for (const r of v) {
     const url = typeof r?.url === 'string' ? r.url.trim() : '';
-    if (!/^https?:\/\//.test(url) || seen.has(url)) continue;
+    if (!isAngleRefAddress(url) || seen.has(url)) continue;
     seen.add(url);
     out.push({ role: (ANGLE_ROLES.includes(r?.role) ? r.role : 'detail') as CharacterAngleRef['role'], url });
     if (out.length >= MAX_ANGLE_REFS) break;

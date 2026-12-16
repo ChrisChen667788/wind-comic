@@ -372,7 +372,7 @@ S3_PUBLIC_BASE_URL=https://cdn.example.com  # 可选；未设则返回 endpoint/
 - SigV4 手写（零新依赖），支持 path-style（兼容 MinIO/R2/Cloudflare R2）
 - PUT 超时 30 s（`AbortSignal.timeout(30_000)`）
 
-**角色参考图与存储方式：** 用 `local` 时，上传的角色图只有本站打得开。出图前会转成内嵌图，fal FLUX Kontext / MiniMax / Seedream / Gemini 收得到；视频首帧同样会转，MiniMax 与可灵收得到；视频里的角色图也会转给 MiniMax 主体参考（官方文档没写它收不收内嵌图，我们没有真机验证过；不收会自动退回只用首帧的模式）和可灵多图参考（需 `KLING_ELEMENTS=1`）。**Midjourney、Veo、HappyHorse 只收公网地址**：用 `local` 时它们拿不到角色图，页面会提示；需要用它们锁角色，请配 S3 并让 `S3_PUBLIC_BASE_URL` 公网可访问。逐引擎说明见 [`image-providers.md`](image-providers.md)。
+**角色参考图与存储方式：** 用 `local` 时，上传的角色图只有本站打得开。出图前会转成内嵌图，fal FLUX Kontext / MiniMax / Seedream / Gemini 收得到；视频首帧同样会转，MiniMax、可灵、Vidu 官方接口收得到；视频里的角色图也会转给 MiniMax 主体参考（官方文档没写它收不收内嵌图，2026-12-16 真调确认收）。可灵的多图参考（`KLING_ELEMENTS=1`）已随可灵下线 multi-image2video 接口和 kling-v1-6 失效。自己接的视频引擎要声明 `acceptsInlineImages` 才会收到本机的分镜图，自托管端点设 `SELFHOST_VIDEO_INLINE_IMAGES=1`（见 [`video-providers.md`](video-providers.md)）。**Midjourney、Veo、HappyHorse 只收公网地址**：用 `local` 时它们拿不到角色图，页面会提示；需要用它们锁角色，请配 S3 并让 `S3_PUBLIC_BASE_URL` 公网可访问。逐引擎说明见 [`image-providers.md`](image-providers.md)。
 
 **多实例下的含义：** 配 S3 后，所有副本写同一对象存储（通过内容 hash key，同内容只存一份）；读侧 `serve-file`/`resolveByKey` 不动，旧 URL 不迁移，新产物走 storage adapter。
 

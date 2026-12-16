@@ -372,7 +372,7 @@ export const CONTRACTS: GateContract[] = [
       { file: 'app/api/preview-shot/route.ts', why: '建项目前的试拍,没有项目上下文可给编排器;视频段用转过纯文本的 idea / style 重拼模板(先转再拼),tests/v13-18 真跑' },
       { file: 'app/api/tools/video-compare/route.ts', why: '引擎对比要每家吃同一首帧同一句,不能走注册表的降级链;idea / style 先转纯文本再拼模板,tests/v13-18 真跑' },
       { file: 'app/api/projects/[id]/regenerate-storyboard/route.ts', why: '局部重绘是 fal Kontext 指令式编辑,图像注册表没有编辑入口;focusHint(或兜底的出图提示词)先过 toPlainPrompt,tests/v13-18 真跑' },
-      { file: 'app/api/projects/[id]/regenerate-shot-4k/route.ts', why: '4K 重渲点名可灵 Master,不能被注册表降级到别家;提示词在 withStageDirective 之前过 toPlainPrompt,库里分镜文字由 tests/v13-9、请求体 prompt 由 tests/v13-18 真跑' },
+      { file: 'app/api/projects/[id]/regenerate-shot-4k/route.ts', why: '4K 重渲点名可灵 kling-v3 的 4k 档,不能被注册表降级到别家;提示词在 withStageDirective 之前过 toPlainPrompt,库里分镜文字由 tests/v13-9、请求体 prompt 由 tests/v13-18 真跑' },
     ],
   },
   {

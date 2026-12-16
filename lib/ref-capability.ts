@@ -24,14 +24,14 @@ export interface RefUsage {
 
 /**
  * 每角色能收的图片总数(含正面图)。
- * - kling:Elements 模式 1 正面 + 3 参考(需 KLING_ELEMENTS=1 且账号开通套餐)
+ * - kling:原 Elements 模式 1 正面 + 3 参考,2026-12-16 起接口已下线,按 1 算
  * - minimax:v1 S2V-01 每主体单图(官方口径)。H3 能收 9 张,但**只能按量付费** ——
  *   Token Plan 订阅与积分都调不动它(2026-09-18 核官方文档 + 实探报 2013「暂不支持 MiniMax-H3 系列」),
  *   故这里不按 H3 算容量;H3 适配另起版本。S2V-01 同日实探过了套餐校验(缺参时报的是参数错误而非套餐不支持)。
  * - 其余:按单图算,宁可少报也不虚报
  */
-export function perCharacterCapacity(engine: RefEngine, env: Record<string, string | undefined> = process.env): number {
-  if (engine === 'kling') return env.KLING_ELEMENTS === '1' ? 4 : 1;
+export function perCharacterCapacity(_engine: RefEngine, _env: Record<string, string | undefined> = process.env): number {
+  // 可灵原来开 KLING_ELEMENTS=1 能收 1 正面 + 3 参考;2026-12-16 起那条接口和 kling-v1-6 都已下线(lib/kling-elements)
   return 1;
 }
 
@@ -55,8 +55,8 @@ export function refUsageFor(engine: RefEngine, refCounts: number[], env?: Record
   const lockNote = unlocked ? `(另有 ${unlocked} 个角色没被锁,连正面图都没发)` : '';
   const reason = dropped === 0
     ? `${engine} 接收全部 ${offered - unlocked} 张参考图${lockNote}`
-    : engine === 'kling' && cap === 1
-      ? `可灵 Elements 未开启(KLING_ELEMENTS=1 且需对应套餐)—— 每角色只发 1 张正面图,已忽略 ${dropped} 张角度图`
+    : engine === 'kling'
+      ? `可灵现在的接口只收首帧(多图元素接口已被可灵下线)—— 已忽略 ${dropped} 张角度图`
       : engine === 'minimax'
         ? `MiniMax 旧接口 S2V-01 ${maxSubjects === 1 ? '默认只锁第 1 个角色' : `只锁前 ${maxSubjects} 个角色`}、每个只收 1 张正面图 —— 已忽略 ${dropped} 张角度图${lockNote}(H3 可收 9 张,但只能按量付费,Token Plan 订阅调不动)`
         : `${engine} 每角色只收 ${cap} 张 —— 已忽略 ${dropped} 张角度图`;

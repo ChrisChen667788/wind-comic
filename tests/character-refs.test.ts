@@ -309,15 +309,12 @@ describe('画风锚、前一张定妆图:存在本机的也传下去,占位图�
 
 describe('可灵「首帧 + 角色图」同送', () => {
   const kling = (fn: (images: string[]) => Promise<string>) => ({ generateVideoWithElements: (images: string[]) => fn(images) });
-  it('开了才用;失败、没有可用的角色图都返回 null(调用方接着走单图),不抛错', async () => {
+  it('可灵的多图接口已下线(v13.30):开不开都返回 null、一个请求都不发,调用方接着走单图', async () => {
     const sent: string[][] = [];
     const ok = kling(async (i) => { sent.push(i); return 'https://v.test/1.mp4'; });
-    expect(await klingWithCharacters(ok, LIN, [{ imageUrl: LU }, { imageUrl: LIN }], 'p', {}, { KLING_ELEMENTS: '1' })).toBe('https://v.test/1.mp4');
-    expect(sent).toEqual([[LIN, LU]]);   // 首帧就是角色图时不重复占名额
+    expect(await klingWithCharacters(ok, LIN, [{ imageUrl: LU }, { imageUrl: LIN }], 'p', {}, { KLING_ELEMENTS: '1' })).toBeNull();
     expect(await klingWithCharacters(ok, LIN, [{ imageUrl: LU }], 'p', {}, {})).toBeNull();
-    expect(await klingWithCharacters(ok, LIN, [{ imageUrl: '/api/serve-file?key=eeeeeeeeeeeeeeeeeeeeeeee' }], 'p', {}, { KLING_ELEMENTS: '1' })).toBeNull();
-    expect(sent).toHaveLength(1);
-    expect(await klingWithCharacters(kling(async () => { throw new Error('1102 套餐未开通'); }), LIN, [{ imageUrl: LU }], 'p', {}, { KLING_ELEMENTS: '1' })).toBeNull();
+    expect(sent).toEqual([]);
   });
 });
 

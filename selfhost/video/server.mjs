@@ -23,6 +23,9 @@
  *
  * 占位符会被替换:{prompt} {out} {duration} {aspect} {image} {model}
  * 命令跑完后 {out} 那个文件必须存在 —— 否则本服务如实报错,不返回空成功。
+ * {image}:首帧是公网地址就原样给;是内嵌图(data:image/…;base64,…)就先存成临时文件,给文件路径
+ * (Wind Comic 用本机存储时首帧只能内嵌着发;几百 KB 的 base64 塞进命令行参数会超系统上限)。
+ * Wind Comic 侧要设 SELFHOST_VIDEO_INLINE_IMAGES=1 才会发内嵌图。
  *
  * 然后在 Wind Comic 侧:
  *   SELFHOST_VIDEO_URL=http://localhost:8188/generate
@@ -51,6 +54,8 @@ const OUT_DIR = process.env.OUT_DIR || path.join(os.tmpdir(), 'wind-comic-selfho
 const TASK_TIMEOUT_MS = Number(process.env.TASK_TIMEOUT_MS) || 20 * 60_000;
 /** 同时最多跑几个 —— 显存是硬约束,并发跑只会一起 OOM */
 const MAX_CONCURRENT = Number(process.env.MAX_CONCURRENT) || 1;
+/** 请求体上限:首帧内嵌着发时要几 MB(原来 1MB,内嵌首帧必然被掐断) */
+const MAX_BODY = 25 * 1024 * 1024;
 
 fs.mkdirSync(OUT_DIR, { recursive: true });
 
@@ -78,18 +83,47 @@ function pump() {
   while (running < MAX_CONCURRENT && queue.length) {
     const job = queue.shift();
     running++;
-    runJob(job).finally(() => { running--; pump(); });
+    runJob(job).catch(() => { /* runJob 自己把任务记成失败;这里只防万一,不让服务挂掉 */ }).finally(() => { running--; pump(); });
   }
+}
+
+const INLINE_IMAGE = /^data:image\/(png|jpe?g|webp|gif);base64,([A-Za-z0-9+/=\s]+)$/i;
+
+/** 首帧:公网地址原样;内嵌图存成临时文件返回路径(任务结束删掉);认不出的内嵌图当没给 */
+function frameArg(id, imageUrl) {
+  if (typeof imageUrl !== 'string' || !imageUrl) return { image: '' };
+  const m = imageUrl.match(INLINE_IMAGE);
+  if (!m) return { image: imageUrl.startsWith('data:') ? '' : imageUrl };
+  const file = path.join(OUT_DIR, `${id}-frame.${m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase()}`);
+  try {
+    fs.writeFileSync(file, Buffer.from(m[2], 'base64'));
+  } catch (e) {
+    fs.rm(file, { force: true }, () => {});   // 写了一半的也删
+    throw e;
+  }
+  return { image: file, cleanup: file };
 }
 
 async function runJob({ id, body }) {
   const out = path.join(OUT_DIR, `${id}.mp4`);
+  let frame = { image: '' };
+  try {
+    frame = frameArg(id, body.image_url);   // 写临时首帧也可能失败(磁盘满):算这个任务失败,服务不能跟着挂
+    await runCommand(id, body, out, frame.image);
+  } catch (e) {
+    tasks.set(id, { status: 'failed', error: `准备首帧或起命令失败:${e instanceof Error ? e.message : String(e)}` });
+  } finally {
+    if (frame.cleanup) fs.rm(frame.cleanup, { force: true }, () => {});
+  }
+}
+
+async function runCommand(id, body, out, image) {
   const argv = buildArgv(VIDEO_CMD, {
     prompt: body.prompt || '',
     out,
     duration: String(body.duration ?? 5),
     aspect: body.aspect_ratio || '9:16',
-    image: body.image_url || '',
+    image,
     model: body.model || process.env.SELFHOST_VIDEO_MODEL || '',
   });
   if (!argv.length) {
@@ -173,7 +207,7 @@ const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', (d) => {
       raw += d;
-      if (raw.length > 1_000_000) { req.destroy(); }
+      if (raw.length > MAX_BODY) { req.destroy(); }   // 内嵌首帧要几 MB;更大的不收
     });
     req.on('end', () => {
       let body;

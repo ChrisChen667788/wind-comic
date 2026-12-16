@@ -169,7 +169,8 @@ async function tryVideoPlugin(input: VideoGenerateInput): Promise<PluginAttempt<
     const reasons = r.tried.map((t) => t.error).join(' | ').slice(0, 60);
     throw new Error(`video plugin chain empty / all-failed: ${reasons || 'no providers'}`);
   }
-  return { value: r.result.videoUrl, provider: r.result.provider };
+  // 不带图那一轮出的片要让调用方知道(lib/video-plugin-refs 的 splitNoFrame)
+  return { value: r.result.videoUrl, provider: r.result.provider + (r.result.framesIgnored ? '(no-frame)' : '') };
 }
 
 export async function withVideoPlugin(

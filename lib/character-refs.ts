@@ -153,29 +153,67 @@ const namesIn = (script: { shots?: ReadonlyArray<{ shotNumber?: number; characte
   return names.length ? names : undefined;
 };
 
+type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; characters?: unknown }> };
+
+/** 项目的角色表(名字 → 定妆图)、主角名、主稿剧本。这一镜(loadShotCast)和封面(loadProjectCast)共用。 */
+async function readCastTable(projectId: string): Promise<{ designed: Map<string, string>; planLead?: string; firstAsset?: string; script?: ScriptLike }> {
+  const designed = new Map<string, string>();
+  const { listAssetsByType } = await import('./repos/asset-repo');
+  const characters = [...await listAssetsByType(projectId, 'character')]
+    .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
+  for (const c of characters) if (c.name && !designed.has(c.name)) designed.set(c.name, firstUrl(c));
+  const script = JSON.parse(pickScriptAsset(await listAssetsByType(projectId, 'script')).row?.data || '{}') as ScriptLike;
+  // 主角 = 导演计划里的第 1 个角色;没有计划(老项目)才看角色资产的先后
+  const plan = JSON.parse((await listAssetsByType(projectId, 'plan')).at(-1)?.data || '{}') as { characters?: Array<{ name?: string }> };
+  return { designed, planLead: plan.characters?.[0]?.name || undefined, firstAsset: characters[0]?.name || undefined, script };
+}
+
 /**
  * 已建成的项目:这一镜出场的人 + 角色表(名字、定妆图)。读不到就给空的,调用方按「不知道」处理。
  * inHand:整片生成途中(审片后重做)手上就有剧本,以它为准,不等落库。
  */
 export async function loadShotCast(
-  projectId: string | undefined, shotNumber: number, inHand?: { script?: Parameters<typeof namesIn>[0]; protagonistName?: string },
+  projectId: string | undefined, shotNumber: number, inHand?: { script?: ScriptLike; protagonistName?: string },
 ): Promise<{ names?: string[]; protagonistName?: string; designed: Map<string, string> }> {
-  const designed = new Map<string, string>();
   const held = namesIn(inHand?.script, shotNumber);
-  if (!projectId) return { names: held, protagonistName: inHand?.protagonistName, designed };
+  if (!projectId) return { names: held, protagonistName: inHand?.protagonistName, designed: new Map() };
   try {
-    const { listAssetsByType } = await import('./repos/asset-repo');
-    const characters = [...await listAssetsByType(projectId, 'character')]
-      .sort((a, b) => String(a.created_at || '').localeCompare(String(b.created_at || '')));
-    for (const c of characters) if (c.name && !designed.has(c.name)) designed.set(c.name, firstUrl(c));
-    const names = held || namesIn(JSON.parse(pickScriptAsset(await listAssetsByType(projectId, 'script')).row?.data || '{}'), shotNumber);
-    // 主角 = 导演计划里的第 1 个角色;没有计划(老项目)才看角色资产的先后
-    const plan = JSON.parse((await listAssetsByType(projectId, 'plan')).at(-1)?.data || '{}') as { characters?: Array<{ name?: string }> };
-    return { names, protagonistName: plan.characters?.[0]?.name || inHand?.protagonistName || characters[0]?.name || undefined, designed };
+    const t = await readCastTable(projectId);
+    return { names: held || namesIn(t.script, shotNumber), protagonistName: t.planLead || inHand?.protagonistName || t.firstAsset, designed: t.designed };
   } catch (e) {
     console.warn('[refs] 读这一镜的出场角色失败,按「不知道是谁」处理:', e instanceof Error ? e.message.slice(0, 120) : e);
-    return { names: held, protagonistName: inHand?.protagonistName, designed };
+    return { names: held, protagonistName: inHand?.protagonistName, designed: new Map() };
   }
+}
+
+/** 已建成的项目整部片的 Cast(用户锁的角色、主角图、角色表)+ 主稿的镜头。封面这种不属于哪一镜的地方用;读不到给空的。 */
+export async function loadProjectCast(projectId: string): Promise<{ cast: Cast; shots?: ScriptLike['shots'] }> {
+  try {
+    const { getDbDriver } = await import('./db-driver');
+    const { PROJECT_CONTEXT_COLUMNS, parseProjectContext } = await import('./orchestrator-project-context');
+    const row = await getDbDriver().get<Record<string, string | null>>(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]);
+    const t = await readCastTable(projectId);
+    return { cast: castFromProject(parseProjectContext(row), { designed: t.designed, protagonistName: t.planLead || t.firstAsset }), shots: t.script?.shots };
+  } catch (e) {
+    console.warn('[refs] 读项目角色失败,封面按文字画:', e instanceof Error ? e.message.slice(0, 120) : e);
+    return { cast: {} };
+  }
+}
+
+/**
+ * 封面上画谁、照哪张图画(issue #2 后续:封面原来只按文字画「protagonist 某某」,和片子里的人对不上)。
+ * 谁:用户锁了主角就是他;没锁(或锁的是配角)就用调用方给的(剧本里出场最多的人),再不行用角色表第 1 位。
+ * 图:用户传的优先,其次定妆图;都没有返回的 imageUrl 为空,只能按文字画。
+ */
+export function coverSubject(cast: Cast, preferred?: string): { name?: string; imageUrl?: string; fromUser: boolean } {
+  const owner = cast.lockedCharacters?.find((c) => c.imageUrl === cast.primaryRef);
+  const leadLocked = !!cast.primaryLocked && !!cast.primaryRef && (!owner || owner.role === 'lead');
+  const name = (leadLocked ? primaryPerson(cast) : undefined) || preferred || cast.protagonistName;
+  if (!name) return leadLocked ? { imageUrl: cast.primaryRef, fromUser: true } : { fromUser: false };
+  const mine = userImageFor(name, cast);
+  if (mine) return { name, imageUrl: mine, fromUser: true };
+  const sheet = cast.designed?.get(roleFor(name, cast) ?? name);
+  return { name, ...(sheet ? { imageUrl: sheet } : {}), fromUser: false };
 }
 
 /** 重画分镜 / 九宫格 / 一致性重画:这一镜的角色参考图,主图在前。 */

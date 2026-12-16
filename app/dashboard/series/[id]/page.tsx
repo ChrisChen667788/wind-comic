@@ -158,7 +158,7 @@ export default function SeriesPanel() {
       const res = await fetch(`/api/series/${encodeURIComponent(seriesId)}/cover`, { method: 'POST', headers: authHeaders(), body: '{}' });
       const body = await res.json();
       if (!res.ok) { setMsg(body?.error || t.seriesDetail.coverFailedStatus.replace('{status}', String(res.status))); return; }
-      setSeasonCover(body.coverUrl); setMsg(t.seriesDetail.coverDoneMsg);
+      setSeasonCover(body.coverUrl); setMsg(body.note ? `${t.seriesDetail.coverDoneMsg} · ${body.note}` : t.seriesDetail.coverDoneMsg);
     } catch (e) { setMsg(e instanceof Error ? e.message : t.seriesDetail.requestFailed); }
     finally { setCoverBusy(false); }
   };

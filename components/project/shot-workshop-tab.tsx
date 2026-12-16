@@ -290,7 +290,7 @@ export function ShotWorkshopTab({
                   <button
                     onClick={() => regenAt4K(v.shotNumber)}
                     disabled={isBusy || busyShot !== null}
-                    title={canDo4K ? '用 Kling Master 重新渲染这一镜 (60-90s)' : '需要 pro 档及以上'}
+                    title={canDo4K ? '用可灵 4K 重新渲染这一镜(首帧用分镜图,要几分钟)' : '需要 pro 档及以上'}
                     className={`cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40 ${
                       canDo4K ? '' : 'opacity-60'
                     }`}
@@ -365,7 +365,7 @@ export function ShotWorkshopTab({
       )}
 
       <div className="cinema-mono text-[10px] opacity-50 leading-relaxed">
-        4K 重渲走 Kling Master, 单镜头 60-90s · plan-gate: pro+
+        4K 重渲走可灵 kling-v3 的 4K 档(首帧用这一镜的分镜图),单镜要几分钟 · plan-gate: pro+
         <br />
         镜头工坊只列出已生成的视频镜头; 想新加镜头请回到剧本 tab 编辑。
       </div>

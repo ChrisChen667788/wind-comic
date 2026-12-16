@@ -24,6 +24,8 @@ export function CoverCandidatesPanel({ projectId, title: titleProp }: { projectI
   // 在图像额度紧张时是唯一还能出封面的路。
   const [fromFrames, setFromFrames] = useState(false);
   const [framesNote, setFramesNote] = useState('');
+  // issue #2 后续:这组封面照着谁的图画的(没带上也说出来)
+  const [refNote, setRefNote] = useState('');
   const [showOverlay, setShowOverlay] = useState(true);
 
   useEffect(() => {
@@ -35,13 +37,14 @@ export function CoverCandidatesPanel({ projectId, title: titleProp }: { projectI
         setCandidates(d.candidates || []);
         if (d.safeArea) setSafeArea(d.safeArea);
         if (d.title) setTitle(d.title);
+        setRefNote(d.characterRef?.note || '');
       })
       .catch(() => {});
     return () => { alive = false; };
   }, [projectId]);
 
   async function generate() {
-    setLoading(true); setErr(''); setDegraded(false);
+    setLoading(true); setErr(''); setDegraded(false); setRefNote('');
     try {
       const r = await fetch(`/api/projects/${projectId}/covers`, { method: 'POST' });
       const d = await r.json().catch(() => ({} as any));
@@ -52,6 +55,7 @@ export function CoverCandidatesPanel({ projectId, title: titleProp }: { projectI
         setCandidates(d.candidates || []);
         if (d.safeArea) setSafeArea(d.safeArea);
         setDegraded(!!d.degraded);
+        setRefNote(d.characterRef?.note || '');
       }
     } catch (e) {
       setErr(e instanceof Error ? e.message : '生成失败');
@@ -61,7 +65,7 @@ export function CoverCandidatesPanel({ projectId, title: titleProp }: { projectI
   }
 
   async function pickFromFrames() {
-    setFromFrames(true); setErr(''); setFramesNote(''); setDegraded(false);
+    setFromFrames(true); setErr(''); setFramesNote(''); setDegraded(false); setRefNote('');
     try {
       const r = await fetch(`/api/projects/${projectId}/covers/from-frames`, {
         method: 'POST',
@@ -124,11 +128,14 @@ export function CoverCandidatesPanel({ projectId, title: titleProp }: { projectI
       {framesNote && (
         <div role="status" className="cinema-mono text-[10px] opacity-70 mb-2">{framesNote}</div>
       )}
+      {refNote && (
+        <div role="status" data-testid="cover-ref-note" className="cinema-mono text-[10px] opacity-70 mb-2">{refNote}</div>
+      )}
       {err && <div className="flex items-center gap-1.5 text-[var(--secondary)] text-xs mb-2"><AlertCircle size={13} />{err}</div>}
       {degraded && <div className="cinema-mono text-[10px] text-[var(--primary)] mb-2 opacity-80">部分封面出图失败, 已展示成功的几张 (可重新生成)</div>}
 
       {candidates.length === 0 && !loading && (
-        <div className="cinema-mono text-[11px] opacity-50">按 片名 + 主角 + 画风 生成 3 张 9:16 封面候选 (复用 MiniMax image-01)。标题不烧进图, 在「安全区」叠层预览, 避免平台 UI 遮挡。</div>
+        <div className="cinema-mono text-[11px] opacity-50">按 片名 + 主角 + 画风 生成 3 张 9:16 封面候选 (复用 MiniMax image-01;主角有图就照着画)。标题不烧进图, 在「安全区」叠层预览, 避免平台 UI 遮挡。</div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

@@ -420,7 +420,7 @@ describe('v13.9 · 决策日志 / 素材标题 / 引擎对比工具', () => {
 });
 
 describe('v13.9 · 可灵四个出口共用同一个 2450 字上限', () => {
-  it('4K 与 Elements 多图参考的请求体也裁到上限(原来只有图生视频 / 首尾帧裁)', async () => {
+  it('4K 的请求体也裁到上限(原来只有图生视频 / 首尾帧裁;Elements 多图接口 v13.30 起已下线、不再发请求)', async () => {
     const { KlingService } = await vi.importActual<typeof import('@/services/kling.service')>('@/services/kling.service');
     const { KLING_PROMPT_MAX_CHARS } = await import('@/lib/kling-multishot');
     const bodies: Array<Record<string, unknown>> = [];
@@ -432,8 +432,8 @@ describe('v13.9 · 可灵四个出口共用同一个 2450 字上限', () => {
     (k as unknown as { apiKey: string }).apiKey = 'test-kling';
     const long = '镜'.repeat(3748); // 本机库最长的一条分镜文字
     await expect(k.regenerateShotAt4K('https://cdn.example/f.png', long)).rejects.toThrow(/500/);
-    await expect(k.generateVideoWithElements(['https://cdn.example/a.png'], long)).rejects.toThrow();
-    expect(bodies).toHaveLength(2);
+    await expect(k.generateVideoWithElements(['https://cdn.example/a.png'], long)).rejects.toThrow(/已被可灵下线/);
+    expect(bodies).toHaveLength(1);
     for (const b of bodies) expect(String(b.prompt).length).toBe(KLING_PROMPT_MAX_CHARS);
   });
 });

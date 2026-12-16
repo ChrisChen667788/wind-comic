@@ -21,6 +21,7 @@
  *   · 提供"场景锚点注册表"helper — orchestrator 可以在场景生成完后批量登记,
  *     storyboard 阶段直接通过 location 查锚点图, 不再做 substring 模糊匹配
  */
+import { nameKey } from './name-key';
 
 /**
  * v2.12 Phase 2: 多角色锁脸数据结构 — 与 projects.locked_characters JSON 列、
@@ -301,7 +302,8 @@ export class SceneAnchorRegistry {
     if (!Array.isArray(entries)) return 0;
     let added = 0;
     for (const e of entries) {
-      const loc = (e?.location || '').trim();
+      // 库里存的是旧规则归一过的写法;按现在的规则(含繁简)再归一一次,不然繁体地名查不回来
+      const loc = normalizeKey((e?.location || '').trim());
       if (!loc || !e?.url) continue;
       if (!this.byLocation.has(loc)) {
         this.byLocation.set(loc, e.url);
@@ -315,9 +317,5 @@ export class SceneAnchorRegistry {
 
 /** 把场景名/描述统一成"小写 + 去标点 + 去空格", 让匹配少受标点干扰 */
 function normalizeKey(s: string): string {
-  return s
-    .normalize('NFKC')          // 全角字母数字、半角标点统一
-    .toLowerCase()
-    .replace(/[\s,.，。、:：;；!！?？\-—·・•‧()（）\[\]【】<>《》"'""'']/g, '')
-    .trim();
+  return nameKey(s);          // 全半角、大小写、标点空格、繁简统一(lib/name-key)
 }

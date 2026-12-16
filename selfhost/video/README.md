@@ -40,6 +40,10 @@ SELFHOST_VIDEO_MODEL=wan2.7
 
 `VIDEO_CMD` 里这些会被替换:`{prompt}` `{out}` `{duration}` `{aspect}` `{image}` `{model}`。
 
+`{image}` 是首帧:公网地址原样给;Wind Comic 用本机存储(默认)时首帧只能内嵌着发(`data:image/…;base64,…`),
+本服务会先把它存成临时文件、把**文件路径**填进 `{image}`,任务结束删掉。要让 Wind Comic 发内嵌首帧,
+在 Wind Comic 侧设 `SELFHOST_VIDEO_INLINE_IMAGES=1`;不设的话,首帧存在本机时这一镜不带首帧、按文字出(页面会说明)。
+
 命令跑完后 `{out}` 那个文件**必须存在且非空** —— 否则本服务如实报错。
 退出码 0 不代表出片了:「成功了但没有产物」是最难查的一类失败,所以这里逐个确认。
 

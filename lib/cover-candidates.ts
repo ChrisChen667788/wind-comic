@@ -2,7 +2,7 @@
  * lib/cover-candidates (v9.1.3) — AI 竖屏封面候选: 提示词构建 + 主角推断 + 标题安全区几何.
  *
  * 按 片名 + 主角 + 画风 生成 N 张 9:16 封面候选的图像提示词 (3 种构图变体), 复用 MiniMax
- * image-01 (T2I, 768×1344) 出图。封面**不在图内渲染标题文字**(避免 AI 糊字, 沿用主管线"剥字"思路),
+ * image-01 (768×1344) 出图;主角有图时带着它(主体参考)出。封面**不在图内渲染标题文字**(避免 AI 糊字, 沿用主管线"剥字"思路),
  * 标题由前端在「安全区」叠层预览 —— getTitleSafeArea() 给安全区几何 (相对百分比)。
  *
  * 纯函数, 单测 tests/v9-1-3-cover-candidates.test.ts。
@@ -15,6 +15,8 @@ export interface CoverInput {
   protagonist?: string;
   style?: string;
   count?: number; // 默认 3, clamp 1-3
+  /** 带着主角的图出(image-01 主体参考):提示词里写明照着参考图里的人画 */
+  withReference?: boolean;
 }
 
 export interface CoverComposition {
@@ -27,6 +29,8 @@ export interface CoverComposition {
 export interface CoverCandidate extends CoverComposition {
   imageUrl?: string;
   error?: string;
+  /** 想带主角的图出,没成,这张是按文字画的 */
+  refDropped?: boolean;
 }
 
 const COMPOSITIONS: Array<{ key: CoverComposition['key']; label: string; hint: string }> = [
@@ -51,6 +55,7 @@ export function buildCoverPrompts(input: CoverInput): CoverComposition[] {
       `vertical 9:16 short-drama poster key art, ${style} style.`,
       c.hint.replace('{SUBJECT}', subject) + '.',
       title ? `mood evokes the story "${title}".` : '',
+      input.withReference ? 'the protagonist must be the same person as in the reference image: same face, hairstyle and outfit.' : '',
       'keep clean negative space in the top and bottom thirds for a title overlay; do NOT render any text in the image.',
       'ultra detailed, professional poster, high contrast, 4k.',
       `Negative: ${NEGATIVE}.`,

@@ -92,6 +92,7 @@ import { dialogueCharLimit } from '@/lib/project-language';
 import { designedOf, designedSheetFor, fallbackCast, loadShotCast, lockedCastDirective, primaryAbsentFromShot, storyboardCrefs, subjectReferencesFor, subjectsForShot, userImageFor, type Cast } from '@/lib/character-refs';
 import { klingWithCharacters } from '@/lib/kling-elements';
 import { crefMissNotice, textOnlyNotice, toEngineRef, toEngineRefs } from '@/lib/engine-refs';
+import { isEngineFrame, lostRefsNotice, noFrameNotice, pluginVideoRefs, splitNoFrame } from '@/lib/video-plugin-refs';
 // v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
 import { dispatchTTSGenerate, ttsEngineConfigured } from '@/lib/tts-providers/registry';
 // v12.29.0(P1):原生音画一体 —— NATIVE_AV=1 时,真由原生音频引擎出片的有台词镜跳 TTS,用成片自带音轨。
@@ -2983,7 +2984,7 @@ ${shots.map((s, i) => {
     const elementsRegistry: ElementsRegistry = buildElementsRegistry({
       characters: (characters || []).map((c: any) => {
         const nm = c.character || c.name;
-        const refs = findAngleRefs(this.lockedCharacters, nm); // v12.447:装配层早就会读 refs,只是从来没人喂它
+        const refs = findAngleRefs(this.lockedCharacters, nm, (characters || []).map((x: any) => x.character || x.name)); // v12.447:装配层早就会读 refs;名字规则同「这一镜锁谁」
         return { name: nm, appearance: this.characterAppearanceMap[nm] || c.appearance || c.description, imageUrl: userImageFor(nm, videoCast) || charUrlMap.get(nm), ...(refs ? { refs } : {}) };
       }),
       scenes: (scenes || []).map((s: any) => {
@@ -3270,9 +3271,9 @@ ${shots.map((s, i) => {
         minimaxS2vPrompt = minimaxS2vPrompt.split(dnaSegment).join('');
       }
 
-      // 远程视频 API 只能使用公网可达的 http(s) URL 作为参考图
+      // 首帧:公网地址,或本机的图转成的内嵌图(原来只认 http,本机存储时首帧刚转好就被判成「没有」)
       const hasCharRef = !!characterRefUrl;
-      const hasFirstFrame = firstFrameUrl && firstFrameUrl.startsWith('http');
+      const hasFirstFrame = isEngineFrame(firstFrameUrl);
       console.log(`[Video] Shot ${board.shotNumber}: charRef=${hasCharRef ? 'YES' : 'NO'}, firstFrame=${storyboardImage ? 'STORYBOARD' : hasFirstFrame ? 'SCENE' : 'NONE'}, promptLen=${enhancedPrompt.length}`);
 
       // v3.2 P4.2: 整段视频引擎路由包进 withVideoPlugin.
@@ -3557,6 +3558,7 @@ ${shots.map((s, i) => {
             hasLastFrame: false,
             hasSubjectReference: mrBundle.subjectImages.length > 0,
             durationSec: wantDurationSec,
+            inlineImages: firstFrameUrl.startsWith('data:image/'), // 和真派发同一口径:本机的首帧只有收内嵌图的引擎能带
           } as any);
           if (fit.length === 0) {
             const d = diagnoseEmptyChain({
@@ -3574,14 +3576,15 @@ ${shots.map((s, i) => {
           }
         } catch { /* 诊断失败不该阻断出片 */ }
       }
+      // 首帧和角色图转成引擎取得到的形式再交给引擎链;谁收得下内嵌图由注册表挑(lib/video-plugin-refs)
+      const pv = await pluginVideoRefs({ firstFrameUrl: hasFirstFrame ? firstFrameUrl : undefined, subjects: mrBundle.subjectImages, names: mrBundle.characterNames, referenceImages: mrBundle.referenceImages });
+      const lostNote = lostRefsNotice(pv.lost, board.shotNumber); if (lostNote) this.refNotice(lostNote);
       const videoUrl: string = await withVideoPlugin(
         {
           prompt: enhancedPrompt,
-          firstFrameUrl: hasFirstFrame ? firstFrameUrl : undefined,
-          subjectReferences: mrBundle.subjectImages.length > 0
-            ? mrBundle.subjectImages.map((url, idx) => ({ imageUrl: url, name: mrBundle.characterNames[idx] }))
-            : undefined,
-          referenceImages: mrBundle.referenceImages?.length ? mrBundle.referenceImages : undefined,
+          firstFrameUrl: pv.firstFrameUrl,
+          subjectReferences: pv.subjectReferences,
+          referenceImages: pv.referenceImages,
           aspectRatio: this.videoAspect(), // v12.14.0 横竖屏:plugin-chain provider 也按项目比例出片
           // v12.422:此前这里写死 `durationSec: 8` —— 而同一函数里的 legacy 路径用的是
           // `shot?.duration`。后果是**注册表里那些做得了更长的引擎从来没被要求过超过 8 秒**
@@ -3597,7 +3600,7 @@ ${shots.map((s, i) => {
           label: `shot-${board.shotNumber}`,
         },
         legacyVideoGen,
-        (p) => { if (p) ranVideoProvider = p; }, // plugin 路径真出片 provider
+        (p) => { if (!p) return; const r = splitNoFrame(p); ranVideoProvider = r.provider; if (r.noFrame) this.refNotice(noFrameNotice(r.provider, board.shotNumber)); }, // plugin 路径真出片 provider
       );
       // plugin 命中拿 dispatch provider;否则用 legacy 路径的 usedVideoEngine(veo/minimax/kling)。
       ranVideoProvider = ranVideoProvider || usedVideoEngine;

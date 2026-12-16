@@ -63,6 +63,7 @@ interface VideoProvider {
   supportsLastFrame: boolean;      // Kling FLF 同款首尾帧
   supportsSubjectReference: boolean; // Minimax S2V 多主体一致性
   maxDurationSec: number;          // request 超过会被 filter
+  acceptsInlineImages?: boolean;   // 首帧 / 角色图收不收内嵌图(data:image/…;base64,…),见下节
 
   available: () => boolean;        // 同步检查, 不要做 I/O
   generate: (input: VideoGenerateInput) => Promise<VideoGenerateResult>;
@@ -97,8 +98,21 @@ interface VideoGenerateResult {
   durationSec?: number;
   upstreamId?: string;
   estCostCny?: number;
+  framesIgnored?: boolean; // registry 标注:这一条是不带首帧 / 角色图、按文字出的
 }
 ```
+
+### 首帧和角色图是内嵌图时(`acceptsInlineImages`)
+
+自部署默认把素材存在本机,分镜图和角色图的地址是 `/api/serve-file?key=…`,外面的服务打不开。
+交给引擎链之前,它们会被读出来转成内嵌图:`firstFrameUrl`、`subjectReferences[].imageUrl` 可能是
+`data:image/png;base64,…`(带前缀的 Data URL;要纯 base64 的接口自己去掉 `data:…;base64,` 前缀)。
+配了 S3 等对象存储时则是公网地址。
+
+- 声明 `acceptsInlineImages: true` 的 provider:照常收到首帧和角色图。
+- 没声明的:首帧 / 角色图是内嵌图时,它**不会被选来带图出片**;带图的都没出成,才会让它不带图按文字出一次,
+  结果标 `framesIgnored`,页面上会告诉用户这一镜没带上分镜图。(v13.30 前首帧一存在本机,整条链都按文字出片。)
+- 附带的内嵌参考图(`referenceImages`、角度图)交给没声明的 provider 前会被去掉。
 
 返回的 `videoUrl` 必须以 `http` 或 `data:video` 开头. 任何其他形态都会被 registry 判失败, 跳到下一 provider.
 
@@ -113,6 +127,7 @@ interface VideoGenerateResult {
    - !hasFirstFrame  → supportsText2Video
    - hasLastFrame    → supportsLastFrame
    - hasSubjectRef   → supportsSubjectReference
+   - 首帧 / 尾帧 / 角色图是内嵌图 → acceptsInlineImages
 3. 过滤 maxDurationSec >= request.durationSec
 4. 过滤 exclude 集合
 5. 按 priority 升序

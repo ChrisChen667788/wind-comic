@@ -82,6 +82,8 @@ export interface VideoGenerateResult {
   upstreamId?: string;
   /** 估算花费, 人民币元. provider 可不填. */
   estCostCny?: number;
+  /** 首帧 / 角色图存在本机而这家收不了内嵌图,这一条是不带图、按文字出的(registry 标注) */
+  framesIgnored?: boolean;
 }
 
 export interface VideoProvider {
@@ -119,6 +121,14 @@ export interface VideoProvider {
   acceptsMjParams?: boolean;
 
   /**
+   * 首帧和角色图收不收内嵌图(`data:image/…;base64,…`)。默认 false。
+   * 自部署默认把素材存在本机,分镜图地址是 `/api/serve-file?key=…`,外面的引擎打不开,只能读出来内嵌着发。
+   * 声明了的,首帧 / 角色图存在本机时照样带图出片;没声明的,这时不选它带图出片 —— 带图的都没出成,
+   * 才让它不带图按文字出(结果标 framesIgnored,页面上会说明)。原来首帧一存在本机,整条链都按文字出片。
+   */
+  acceptsInlineImages?: boolean;
+
+  /**
    * 同步检查: provider 当前是否能跑 (env 配齐 / SDK 可加载等).
    * 注意要快, registry 选链时会同步调用, 不要做 I/O.
    */
@@ -142,4 +152,6 @@ export interface VideoSelectInput {
   prefer?: string;
   /** 显式剔除. */
   exclude?: Set<string>;
+  /** 首帧 / 尾帧 / 角色图里有内嵌图:只选声明了 acceptsInlineImages 的 */
+  inlineImages?: boolean;
 }

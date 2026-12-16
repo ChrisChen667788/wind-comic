@@ -16,6 +16,7 @@ import { updateAssetBySelector, listAssetsByType, upsertAsset } from '@/lib/repo
 import { getProject, getProjectLanguage, insertProjectFull, recordProjectLanguage, updateProjectById, upsertLockedCharacters } from '@/lib/repos/project-repo';
 import { resolveProductionLanguage } from '@/lib/project-language';
 import { sanitizeLockedCharacters } from '@/lib/locked-characters';
+import { nameKey } from '@/lib/name-key';
 import { createUser } from '@/lib/repos/user-repo';
 import { storyTemplates } from '@/lib/story-templates';
 import { toSsePayload } from '@/lib/pipeline-error';
@@ -500,7 +501,8 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
 
     if (!plan) { send('error', { message: '导演计划生成失败' }); return; }
 
-    if (requirements.lead && !plan.characters?.some((c: { name: string }) => c.name === requirements.lead)) {
+    // 主角名按同一套规则比(繁简、全半角、标点不算不同):用户写「陳曉明」、导演写「陈晓明」不该被判成缺主角
+    if (requirements.lead && !plan.characters?.some((c: { name: string }) => nameKey(c.name) === nameKey(requirements.lead))) {
       await blockProduction('director', [`导演角色表缺少指定主角「${requirements.lead}」`]);
       return;
     }

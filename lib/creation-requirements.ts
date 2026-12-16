@@ -1,3 +1,4 @@
+import { nameKey } from './name-key';
 import { isPlaceholderUrl } from './placeholder-provenance';
 import { stripNonDialogueBrackets } from './text-control';
 
@@ -34,7 +35,8 @@ export function scriptRequirements(
 ): string[] {
   const problems: string[] = [];
   const lead = req.lead;
-  if (lead && !shots.some(s => s.characters?.includes(lead))) problems.push(`分镜角色表缺少指定主角「${req.lead}」`);
+  // 名字按同一套规则比(繁简、全半角、标点不算不同):brief 写「陳曉明」、剧本写「陈晓明」是同一个人
+  if (lead && !shots.some(s => s.characters?.some((c) => nameKey(c) === nameKey(lead)))) problems.push(`分镜角色表缺少指定主角「${req.lead}」`);
   if (req.minSeconds) {
     const planned = shots.reduce((sum, s) => sum + (Number(s.duration) > 0 ? Number(s.duration) : req.defaultShotSeconds || 0), 0);
     if (planned < req.minSeconds) problems.push(`分镜合计 ${planned} 秒，成片要求至少 ${req.minSeconds} 秒`);

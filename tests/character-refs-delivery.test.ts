@@ -328,17 +328,12 @@ describe('整片视频:锁的是这一镜的人', () => {
     expect(a).toEqual([SHEET_GRAN]);
     expect(b).toEqual([LIN, SHEET_GRAN]);
   }, 60_000);
-  it('可灵开了多图参考:首帧 + 这一镜的人,都是它收得到的形式;失败退回单图', async () => {
+  it('可灵:开了 KLING_ELEMENTS 也直接走单图(多图接口已被可灵下线,v13.30),首帧是它收得到的内嵌图', async () => {
     Object.assign(h.on, { fal: false, kling: true });
     process.env.KLING_ELEMENTS = '1';
     await run(['陆沉'], 'kling');
-    expect(h.calls.map((c) => c.engine)).toEqual(['kling-elements']);
-    expect(h.calls[0].opts.images.at(-1)).toBe(LU_IN);
-    expect(h.calls[0].opts.images).not.toContain(LIN_IN);
-    expect(h.calls[0].opts.images.every((u: string) => /^(https?:|data:image)/.test(u))).toBe(true);
-    h.calls.length = 0; h.fail.add('kling-elements');
-    await run(['陆沉'], 'kling');
-    expect(h.calls.map((c) => c.engine)).toEqual(['kling-elements', 'kling']);
+    expect(h.calls.map((c) => c.engine)).toEqual(['kling']);
+    expect(h.calls[0].frame).toBe(FRAME_IN);
   }, 60_000);
   it('**Veo 收不到本机的图:说出来**;公网首帧不说', async () => {
     Object.assign(h.on, { fal: false, veo: true });
@@ -394,14 +389,13 @@ describe('单镜重生', () => {
     await regen(99, 'minimax');
     for (const c of h.calls) expect(c.opts.subjectReferences.map((x: any) => x.imageUrl)).toEqual([LIN, LU]);
   }, 60_000);
-  it('可灵:开了多图参考就带上角色图;没开走单图;有尾帧优先锁尾帧', async () => {
+  it('可灵:开没开 KLING_ELEMENTS 都走单图(多图接口已下线);有尾帧优先锁尾帧', async () => {
     Object.assign(h.on, { fal: false, kling: true });
     await regen(2, 'kling');
     process.env.KLING_ELEMENTS = '1';
     await regen(2, 'kling');
     await regen(2, 'kling', pid, { tailFrameUrl: FRAME });
-    expect(h.calls.map((c) => c.engine)).toEqual(['kling', 'kling-elements', 'kling-tail']);
-    expect(h.calls[1].opts.images).toEqual([FRAME_IN, LU_IN]);
+    expect(h.calls.map((c) => c.engine)).toEqual(['kling', 'kling', 'kling-tail']);
   }, 60_000);
   it('Veo 收不到本机分镜图:说出来', async () => {
     Object.assign(h.on, { fal: false, veo: true });
@@ -422,6 +416,70 @@ describe('Veo 的真请求体', () => {
       expect(bodies.some((b) => (b.reference_images || []).includes('https://cdn.example/a.png'))).toBe(true);
     } finally { vi.unstubAllGlobals(); }
   }, 30_000);
+});
+
+describe('用户自己接的视频引擎(插件链):分镜图存在本机', () => {
+  // v13.30 前:首帧刚转成内嵌图,紧接着「是不是 http 开头」把它判成没有首帧 —— 自己接的引擎收到的是纯文字请求
+  const shot = { title: 't', synopsis: 's', shots: [{ shotNumber: 1, sceneDescription: 'rain', characters: ['陆沉'], dialogue: '', action: 'stands', emotion: 'cold' }] };
+  const cast = [{ character: '林晚', imageUrl: 'https://cdn.example/sheet-lin.png' }, { character: '陆沉', imageUrl: 'https://cdn.example/sheet-lu.png' }];
+  const reg = async (list: Array<{ id: string; inline?: boolean; fail?: boolean }>) => {
+    await import('@/lib/video-providers/builtins');
+    const { registerVideoProvider, clearVideoProviders } = await import('@/lib/video-providers/registry');
+    clearVideoProviders();
+    const got: Array<{ id: string; input: any }> = [];
+    for (const p of list) registerVideoProvider({
+      id: p.id, name: p.id, priority: 1, supportsImage2Video: true, supportsText2Video: true, supportsLastFrame: false, supportsSubjectReference: true, maxDurationSec: 15,
+      available: () => true, ...(p.inline ? { acceptsInlineImages: true } : {}),
+      generate: async (input: any) => { got.push({ id: p.id, input }); if (p.fail) throw new Error('down'); return { videoUrl: `https://out.test/${p.id}.mp4`, provider: p.id }; },
+    });
+    return { got, clear: clearVideoProviders };
+  };
+  it('**声明收内嵌图的:拿到的是分镜图的内容和这一镜的人**', async () => {
+    process.env.PLUGIN_CHAIN_MODE = 'primary';
+    const { got, clear } = await reg([{ id: 'my-engine', inline: true }]);
+    try {
+      const m = make();
+      await m.o.runVideoProducer([{ shotNumber: 1, imageUrl: FRAME, prompt: 'stands in the rain' }], 'my-engine', cast, [], shot);
+      expect(got).toHaveLength(1);
+      expect(got[0].input.firstFrameUrl).toBe(FRAME_IN);
+      expect(got[0].input.subjectReferences.map((x: any) => [x.name, x.imageUrl])).toEqual([['陆沉', LU_IN]]);
+      expect(h.calls, '没有落回内置引擎').toEqual([]);
+    } finally { clear(); }
+  }, 60_000);
+  it('**没声明的:带图那轮不选它;带图的都失败了才让它按文字出,并告诉用户**', async () => {
+    process.env.PLUGIN_CHAIN_MODE = 'primary';
+    const { got, clear } = await reg([{ id: 'inline-down', inline: true, fail: true }, { id: 'http-only' }]);
+    try {
+      const m = make();
+      await m.o.runVideoProducer([{ shotNumber: 1, imageUrl: FRAME, prompt: 'stands in the rain' }], 'http-only', cast, [], shot);
+      const last = got.at(-1)!;
+      expect(last.id).toBe('http-only');
+      expect(last.input.firstFrameUrl).toBeUndefined();
+      expect(JSON.stringify(got.filter((g) => g.id === 'http-only')), '内嵌图一张都没发给它').not.toContain('data:image');
+      expect(m.said().join()).toMatch(/第 1 镜:能收内嵌图的视频引擎都没出成,改由 http-only 出片/);
+    } finally { clear(); }
+  }, 60_000);
+});
+
+describe('用户自己接的视频引擎(插件链):角色图读不出来', () => {
+  it('**角色图文件不在了:照样出片,但告诉用户这一镜少了几张**', async () => {
+    process.env.PLUGIN_CHAIN_MODE = 'primary';
+    await import('@/lib/video-providers/builtins');
+    const { registerVideoProvider, clearVideoProviders } = await import('@/lib/video-providers/registry');
+    clearVideoProviders();
+    const got: any[] = [];
+    registerVideoProvider({ id: 'my-engine', name: 'x', priority: 1, supportsImage2Video: true, supportsText2Video: true, supportsLastFrame: false, supportsSubjectReference: true, maxDurationSec: 15, acceptsInlineImages: true, available: () => true,
+      generate: async (input: any) => { got.push(input); return { videoUrl: 'https://out.test/x.mp4', provider: 'my-engine' }; } });
+    try {
+      const m = make('none');
+      m.o.setLockedCharacters([{ name: '陆沉', role: 'lead', cw: 100, imageUrl: '/api/serve-file?key=0000000000000000000000000000000000000000000000000000000000000000' }]);
+      await m.o.runVideoProducer([{ shotNumber: 1, imageUrl: FRAME, prompt: 'p' }], 'my-engine', [{ character: '陆沉', imageUrl: '' }], [],
+        { title: 't', synopsis: 's', shots: [{ shotNumber: 1, sceneDescription: 'rain', characters: ['陆沉'], dialogue: '', action: 'stands', emotion: 'cold' }] });
+      expect(got).toHaveLength(1);
+      expect(got[0].firstFrameUrl).toBe(FRAME_IN);
+      expect(m.said().join()).toMatch(/第 1 镜:有 1 张角色图 \/ 参考图读不出来/);
+    } finally { clearVideoProviders(); }
+  }, 60_000);
 });
 
 describe('多参元素 / 试拍图:存在本机的也收', () => {

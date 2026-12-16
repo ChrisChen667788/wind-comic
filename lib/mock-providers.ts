@@ -68,6 +68,7 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: true,
   supportsSubjectReference: true,
+  acceptsInlineImages: true, // 演示模式:本机存储的首帧也要走到它,不能绕去真引擎(issue #2 后续)
   maxDurationSec: 15,
   available: mockEnginesEnabled,
   async generate(input) {

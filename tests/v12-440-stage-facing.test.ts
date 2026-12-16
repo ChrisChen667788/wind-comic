@@ -704,7 +704,9 @@ describe('v12.440 · 所有出片路径都带导演台站位(修前只有整片�
       // v13.9:分镜文字先转纯文本再进注入口(4K 直调可灵,编排器里的 toPlainPrompt 管不到这里)
       expect(route4kSrc).toMatch(/const videoPrompt = await withStageDirective\(projectId, shotNumber, toPlainPrompt\(customPrompt \|\| storyboard\.prompt\)\)/);
       const i = route4kSrc.indexOf('k.regenerateShotAt4K(');
-      expect(route4kSrc.slice(i, route4kSrc.indexOf(')', route4kSrc.indexOf('videoPrompt', i)) + 1)).toMatch(/storyboard\.imageUrl,\s*videoPrompt/);
+      // v13.30:首帧先转成可灵取得到的形式(本机存储时是内嵌图)
+      expect(route4kSrc).toMatch(/const engineFrame = toEngineImage\(storyboard\.imageUrl\)/);
+      expect(route4kSrc.slice(i, route4kSrc.indexOf(')', route4kSrc.indexOf('videoPrompt', i)) + 1)).toMatch(/engineFrame,\s*videoPrompt/);
     });
 
     it('全仓只剩这一个注入口:没有别处自己拼 stageDirectiveForShot', () => {

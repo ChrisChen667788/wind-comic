@@ -2,6 +2,7 @@
  * 可灵 AI (Kling) Service - 快手视频生成
  * 支持文生视频、图生视频，中文理解强
  */
+import { KLING_ELEMENTS_RETIRED } from '@/lib/kling-elements';
 import {
   planMultiShot, worthMultiShot, multiShotBody,
   KLING_MULTISHOT_MAX_SHOTS, KLING_MULTISHOT_TOTAL_MAX_SEC, KLING_PROMPT_MAX_CHARS,
@@ -40,6 +41,13 @@ function _trackKlingError(error: unknown, model: string, method: string): void {
       void recordApiCall({ provider: 'kling', model, method, success: false, statusCode: codeM ? parseInt(codeM[1], 10) : undefined, errorMessage: msg });
     } catch { /* 监控失败不阻塞 */ }
   })();
+}
+
+let elementsWarned = false;
+function warnElementsRetired(): void {
+  if (elementsWarned) return;
+  elementsWarned = true;
+  console.warn(`[Kling] ${KLING_ELEMENTS_RETIRED}`);
 }
 
 export class KlingService {
@@ -143,6 +151,7 @@ export class KlingService {
       cameraControl?: import('@/lib/kling-camera').KlingCameraControl;
       modelOverride?: string;
       render4K?: boolean; // v12.213:4K 提档(仅 kling-v3,¥6/5s,与运镜/音效互斥)
+      maxPolls?: number;  // 轮询上限(默认 120);4K 重渲慢,给 180
       onProgress?: ProgressCallback;
     }
   ): Promise<string> {
@@ -205,23 +214,10 @@ export class KlingService {
         body.image = imageUrl.startsWith('data:image/') ? imageUrl.split(',')[1] : imageUrl;
       }
 
-      // v12.15.0(Phase 2.1):多参 Elements —— 给 Kling 喂角色(frontal+多角度)+ 场景参考图。
-      // 现状 Kling 路径只有 first_frame,没有任何角色/场景参考;开启后一致性更强。
-      // 默认关(KLING_ELEMENTS=1 开):需 kling-v1-6 Elements 套餐,且本套餐 API 未在此环境验证,
-      // 故 opt-in,失败由 orchestrator 跳到下一引擎(Kling 是末位兜底,影响可控)。
-      const subj = (options?.subjectReferences || []).filter((s) => s?.imageUrl?.startsWith('http'));
-      const sceneRefs = (options?.referenceImages || []).filter((u) => u && u.startsWith('http'));
-      if (process.env.KLING_ELEMENTS === '1' && (subj.length > 0 || sceneRefs.length > 0)) {
-        body.model_name = process.env.KELING_ELEMENTS_MODEL || 'kling-v1-6';
-        if (subj.length > 0) {
-          body.elements = subj.slice(0, 4).map((s) => ({
-            frontal_image_url: s.imageUrl,
-            reference_image_urls: (s.refImageUrls || []).filter((u) => u && u.startsWith('http')).slice(0, 3),
-          }));
-        }
-        if (sceneRefs.length > 0) body.image_urls = sceneRefs.slice(0, 4);
-        console.log(`[Kling] Elements 模式(${body.model_name}):${subj.length} 角色 + ${sceneRefs.length} 场景/风格参考`);
-      }
+      // v12.15 的多参 Elements(KLING_ELEMENTS=1 时切到 kling-v1-6、带 elements 字段)已失效:
+      // 2026-12-16 可灵接口原样返回 kling-v1-6「has been discontinued」(1203)。开着这个开关只会让每次调用都失败,
+      // 所以不再切型号;可灵现在要另外带角色图,得走新版 Omni 接口(先建元素再引用,见 VERSIONS v13.30)。
+      if (process.env.KLING_ELEMENTS === '1') warnElementsRetired();
 
       // Kling API: POST /v1/videos/image2video or /v1/videos/text2video
       const endpoint = hasRealImage
@@ -249,7 +245,7 @@ export class KlingService {
       }
 
       console.log(`[Kling] Task created: ${taskId}`);
-      const videoUrl = await this.pollResult(taskId, 120, options?.onProgress);
+      const videoUrl = await this.pollResult(taskId, options?.maxPolls ?? 120, options?.onProgress);
       return videoUrl;
     } catch (error) {
       _trackKlingError(error, 'kling-video', 'generateVideo'); // v12.162 脉搏埋点
@@ -259,60 +255,16 @@ export class KlingService {
   }
 
   /**
-   * v12.175:Elements 多图参考生视频 —— 官方 multi-image2video 端点(零成本探测:
-   * body 形态 image_list:[{image}],**仅 kling-v1-6 支持**(v3 报 model is not supported)。
-   * 用于锁角色多参场景:角色正面图+参考图 ≤4 张,跨镜一致性优于单图 i2v。
+   * v12.175 的多图参考生视频(multi-image2video)。**接口已被可灵下线**:2026-12-16 零成本探测,
+   * 不论型号都返回 1203「This API is no longer available」,它唯一支持的 kling-v1-6 也已下线。
+   * 留着方法签名是为了调用方的失败回退照常工作(lib/kling-elements 已不再调用它)。
    */
   async generateVideoWithElements(
-    imageUrls: string[],
-    prompt: string,
-    options?: { duration?: number; aspectRatio?: string; mode?: 'standard' | 'professional'; onProgress?: ProgressCallback },
+    _imageUrls: string[],
+    _prompt: string,
+    _options?: { duration?: number; aspectRatio?: string; mode?: 'standard' | 'professional'; onProgress?: ProgressCallback },
   ): Promise<string> {
-    if (!this.apiKey || this.apiKey.startsWith('your_')) throw new Error('KELING_API_KEY is not configured');
-    const images = imageUrls.filter((u) => u && (u.startsWith('http') || u.startsWith('data:image/'))).slice(0, 4);
-    if (images.length === 0) throw new Error('Kling Elements: 无有效参考图');
-    const body: Record<string, any> = {
-      model_name: process.env.KELING_ELEMENTS_MODEL || 'kling-v1-6',
-      prompt: clampKlingPrompt(prompt, 'Kling-Elements'),
-      mode: options?.mode === 'professional' ? 'pro' : 'std',
-      duration: (options?.duration || 5) > 5 ? '10' : '5', // v1-6 只收 5/10
-      image_list: images.map((u) => ({ image: u.startsWith('data:image/') ? u.split(',')[1] : u })),
-    };
-    if (options?.aspectRatio) body.aspect_ratio = options.aspectRatio;
-    console.log(`[Kling-Elements] multi-image2video: ${images.length} 参考图`);
-    const response = await fetchWithTimeout(`${this.baseURL}/v1/videos/multi-image2video`, {
-      method: 'POST',
-      headers: { 'Authorization': `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    const data = await response.json();
-    if (!response.ok || (data.code !== undefined && data.code !== 0)) {
-      throw new Error(`Kling Elements error (${data.code ?? response.status}): ${data.message || 'unknown'}`);
-    }
-    const taskId = data.data?.task_id;
-    if (!taskId) throw new Error(`Kling Elements: no task_id: ${JSON.stringify(data).slice(0, 150)}`);
-    return await this.pollMultiImageResult(taskId, options?.onProgress);
-  }
-
-  /** multi-image2video 任务轮询(路径与 image2video 不同)。 */
-  private async pollMultiImageResult(taskId: string, onProgress?: ProgressCallback): Promise<string> {
-    for (let i = 0; i < 60; i++) {
-      await new Promise((r) => setTimeout(r, 5000));
-      const res = await fetchWithTimeout(`${this.baseURL}/v1/videos/multi-image2video/${taskId}`, {
-        headers: { 'Authorization': `Bearer ${this.apiKey}` },
-      });
-      const d = await res.json();
-      const st = d.data?.task_status;
-      onProgress?.(Math.min(95, i * 2), st || 'processing');
-      console.log(`[Kling-Elements] Poll #${i + 1}: status=${st}`);
-      if (st === 'succeed') {
-        const url = d.data?.task_result?.videos?.[0]?.url;
-        if (url) return url;
-        throw new Error('Kling Elements: succeed 但无视频 URL');
-      }
-      if (st === 'failed') throw new Error(`Kling Elements failed: ${d.data?.task_status_msg || 'unknown'}`);
-    }
-    throw new Error('Kling Elements timeout (5 min)');
+    throw new Error(KLING_ELEMENTS_RETIRED);
   }
 
   /**
@@ -384,74 +336,47 @@ export class KlingService {
   }
 
   /**
-   * v2.16 P1.3: 真 4K Kling Master per-shot 重渲。
+   * 单镜 4K 重渲:可灵 kling-v3 的 `mode: '4k'`(v12.213 零成本探测:4k 档只有 v3 收)。
    *
-   * Kling Master (kling-v1-6 + mode='professional') 输出 1080p+ 高质量, 单
-   * 镜头 60-90s。我们在 export 路由 ffmpeg lanczos 上采样到 2160p (P0.2),
-   * 这条路是"真 4K 源"路径 — 直接让 Kling 重新出一段, 而不是后期上采样。
+   * v13.30 前这里发的是 `kling-v1-6` + `mode: 'professional'` + `resolution: '4k'`,
+   * 2026-12-16 零成本探测(无效图片,建不出任务)可灵逐条回:mode 只认 std / pro / master / 4k(1201),
+   * kling-v1-6 已下线(1203),resolution 不是这个接口的字段 —— 也就是说这条 4K 重渲从来没出过片。
+   * 现在走 generateVideo 的 4K 档,首帧收公网地址或内嵌图(本机存储时分镜图只能内嵌着发,服务层去掉 data: 前缀)。
    *
-   * 当前 Kling 公开 API 只到 1080p (kling-v1-6), 真 2160p 要等 Kling 3.0
-   * 公开。这里先做"切成更高规格的重渲", 拿 1080p 源再后期 lanczos 到 2160p,
-   * 视觉质量已经超过单纯 lanczos from 720p。
+   * 角色:这个接口只收首帧,不另收角色图;首帧就是这一镜的分镜图(照着用户的角色图画的)。
+   * 可灵要另外带角色图得走新版 Omni 接口(先建「元素」再引用),见 VERSIONS v13.30。
    *
-   * 失败语义: throw, 调用方 (路由层) catch 后写 audioWarning 让用户知道。
+   * 失败语义: throw, 调用方 (路由层) catch 后告诉用户。
    */
   async regenerateShotAt4K(
     firstFrameUrl: string,
     prompt: string,
     options?: {
       duration?: number;
-      aspectRatio?: string; // v12.467:与 generateVideo 同口径('16:9'|'9:16'|'1:1');此前 4K 重渲从不传
+      aspectRatio?: string; // v12.467:与 generateVideo 同口径('16:9'|'9:16'|'1:1')
       onProgress?: ProgressCallback;
     },
   ): Promise<string> {
     if (!this.apiKey || this.apiKey.startsWith('your_')) {
-      throw new Error('KELING_API_KEY is not configured (4K re-render requires Kling Master access)');
+      throw new Error('KELING_API_KEY is not configured (4K re-render requires Kling)');
     }
-    if (!firstFrameUrl || firstFrameUrl.startsWith('data:')) {
-      throw new Error('regenerateShotAt4K: 需要 http URL 形式的首帧, 不接受 data URI');
+    if (!firstFrameUrl || !/^(https?:\/\/|data:image\/)/.test(firstFrameUrl)) {
+      throw new Error('regenerateShotAt4K: 首帧要是公网地址或内嵌图(本机存的图先用 toEngineImage 转)');
     }
-
-    const body: Record<string, any> = {
-      // v2.16: 默认 v1-6 (写死, 等 Kling 3.0 GA 时调成 'kling-v1-6-master');
-      // 通过 env KELING_4K_MODEL 覆盖, 让运维能配置而不改代码
-      model_name: process.env.KELING_4K_MODEL || 'kling-v1-6',
-      prompt: clampKlingPrompt(prompt, 'Kling-4K'),
-      mode: 'professional',  // 4K 必须 professional 档
-      duration: String(Math.min(options?.duration || 5, 10)),
-      image: firstFrameUrl,
-      // 期望分辨率 (kling 当前最高 1080p, 真 4K 等 master 上线; 多传一个字段不会出错)
-      resolution: '4k',
-    };
-    if (options?.aspectRatio) body.aspect_ratio = options.aspectRatio;
-
-    console.log(`[Kling-4K] 重渲分镜 prompt=${prompt.slice(0, 80)}...`);
-
-    const response = await fetchWithTimeout(
-      `${this.baseURL}/v1/videos/image2video`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${this.apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(body),
-      },
-      30_000,
-    );
-
-    if (!response.ok) {
-      const error = await response.text();
-      throw new Error(`Kling 4K API error (${response.status}): ${error.slice(0, 500)}`);
+    const model = process.env.KELING_4K_MODEL || 'kling-v3';
+    if (!model.startsWith('kling-v3')) {
+      throw new Error(`KELING_4K_MODEL=${model}:可灵的 4k 档只有 kling-v3 系列收`);
     }
-
-    const data = await response.json();
-    const taskId = data.data?.task_id || data.task_id || data.id;
-    if (!taskId) {
-      throw new Error(`Kling 4K: no task_id in response: ${JSON.stringify(data).slice(0, 300)}`);
-    }
-    console.log(`[Kling-4K] Task created: ${taskId}`);
-    return await this.pollResult(taskId, 180, options?.onProgress); // 4K 渲染慢, 给 15min
+    console.log(`[Kling-4K] 重渲分镜(${model} / 4k) prompt=${prompt.slice(0, 80)}...`);
+    // 4K 渲染慢,轮询给到 15 分钟
+    return this.generateVideo(firstFrameUrl, prompt, {
+      duration: Math.min(options?.duration || 5, 10),
+      aspectRatio: options?.aspectRatio,
+      render4K: true,
+      modelOverride: model,
+      maxPolls: 180,
+      onProgress: options?.onProgress,
+    });
   }
 
   /**
@@ -546,7 +471,7 @@ export class KlingService {
       if (result) return result;
     }
 
-    throw new Error('Kling video generation timeout (5 min)');
+    throw new Error(`Kling video generation timeout (${Math.round((maxAttempts * 5) / 60)} min)`); // 每 5 秒问一次
   }
 
   private extractResult(

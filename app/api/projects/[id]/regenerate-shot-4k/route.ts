@@ -1,13 +1,14 @@
 /**
  * POST /api/projects/[id]/regenerate-shot-4k · v2.16 P1.3
  *
- * 真 4K per-shot 重新渲染 — 走 Kling Master (1080p 源 + 后期 lanczos 到 2160p),
- * 而不是 export 路径的 ffmpeg 上采样。
+ * 真 4K per-shot 重新渲染 — 可灵 kling-v3 的 4k 档,而不是 export 路径的 ffmpeg 上采样。
+ * v13.30:原来发的是已下线的 kling-v1-6 + 可灵不认的 mode 'professional',这条路从没出过片(见 kling.service)。
+ * 首帧 = 这一镜的分镜图(照着用户的角色图画的);本机存储时转成内嵌图再发(原来原样发站内地址,可灵打不开)。
  *
  * 入参: { shotNumber, prompt?, duration? }
  *   - shotNumber: 必须, 1-based
  *   - prompt: 可选, 不传则用现有 storyboard prompt
- *   - duration: 可选, 默认 5, 上限 10 (Kling Master 当前限制)
+ *   - duration: 可选, 默认 5, 上限 10
  *
  * Plan-gate: pro+ (4K 单镜头 60-90s, 比 1080p 贵 3-5x; 不让 free/creator 用)
  *
@@ -30,6 +31,7 @@ import { normalizeVideoAspect } from '@/lib/video-aspect';
 import { parseProjectAspect } from '@/lib/orchestrator-project-context';
 import { storyboardText } from '@/lib/storyboard-text';
 import { toPlainPrompt } from '@/lib/midjourney-params';
+import { toEngineImage } from '@/lib/first-frame';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -105,7 +107,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   if (!API_CONFIG.keling.apiKey || API_CONFIG.keling.apiKey.startsWith('your_')) {
     return new Response(
-      JSON.stringify({ error: 'KELING_API_KEY 未配置, 4K 重渲依赖 Kling Master' }),
+      JSON.stringify({ error: 'KELING_API_KEY 未配置, 4K 重渲依赖可灵 kling-v3' }),
+      { status: 422, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+
+  // 本机存的分镜图可灵打不开 —— 读出来转成内嵌图(公网地址原样)
+  const engineFrame = toEngineImage(storyboard.imageUrl);
+  if (!engineFrame) {
+    return new Response(
+      JSON.stringify({ error: `第 ${shotNumber} 镜的分镜图读不出来(文件不在了或不是图片),无法 4K 重渲` }),
       { status: 422, headers: { 'Content-Type': 'application/json' } },
     );
   }
@@ -119,7 +130,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
       try {
         send('status', {
-          message: `🎬 第 ${shotNumber} 镜 4K 重渲启动 (Kling Master, ${duration}s, 60-90s 渲染时间)...`,
+          message: `🎬 第 ${shotNumber} 镜 4K 重渲启动(可灵 kling-v3 · 4K · ${duration}s,要几分钟)。首帧用这一镜的分镜图 —— 它是照着你的角色图画的;可灵这个接口不另收角色图`,
         });
 
         const t0 = Date.now();
@@ -129,7 +140,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         // v13.9:分镜文字是给 MJ 出图写的(`--ar 16:9 --no text …`),可灵只收纯文本 —— 与单镜重生同一处理
         const videoPrompt = await withStageDirective(projectId, shotNumber, toPlainPrompt(customPrompt || storyboard.prompt));
         const videoUrl = await k.regenerateShotAt4K(
-          storyboard.imageUrl,
+          engineFrame,
           videoPrompt,
           {
             duration,
@@ -151,7 +162,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         try {
           await updateAssetBySelector(
             projectId, { type: 'video', shotNumber },
-            { mediaUrls: [p4k?.url || videoUrl], persistentUrl: p4k?.url || null, data: { quality: '4k', engine: 'kling-master', regeneratedAt: new Date().toISOString() } },
+            { mediaUrls: [p4k?.url || videoUrl], persistentUrl: p4k?.url || null, data: { quality: '4k', engine: 'kling-v3-4k', regeneratedAt: new Date().toISOString() } },
           );
         } catch (e) {
           console.warn('[regen-4k] DB update failed (non-fatal):', e);
@@ -160,7 +171,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         send('completed', {
           videoUrl,
           shotNumber,
-          model: 'kling-master',
+          model: 'kling-v3-4k',
           quality: '4k',
           durationSec: duration,
           elapsedMs,

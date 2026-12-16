@@ -17,6 +17,7 @@
 
 import OpenAI from 'openai';
 import { API_CONFIG } from './config';
+import { nameKey } from './name-key';
 
 export interface CharacterDna {
   /** 角色名 — 一致性核验用 */
@@ -192,10 +193,7 @@ export async function extractCharacterDnaBatch(
  * 导出供 dnaMap 命中匹配 + 跨集资产记忆复用(阶段二十一)。
  */
 export function normalizeCharacterName(s: string): string {
-  return (s || '')
-    .toLowerCase()
-    .replace(/[\s,.，。、:：;；!！?？\-—()（）\[\]【】<>《》「」『』"'""'']/g, '')
-    .trim();
+  return nameKey(s);  // 与 consistency-policy 同一个函数(原来各写一套,繁简、间隔号、全角都只有一边认)
 }
 
 /**

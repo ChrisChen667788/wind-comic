@@ -32,10 +32,16 @@ describe('v12.447 · 第一道白名单(sanitizeLockedCharacters)', () => {
 
   it('脏值不进:非 http、与正面图重复、彼此重复、非数组', () => {
     expect(one([{ role: 'side', url: 'javascript:alert(1)' }])?.refs).toBeUndefined();
+    expect(one([{ role: 'side', url: 'data:image/png;base64,AAAA' }])?.refs, '内嵌图不往库里存').toBeUndefined();
+    expect(one([{ role: 'side', url: '//evil.example/x.png' }])?.refs).toBeUndefined();
     expect(one([{ role: 'side', url: FRONT }])?.refs, '与正面图同一张不算角度图').toBeUndefined();
     expect(one([{ role: 'side', url: SIDE }, { role: 'detail', url: SIDE }])?.refs).toHaveLength(1);
     expect(one('not-an-array')?.refs).toBeUndefined();
     expect(one(undefined)?.refs, '没传就是没有(旧数据零影响)').toBeUndefined();
+  });
+
+  it('本机存储时上传接口给的是站内地址 —— 原来在这里被丢掉,界面上看得见、出片一张没用上', () => {
+    expect(one([{ role: 'side', url: '/api/serve-file?key=abc123' }])!.refs).toEqual([{ role: 'side', url: '/api/serve-file?key=abc123' }]);
   });
 
   it('不认识的角色标签归到 detail 而不是把图丢掉(用户传了图却整张消失更糟)', () => {
@@ -90,16 +96,15 @@ describe('v12.447 · 第二道白名单 + 装配层(真跑,不看源码)', () =>
 });
 
 describe('v12.447 · 引擎吃不下的必须说出来', () => {
-  it('可灵:未开 Elements 每角色只发 1 张,如实报出忽略了几张', () => {
+  it('可灵:每角色只算 1 张,如实报出忽略了几张;KLING_ELEMENTS=1 也一样(v13.30:多图接口已被可灵下线)', () => {
     expect(perCharacterCapacity('kling', {})).toBe(1);
-    expect(perCharacterCapacity('kling', { KLING_ELEMENTS: '1' })).toBe(4);
-    const off = refUsageFor('kling', [3], {});
-    expect(off.used).toBe(1);
-    expect(off.dropped).toBe(3);
-    expect(off.reason).toContain('KLING_ELEMENTS=1');
-    const on = refUsageFor('kling', [3], { KLING_ELEMENTS: '1' });
-    expect(on.dropped).toBe(0);
-    expect(on.used).toBe(4);
+    expect(perCharacterCapacity('kling', { KLING_ELEMENTS: '1' })).toBe(1);
+    for (const env of [{}, { KLING_ELEMENTS: '1' }]) {
+      const u = refUsageFor('kling', [3], env);
+      expect(u.used).toBe(1);
+      expect(u.dropped).toBe(3);
+      expect(u.reason).toMatch(/只收首帧.*已忽略 3 张角度图/);
+    }
   });
 
   it('MiniMax 旧接口:S2V-01 默认只锁第 1 个角色、1 张正面;原因里点明 H3 能收 9 张', () => {
@@ -152,8 +157,12 @@ describe('v12.447 · 引擎吃不下的必须说出来', () => {
 });
 
 describe('v12.447 · 编排器共用的取图助手', () => {
-  it('angleRefUrls 只放行 http(s) —— 绕过净化写进库的老数据里混着 data:/相对路径也不能发给引擎', () => {
-    expect(angleRefUrls([{ url: 'data:image/png;base64,xx' }, { url: SIDE }, { url: '/api/serve-file?key=a' }, { url: 42 }, {}])).toEqual([SIDE]);
+  it('angleRefUrls 放行公网地址和本站存的图(本机存储的上传结果),内嵌图和别的站内路径不放', () => {
+    // issue #2 后续:原来只放 http(s),本机存储下上传的角度图在这里被丢掉;本站的图交给引擎前由 engine-refs 转内嵌图
+    expect(angleRefUrls([{ url: 'data:image/png;base64,xx' }, { url: SIDE }, { url: '/api/serve-file?key=a' }, { url: 42 }, {}]))
+      .toEqual([SIDE, '/api/serve-file?key=a']);
+    expect(angleRefUrls([{ url: '/characters/lin.png' }, { url: '//evil.example/x.png' }, { url: '/api/upload/x.png' }, { url: '/%2e%2e/etc/passwd' }, { url: 'javascript:alert(1)' }]), '上传只会给出公网地址和 serve-file 两种,别的站内路径不收')
+      .toEqual([]);
     expect(angleRefUrls(undefined)).toEqual([]);
   });
   it('findAngleRefs 按名字取,不会张冠李戴;没有就是 undefined', () => {
@@ -166,6 +175,11 @@ describe('v12.447 · 编排器共用的取图助手', () => {
     expect(findAngleRefs(locked, '陆沉'), '陆沉没有角度图,不能拿到林晚的').toBeUndefined();
     expect(findAngleRefs(locked, '墨七'), '空数组按「没有」算').toBeUndefined();
     expect(findAngleRefs(locked, '不存在')).toBeUndefined();
+  });
+  it('findAngleRefs 名字繁简、全半角写法不同也认得;对得上两个人时不猜', () => {
+    const locked = [{ name: '陳曉明', refs: [{ role: 'side', url: SIDE }] }, { name: '林晚', refs: [{ role: 'side', url: BACK }] }, { name: '林爸', refs: [{ role: 'side', url: TQ }] }];
+    expect(findAngleRefs(locked, '陈晓明'), '用户用繁体起名、剧本写简体').toEqual([{ role: 'side', url: SIDE }]);
+    expect(findAngleRefs(locked, '林'), '「林」对得上林晚和林爸 —— 不猜').toBeUndefined();
   });
 });
 

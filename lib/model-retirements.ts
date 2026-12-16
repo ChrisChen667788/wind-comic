@@ -72,6 +72,9 @@ export const MODEL_RETIREMENTS: ModelRetirement[] = [
       { file: 'videos/wind-comic-promo/gen-bgm.mjs', why: '中文版宣传片配乐的手动生成脚本,情况同上' },
     ] : undefined,
   })),
+  // ── 可灵视频 ──
+  { id: 'kling-v1-6', vendor: 'Kling', status: 'retired', on: '', replacement: 'kling-v3', source: 'https://api-beijing.klingai.com/v1/videos/image2video', checkedOn: '2026-12-16',
+    note: '接口原样返回 1203「The model kling-v1-6 has been discontinued and is no longer available」;它专属的 multi-image2video 接口同日返回 1203「This API is no longer available」' },
   // ── OpenAI 出图 ──
   { id: 'gpt-image-1', vendor: 'OpenAI', status: 'retired', on: '2026-10-23', replacement: 'gpt-image-2.5-sunburst / gpt-image-2.5-flare', source: OPENAI, checkedOn: '2026-12-07',
     note: '官方页给它写的替换型号是 2.5 系;我们的默认值直接换到了现行的 2.6 系(官方给 gpt-image-2 等后来几个型号写的替换型号)' },

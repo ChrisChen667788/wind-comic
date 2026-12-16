@@ -46,7 +46,7 @@ export interface LockedCharacter {
   refs?: Array<{ role: 'frontal' | 'side' | 'three_quarter' | 'primary' | 'detail'; url: string }>;
 }
 
-/** 每个角色最多 3 张角度图 —— 与 lib/locked-characters 的 MAX_ANGLE_REFS 同一口径(可灵 1+3) */
+/** 每个角色最多 3 张角度图 —— 与 lib/locked-characters 的 MAX_ANGLE_REFS 同一口径 */
 export const MAX_ANGLE_REFS = 3;
 const ANGLE_LABELS: Record<string, string> = { side: '侧面', three_quarter: '3/4 侧', detail: '背面/细节' };
 
@@ -569,7 +569,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             )}
           </div>
           <p className="text-[9px] text-gray-500 mt-1">
-            最多 {MAX_ANGLE_REFS} 张。可灵 Elements 每角色收 1 正面 + 3 角度;MiniMax v1 每角色只收 1 张(出片时会如实提示忽略了几张)。
+            最多 {MAX_ANGLE_REFS} 张。出分镜图时随角色一起送;视频引擎大多每角色只收 1 张(出片时会如实提示忽略了几张)。
           </p>
         </div>
       )}
