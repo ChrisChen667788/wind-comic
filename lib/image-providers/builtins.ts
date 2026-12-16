@@ -93,6 +93,7 @@ registerImageProvider({
   // v12.371:它的 generate 第一行就是「needs at least 1 ref」——
   // 把这个约束**声明出来**,由选路统一执行,而不是靠抛错表达。
   minRefImages: 1,
+  acceptsInlineRefs: true,   // 官方:image_file「支持公网 URL 或 Base64 编码的 Data URL」
   priority: 90,   // 只接恰好一张参考图的请求(上限 1);两张起由 MJ / kontext 等声明得下的引擎接
   available: () => {
     try {
@@ -108,7 +109,7 @@ registerImageProvider({
     // v12.424:再按**本引擎**的上限裁一次。全局上限已从 4 提到 8(因为 flux 能吃 8),
     // 而 minimax image-01 只吃 1 张 —— 不裁的话多出来的会一起发过去,
     // 上游要么报错(实测 2013)、要么**静默截断**,而静默截断没人会发现。
-    const dedupedRefs = capRefsFor(usableRefs(input), MINIMAX_MAX_REFS);
+    const dedupedRefs = capRefsFor(usableRefs(input, { inline: true }), MINIMAX_MAX_REFS);
     if (dedupedRefs.length === 0) throw new Error('Minimax multi-ref needs at least 1 ref');
     const url = await svc.generateImageWithRefs(input.prompt, dedupedRefs, {
       aspectRatio: input.aspectRatio || '16:9',

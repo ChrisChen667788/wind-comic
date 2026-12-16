@@ -15,6 +15,7 @@ import { db, now } from '@/lib/db';
 import { extractCharacterDna } from '@/lib/character-dna';
 import { updateAsset } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { toEngineRef } from '@/lib/engine-refs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -50,11 +51,12 @@ export async function POST(
     const urls = JSON.parse(row.media_urls || '[]');
     if (Array.isArray(urls) && urls[0] && typeof urls[0] === 'string') imageUrl = urls[0];
   } catch { /* ignore */ }
-  if (!imageUrl || !imageUrl.startsWith('http')) {
-    return NextResponse.json({ error: '角色图不存在或非 http URL, vision 无法抽取' }, { status: 404 });
+  const visible = await toEngineRef(imageUrl);   // 存在本机的图转成内嵌图再交给视觉模型
+  if (!visible) {
+    return NextResponse.json({ error: '角色图不存在或读不出来, vision 无法抽取' }, { status: 404 });
   }
 
-  const dna = await extractCharacterDna(characterName, imageUrl);
+  const dna = await extractCharacterDna(characterName, visible);
   if (!dna) {
     return NextResponse.json({ error: 'vision 抽取失败 — 检查 OPENAI_API_KEY 或网络' }, { status: 502 });
   }

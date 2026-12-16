@@ -21,7 +21,8 @@ import { getUserFromRequest } from '../../../auth/lib';
 import { assertBudget } from '@/lib/budget-enforce';
 import { buildCandidatePrompts, clampCandidateCount, gridDimensions } from '@/lib/candidate-grid';
 import { resolveConcurrency } from '@/lib/gen-concurrency';
-import { parseProjectAspect } from '@/lib/orchestrator-project-context';
+import { PROJECT_CONTEXT_COLUMNS, parseProjectContext, type ProjectContext } from '@/lib/orchestrator-project-context';
+import { castFromProject, loadShotCast, storyboardCrefs } from '@/lib/character-refs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -29,30 +30,25 @@ export const maxDuration = 300;
 
 const EST_COST_PER_IMG_CNY = 0.3;
 
-function getProjectContext(projectId: string): {
-  userId: string | null; styleId: string | null; styleAnchorUrl: string | null; primaryCharacterRef: string | null; aspect: string | null;
-} {
+/** 项目上下文(画风、主角图、锁定角色、画幅)+ Style Bible;列与单镜重生、重画分镜同一份。 */
+function getProjectContext(projectId: string): ProjectContext & { userId: string | null; styleAnchorUrl: string | null } {
+  let ctx: ProjectContext = { lockedCharacters: [] };
+  let userId: string | null = null;
+  let styleAnchorUrl: string | null = null;
   try {
-    const proj = db.prepare('SELECT user_id, style_id, primary_character_ref, aspect FROM projects WHERE id = ?')
-      .get(projectId) as { user_id?: string; style_id?: string; primary_character_ref?: string; aspect?: string | null } | undefined;
+    const row = db.prepare(`SELECT user_id, ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any;
+    userId = row?.user_id || null;
+    ctx = parseProjectContext(row);
     const bibleRow = db.prepare(
       `SELECT media_urls FROM project_assets WHERE project_id = ? AND type = 'styleBible' ORDER BY created_at DESC LIMIT 1`,
     ).get(projectId) as { media_urls?: string } | undefined;
-    let styleAnchorUrl: string | null = null;
     if (bibleRow?.media_urls) {
       try { const arr = JSON.parse(bibleRow.media_urls); if (Array.isArray(arr) && arr[0]) styleAnchorUrl = arr[0]; } catch { /* ignore */ }
     }
-    return {
-      userId: proj?.user_id || null,
-      styleId: proj?.style_id || null,
-      styleAnchorUrl,
-      primaryCharacterRef: proj?.primary_character_ref || null,
-      aspect: parseProjectAspect(proj?.aspect) || null,
-    };
   } catch (e) {
     console.warn('[candidates] load ctx failed:', e);
-    return { userId: null, styleId: null, styleAnchorUrl: null, primaryCharacterRef: null, aspect: null };
   }
+  return { ...ctx, userId, styleAnchorUrl };
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -90,9 +86,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         const { HybridOrchestrator } = await import('@/services/hybrid-orchestrator');
         const orchestrator = new HybridOrchestrator();
+        orchestrator.onProgress = (type, data) => { if (type === 'status') send('status', data); };
         if (ctx.styleId) orchestrator.setUserStyle(ctx.styleId);
         if (useStyleBible !== false && ctx.styleAnchorUrl) (orchestrator as unknown as { styleAnchorImageUrl?: string }).styleAnchorImageUrl = ctx.styleAnchorUrl;
-        if (useCref !== false && ctx.primaryCharacterRef) orchestrator.setPrimaryCharacterRef(ctx.primaryCharacterRef);
+        // 这一镜出场的是谁,就用谁的参考图(原来不管画的是谁都用主角那一张)
+        const { names, ...known } = await loadShotCast(projectId, shotNumber);
+        const refs = useCref !== false
+          ? storyboardCrefs(names, castFromProject(ctx, known))
+          : { extras: [] };
         // v12.467:没传画幅时用项目画幅(此前缺省 16:9)
         const effectiveAspect: string = aspectRatio || ctx.aspect || '16:9';
         orchestrator.setAspect(effectiveAspect);
@@ -101,7 +102,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
         const refImages: string[] = [];
         if (useStyleBible !== false && ctx.styleAnchorUrl) refImages.push(ctx.styleAnchorUrl);
-        if (useCref !== false && ctx.primaryCharacterRef) refImages.push(ctx.primaryCharacterRef);
+        for (const u of [refs.cref, ...refs.extras]) if (u && !refImages.includes(u)) refImages.push(u);
 
         const done: Array<{ id: string; index: number; variantLabel: string; prompt: string; imageUrl: string }> = [];
 
@@ -118,7 +119,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
               }).generateImage(finalPrompt, {
                 aspectRatio: effectiveAspect,
                 label: `Shot ${shotNumber} 候选 ${cand.id}(${cand.variantLabel})`,
-                cref: useCref !== false ? ctx.primaryCharacterRef : undefined,
+                cref: refs.cref,
+                ...(refs.cw ? { cw: refs.cw } : {}),
                 sref: useStyleBible !== false ? ctx.styleAnchorUrl : undefined,
                 referenceImages: refImages.length > 0 ? refImages : undefined,
               });

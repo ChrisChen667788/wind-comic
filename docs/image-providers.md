@@ -36,7 +36,8 @@ if (process.env.MY_REPLICATE_KEY) {
             width: aspectRatio === '9:16' ? 768 : 1024,
             height: aspectRatio === '9:16' ? 1024 : 768,
             // Replicate 支持 image_ref 字段时合并
-            reference_images: [...(referenceImages || []), cref, sref].filter(Boolean).slice(0, 4),
+            // cref(角色图)排最前:同一张常常也在 referenceImages 里,先去重再截断
+            reference_images: [...new Set([cref, sref, ...(referenceImages || [])].filter(Boolean))].slice(0, 4),
           },
         }),
       });
@@ -70,6 +71,7 @@ interface ImageProvider {
   name: string;                     // 人类可读
   supportsRefs: boolean;            // 能不能吃 reference images
   maxRefImages: number;             // 上限 (chain 选时排他超限的)
+  acceptsInlineRefs?: boolean;      // 参考图收不收 data:image/…;base64(默认 false,见下)
   priority: number;                 // 0..999, 越小越优先. 内置 50-120 区间
   available: () => boolean;         // 立即调一次决定要不要进 chain
   generate: (input) => Promise<ImageGenerateResult>;
@@ -78,7 +80,7 @@ interface ImageProvider {
 interface ImageGenerateInput {
   prompt: string;
   aspectRatio?: '16:9' | '9:16' | '1:1' | '2.35:1' | '4:3' | '3:4';
-  referenceImages?: string[];       // http(s) URL 数组
+  referenceImages?: string[];       // http(s) URL;声明了 acceptsInlineRefs 的还会收到 data:image/…;base64
   cref?: string;                    // 主角脸参考 (MJ 语义), provider 不区分时合到 referenceImages
   sref?: string;                    // 风格参考 (MJ 语义), 同上
   cw?: number;                      // Cameo weight 0-125 (MJ); 非 MJ 可忽略
@@ -103,11 +105,26 @@ interface ImageGenerateResult {
 
 1. `available()` 返 false 的全踢
 2. `refCount > maxRefImages` 的全踢 (你 4 张 ref, MJ maxRef=2 → 跳过 MJ)
-3. `exclude` set 里的踢 (调用方刚某 provider 崩了时用)
-4. 剩下按 `priority` 升序
-5. 如果指定了 `prefer`, 命中那个提到第一位
+3. 参考图里有内嵌图、而它没声明 `acceptsInlineRefs` 的全踢
+4. `exclude` set 里的踢 (调用方刚某 provider 崩了时用)
+5. 剩下按 `priority` 升序
+6. 如果指定了 `prefer`, 命中那个提到第一位
 
 `dispatchImageGenerate(input, selection)` 用上面 chain 顺序 try; 第 1 个返合法 imageUrl 的赢. 全炸返 `{ result: null, tried: [...errors] }`.
+
+### 角色参考图存在本机时
+
+自部署默认把上传的图存在本机,地址是 `/api/serve-file?key=…`,外面的引擎打不开。出图前会统一读出来转成 `data:image/…;base64`(超过 1.5 MB 的先缩到长边 1536),再按引擎的能力分:
+
+| 引擎 | 收得到吗 |
+|---|---|
+| fal FLUX Kontext(`FAL_KEY`)、MiniMax image-01、Seedream | 收得到 |
+| Gemini(`GEMINI_API_KEY`) | 收得到(注册时声明了 `acceptsInlineRefs`) |
+| Midjourney | 只收公网地址 —— 收不到,页面上会提示;配 S3 存储(`S3_PUBLIC_BASE_URL` 要公网可访问)后可用 |
+| 网关上的 `flux.1-kontext-pro` | 这个接口只收文字 —— 收不到,会提示。网关确实支持传图时设 `KONTEXT_GATEWAY_IMAGE_INPUT=1`,只对公网图有效 |
+| 自己接的 provider | 默认当作只收公网地址;请求体能放 base64 就声明 `acceptsInlineRefs: true` |
+
+带着角色图(`cref`)时,链上没有谁收得下、或收得下的都失败了,会回到内置链,不会悄悄丢掉角色图。内置链也画不出来时,最后才不带参考图再问一次自定义 provider,并在页面上说明「只按文字画了」。只有场景 / 风格参考图时,仍允许最后降级成不带参考图(结果会标 `refsIgnored`)。
 
 ---
 

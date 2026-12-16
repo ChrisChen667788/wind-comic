@@ -37,6 +37,8 @@ export default defineConfig({
     // v3.2 P3.3: singleFork 即使串行执行测试文件, 同进程内多个 better-sqlite3
     // 实例还是偶尔互相 lock (WAL contention). 给 retry=1, 真正 broken 的会两次都挂.
     retry: 1,
+    // 缺省 5 秒对扫全仓、起子进程的测试太紧:CI 机器慢的时候就撞线(v12.421、v13.11、v13.28 各红过一次,代码都没问题)
+    testTimeout: 30_000,
     projects: [
       {
         extends: true,

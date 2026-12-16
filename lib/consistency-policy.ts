@@ -67,6 +67,13 @@ export interface ConsistencyContext {
   /** 是否包含主角 (用 shotCharacterNames[0] 是否在 protagonist 列表里判断, 决定 cw 等级) */
   isProtagonistShot?: boolean;
   /**
+   * 能确定这一镜**没有**主角(lib/character-refs 的 primaryAbsentFromShot)。原来只要锁了主角,没有他的镜头也拿他的脸当参考、
+   * cw 还拉到 125 —— 只有配角的镜头被画成主角。
+   */
+  primaryAbsent?: boolean;
+  /** 剧本角色表里的全部名字(含没画出定妆图的)—— 名字模糊匹配时用来分清是不是同一个人。缺省用 charUrlMap 的名字 */
+  knownNames?: string[];
+  /**
    * v2.12 Phase 2: 用户在创作工坊预先锁定的 1-3 个角色脸 + 名字 + 定位 + cw。
    * 优先级最高 — 当 shot.characters 里有任何一个名字能匹配上 lockedCharacters[].name,
    * 就用那个角色的 imageUrl 作为本镜 cref, cw 也用该角色自己的 cw(per-character,
@@ -99,47 +106,45 @@ export interface ConsistencyPick {
 }
 
 /**
- * v2.12 Phase 2 — 把 shot 出场角色名匹配到 lockedCharacters[]。
- * 匹配规则(按优先级):
- *   1. exact normalized match (大小写/标点空格归一)
- *   2. substring 双向(锁定名 ≥2 字符,避免单字误匹配)
- *
- * 返回 [primary, ...extras]:
- *   primary 是首个匹配项(决定 cref + cw),extras 是其他匹配项(供 referenceImages)。
- *
- * 没有任何匹配返回空数组。
- *
- * 导出供 tests/locked-characters-match.test.ts 直接消费。
+ * 镜头里写的名字 → 名单里的哪一个人;说不准就返回 undefined,**不猜**(猜错就是换脸)。
+ *  1. 一字不差(忽略标点大小写、括号里的备注);
+ *  2. 互相包含(「林晚(笑)」「李长安道长」),但只有唯一一个人对得上才算 —— 「林」同时对得上「林爸」和「林晚」,不算。
+ * known:剧本角色表里的全部名字。镜头名和名单上那位在表里各有各的一行,就是两个人(「Linda」不是「Lin」)。
  */
+export function matchCharacterName<T extends { name: string }>(shotName: string | undefined, list: readonly T[] | undefined, known: Iterable<string> = []): T | undefined {
+  if (!shotName || typeof shotName !== 'string' || !list?.length) return undefined;
+  const norm = normalizeKey(shotName);
+  if (!norm) return undefined;
+  const bare = normalizeKey(shotName.replace(/[(（【[].*?[)）】\]]/g, ''));
+  const exact = list.find((x) => normalizeKey(x.name) === norm) || (bare ? list.find((x) => normalizeKey(x.name) === bare) : undefined);
+  if (exact) return exact;
+
+  const table = [...new Set([...known].map(normalizeKey).filter(Boolean))];
+  // 名单上的名字至少 2 个字才参与模糊匹配(「安」会匹配所有人)
+  const related = (k: string) => k.length >= 2 && (norm.includes(k) || k.includes(norm));
+  const hits = list.filter((x) => related(normalizeKey(x.name)));
+  if (table.includes(norm) || (bare && table.includes(bare))) {
+    const variants = hits.filter((x) => !table.includes(normalizeKey(x.name)));
+    return variants.length === 1 ? variants[0] : undefined;
+  }
+  if (hits.length !== 1) return undefined;
+  // 角色表里还有别人也对得上 → 说不准(那个「别人」其实是同一位的另一种写法则不算)
+  const others = table.filter((k) => related(k) && k !== normalizeKey(hits[0].name) && matchCharacterName(k, list, table) !== hits[0]);
+  return others.length ? undefined : hits[0];
+}
+
+/** 这一镜出场的人里,哪几位是用户锁定的(按出场顺序,每人最多一次)。规则见 matchCharacterName。 */
 export function matchLockedCharactersInShot(
   shotCharNames: string[] | undefined,
   lockedCharacters: LockedCharacter[] | undefined,
+  knownNames?: Iterable<string>,
 ): LockedCharacter[] {
   if (!lockedCharacters?.length || !shotCharNames?.length) return [];
-  const seen = new Set<string>();
+  const known = [...(knownNames || [])];
   const out: LockedCharacter[] = [];
-
-  // 优先 exact normalized,再 substring;遍历 shot 角色名,每个名字尝试找一个 locked 匹配
   for (const shotName of shotCharNames) {
-    if (!shotName || typeof shotName !== 'string') continue;
-    const norm = normalizeKey(shotName);
-    if (!norm) continue;
-
-    // 1. exact normalized
-    let hit = lockedCharacters.find(lc => !seen.has(lc.name) && normalizeKey(lc.name) === norm);
-    // 2. substring (locked name 至少 2 字符,避免"安"匹配所有人)
-    if (!hit) {
-      hit = lockedCharacters.find(lc => {
-        if (seen.has(lc.name)) return false;
-        const lcNorm = normalizeKey(lc.name);
-        if (lcNorm.length < 2) return false;
-        return norm.includes(lcNorm) || lcNorm.includes(norm);
-      });
-    }
-    if (hit) {
-      seen.add(hit.name);
-      out.push(hit);
-    }
+    const hit = matchCharacterName(shotName, lockedCharacters, known);
+    if (hit && !out.includes(hit)) out.push(hit);
   }
   return out;
 }
@@ -156,7 +161,7 @@ export function pickConsistencyRefs(ctx: ConsistencyContext): ConsistencyPick {
 
   // v2.12 Phase 2: 优先看 lockedCharacters 是否能匹配上本镜出场角色 —
   // 命中即用该角色自己的 imageUrl + cw(per-character),其他匹配上的塞 extraCrefs。
-  const matched = matchLockedCharactersInShot(ctx.shotCharacterNames, ctx.lockedCharacters);
+  const matched = matchLockedCharactersInShot(ctx.shotCharacterNames, ctx.lockedCharacters, ctx.knownNames ?? ctx.charUrlMap?.keys());
   if (matched.length > 0) {
     matchedLocked = matched[0];
     cref = matchedLocked.imageUrl;
@@ -164,7 +169,7 @@ export function pickConsistencyRefs(ctx: ConsistencyContext): ConsistencyPick {
     if (matched.length > 1) {
       extraCrefs = matched.slice(1).map(m => m.imageUrl).filter(Boolean);
     }
-  } else if (ctx.primaryCharacterRefLocked && ctx.primaryCharacterRef) {
+  } else if (ctx.primaryCharacterRefLocked && ctx.primaryCharacterRef && !ctx.primaryAbsent) {
     cref = ctx.primaryCharacterRef;
     crefSource = 'user-locked';
   } else if (ctx.charUrlMap && ctx.shotCharacterNames) {
@@ -173,11 +178,12 @@ export function pickConsistencyRefs(ctx: ConsistencyContext): ConsistencyPick {
       if (u) { cref = u; crefSource = 'character-sheet'; break; }
     }
   }
-  if (!cref && ctx.charUrlMap && ctx.charUrlMap.size > 0) {
+  // 确定没有主角的镜头:宁可不带,也不拿第一个角色(就是主角)的图顶
+  if (!cref && !ctx.primaryAbsent && ctx.charUrlMap && ctx.charUrlMap.size > 0) {
     cref = Array.from(ctx.charUrlMap.values())[0];
     crefSource = 'first-character';
   }
-  if (!cref && ctx.primaryCharacterRef) {
+  if (!cref && !ctx.primaryAbsent && ctx.primaryCharacterRef) {
     // 即使没锁定, primary ref 也比 nothing 好
     cref = ctx.primaryCharacterRef;
     crefSource = 'first-character';
@@ -207,7 +213,7 @@ export function pickConsistencyRefs(ctx: ConsistencyContext): ConsistencyPick {
     // 由用户在创作工坊里通过"定位"下拉指定;clamp 进 MJ 合法范围
     cw = Math.max(25, Math.min(125, Math.round(matchedLocked.cw)));
     cwTier = 'matched-locked';
-  } else if (ctx.primaryCharacterRefLocked) {
+  } else if (ctx.primaryCharacterRefLocked && !ctx.primaryAbsent) {
     cw = 125;            // 用户单角色锁脸 — 最强 (MJ cw 上限通常 125)
     cwTier = 'locked';
   } else if (ctx.isProtagonistShot) {
@@ -310,7 +316,8 @@ export class SceneAnchorRegistry {
 /** 把场景名/描述统一成"小写 + 去标点 + 去空格", 让匹配少受标点干扰 */
 function normalizeKey(s: string): string {
   return s
+    .normalize('NFKC')          // 全角字母数字、半角标点统一
     .toLowerCase()
-    .replace(/[\s,.，。、:：;；!！?？\-—()（）\[\]【】<>《》"'""'']/g, '')
+    .replace(/[\s,.，。、:：;；!！?？\-—·・•‧()（）\[\]【】<>《》"'""'']/g, '')
     .trim();
 }

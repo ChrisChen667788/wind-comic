@@ -219,7 +219,7 @@ export class VeoService {
     // 去重 + 过滤 data URI + 剔除和 first_frame 重复的 URL。
     const refs = (options?.referenceImages || [])
       .filter((u): u is string => typeof u === 'string' && !!u && !u.startsWith('data:'))
-      .filter((u) => u.startsWith('http') || u.startsWith('/api/serve-file'))
+      .filter((u) => /^https?:\/\//i.test(u))   // 站内 /api/serve-file 地址对方打不开,发过去整个请求都可能被拒(页面提示见 engine-refs 的 textOnlyNotice)
       .filter((u) => u !== primaryImage);
     const uniqueRefs: string[] = [];
     const seen = new Set<string>();

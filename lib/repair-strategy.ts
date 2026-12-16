@@ -2,7 +2,7 @@
  * lib/repair-strategy.ts — 弱镜该「局部重绘」还是「整张重生」(v12.408)。
  *
  * ── 病象:能力造好了,但一次都没被调用过 ──────────────────────────────
- * `services/fal-flux.service.ts` 早就有 `editImage()`(走 `fal-ai/flux-kontext/max`,
+ * `services/fal-flux.service.ts` 早就有 `editImage()`(走 `fal-ai/flux-pro/kontext/max`,
  * 指令式局部重绘),但**全仓零调用方**。竞品复核里那条 C7「已接入 provider 的特色
  * 能力大量闲置」,说的就是这个:接入成本已经付过了,能力却一直躺着。
  *

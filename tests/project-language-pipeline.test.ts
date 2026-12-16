@@ -78,7 +78,7 @@ const ZH_IDEA = '星际飞船在深空发现远古遗迹,船员因恐惧产生�
 const EN_IDEA = 'A starship crew discovers an ancient ruin in deep space and turns on each other';
 const RU_IDEA = 'Экипаж звездолёта находит древние руины в глубоком космосе';
 
-async function run(opts: { idea: string; language?: unknown; projectId?: string; resume?: boolean; replicaScript?: unknown; requirements?: unknown }) {
+async function run(opts: { idea: string; language?: unknown; projectId?: string; resume?: boolean; replicaScript?: unknown; requirements?: unknown; references?: unknown }) {
   h.instances.length = 0;
   h.directorIdeas.length = 0;
   const projectId = opts.projectId ?? `plp-${nanoid(8)}`;
@@ -90,6 +90,7 @@ async function run(opts: { idea: string; language?: unknown; projectId?: string;
       ...(opts.language !== undefined ? { language: opts.language } : {}),
       ...(opts.replicaScript ? { replicaScript: opts.replicaScript } : {}),
       ...(opts.requirements ? { requirements: opts.requirements } : {}),
+      ...(opts.references ? { references: opts.references } : {}),
     } as never,
     (type, data) => {
       if (type === 'status') statuses.push(String((data as { message?: string })?.message ?? ''));
@@ -116,6 +117,18 @@ function seedProjectRow(language?: string): Promise<string> {
 }
 
 beforeEach(() => { h.cp = null; h.script = null; h.failLanguageWrite = false; });
+
+describe('多参元素存在本机时也用得上(issue #2)', { timeout: 60_000 }, () => {
+  it('**角色元素锁成主角、风格元素锚定画风、场景元素挂上**;占位图和乱写的地址照旧不收', async () => {
+    const local = (k: string) => `/api/serve-file?key=${k.repeat(16).slice(0, 32)}`;
+    const el = (elementRole: string, url: string) => ({ type: 'image', elementRole, url });
+    await run({ idea: ZH_IDEA, references: [el('character', local('aa')), el('style', local('bb')), el('scene', local('cc'))] });
+    expect(h.instances[0]).toMatchObject({ primaryCharacterRef: local('aa'), primaryCharacterRefLocked: true, previewSeedImage: local('bb'), sceneRefImages: [local('cc')] });
+    await run({ idea: ZH_IDEA, references: [el('character', 'data:image/svg+xml;utf8,x'), el('style', '/etc/passwd')] });
+    expect(h.instances[0].primaryCharacterRefLocked).toBe(false);
+    expect(h.instances[0].previewSeedImage || '').toBe('');
+  });
+});
 
 describe('创建管线定语言并写进项目行', { timeout: 60_000 }, () => {
   it('显式选俄语:编排器用俄语,项目行记 ru,并告诉用户', async () => {

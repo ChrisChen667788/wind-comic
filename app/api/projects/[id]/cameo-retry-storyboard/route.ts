@@ -28,7 +28,8 @@ import { db, now } from '@/lib/db';
 import { updateAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { withColorSpace } from '@/lib/project-format-store';
-import { parseProjectAspect } from '@/lib/orchestrator-project-context';
+import { PROJECT_CONTEXT_COLUMNS, applyProjectContext, parseProjectContext, type ProjectContext } from '@/lib/orchestrator-project-context';
+import { castFromProject, loadShotCast, storyboardCrefs } from '@/lib/character-refs';
 import { storyboardText } from '@/lib/storyboard-text';
 
 export const runtime = 'nodejs';
@@ -93,7 +94,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return null;
   })();
 
-  if (!firstCharacterRef) {
+  // 用户传过图的角色以用户的图为准,定妆图只在没传时用(原来反过来:拿 AI 画的定妆图当标准,去「纠正」照着用户的图画的分镜)
+  let ctx: ProjectContext = { lockedCharacters: [] };
+  try {
+    ctx = parseProjectContext(db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any);
+  } catch { /* 读不到就按没有处理 */ }
+  if (!firstCharacterRef && !ctx.primaryRef && ctx.lockedCharacters.length === 0) {
     return NextResponse.json({
       error: '项目没有可用作 cref 的角色图, 无法做一致性重生',
     }, { status: 400 });
@@ -124,11 +130,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const { HybridOrchestrator } = await import('@/services/hybrid-orchestrator');
   const orchestrator = new HybridOrchestrator();
   try {
-    const proj = db.prepare('SELECT style_id, aspect FROM projects WHERE id = ?').get(projectId) as { style_id?: string; aspect?: string | null } | undefined;
-    if (proj?.style_id) orchestrator.setUserStyle(proj.style_id);
     // v12.467:重画的分镜图要和原图同一画幅 —— 此前编排器停在默认 16:9,9:16 项目重画出横图
-    const aspect = parseProjectAspect(proj?.aspect);
-    if (aspect) orchestrator.setAspect(aspect);
+    applyProjectContext(orchestrator, ctx);
   } catch { /* ignore */ }
 
   const details: Array<{
@@ -160,15 +163,21 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
     const before = typeof boardData.cameoScore === 'number' ? boardData.cameoScore : null;
     try {
+      const { names, ...known } = await loadShotCast(projectId, shotNumber);
+      const refs = storyboardCrefs(names, { ...castFromProject(ctx, known), primaryRef: ctx.primaryRef || firstCharacterRef || undefined });
+      if (!refs.cref) {   // 这一镜只有别人、而他们都没有图:拿主角的脸去「纠正」只会画错人
+        details.push({ shotNumber, before, after: before, retried: false, reason: '这一镜的角色没有参考图,不重画', status: 'skipped' });
+        continue;
+      }
       const result = await orchestrator.cameoRetrySingleShot({
         shotNumber,
         originalImageUrl,
         // v12.466:重出的那张要和整片同一色彩空间(编排器在这句上追加锁脸描述)
         // v13.9:重生分镜图 / 九宫格选定的行只有 data.prompt —— 只认 description 时 MJ 收到的就是「Shot 3」
         originalPrompt: await withColorSpace(projectId, storyboardText(boardData) || `Shot ${shotNumber}`),
-        crefUrl: firstCharacterRef,
+        crefUrl: refs.cref,
         sameCharacterRecentShots: recentReferences,
-        originalCw: 100,
+        originalCw: refs.cw ?? 100,
       });
 
       // 写回 storyboard 资产 — 只在 retry 真正发生且新图非空时更新 media_urls

@@ -372,6 +372,8 @@ S3_PUBLIC_BASE_URL=https://cdn.example.com  # 可选；未设则返回 endpoint/
 - SigV4 手写（零新依赖），支持 path-style（兼容 MinIO/R2/Cloudflare R2）
 - PUT 超时 30 s（`AbortSignal.timeout(30_000)`）
 
+**角色参考图与存储方式：** 用 `local` 时，上传的角色图只有本站打得开。出图前会转成内嵌图，fal FLUX Kontext / MiniMax / Seedream / Gemini 收得到；视频首帧同样会转，MiniMax 与可灵收得到；视频里的角色图也会转给 MiniMax 主体参考（官方文档没写它收不收内嵌图，我们没有真机验证过；不收会自动退回只用首帧的模式）和可灵多图参考（需 `KLING_ELEMENTS=1`）。**Midjourney、Veo、HappyHorse 只收公网地址**：用 `local` 时它们拿不到角色图，页面会提示；需要用它们锁角色，请配 S3 并让 `S3_PUBLIC_BASE_URL` 公网可访问。逐引擎说明见 [`image-providers.md`](image-providers.md)。
+
 **多实例下的含义：** 配 S3 后，所有副本写同一对象存储（通过内容 hash key，同内容只存一份）；读侧 `serve-file`/`resolveByKey` 不动，旧 URL 不迁移，新产物走 storage adapter。
 
 ## 7. ffmpeg 用途清单
@@ -545,7 +547,7 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | `VECTORENGINE_API_KEY` | 可选 | — | vectorengine.ai 统一网关密钥（图像+TTS 双用） |
 | `VECTORENGINE_BASE_URL` | 可选 | `https://api.vectorengine.ai` | vectorengine 网关端点 |
 | `IMAGE_MODEL` | 可选 | `flux.1-kontext-pro` | qingyuntop/flux 图像生成默认模型（lib/image-providers/builtins.ts） |
-| `FAL_KEY` | 可选 | — | fal.ai 密钥，用于 FLUX Kontext 参考图一致性生成 |
+| `FAL_KEY` | 可选 | — | fal.ai 密钥，用于 FLUX Kontext 参考图一致性生成（v13.28 及以前写错了接口名，带参考图必然失败、会换下一个引擎；请升级到 v13.29） |
 | `COMFYUI_URL` | 可选 | `http://localhost:8188` | 本地 ComfyUI 实例地址 |
 | `COMFYUI_ENABLED` | 可选 | `false` | `true` 启用 ComfyUI 作为本地图像引擎 |
 | `ENABLE_REPLICATE` | 可选 | — | `1` 启用 Replicate 图像提供商插件 |

@@ -70,7 +70,8 @@ describe('v12.409 · 造好了必须接上线', () => {
   });
 
   it('不给修复上下文时行为与历史完全一致(零回归)', () => {
-    // 只有 repair.baseImageUrl 是 http 才可能走局部重绘;否则一律整张重生。
-    expect(REGEN).toMatch(/repair\?\.baseImageUrl\?\.startsWith\('http'\)/);
+    // 没给 repair、或底图转不成引擎取得到的形式 → 一律整张重生。
+    expect(REGEN).toMatch(/const repairBase = await toEngineRef\(repair\?\.baseImageUrl\)/);
+    expect(REGEN).toMatch(/if \(repair && repairBase\) \{/);
   });
 });

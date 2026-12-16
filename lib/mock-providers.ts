@@ -43,6 +43,7 @@ registerImageProvider({
   name: 'Mock Image (deterministic)',
   supportsRefs: true,
   maxRefImages: 8,
+  acceptsInlineRefs: true, // 不声明的话,选了本机存的角色图它就会被排除、掉进真引擎那条链 —— 演示模式不许碰真引擎
   priority: 10, // 抢在所有内置(90+)之前;available() 决定是否真的进 chain
   available: mockEnginesEnabled,
   async generate(input) {

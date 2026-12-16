@@ -517,10 +517,9 @@ export class MinimaxService {
       );
     }
 
-    const isHttpImg = (u?: string) =>
-      !!u && !u.startsWith('data:') && (u.startsWith('http') || u.startsWith('/api/serve-file'));
-
-    const hasFirstFrame = isHttpImg(options?.firstFrameImage);
+    // 站内 serve-file 地址对方打不开(原来原样发过去,整个 S2V 必然失败、退回没有角色参考的模式)→ 转成内嵌图
+    const firstFrame = toEngineImage(options?.firstFrameImage);
+    const hasFirstFrame = !!firstFrame;
 
     // 构建 subject_reference 数组:
     //   1) 如果传了 options.subjectReferences,优先使用
@@ -530,16 +529,18 @@ export class MinimaxService {
     // —— 锁好一个 > 两个都飘。需要时 MINIMAX_S2V_MAX_SUBJECTS=2 试多主体。
     const maxSubjects = Math.max(1, Number(process.env.MINIMAX_S2V_MAX_SUBJECTS) || 1);
     const subjectList = (options?.subjectReferences || [])
-      .filter((s) => isHttpImg(s?.imageUrl))
+      .map((s) => ({ ...s, imageUrl: toEngineImage(s?.imageUrl) || '' }))
+      .filter((s) => s.imageUrl)
       .slice(0, maxSubjects);
+    const single = toEngineImage(characterRefUrl);
 
     const subjectReferenceArray = subjectList.length > 0
       ? subjectList.map((s) => ({
           type: s.type || 'character',
           image: [s.imageUrl],
         }))
-      : isHttpImg(characterRefUrl)
-        ? [{ type: 'character', image: [characterRefUrl] }]
+      : single
+        ? [{ type: 'character', image: [single] }]
         : [];
 
     if (subjectReferenceArray.length === 0) {
@@ -563,7 +564,7 @@ export class MinimaxService {
 
     // v12.48 修:S2V-01 与 first_frame_image 互斥(API 报错)—— 绝不给 S2V body 传
     // first_frame_image。首帧图改进 reference_images(见 buildS2VRefImages),身份靠 subject_reference。
-    const refPool = buildS2VRefImages(options?.firstFrameImage, options?.referenceImages);
+    const refPool = buildS2VRefImages(firstFrame || undefined, (options?.referenceImages || []).map((u) => toEngineImage(u) || '').filter(Boolean));
     if (refPool.length > 0) {
       body.reference_images = refPool;
     }

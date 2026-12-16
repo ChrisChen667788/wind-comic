@@ -1,7 +1,7 @@
 import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
 import { refDropFor } from '@/lib/ref-capability';
-import { angleRefUrls, findAngleRefs } from '@/lib/locked-characters';
+import { findAngleRefs } from '@/lib/locked-characters';
 import { refVideoOptsForShot, refVideoNoticeText, type RefVideoEvent } from '@/lib/shot-ref-video-store';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
@@ -88,6 +88,10 @@ import { makePlaceholderImage } from '@/lib/placeholder-provenance';
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
 import { dialogueCharLimit } from '@/lib/project-language';
+// issue #2:每一镜用谁的参考图、参考图怎么变成引擎取得到的形式,全在这两个模块
+import { designedOf, designedSheetFor, fallbackCast, loadShotCast, lockedCastDirective, primaryAbsentFromShot, storyboardCrefs, subjectReferencesFor, subjectsForShot, userImageFor, type Cast } from '@/lib/character-refs';
+import { klingWithCharacters } from '@/lib/kling-elements';
+import { crefMissNotice, textOnlyNotice, toEngineRef, toEngineRefs } from '@/lib/engine-refs';
 // v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
 import { dispatchTTSGenerate, ttsEngineConfigured } from '@/lib/tts-providers/registry';
 // v12.29.0(P1):原生音画一体 —— NATIVE_AV=1 时,真由原生音频引擎出片的有台词镜跳 TTS,用成片自带音轨。
@@ -467,11 +471,11 @@ export class HybridOrchestrator {
 
   /**
    * v9.4.6: 多参「场景/道具」元素 → 分镜构图附加参考图。低优先(排在 cref/sref/Style Bible 之后,
-   * 只填 4 张参考上限里的剩余 slot,不挤占角色脸/画风锚),只接受 http(s),上限 2。
+   * 只填 4 张参考上限里的剩余 slot,不挤占角色脸/画风锚),收公网与站内地址,上限 2。
    */
   setSceneReferences(urls: string[]) {
     this.sceneRefImages = (Array.isArray(urls) ? urls : [])
-      .filter((u) => typeof u === 'string' && u.startsWith('http'))
+      .filter((u) => typeof u === 'string' && /^(https?:|\/(?!\/))/.test(u))
       .slice(0, 2);
     if (this.sceneRefImages.length) console.log(`[Scene-Ref] ${this.sceneRefImages.length} 多参场景/道具参考已挂(低优先构图条件)`);
   }
@@ -495,11 +499,11 @@ export class HybridOrchestrator {
    * 只接受 http(s) URL — data:/svg/mock 不行 (远端 API 无法消费, 也无价值)。
    */
   /** v12.181:跨集画风锚注入(series_anchors 的 styleBible 帧;runStyleBibleArtist 成功会覆盖)。 */
-  setStyleAnchorUrl(url: string) { if (url && url.startsWith('http')) this.styleAnchorImageUrl = url; }
+  setStyleAnchorUrl(url: string) { if (/^(https?:|\/api\/serve-file)/.test(url || '')) this.styleAnchorImageUrl = url; }
   setPreviewSeedImage(url: string) {
     if (!url || typeof url !== 'string') return;
-    if (!url.startsWith('http')) {
-      console.warn(`[PreviewSeed] Rejected non-http URL: ${url.slice(0, 40)}`);
+    if (!/^(https?:\/\/|\/api\/serve-file\?)/.test(url)) {   // 站内地址照收:自部署的上传图、试拍图都存在本机
+      console.warn(`[PreviewSeed] Rejected URL: ${url.slice(0, 40)}`);
       return;
     }
     this.previewSeedImage = url;
@@ -637,14 +641,6 @@ export class HybridOrchestrator {
     return presets[this.cameraDefault] || '';
   }
 
-  /**
-   * v2.14 P0.1: 把当前 lockedCharacters 转成 Minimax S2V-01 的 subject_reference 数组格式,
-   * 供 fallback 路径(单镜重生 / 兜底渲染)统一传给 generateVideo —— 不再只用 primaryCharacterRef
-   * 单图,而是把所有锁脸主体一起送进, S2V 真锁人。
-   *
-   * 返回 [] 表示用户没锁角色,调用方应继续走旧路径(只有 primaryCharacterRef)。
-   * 上限 3 (S2V-01 API 硬限制)。
-   */
   /** v12.447:引擎吃不下的角度图如实说出来(不说,用户会以为多角度生效了);上报本身出错绝不拖垮出片 */
   private reportRefUsage(engine: string, subjects: Array<{ refImageUrls?: string[] }>, shotNumber?: number): void {
     try {
@@ -663,14 +659,13 @@ export class HybridOrchestrator {
   }
   private onRefVideo(e: RefVideoEvent): void { this.emit('refVideo', e); this.refNotice(refVideoNoticeText(e)); }
 
-  getLockedSubjectReferences(): Array<{ type: 'character'; imageUrl: string; name?: string; refImageUrls?: string[] }> {
-    return (this.lockedCharacters || [])
-      .filter((c) => c && typeof c.imageUrl === 'string' && c.imageUrl.length > 0)
-      .slice(0, 3)
-      .map((c) => {
-        const refImageUrls = angleRefUrls(c.refs); // v12.447:重生/自愈也带角度图(修前只给正面图,两套身份锚点)
-        return { type: 'character' as const, imageUrl: c.imageUrl, name: c.name, ...(refImageUrls.length ? { refImageUrls } : {}) };
-      });
+  /** 这部片的角色参考(lib/character-refs 按镜头分配) */
+  private cast(extra?: Partial<Cast>): Cast {
+    return { lockedCharacters: this.lockedCharacters, primaryRef: this.primaryCharacterRef, primaryLocked: this.primaryCharacterRefLocked, ...extra };
+  }
+  /** names = 这一镜出场的人;不给就返回全部锁定角色 */
+  getLockedSubjectReferences(names?: string[], extra?: Partial<Cast>): Array<{ type: 'character'; imageUrl: string; name?: string; refImageUrls?: string[] }> {
+    return subjectReferencesFor(names, { lockedCharacters: this.lockedCharacters, primaryRef: this.primaryCharacterRef, primaryLocked: this.primaryCharacterRefLocked, ...extra });
   }
 
   /**
@@ -1051,10 +1046,16 @@ export class HybridOrchestrator {
   // ═══════════════════════════════════════════════════════════════════
   private async generateImage(prompt: string, opts?: {
     aspectRatio?: string; label?: string;
-    cref?: string; sref?: string; cw?: number;
+    cref?: string; sref?: string; cw?: number; crefAlt?: string; // crefAlt:cref 送不进去时的替补(定妆图,公网地址),只有 MJ 用
     referenceImages?: string[];
     sketchUrl?: string; sketchLock?: boolean; sketchMeta?: { shotSize?: string; angle?: string; movement?: string }; // v12.135 镜头语言草图锁
   }): Promise<string> {
+    // 参考图先换成引擎取得到的形式:本机存储的图(用户上传的角色、Gemini / Seedream 出的图)外部引擎打不开,原来在半路被静默丢掉
+    if (opts && process.env.MOCK_ENGINES !== '1') { // 演示模式不发引擎,也就没有「送不送得到」可说
+      const r = await toEngineRefs(opts);
+      if (opts.cref && !r.refs.cref) this.imageRefNotice(`${opts.label || '这张图'}:角色参考图读不出来,只能按文字描述画`);
+      opts = r.refs;
+    }
     // v3.2 P3.1: 通过 PLUGIN_CHAIN_MODE env 决定是否先试 plugin chain.
     // off (默认) → 直接走老主路径, 行为完全不变.
     // shadow     → 老主路径正常出结果, plugin 异步采样跑收集 telemetry.
@@ -1072,6 +1073,7 @@ export class HybridOrchestrator {
         label: opts?.label,
       },
       () => this.doLegacyGenerateImage(prompt, opts),
+      () => this.imageRefNotice(`${opts?.label || '这张图'}:已配置的出图引擎都收不了角色参考图,只按文字画了`),
     );
     // v12.4.0:图像成本落库(每张真生成的图记一笔;mock 模式零成本不记)。fire-and-forget,记账失败不阻断。
     // v12.239(第五轮复检):正则原为 /^(https?:|\/api\/serve-file)/ —— 而 v12.238 新接的
@@ -1090,13 +1092,24 @@ export class HybridOrchestrator {
     return url;
   }
 
+  private imageRefNotices = new Set<string>();
+  /** 角色参考没送到引擎:每种情况说一次(原来和送到了看起来一模一样) */
+  private imageRefNotice(text: string): void {
+    const kind = text.replace(/^[^:]*:/, '');
+    if (this.imageRefNotices.has(kind)) return;
+    this.imageRefNotices.add(kind);
+    console.warn(`[Refs] ${text}`);
+    this.emit('agentTalk', { role: AgentRole.STORYBOARD, text: `⚠️ ${text}` });
+    this.emit('status', { message: `⚠️ ${text}` });
+  }
+
   /**
    * v3.2 P3.1: 老 `generateImage` 主体抽这里, 当作 plugin chain 的 fallback.
    * 内容 一字未改 — 只是把外层函数 rename + 包了个 wrapper.
    */
   private async doLegacyGenerateImage(prompt: string, opts?: {
     aspectRatio?: string; label?: string;
-    cref?: string; sref?: string; cw?: number;
+    cref?: string; sref?: string; cw?: number; crefAlt?: string; // crefAlt:cref 送不进去时的替补(定妆图,公网地址),只有 MJ 用
     referenceImages?: string[];
     sketchUrl?: string; sketchLock?: boolean; sketchMeta?: { shotSize?: string; angle?: string; movement?: string }; layoutRef?: string; layoutEngines?: ImageEngine[]; // v12.135 草图锁;layout*:v12.465 草图(引擎可取的形式)+ 能按它构图的引擎
     /** v12.416:这一镜要在**画面里**渲染的确切文字(片头字卡/对白框/招牌)。
@@ -1272,7 +1285,7 @@ export class HybridOrchestrator {
           this.mjService.onProgress = (progress, status) => { this.emit('mjProgress', { progress, status, label }); };
           if (hasRefImages) {
             return await this.mjService.generateImage(prompt, {
-              aspectRatio: opts?.aspectRatio, cref: opts?.cref, sref: opts?.sref, cw: opts?.cw ?? 100, imagePrompts: opts?.layoutEngines?.includes('mj') ? [opts.layoutRef!] : undefined,
+              aspectRatio: opts?.aspectRatio, cref: refsForEngine([opts?.cref, opts?.crefAlt], 'mj')[0], sref: refsForEngine([opts?.sref], 'mj')[0], cw: opts?.cw ?? 100, imagePrompts: opts?.layoutEngines?.includes('mj') ? [opts.layoutRef!] : undefined,
             });
           }
           return await this.mjService.generateImage(prompt, { aspectRatio: opts?.aspectRatio });
@@ -1294,11 +1307,8 @@ export class HybridOrchestrator {
         case 'falflux': {
           // v12.133(issue #2 Bug A):fal.ai FLUX Kontext 原生用 image_url/image_urls 传真参考图。
           if (!this.falFluxService) throw new Error('falflux not available');
-          const refImages: string[] = [...(opts?.referenceImages || [])];
-          if (opts?.cref && !refImages.includes(opts.cref)) refImages.push(opts.cref);
-          if (opts?.sref && !refImages.includes(opts.sref)) refImages.push(opts.sref);
           return await this.falFluxService.generateImage(prompt, {
-            referenceImages: refsForEngine(refImages, 'falflux').slice(0, 4), // v12.463:fal 认内联图
+            referenceImages: falRefs(), // v12.463:fal 认内联图
             aspectRatio: (opts?.aspectRatio as '16:9' | '9:16' | '1:1' | '4:3' | '3:4') || '16:9',
           });
         }
@@ -1331,12 +1341,17 @@ export class HybridOrchestrator {
       }
     };
 
+    // 给 fal 的顺序:构图草图 → 角色 → 其余(画风、场景、前几镜)。原来画风图排第一,而 Kontext 主要照第一张画
+    const falRefs = () => refsForEngine([...new Set([opts?.layoutRef, opts?.cref, ...(opts?.referenceImages || []), opts?.sref])], 'falflux').slice(0, 4);
     const engineChain: ImageEngine[] = [route.primary, ...route.fallbacks];
     let lastErr: unknown = null; const mjLocked = prompt, lockedPrompt = toPlainPrompt(prompt); // v12.465:没拿到草图的引擎不带草图锁那句(Seedream 额度耗尽退到 MiniMax 时,提示词还在说「按草图」);v12.471:MJ 语法只给 MJ(出口再挪到末尾、去重),其余引擎与下面的兜底档收纯文本
     for (const eng of engineChain) {
       try {
         const base = eng === 'mj' ? mjLocked : lockedPrompt; prompt = !opts?.layoutEngines || opts.layoutEngines.includes(eng) ? base : stripSketchLock(base);
-        return await tryEngine(eng);
+        const url = await tryEngine(eng);
+        const miss = crefMissNotice(eng, opts?.cref);
+        if (miss) this.imageRefNotice(`${label}:${miss}`);
+        return url;
       } catch (e) {
         lastErr = e;
         console.warn(`[ImageRouter] ${eng} failed for ${label}:`, e instanceof Error ? e.message : e);
@@ -1346,11 +1361,8 @@ export class HybridOrchestrator {
     // 5️⃣ fal.ai / ComfyUI（本地）
     if (this.falFluxService) {
       try {
-        const refImages: string[] = [...(opts?.referenceImages || [])];
-        if (opts?.cref) refImages.push(opts.cref);
-        if (opts?.sref) refImages.push(opts.sref);
         return await this.falFluxService.generateImage(lockedPrompt, { // fal 拿得到草图(参考图里第一张),带锁
-          referenceImages: refImages.slice(0, 4),
+          referenceImages: falRefs(),
           aspectRatio: (opts?.aspectRatio as '16:9' | '9:16' | '1:1' | '4:3' | '3:4') || '16:9',
         });
       } catch (e) { console.warn(`[ImageRouter] FalFlux failed for ${label}:`, e); }
@@ -1386,6 +1398,7 @@ export class HybridOrchestrator {
       const orImg = await generateOpenRouterImage(stripSketchLock(lockedPrompt), { aspectRatio: opts?.aspectRatio }); // 没拿到草图,不带锁
       if (orImg) {
         console.log(`[ImageRouter] ✅ openrouter-image for: ${label}`);
+        if (opts?.cref) this.imageRefNotice(`${label}:OpenRouter 这一档只收文字,角色参考图没有送到`);
         return orImg;
       }
     } catch (e) { console.warn(`[ImageRouter] openrouter-image failed for ${label}:`, e instanceof Error ? e.message : e); }
@@ -1456,6 +1469,7 @@ export class HybridOrchestrator {
         }
       }
 
+      userPrompt += lockedCastDirective(this.lockedCharacters);   // 导演原来不知道用户锁了谁、叫什么,剧本里的名字对不上
       // 注入用户选定画风到 Director 提示中
       if (this.userSelectedStyle) {
         userPrompt += `\n\n【重要：用户指定画风】用户已选定画风为"${this.userSelectedStyle}"（${this.genre}），你的所有视觉描述、角色设计、场景设计必须严格遵循此画风。styleKeywords 必须包含: ${this.styleKeywords}`;
@@ -1698,10 +1712,7 @@ export class HybridOrchestrator {
     return {
       genre: this.genre,
       style: isAncient ? '3D国创画风' : isCyber ? '赛博霓虹' : '电影写实',
-      characters: [
-        { name: '主角', description: `${idea.slice(0, 20)}中的核心人物`, appearance: '' },
-        { name: '伙伴', description: '主角的忠实伙伴', appearance: '' },
-      ],
+      characters: fallbackCast(idea, this.lockedCharacters),
       scenes: [
         { id: 's1', description: '开场远景', location: '主场景' },
         { id: 's2', description: '冲突场所', location: '关键场所' },
@@ -1777,9 +1788,9 @@ export class HybridOrchestrator {
       return '';
     }
 
-    // 只接受真 http URL — mock/data: 不能作 sref
-    if (!imageUrl || !imageUrl.startsWith('http')) {
-      console.warn('[StyleBible] got non-http url, treating as fallback');
+    // 只接受真图(公网 / 存在本机的)— mock/data: 占位图不能作 sref
+    if (!/^(https?:|\/api\/serve-file)/.test(imageUrl || '')) {
+      console.warn('[StyleBible] got no real image, treating as fallback');
       return '';
     }
 
@@ -1937,6 +1948,7 @@ export class HybridOrchestrator {
     const totalSteps = characters.length;
     // ★ Seedance 风格: 累积已生成的角色图,供后续角色做风格基准
     const generatedCharRefs: string[] = [];
+    const designCast = this.cast({ protagonistName: characters[0]?.name, designed: new Map(characters.map((c) => [c.name, ''] as [string, string])) });
 
     for (let i = 0; i < characters.length; i++) {
       const char = characters[i];
@@ -1964,17 +1976,20 @@ export class HybridOrchestrator {
         maxRefs: 2,
       });
       // v2.20 P0.1: Style Bible 图作首位 sref, 保证所有角色三视图都对齐到全片画风
-      const progressiveRefs = prependStyleAnchor(this.styleAnchorImageUrl, baseRefs).slice(0, 3);
+      // 用户给这个角色传过图 → 定妆图照着它画(原来不看:画出来是另一个人,再从定妆图抽外貌文字写进每一镜,和参考图打架)
+      const userImg = userImageFor(char.name, designCast);
+      const progressiveRefs = [...(userImg ? [userImg] : []), ...prependStyleAnchor(this.styleAnchorImageUrl, baseRefs)].slice(0, userImg ? 4 : 3);
 
       // 单角色限时 3 分钟，超时则降级为 mock(启用 H3 出图时再加 10 分钟)
       const CHAR_TIMEOUT = imageStageTimeout(180_000);
       const imageUrl = await Promise.race([
-        this.generateImage(enhancedPrompt, {
+        this.generateImage(userImg ? `${enhancedPrompt}, the exact same character as the reference image, identical appearance, outfit and colors` : enhancedPrompt, {
           aspectRatio: this.aspect || '16:9',
           label: `${char.name} 三视图`,
+          ...(userImg ? { cref: userImg, cw: 100 } : {}),
           // v2.20 P0.1: 第 1 张 sref 永远是 Style Bible (如果有) — 锁全片画风;
           // 没有时 fallback 到前序角色图 (老路径)
-          sref: progressiveRefs[0],
+          sref: progressiveRefs.find((u) => u !== userImg),
           referenceImages: progressiveRefs,
         }),
         new Promise<string>((_, reject) =>
@@ -1989,7 +2004,7 @@ export class HybridOrchestrator {
       results.push({ character: char.name, prompt: enhancedPrompt, imageUrl });
 
       // ★ Seedance 累积: 把刚生成的真实 http 图推入引用链,第 N+1 个角色会引用它做风格基准
-      if (imageUrl && imageUrl.startsWith('http')) {
+      if (imageUrl && !imageUrl.startsWith('data:')) {
         generatedCharRefs.push(imageUrl);
       }
 
@@ -2020,9 +2035,11 @@ export class HybridOrchestrator {
     void (async () => {
       try {
         const { extractCharacterDnaBatch } = await import('@/lib/character-dna');
-        const httpChars = results
-          .map((r) => ({ name: r.character, imageUrl: r.imageUrl }))
-          .filter((c) => c.imageUrl && c.imageUrl.startsWith('http'));
+        // 外貌签名从用户传的图抽(有的话),没有才看定妆图;本机存的图也转成视觉模型取得到的形式
+        const httpChars = (await Promise.all(results.map(async (r) => {
+          const src = userImageFor(r.character, designCast) || (r.imageUrl?.startsWith('data:') ? '' : r.imageUrl);
+          return { name: r.character, imageUrl: (await toEngineRef(src)) || '' };
+        }))).filter((c) => c.imageUrl);
         if (httpChars.length === 0) return;
         const dnaMap = await extractCharacterDnaBatch(httpChars);
         if (dnaMap.size > 0) {
@@ -2140,8 +2157,8 @@ export class HybridOrchestrator {
         return makePlaceholderImage({ width: 1024, height: 576, colors: ['#1e1b4b', '#7c3aed'], label: scene.location });
       });
 
-      // ★ 把成功产出加入风格传递池 (仅 http URL, 去除 mock SVG)
-      if (imageUrl && imageUrl.startsWith('http')) {
+      // ★ 把成功产出加入风格传递池 (公网 / 存在本机的真图, 去除 mock SVG)
+      if (/^(https?:|\/api\/serve-file)/.test(imageUrl || '')) {
         completedSceneRefs.push(imageUrl);
       }
 
@@ -2397,12 +2414,8 @@ ${shots.map((s, i) => {
     this.emit('agentTalk', { role: AgentRole.STORYBOARD, text: `开始统一渲染分镜图，严格保持角色和画风一致性！🎨` });
 
     // 构建角色名→图片URL映射
-    const charUrlMap = new Map<string, string>();
-    for (const c of characters) {
-      if (c.imageUrl && !c.imageUrl.startsWith('data:')) {
-        charUrlMap.set(c.character, c.imageUrl);
-      }
-    }
+    const castInFilm = this.cast({ protagonistName: characters[0]?.character || characters[0]?.name, designed: designedOf(characters) });
+    const charUrlMap = new Map([...castInFilm.designed!].filter(([, url]) => url));
 
     // 构建场景名→图片URL映射
     const sceneUrlMap = new Map<string, string>();
@@ -2499,11 +2512,12 @@ ${shots.map((s, i) => {
         shotSceneDescription: sceneDesc,
         fallbackSceneRef: scenes && scenes[0]?.imageUrl && !scenes[0].imageUrl.startsWith('data:') ? scenes[0].imageUrl : undefined,
         isProtagonistShot,
+        primaryAbsent: primaryAbsentFromShot(shotCharacters, castInFilm), knownNames: [...castInFilm.designed!.keys()],
         // v2.12 Phase 2: per-shot 角色路由 — pickConsistencyRefs 会按 shot.characters
         // 匹配 lockedCharacters[].name,命中就用该角色独立的 imageUrl 与 cw
         lockedCharacters: this.lockedCharacters,
       });
-      const crefUrl = refsPick.cref;
+      const crefUrl = refsPick.cref, crefAlt = designedSheetFor(crefUrl, shotCharacters, castInFilm);
       const srefUrl = refsPick.sref;
       const matched = refsPick.reason.matchedLockedName ? ` matched=${refsPick.reason.matchedLockedName}` : '';
       console.log(`[Renderer] Shot ${sb.shotNumber} consistency policy: cref=${refsPick.reason.crefSource}${matched} sref=${refsPick.reason.srefSource} cw=${refsPick.cw}(${refsPick.reason.cwTier})${refsPick.extraCrefs?.length ? ` +${refsPick.extraCrefs.length} extra cref(s)` : ''}`);
@@ -2595,9 +2609,9 @@ ${shots.map((s, i) => {
       }
       // v2.20 P0.1: Style Bible 插入首位, 取代 srefUrl 作 --sref 通道 (画风优先于场景)
       const refsWithBible = prependStyleAnchor(this.styleAnchorImageUrl, progressiveRefs);
-      const finalSref = this.styleAnchorImageUrl && this.styleAnchorImageUrl.startsWith('http')
-        ? this.styleAnchorImageUrl
-        : srefUrl;
+      // 画风图优先;但它存在本机、而场景图是公网的 → 用场景图:MJ 只收得到公网的那张,别的引擎从参考图列表里照样拿得到画风图
+      const anchor = this.styleAnchorImageUrl.startsWith('data:') ? '' : this.styleAnchorImageUrl;
+      const finalSref = [anchor, srefUrl].find((u) => u?.startsWith('http')) || anchor || srefUrl;
 
       console.log(`[P4-Chain] Shot ${sb.shotNumber}: ${refsWithBible.length} reference images (styleBible=${!!this.styleAnchorImageUrl}, cref=${!!crefUrl}, sref=${!!srefUrl}, chain=${recentRendered.length})`);
 
@@ -2624,7 +2638,7 @@ ${shots.map((s, i) => {
         this.generateImage(renderPrompt, {
           aspectRatio: this.aspect || '16:9',
           label: `Shot ${sb.shotNumber}`,
-          cref: crefUrl,
+          cref: crefUrl, crefAlt,
           cw: this.userPrimaryCw ?? refsPick.cw, // v9.4.9: 多参角色元素 cw 覆盖(仅多参路径设)
           sref: finalSref,
           referenceImages: refsWithBible.length > 0 ? refsWithBible : undefined,
@@ -2674,7 +2688,7 @@ ${shots.map((s, i) => {
               return await this.generateImage(reinforcedPrompt, {
                 aspectRatio: this.aspect || '16:9',
                 label: `Shot ${sb.shotNumber} (cameo-retry cw${boostedCw})`,
-                cref: crefUrl,
+                cref: crefUrl, crefAlt,
                 cw: boostedCw,
                 sref: finalSref,
                 referenceImages: reinforcedRefs.length > 0 ? reinforcedRefs : undefined,
@@ -2715,7 +2729,7 @@ ${shots.map((s, i) => {
               return await this.generateImage(fixedPrompt, {
                 aspectRatio: this.aspect || '16:9',
                 label: `Shot ${sb.shotNumber} (quality-gate #${attempt})`,
-                cref: crefUrl || undefined,
+                cref: crefUrl || undefined, crefAlt,
                 cw: refsPick.cw,
                 sref: finalSref,
                 referenceImages: progressiveRefs.length > 0 ? progressiveRefs : undefined,
@@ -2756,7 +2770,7 @@ ${shots.map((s, i) => {
               const newImg = await this.generateImage(correctedPrompt, {
                 aspectRatio: this.aspect || '16:9',
                 label: `Shot ${sb.shotNumber} (style-regen)`,
-                cref: crefUrl,
+                cref: crefUrl, crefAlt,
                 cw: refsPick.cw,
                 sref: finalSref,
                 referenceImages: refsWithBible.length > 0 ? refsWithBible : undefined,
@@ -2928,8 +2942,7 @@ ${shots.map((s, i) => {
         }
       }
     }
-    // 主角色参考图（用于 S2V-01 subject_reference 和无法匹配角色时的 fallback）
-    const primaryCharRef = this.primaryCharacterRef || Array.from(charUrlMap.values())[0] || '';
+    const videoCast = this.cast({ protagonistName: characters?.[0]?.character || characters?.[0]?.name, designed: designedOf(characters) });
 
     // v12.176(KLING_MULTISHOT=1,默认关):连续镜分组 —— 组≥2 时首镜以 v3 15s 一次调用产整段,
     // 组员镜复用组产物(mergedInto),composer 拼接时长已含。A/B 实测定去留。
@@ -2971,7 +2984,7 @@ ${shots.map((s, i) => {
       characters: (characters || []).map((c: any) => {
         const nm = c.character || c.name;
         const refs = findAngleRefs(this.lockedCharacters, nm); // v12.447:装配层早就会读 refs,只是从来没人喂它
-        return { name: nm, appearance: this.characterAppearanceMap[nm] || c.appearance || c.description, imageUrl: charUrlMap.get(nm), ...(refs ? { refs } : {}) };
+        return { name: nm, appearance: this.characterAppearanceMap[nm] || c.appearance || c.description, imageUrl: userImageFor(nm, videoCast) || charUrlMap.get(nm), ...(refs ? { refs } : {}) };
       }),
       scenes: (scenes || []).map((s: any) => {
         const nm = s.name || s.location;
@@ -2990,15 +3003,11 @@ ${shots.map((s, i) => {
         progress: Math.round((i / storyboards.length) * 100),
       });
 
-      // ── 精确匹配：该镜头涉及哪个角色 → 找到对应角色参考图 ──
-      let characterRefUrl = '';
+      // ── 这一镜锁谁:按出场的人分配,用户传的图优先(lib/character-refs)。原来锁了主角就每一镜都把他排第一,没有他的镜头也是 ──
       const shotCharacters = shot?.characters || [];
-      for (const charName of shotCharacters) {
-        const url = charUrlMap.get(charName);
-        if (url) { characterRefUrl = url; break; }
-      }
-      // 降级到主角色参考图
-      if (!characterRefUrl) characterRefUrl = primaryCharRef;
+      const subjects = subjectsForShot(shotCharacters, videoCast);
+      const primaryAbsent = primaryAbsentFromShot(shotCharacters, videoCast);
+      const characterRefUrl = subjects[0]?.imageUrl || (primaryAbsent ? '' : this.primaryCharacterRef || Array.from(charUrlMap.values())[0] || '');
 
       // ── 精确匹配：该镜头对应哪个场景 → 找到对应场景参考图 ──
       let sceneRefUrl = '';
@@ -3041,8 +3050,7 @@ ${shots.map((s, i) => {
         sceneImageUrl: sceneRefUrl || undefined,
         styleReferenceUrl: styleAnchorUrl,
         previousStoryboardUrl: prevStoryboardUrl,
-        // v2.9 P0 Cameo: 项目锁定的主角脸,优先级最高
-        cameoReferenceUrl: this.primaryCharacterRefLocked ? this.primaryCharacterRef : undefined,
+        subjects, primaryAbsent,
         // v2.9 P1 Keyframes: 上一 shot 末帧
         previousShotLastFrameUrl: prevShotLastFrame,
         // v2.11 #3 智能插帧:全局风格锚点(中间帧),抗链式漂移
@@ -3055,7 +3063,7 @@ ${shots.map((s, i) => {
 
       // v2.10 C: 一致性状态事件 —— 告诉前端本 shot 的 Cameo/Keyframe 接上没
       // 前端拿这两个事件 aggregate 出徽章:"12/15 shots 已锁脸 · 11/15 已衔接"
-      const cameoApplied = mrBundle.characterNames.includes('__cameo_primary__');
+      const cameoApplied = this.primaryCharacterRefLocked && mrBundle.subjectImages.includes(this.primaryCharacterRef);
       const keyframeChained = Boolean(prevShotLastFrame);
       // v2.11 #3: 本 shot 有没有拿到全局风格锚点
       const globalAnchorApplied = curShotNum > 1 && Boolean(this.globalAnchorFrame);
@@ -3263,7 +3271,7 @@ ${shots.map((s, i) => {
       }
 
       // 远程视频 API 只能使用公网可达的 http(s) URL 作为参考图
-      const hasCharRef = characterRefUrl && characterRefUrl.startsWith('http');
+      const hasCharRef = !!characterRefUrl;
       const hasFirstFrame = firstFrameUrl && firstFrameUrl.startsWith('http');
       console.log(`[Video] Shot ${board.shotNumber}: charRef=${hasCharRef ? 'YES' : 'NO'}, firstFrame=${storyboardImage ? 'STORYBOARD' : hasFirstFrame ? 'SCENE' : 'NONE'}, promptLen=${enhancedPrompt.length}`);
 
@@ -3335,16 +3343,17 @@ ${shots.map((s, i) => {
         const _chain = await runVideoEngineChain(
           engineOrder,
           async (engine) => {
+            const only = textOnlyNotice(engine, firstFrameUrl, board.shotNumber, this.imageRefNotices); if (only) this.refNotice(only);
             if (engine === 'minimax' && this.minimaxService) {
               // ★ v2.8 (Seedance 2.0 同款): 多主体 + 场景/风格辅助参考图
               const subjectRefs = mrBundle.subjectImages.map((url, idx) => { // v12.447:按名字挂上角度图,否则「用了几张」连报都报不准
-                const name = mrBundle.characterNames[idx], refImageUrls = angleRefUrls(findAngleRefs(this.lockedCharacters, name));
-                return { type: 'character' as const, imageUrl: url, name, ...(refImageUrls.length ? { refImageUrls } : {}) };
+                const s = subjects.find((x) => x.imageUrl === url);
+                return { type: 'character' as const, imageUrl: url, name: mrBundle.characterNames[idx], ...(s?.refImageUrls ? { refImageUrls: s.refImageUrls } : {}) };
               });
               const ref = await refVideoOptsForShot(this.projectId, Number(board.shotNumber), (e) => this.onRefVideo(e), () => this.reportRefUsage('minimax', subjectRefs, board.shotNumber)); // v12.448
               return await this.minimaxService.generateVideo(firstFrameUrl, enhancedPrompt, { ...ref,
                 aspectRatio: this.videoAspect(), // v12.14.0 横竖屏
-                subjectReferenceUrl: hasCharRef ? characterRefUrl : undefined,
+                subjectReferenceUrl: characterRefUrl || undefined,
                 subjectReferences: subjectRefs.length > 0 ? subjectRefs : undefined,
                 referenceImages: mrBundle.referenceImages.length > 0 ? mrBundle.referenceImages : undefined,
                 s2vPrompt: minimaxS2vPrompt, // v12.9.1(#2):S2V 走去外观版,Hailuo 兜底仍用完整 enhancedPrompt
@@ -3396,7 +3405,6 @@ ${shots.map((s, i) => {
               const klingRefs = flattenBundleToUrls(mrBundle, 4).filter((u) => u !== firstFrameUrl);
               // v12.175:锁角场景优先走官方 multi-image2video(Elements 多图端点,v1-6 专属)——
               // 首帧+角色正面图 ≤4 张同送,跨镜一致性优于单图 i2v;失败自动落回单图 v3 路径。
-              const subjRefs = subjectReferencesFromMount(shotMount);
               const klingDur = (shot?.duration && shot.duration > 10) ? 15 : (shot?.duration && shot.duration > 5) ? 10 : 5;
               // v12.176:多镜合并 —— 组员镜直接复用组首产物;组首镜按组总时长 + 编号多镜 prompt 一次调用
               const msInfo = msGroupOfShot.get(board.shotNumber ?? -1);
@@ -3425,17 +3433,12 @@ ${shots.map((s, i) => {
                   }
                 } catch (e) { console.warn('[Kling-MultiShot] 合并失败,退单镜:', e instanceof Error ? e.message.slice(0, 60) : e); }
               }
-              if (process.env.KLING_ELEMENTS === '1' && subjRefs.length > 0) {
-                try {
-                  const elemImages = [firstFrameUrl, ...subjRefs.map((r) => r.imageUrl)].filter(Boolean);
-                  return await this.klingService.generateVideoWithElements(elemImages, enhancedPrompt, {
-                    duration: klingDur, aspectRatio: this.videoAspect() as any,
-                    onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
-                  });
-                } catch (e) {
-                  console.warn(`[Kling-Elements] 失败退回单图 i2v:`, e instanceof Error ? e.message.slice(0, 80) : e);
-                }
-              }
+              const klingSubjects = subjectReferencesFromMount(shotMount);
+              const withPeople = await klingWithCharacters(this.klingService, firstFrameUrl, klingSubjects.length ? klingSubjects : subjects, enhancedPrompt, {
+                duration: klingDur, aspectRatio: this.videoAspect() as any,
+                onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
+              });
+              if (withPeople) return withPeople;
               // v12.197:分镜显式尾帧 → 首尾帧融合(image_tail)锁切镜构图;失败退单图 i2v。
               const tailRaw = (shot as any)?.tailFrameUrl;
               if (typeof tailRaw === 'string' && tailRaw.trim() && firstFrameUrl) {
@@ -3471,7 +3474,6 @@ ${shots.map((s, i) => {
                 }
               }
               // v12.163/174:duration 跟随剧本(v3 支持 15s;声明已上移供 Elements 共用)。
-              const klingSubjects = subjectReferencesFromMount(shotMount);
               this.reportRefUsage('kling', klingSubjects, board.shotNumber);
               return await this.klingService.generateVideo(firstFrameUrl, enhancedPrompt, {
                 duration: klingDur,
@@ -4166,7 +4168,10 @@ ${characterBibleBlock}${producerContext}
       if (shot) {
         try {
           const prompt = await (await import('@/lib/project-format-store')).withColorSpace(this.projectId, getStoryboardVisualPrompt(`${shot.sceneDescription}, ${item.suggestion}`, this.styleKeywords)); // v12.466
-          const imageUrl = await this.generateImage(prompt, { aspectRatio: this.aspect || '16:9', label: `Shot ${item.shotNumber} v2` });
+          // 重画也要带这一镜的人和全片画风 —— 原来一张参考图都不给,审片一重做人就换了
+          const { names, ...known } = await loadShotCast(this.projectId, item.shotNumber, { script, protagonistName: this.characterAnchors?.[0]?.name });
+          const people = storyboardCrefs(names, this.cast(known));
+          const imageUrl = await this.generateImage(prompt, { aspectRatio: this.aspect || '16:9', label: `Shot ${item.shotNumber} v2`, cref: people.cref, cw: people.cw, sref: this.styleAnchorImageUrl || undefined, referenceImages: people.extras });
           const idx = updated.storyboards.findIndex(s => s.shotNumber === item.shotNumber);
           if (idx >= 0 && hasStoryboardImage(imageUrl)) updated.storyboards[idx] = { ...updated.storyboards[idx], imageUrl, prompt };
         } catch (e) {
@@ -4211,11 +4216,12 @@ ${characterBibleBlock}${producerContext}
           });
         } else if (this.minimaxService) {
           // v2.14 P0.1: 把所有 lockedCharacters 转成 S2V multi-subject, 不再只用 primaryCharacterRef 单图
-          const subjectRefs = this.getLockedSubjectReferences();
+          const { names, ...known } = await loadShotCast(this.projectId, shotNumber, { script, protagonistName: this.characterAnchors?.[0]?.name });
+          const subjectRefs = this.getLockedSubjectReferences(names, known), absent = primaryAbsentFromShot(names, { lockedCharacters: this.lockedCharacters, primaryRef: this.primaryCharacterRef, ...known });
           const ref = await refVideoOptsForShot(this.projectId, shotNumber, (e) => this.onRefVideo(e), () => this.reportRefUsage('minimax', subjectRefs, shotNumber)); // v12.447/448:重生也报
           videoUrl = await this.minimaxService.generateVideo(board.imageUrl, toPlainPrompt(board.prompt), { ...ref, // v12.472:同上
             aspectRatio: this.videoAspect(), // v12.14.0 横竖屏
-            subjectReferenceUrl: this.primaryCharacterRef || undefined,
+            subjectReferenceUrl: subjectRefs[0]?.imageUrl || (absent ? undefined : this.primaryCharacterRef || undefined),
             subjectReferences: subjectRefs.length > 0 ? subjectRefs : undefined,
           });
         } else {
@@ -4254,11 +4260,12 @@ ${characterBibleBlock}${producerContext}
     const { withStageDirective } = await import('@/lib/stage-scene-store');
     const videoPrompt = await withStageDirective(options?.projectId || this.projectId, shotNumber, toPlainPrompt(storyboard.prompt)); // v12.472:分镜提示词是给 MJ 出图的(v12.471 前的竖屏分镜也写着 --ar 16:9),四个视频引擎都只收纯文本
 
-    // v2.14 P0.1: 单镜重生也吃 lockedCharacters → S2V multi-subject
-    const subjectRefs = this.getLockedSubjectReferences();
+    // 这一镜是谁就锁谁(原来把全部锁定角色都送去,而 MiniMax 只锁第 1 个 —— 配角的镜头锁的是主角的脸)
+    const { names, ...known } = await loadShotCast(options?.projectId || this.projectId, shotNumber);
+    const subjectRefs = this.getLockedSubjectReferences(names, known), absent = primaryAbsentFromShot(names, { lockedCharacters: this.lockedCharacters, primaryRef: this.primaryCharacterRef, ...known });
     const minimaxOpts = {
       aspectRatio: this.videoAspect(), // v12.14.0 横竖屏
-      subjectReferenceUrl: this.primaryCharacterRef || undefined,
+      subjectReferenceUrl: subjectRefs[0]?.imageUrl || (absent ? undefined : this.primaryCharacterRef || undefined),
       subjectReferences: subjectRefs.length > 0 ? subjectRefs : undefined,
     };
     // v12.154:首帧过引擎通道 —— 站内 serve-file/过期风险 URL 转 base64(MiniMax/Kling 官方均收);
@@ -4300,12 +4307,12 @@ ${characterBibleBlock}${producerContext}
         aspectRatio: this.videoAspect() as any,
         duration,
       }),
-      kling: () => {
-        // v12.197:显式尾帧 → 首尾帧融合(锁切镜构图);无尾帧走单图 i2v
+      kling: async () => {
+        // v12.197:显式尾帧 → 首尾帧融合(锁切镜构图);没有尾帧:先带角色图(KLING_ELEMENTS=1 时),再单图 i2v
         const tailImg = options?.tailFrameUrl ? toEngineImage(options.tailFrameUrl) : null;
-        return tailImg
-          ? this.klingService!.generateFirstLastFrame(engineFrame, tailImg, videoPrompt, { duration: Math.min(duration, 10) })
-          : this.klingService!.generateVideo(engineFrame, videoPrompt, { duration: Math.min(duration, 10), aspectRatio: this.videoAspect() as any });
+        if (tailImg) return this.klingService!.generateFirstLastFrame(engineFrame, tailImg, videoPrompt, { duration: Math.min(duration, 10) });
+        const o = { duration: Math.min(duration, 10), aspectRatio: this.videoAspect() as any };
+        return (await klingWithCharacters(this.klingService!, engineFrame, subjectRefs, videoPrompt, o)) || this.klingService!.generateVideo(engineFrame, videoPrompt, o);
       },
     };
     const attempts = (await import('@/lib/regen-hermetic')).hermeticRegenAttempts(regenOrder.map((e) => ({ name: e, gen: genByEngine[e] })), { prompt: videoPrompt, durationS: duration, aspect: this.videoAspect() }); // v12.459:MOCK_ENGINES=1 时全封闭
@@ -4320,6 +4327,7 @@ ${characterBibleBlock}${producerContext}
     const engineFailures: Array<{ engine: string; error: string }> = [];
     for (const a of attempts) {
       try {
+        const only = textOnlyNotice(a.name, engineFrame, shotNumber, this.imageRefNotices); if (only) this.refNotice(only);
         videoUrl = await a.gen();
         if (videoUrl && /^(https?:|\/api\/serve-file)/.test(videoUrl)) { console.log(`[Regenerate] Shot ${shotNumber} ✅ ${a.name}`); break; }
         videoUrl = '';

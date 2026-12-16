@@ -87,7 +87,7 @@ export function buildProgressiveRefs(opts: {
   const result: string[] = [];
   for (const url of ordered) {
     if (!url) continue;
-    if (!url.startsWith('http')) continue; // data: URI 不能当参考图传给远程 API
+    if (url.startsWith('data:')) continue; // 占位图不能当参考图;站内地址照收,generateImage 入口会转
     if (seen.has(url)) continue;
     seen.add(url);
     result.push(url);

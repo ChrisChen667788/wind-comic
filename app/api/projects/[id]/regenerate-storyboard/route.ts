@@ -24,7 +24,9 @@ import { db } from '@/lib/db';
 import { createAsset, listAssetsByType } from '@/lib/repos/asset-repo';
 import { persistAsset } from '@/lib/asset-storage';
 import { requireProjectAccess } from '@/lib/auth-guard';
-import { parseProjectAspect } from '@/lib/orchestrator-project-context';
+import { PROJECT_CONTEXT_COLUMNS, parseProjectContext, type ProjectContext } from '@/lib/orchestrator-project-context';
+import { castFromProject, loadShotCast, storyboardCrefs } from '@/lib/character-refs';
+import { toEngineRef } from '@/lib/engine-refs';
 import { NextResponse } from 'next/server';
 
 export const runtime = 'nodejs';
@@ -63,41 +65,28 @@ interface RegenInput {
   };
 }
 
-function getProjectContext(projectId: string): {
-  styleId: string | null;
-  styleAnchorUrl: string | null;
-  primaryCharacterRef: string | null;
-  aspect: string | null;
-} {
+/** 项目上下文(画风、主角图、锁定角色、画幅)+ Style Bible。和单镜重生、自愈补拍读同一份列,不再自己少读几列。 */
+function getProjectContext(projectId: string): ProjectContext & { styleAnchorUrl: string | null } {
+  let ctx: ProjectContext = { lockedCharacters: [] };
+  let styleAnchorUrl: string | null = null;
   try {
-    const proj = db.prepare(
-      'SELECT style_id, primary_character_ref, aspect FROM projects WHERE id = ?',
-    ).get(projectId) as { style_id?: string; primary_character_ref?: string; aspect?: string | null } | undefined;
-
+    ctx = parseProjectContext(db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any);
     // 查 Style Bible — saveAsset(projectId, 'styleBible', ...) 把 url 存进 media_urls[0]
     const bibleRow = db.prepare(
       `SELECT media_urls FROM project_assets
        WHERE project_id = ? AND type = 'styleBible'
        ORDER BY created_at DESC LIMIT 1`,
     ).get(projectId) as { media_urls?: string } | undefined;
-    let styleAnchorUrl: string | null = null;
     if (bibleRow?.media_urls) {
       try {
         const arr = JSON.parse(bibleRow.media_urls);
         if (Array.isArray(arr) && arr[0]) styleAnchorUrl = arr[0];
       } catch { /* ignore */ }
     }
-
-    return {
-      styleId: proj?.style_id || null,
-      styleAnchorUrl,
-      primaryCharacterRef: proj?.primary_character_ref || null,
-      aspect: parseProjectAspect(proj?.aspect) || null,
-    };
   } catch (e) {
     console.warn('[regen-sb] failed to load project context:', e);
-    return { styleId: null, styleAnchorUrl: null, primaryCharacterRef: null, aspect: null };
   }
+  return { ...ctx, styleAnchorUrl };
 }
 
 async function persistStoryboard(projectId: string, shotNumber: number, imageUrl: string, prompt: string): Promise<void> {
@@ -150,8 +139,9 @@ export async function POST(
   }
   // v2.24 B: 校验上传参考图 URL — 必须 http(s) (data: URI 应该在客户端先走 /api/upload 落盘)
   if (referenceImageUrl && typeof referenceImageUrl === 'string') {
-    if (!referenceImageUrl.startsWith('http')) {
-      return new Response('referenceImageUrl must be http URL (upload first)', { status: 400 });
+    // 本机存储的部署,上传完拿到的就是站内地址 —— 原来只放行 http,这个功能在那种部署上必然 400
+    if (!/^(https?:\/\/|\/api\/serve-file\?)/.test(referenceImageUrl)) {
+      return new Response('referenceImageUrl must be http or /api/serve-file URL (upload first)', { status: 400 });
     }
   }
 
@@ -170,15 +160,18 @@ export async function POST(
         // 用 orchestrator 的 generateImage 走完整路由 (multi-ref router / style anchor / 等)
         const { HybridOrchestrator } = await import('@/services/hybrid-orchestrator');
         const orchestrator = new HybridOrchestrator();
+        orchestrator.onProgress = (type, data) => { if (type === 'status') send('status', data); };   // 「角色参考没送到」这类提示
         if (ctx.styleId) orchestrator.setUserStyle(ctx.styleId);
         if (useStyleBible !== false && ctx.styleAnchorUrl) {
           // setPreviewSeedImage 复用 (它内部存到 styleAnchorImageUrl 兼容路径? 不, 我们要 setter)
           // 直接走属性注入: 内部 generateImage 会消费 this.styleAnchorImageUrl
           (orchestrator as any).styleAnchorImageUrl = ctx.styleAnchorUrl;
         }
-        if (useCref !== false && ctx.primaryCharacterRef) {
-          orchestrator.setPrimaryCharacterRef(ctx.primaryCharacterRef);
-        }
+        // 这一镜出场的是谁,就用谁的参考图(原来不管画的是谁都用主角那一张,第 2、3 个锁定角色从不读)
+        const { names, ...known } = await loadShotCast(projectId, shotNumber);
+        const refs = useCref !== false
+          ? storyboardCrefs(names, castFromProject(ctx, known))
+          : { extras: [] };
         // v12.467:没传画幅时用项目画幅。此前缺省 16:9 —— 一键成片面板的自动重拍从不传,9:16 项目重拍出横图
         const effectiveAspect: string = aspectRatio || ctx.aspect || '16:9';
         orchestrator.setAspect(effectiveAspect);
@@ -206,11 +199,11 @@ export async function POST(
         if (useStyleBible !== false && ctx.styleAnchorUrl && ctx.styleAnchorUrl !== referenceImageUrl) {
           refImages.push(ctx.styleAnchorUrl);
         }
-        if (useCref !== false && ctx.primaryCharacterRef) refImages.push(ctx.primaryCharacterRef);
+        for (const u of [refs.cref, ...refs.extras]) if (u && !refImages.includes(u)) refImages.push(u);
 
         // v12.136(issue #2 草图锁):开启 sketchLock 时用该镜草图锁构图。
         // sketchUrl 优先 body 传入,否则自动取该镜已存的 storyboard-sketch 资产。
-        let effectiveSketchUrl: string | undefined = typeof bodySketchUrl === 'string' && bodySketchUrl.startsWith('http') ? bodySketchUrl : undefined;
+        let effectiveSketchUrl: string | undefined = typeof bodySketchUrl === 'string' && /^(https?:\/\/|\/api\/serve-file\?)/.test(bodySketchUrl) ? bodySketchUrl : undefined;
         if (sketchLock === true && !effectiveSketchUrl) {
           try {
             const { assetShotNumber, assetFirstMediaUrl } = await import('@/lib/heal-shots');
@@ -225,7 +218,8 @@ export async function POST(
         // 一起重新掷骰子,常见结果是「修好了动作、人却变样了」。
         // 局部重绘保住已对的部分,也更便宜。
         // 失败则**自动回落整张重生** —— 修不成不能变成这一镜没了。
-        if (repair?.baseImageUrl?.startsWith('http')) {
+        const repairBase = await toEngineRef(repair?.baseImageUrl);   // 本机存的底图转成引擎取得到的形式(原来只认 http,本机存储的部署从来走不到局部重绘)
+        if (repair && repairBase) {
           const { chooseRepairStrategy } = await import('@/lib/repair-strategy');
           const decision = chooseRepairStrategy({
             shotNumber,
@@ -242,7 +236,7 @@ export async function POST(
           if (decision.mode === 'edit' && decision.editPrompt) {
             try {
               const { FalFluxService } = await import('@/services/fal-flux.service');
-              const edited = await new FalFluxService().editImage(repair.baseImageUrl, decision.editPrompt);
+              const edited = await new FalFluxService().editImage(repairBase, decision.editPrompt, { aspectRatio: effectiveAspect as any });
               if (edited && !edited.startsWith('data:')) {
                 await persistStoryboard(projectId, shotNumber, edited, decision.editPrompt);
                 send('complete', { shotNumber, imageUrl: edited, prompt: decision.editPrompt, mode: 'edit' });
@@ -260,7 +254,8 @@ export async function POST(
         const imageUrl = await (orchestrator as any).generateImage(finalPrompt, {
           aspectRatio: effectiveAspect,
           label: `Shot ${shotNumber} (manual regen${referenceImageUrl ? ' + userRef' : ''}${effectiveSketchUrl && sketchLock ? ' + sketchLock' : ''})`,
-          cref: useCref !== false ? ctx.primaryCharacterRef : undefined,
+          cref: refs.cref,
+          ...(refs.cw ? { cw: refs.cw } : {}),
           sref: effectiveSref,
           referenceImages: refImages.length > 0 ? refImages : undefined,
           sketchUrl: sketchLock === true ? effectiveSketchUrl : undefined, // v12.135 generateImage 消费

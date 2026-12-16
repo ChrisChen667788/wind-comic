@@ -30,6 +30,8 @@ export interface OrchestratorLike {
   setProjectId?(id: string): void;
   /** issue #2:项目记着剧本语言时沿用(不设的话编排器拿这次的 idea 现判;创意可以用中文写、成片却要别的语言,西 / 法 / 德 / 葡也分不出) */
   setTargetLanguage?(lang: TargetLanguage): void;
+  /** issue #2:项目锁定的角色(画风、画幅随同一份项目上下文一起设) */
+  setLockedCharacters?(arr: unknown[]): void;
 }
 
 /**

@@ -15,8 +15,8 @@ describe('v12.175 · Kling Elements', () => {
   });
   it('主管线:KLING_ELEMENTS=1 且有锁角 → 优先 Elements,失败落回单图', () => {
     const o = fs.readFileSync('services/hybrid-orchestrator.ts', 'utf-8');
-    expect(o).toContain("KLING_ELEMENTS === '1' && subjRefs.length > 0");
-    expect(o).toContain('generateVideoWithElements(elemImages');
-    expect(o).toContain('失败退回单图');
+    // 行为(开关、失败落回、本机图转换)在 tests/character-refs-delivery 里真跑;这里只锁整片管线和单镜重生都走同一个函数
+    expect(o.match(/await klingWithCharacters\(/g)).toHaveLength(2);
+    expect(o).not.toContain('generateVideoWithElements(');
   });
 });

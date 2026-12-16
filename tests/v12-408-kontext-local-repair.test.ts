@@ -2,7 +2,7 @@
  * v12.408 — Kontext 局部重绘早就造好了,一次都没被调用过。
  *
  * ── 病象 ──────────────────────────────────────────────────────────────
- * `services/fal-flux.service.ts` 有 `editImage()`(走 `fal-ai/flux-kontext/max`,
+ * `services/fal-flux.service.ts` 有 `editImage()`(走 `fal-ai/flux-pro/kontext/max`,
  * 指令式局部重绘),但**全仓零调用方**。竞品复核那条 C7「已接入 provider 的
  * 特色能力大量闲置」说的就是这个:接入成本已经付过,能力一直躺着。
  *

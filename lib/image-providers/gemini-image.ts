@@ -99,6 +99,7 @@ registerImageProvider({
   name: 'Nano Banana (Gemini Image)',
   supportsRefs: true,   // 原生 i2i:参考图作为 inlineData part 与 prompt 同送
   maxRefImages: 3,
+  acceptsInlineRefs: true,
   priority: 55,         // 略优于 gpt-image(它能吃参考图,对角色一致性更有用)
   available: () => hasGeminiImage(),
   async generate(input: ImageGenerateInput) {
@@ -108,11 +109,8 @@ registerImageProvider({
     const key = env.GEMINI_API_KEY || '';
 
     // 参考图:cref/sref 合进 referenceImages(Gemini 不区分语义,按顺序给)
-    const refUrls = [
-      ...(input.cref ? [input.cref] : []),
-      ...(input.sref ? [input.sref] : []),
-      ...(input.referenceImages || []),
-    ].filter(Boolean).slice(0, 3);
+    // 同一张常常既是 cref 又在 referenceImages 里 —— 先去重,别让重复的占掉名额
+    const refUrls = [...new Set([input.cref, input.sref, ...(input.referenceImages || [])].filter((u): u is string => !!u))].slice(0, 3);
     const refParts = (await Promise.all(refUrls.map((u) => toInlineDataPart(u)))).filter(
       (p): p is { inlineData: { mimeType: string; data: string } } => !!p,
     );

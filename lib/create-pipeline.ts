@@ -272,11 +272,12 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
 
     // v2.19 P0.2: 试拍图复用 — 用户在 create 页 "试拍 1 镜" 接受了某张图,
     // 直接当第 1 镜的 storyboard 渲染结果, 跳一次 MJ 调用 + 把整片画风锚定到那张图。
-    // setter 内部校验 http(s) URL, 非法值会被忽略, 不阻塞主流程。
-    // v9.4.6: 多参元素 → 路由进既有 cref/seed 通道。只取 http(s)(data:URI 上传由 setter 自然忽略),
+    // setter 内部校验地址(公网 / 站内), 非法值会被忽略, 不阻塞主流程。
+    // v9.4.6: 多参元素 → 路由进既有 cref/seed 通道。只取公网与站内地址(data:URI 上传由 setter 自然忽略),
     // 且只在用户没显式给时兜底, 不覆盖用户选择。元素角色由货架标 / inferElementRole 推断。
     const elementBinding = bindElements(Array.isArray(references) ? references : []);
-    const isHttpRef = (u?: string) => typeof u === 'string' && /^https?:\/\//i.test(u);
+    // 站内地址照收:自部署默认把上传的图存在本机,原来只认 http,多参元素在那种部署上一张都用不上、也不提示
+    const isHttpRef = (u?: string) => typeof u === 'string' && /^(https?:\/\/|\/api\/serve-file\?)/i.test(u);
     const boundCref = elementBinding.crefImages.find(isHttpRef);
     const boundSref = elementBinding.srefImages.find(isHttpRef);
 

@@ -20,6 +20,8 @@
  * 能发给引擎的只有 http(s) 链接,重复的没有意义,超过上限的会被丢掉。
  */
 
+import { isInlineImage } from '../image-router';
+
 export interface RefLike {
   referenceImages?: string[] | null;
   cref?: string | null;
@@ -61,17 +63,26 @@ export function capRefsFor(refs: string[], providerMax: number): string[] {
  * 顺序刻意保留 referenceImages → cref → sref,与两个 provider 原来的写法一致 ——
  * 去重时先出现的胜出,换顺序会改变发给引擎的首图,那是有视觉后果的。
  */
-export function usableRefs(input: RefLike | null | undefined): string[] {
+export function usableRefs(input: RefLike | null | undefined, opts?: { inline?: boolean }): string[] {
   const raw = [
     ...(input?.referenceImages || []),
     ...(input?.cref ? [input.cref] : []),
     ...(input?.sref ? [input.sref] : []),
   ];
-  const http = raw.filter((u): u is string => typeof u === 'string' && u.startsWith('http'));
+  const http = raw.filter((u): u is string => typeof u === 'string' && (u.startsWith('http') || (!!opts?.inline && isInlineImage(u))));
   return Array.from(new Set(http)).slice(0, MAX_REF_IMAGES);
 }
 
 /** 选路阶段判 minRefImages / maxRefImages 用的就是这个数 —— 与 provider 实际拿到的张数一致 */
 export function countUsableRefs(input: RefLike | null | undefined): number {
-  return usableRefs(input).length;
+  return usableRefs(input, { inline: true }).length;
+}
+
+/**
+ * 参考图里有没有内嵌图(自部署默认把图存在本机,进引擎前转成 base64,见 lib/engine-refs)。
+ * 有的话只能交给声明了 `acceptsInlineRefs` 的 provider —— 原来这种图在这里数成 0 张,
+ * 于是按「没有参考图」选了引擎、按纯文字出了图,还报成功:用户传的角色图就这么没了(issue #2)。
+ */
+export function hasInlineRefs(input: RefLike | null | undefined): boolean {
+  return usableRefs(input, { inline: true }).some(isInlineImage);
 }

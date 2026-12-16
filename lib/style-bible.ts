@@ -122,7 +122,7 @@ export function prependStyleAnchor(
   styleAnchorUrl: string | undefined,
   refs: string[],
 ): string[] {
-  if (!styleAnchorUrl || !styleAnchorUrl.startsWith('http')) return refs;
+  if (!styleAnchorUrl || styleAnchorUrl.startsWith('data:')) return refs;   // 站内地址照收:generateImage 入口会转成引擎取得到的形式
   if (refs[0] === styleAnchorUrl) return refs;
   const filtered = refs.filter((u) => u !== styleAnchorUrl);
   return [styleAnchorUrl, ...filtered];

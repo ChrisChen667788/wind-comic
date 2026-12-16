@@ -106,6 +106,8 @@ export interface ImageProvider {
    * 而且可能和请求画幅相反。不认的,注册表派发前把提示词转成纯文本(toPlainPrompt)。默认 false。
    */
   acceptsMjParams?: boolean;
+  /** 参考图收不收内嵌图(`data:image/…;base64,…`)。不收的,参考图存在本机时不选它。默认 false。 */
+  acceptsInlineRefs?: boolean;
   /**
    * 优先级 — 数字越小越优先. 内置默认 100. 自定义 provider 想抢首位就设 50.
    * 在 ref 数量适配的前提下, 注册表按 priority 排序.
@@ -127,6 +129,10 @@ export interface ImageProvider {
 export interface SelectInput {
   /** 用户实际有几张 ref image 要传 */
   refCount: number;
+  /** 参考图里有内嵌图(refs.ts 的 hasInlineRefs) */
+  inlineRefs?: boolean;
+  /** 参考图里有角色图:不许「丢掉参考图再画一张」(场景图可以,人换了就不是这个角色了)。都不行就返回空,由调用方回内置链 */
+  refsRequired?: boolean;
   /** 偏好首选某个 provider id (orchestrator 已有路由策略时填). 不填走自动. */
   prefer?: string;
   /** 排除某些 provider (例如某次调用刚崩过的). */

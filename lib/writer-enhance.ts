@@ -463,8 +463,10 @@ export function buildMultiReferenceBundle(opts: {
   sceneImageUrl?: string;
   styleReferenceUrl?: string;
   previousStoryboardUrl?: string;
-  /** v2.9 P0 Cameo: 用户上传的主角脸参考图,必须锁在 subjectImages[0] —— 全片脸不漂移 */
-  cameoReferenceUrl?: string;
+  /** 这一镜要锁的人(lib/character-refs 的 subjectsForShot)。不给就按 shotCharacterNames 在 characterImageMap 里找 */
+  subjects?: ReadonlyArray<{ name: string; imageUrl: string }>;
+  /** 确定这一镜没有主角(primaryAbsentFromShot)→ 不拿第一个角色的图顶 */
+  primaryAbsent?: boolean;
   /** v2.9 P1 Keyframes: 前一 shot 的视频末帧,作为本 shot 的辅助参考(shot N+1 衔接 shot N) */
   previousShotLastFrameUrl?: string;
   /** v2.11 #3 智能插帧:全局风格锚点(选定 shot 的中间帧),挂在 refs 里抗链式漂移 */
@@ -484,16 +486,11 @@ export function buildMultiReferenceBundle(opts: {
   // 2) Subject images:shot 中出场角色的三视图,按出场顺序
   const subjectImages: string[] = [];
   const usedChars: string[] = [];
-  // v2.9 P0 Cameo: 主角脸参考图必须排在 subjectImages[0],保证每个 shot 都锁这张脸
-  if (isValidHttp(opts.cameoReferenceUrl)) {
-    subjectImages.push(opts.cameoReferenceUrl!);
-    usedChars.push('__cameo_primary__');
-  }
-  for (const name of opts.shotCharacterNames) {
-    const url = opts.characterImageMap.get(name);
-    if (isValidHttp(url) && !subjectImages.includes(url!)) {
-      subjectImages.push(url!);
-      usedChars.push(name);
+  const cast = opts.subjects ?? opts.shotCharacterNames.map((name) => ({ name, imageUrl: opts.characterImageMap.get(name) || '' }));
+  for (const c of cast) {
+    if (isValidHttp(c.imageUrl) && !subjectImages.includes(c.imageUrl)) {
+      subjectImages.push(c.imageUrl);
+      usedChars.push(c.name);
       if (subjectImages.length >= maxSubjects) break;
     }
   }
@@ -521,7 +518,7 @@ export function buildMultiReferenceBundle(opts: {
     referenceImages.push(opts.previousStoryboardUrl!);
   }
   // 如果 shot 没有明确出场角色,用 map 的第一个角色作为 fallback ref
-  if (subjectImages.length === 0 && opts.characterImageMap.size > 0) {
+  if (subjectImages.length === 0 && !opts.primaryAbsent && opts.characterImageMap.size > 0) {
     const fallback = Array.from(opts.characterImageMap.values()).find(isValidHttp);
     if (fallback) referenceImages.unshift(fallback);
   }

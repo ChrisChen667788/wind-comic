@@ -62,6 +62,7 @@ export function selectProviders(input: SelectInput): ImageProvider[] {
     if (input.refCount > p.maxRefImages) return false;
     // v12.371:下界。少了它,0 参考图的场景生成会先白试一次 multi-ref 再必然失败。
     if (input.refCount < (p.minRefImages ?? 0)) return false;
+    if (input.inlineRefs && input.refCount > 0 && !p.acceptsInlineRefs) return false;   // 内嵌图它收不了,选了等于没带参考图
     return true;
   });
   filtered.sort((a, b) => a.priority - b.priority);
@@ -119,8 +120,8 @@ export async function dispatchImageGenerate(
   //   · 只在**主轮全失败**之后才走,不抢正常路径,也不改变正常情况下的选路顺序;
   //   · **必须如实标注 refsIgnored** —— 静默降级正是这一系列一直在消灭的东西,
   //     调用方得知道这张图为什么和同项目的其它图不一致。
-  if (selection.refCount > 0) {
-    const noRefChain = selectProviders({ ...selection, refCount: 0 }).filter(
+  if (selection.refCount > 0 && !selection.refsRequired) {
+    const noRefChain = selectProviders({ ...selection, refCount: 0, inlineRefs: false }).filter(
       (p) => !chain.some((c) => c.id === p.id),
     );
     for (const p of noRefChain) {

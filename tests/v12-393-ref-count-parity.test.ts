@@ -34,12 +34,19 @@ const legacyCount = (i: any) =>
 
 describe('口径统一', () => {
   it('非 http 的引用图不算数 —— 这正是日志里那条报错的成因', () => {
-    for (const u of ['data:image/png;base64,AAA', '/api/serve-file?key=abc', 'file:///tmp/x.png', '']) {
+    // 内嵌的真图(data:image/…;base64)自 v13.29 起算一张,但只派给声明了 acceptsInlineRefs 的 provider(见 tests/character-refs-delivery)
+    for (const u of ['data:image/svg+xml;utf8,<svg/>', 'data:text/plain;base64,AAA', '/api/serve-file?key=abc', 'file:///tmp/x.png', '']) {
       const input = { referenceImages: [u] };
       expect(countUsableRefs(input), `「${u.slice(0, 24)}」不该被算成可用参考图`).toBe(0);
       // 旧口径会算成 1(空串除外)—— 分歧是真的
       if (u) expect(legacyCount(input)).toBe(1);
     }
+  });
+
+  it('内嵌的真图算一张(v13.29 起;同一张既是 cref 又在列表里也只算一张)', () => {
+    const inline = 'data:image/png;base64,AAAA';
+    expect(countUsableRefs({ cref: inline })).toBe(1);
+    expect(countUsableRefs({ cref: inline, referenceImages: [inline, 'https://a/1.png'] })).toBe(2);
   });
 
   it('重复的图只算一张', () => {

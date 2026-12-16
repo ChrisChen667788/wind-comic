@@ -82,6 +82,18 @@ export async function runWorkflowReal(
     }
   }
 
+  // issue #2:项目锁定的角色、画风、画幅也带上 —— 原来只带项目号和语言,真跑出来的图和用户选的角色无关
+  if (typeof input.projectId === 'string' && input.projectId && orch.setLockedCharacters) {
+    try {
+      const { getDbDriver } = await import('./db-driver');
+      const { PROJECT_CONTEXT_COLUMNS, applyProjectContext, parseProjectContext } = await import('./orchestrator-project-context');
+      const row = await getDbDriver().get<Record<string, string | null>>(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [input.projectId]);
+      applyProjectContext(orch as unknown as Parameters<typeof applyProjectContext>[0], { ...parseProjectContext(row), language: undefined });   // 语言上面已经定过
+    } catch (e) {
+      console.warn('[workflow] 读项目的角色参考失败,这次不带:', e instanceof Error ? e.message.slice(0, 120) : e);
+    }
+  }
+
   // per-call runners — 不动全局注册表, 并发安全
   const runners = buildOrchestratorRunners(orch);
   const result = await executeWorkflow(graph, {

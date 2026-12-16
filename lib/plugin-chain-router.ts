@@ -95,9 +95,10 @@ async function tryImagePlugin(input: ImageGenerateInput): Promise<PluginAttempt<
   // v12.393:与 provider 同一口径。原来这里只 `.filter(u => !!u)` ——
   // 而 provider 内部还要求 http 前缀并去重,于是一个 data: URI 会让
   // router 算出 1、provider 算出 0,v12.371 的 minRefImages 下界形同虚设。
-  const { countUsableRefs } = await import('./image-providers/refs');
-  const refCount = countUsableRefs(input);
-  const r = await dispatchImageGenerate(input, { refCount });
+  const { countUsableRefs, hasInlineRefs } = await import('./image-providers/refs');
+  // 带着角色图时不许在这里丢掉它按文字画:没有谁收得下、或收得下的都失败了 → 回内置链(它认得内嵌图、会选收得下的引擎)
+  const selection = { refCount: countUsableRefs(input), inlineRefs: hasInlineRefs(input), refsRequired: !!input.cref };
+  const r = await dispatchImageGenerate(input, selection);
   if (!r.result) {
     const reasons = r.tried.map((t) => t.error).join(' | ').slice(0, 60);
     throw new Error(`image plugin chain empty / all-failed: ${reasons || 'no providers'}`);
@@ -125,10 +126,10 @@ const BUILTIN_IMAGE_PROVIDER_IDS = new Set([
  * plugin chain 才走得到,故隐含 primary」。这里同理,但**只作用于图像这一路**(不动 video/tts),
  * 且只在用户**主动配了新 key/开关**时才触发 —— 没配的用户行为零变化。
  */
-async function hasEnabledCustomImageProvider(refCount: number): Promise<boolean> {
+async function hasEnabledCustomImageProvider(selection: { refCount: number; inlineRefs: boolean }): Promise<boolean> {
   try {
     const { selectProviders } = await import('./image-providers/registry');
-    return selectProviders({ refCount }).some((p) => !BUILTIN_IMAGE_PROVIDER_IDS.has(p.id));
+    return selectProviders(selection).some((p) => !BUILTIN_IMAGE_PROVIDER_IDS.has(p.id));
   } catch {
     return false;
   }
@@ -137,6 +138,7 @@ async function hasEnabledCustomImageProvider(refCount: number): Promise<boolean>
 export async function withImagePlugin(
   input: ImageGenerateInput,
   fallback: () => Promise<string>,
+  onRefsDropped?: () => void, // 没有引擎收得下角色图、最后只按文字画了一张时叫一声
 ): Promise<string> {
   let modeOverride: PluginChainMode | undefined;
   // v12.239:必须区分「用户显式设了 off」与「没设、默认 off」——
@@ -144,16 +146,18 @@ export async function withImagePlugin(
   const rawMode = (process.env.PLUGIN_CHAIN_MODE || '').trim().toLowerCase();
   const explicitlySet = rawMode === 'off' || rawMode === 'primary' || rawMode === 'shadow';
   if (!explicitlySet && getPluginChainMode() === 'off') {
-    const refCount = [
-      ...(input.referenceImages || []),
-      ...(input.cref ? [input.cref] : []),
-      ...(input.sref ? [input.sref] : []),
-    ].filter(Boolean).length;
+    const { countUsableRefs, hasInlineRefs } = await import('./image-providers/refs');   // 与 tryImagePlugin 同一口径(去重)
     // 全局链关着,但用户显式启用了自定义 provider → 只把图像这一路提为 primary,
     // 让它真的跑起来;失败仍自动 fallback 回内置链(runWithPlugin 的既有语义)。
-    if (await hasEnabledCustomImageProvider(refCount)) modeOverride = 'primary';
+    if (await hasEnabledCustomImageProvider({ refCount: countUsableRefs(input), inlineRefs: hasInlineRefs(input) })) modeOverride = 'primary';
   }
-  return runWithPlugin('image', () => tryImagePlugin(input), fallback, undefined, modeOverride);
+  const url = await runWithPlugin('image', () => tryImagePlugin(input), fallback, undefined, modeOverride);
+  // 带着角色图时谁都画不出来(比如只配了 GPT Image 这种不收参考图的)→ 退一步不带参考图再问一次,好过一张占位图;调用方要告诉用户
+  if (input.cref && url.startsWith('data:image/svg')) {
+    const plain = await withImagePlugin({ ...input, cref: undefined, sref: undefined, referenceImages: undefined }, async () => url);
+    if (plain !== url) { onRefsDropped?.(); return plain; }
+  }
+  return url;
 }
 
 // ─── Video ────────────────────────────────────────────────────────────────

@@ -1,11 +1,16 @@
 /**
  * fal.ai FLUX Kontext Service — 角色一致性图片生成
  *
- * FLUX Kontext 支持多参考图（最多4张），可在生成新图时严格保持角色外观一致性。
- * 一致性保真度: 90-95%（面部、发型、服装、配饰）
+ * 接口名与参数以 fal 自己公开的接口描述为准(2026-12-16 核,逐个取
+ * `https://fal.ai/api/openapi/queue/openapi.json?endpoint_id=<接口名>`):
+ *   fal-ai/flux-pro/v1.1-ultra          纯文字出图
+ *   fal-ai/flux-pro/kontext/max         照**一张**参考图出图 / 改图,字段 `image_url`(必填)
+ *   fal-ai/flux-pro/kontext/max/multi   照**多张**参考图出图,字段 `image_urls`(必填)
+ * 画幅是 `aspect_ratio`;`guidance_scale` 只有 Kontext 两个接口有;都没有 image_size / num_inference_steps / enable_safety_checker 这几个字段。
  *
- * API: https://fal.ai/models/fal-ai/flux-kontext/max/api
- * 文档: https://docs.fal.ai/
+ * ⚠️ 这里从第一次公开发布(v2.12)起写的是 `fal-ai/flux-kontext/max` —— 没有这个接口,上面那个地址对它返回 404,
+ * 和随手编的名字一样。于是用 fal 的人**只要带了角色参考图就必然失败**、换到下一个引擎去按文字画(issue #2)。
+ * 图片字段收 base64 内嵌图(各接口文档页 Files 一节),本机存储的角色图可以直接发。
  *
  * 环境变量:
  *   FAL_KEY=your_fal_ai_key
@@ -32,20 +37,27 @@ interface FalFluxOptions {
   referenceImages?: string[];
   /** 宽高比 */
   aspectRatio?: '16:9' | '9:16' | '1:1' | '4:3' | '3:4';
-  /** 图片尺寸 */
-  width?: number;
-  height?: number;
   /** 引导强度 (1-20, 默认 3.5) */
   guidanceScale?: number;
-  /** 推理步数 (默认 28) */
-  numInferenceSteps?: number;
-  /** 安全检查 */
-  enableSafetyChecker?: boolean;
+}
+
+/** 带几张参考图 → 用哪个接口(名字的出处见文件头)。 */
+export function falModelFor(refCount: number): string {
+  return refCount === 0 ? 'fal-ai/flux-pro/v1.1-ultra' : refCount === 1 ? 'fal-ai/flux-pro/kontext/max' : 'fal-ai/flux-pro/kontext/max/multi';
+}
+
+const FAL_ASPECTS = ['21:9', '16:9', '4:3', '3:2', '1:1', '2:3', '3:4', '9:16', '9:21'];
+/** 画幅 → fal 认的取值;2.35:1 归到最接近的 21:9,不认识的返回 undefined(由对方用缺省)。 */
+export function falAspect(ratio?: string): string | undefined {
+  if (!ratio) return undefined;
+  return FAL_ASPECTS.includes(ratio) ? ratio : /^2\.3\d?:1$/.test(ratio) ? '21:9' : undefined;
 }
 
 interface FalSubmitResponse {
   request_id: string;
   status?: string;
+  status_url?: string;
+  response_url?: string;
 }
 
 interface FalResultResponse {
@@ -83,9 +95,7 @@ export class FalFluxService {
    * @returns 生成的图片URL
    */
   async generateImage(prompt: string, options?: FalFluxOptions): Promise<string> {
-    const model = options?.referenceImages?.length
-      ? 'fal-ai/flux-kontext/max'     // 有参考图 → 用 Kontext (支持角色一致性)
-      : 'fal-ai/flux-pro/v1.1-ultra'; // 无参考图 → 用 FLUX Pro
+    const model = falModelFor(options?.referenceImages?.length ?? 0);
 
     console.log(`[FalFlux] Using model: ${model}`);
     console.log(`[FalFlux] Prompt: ${prompt.slice(0, 120)}...`);
@@ -94,7 +104,7 @@ export class FalFluxService {
     }
 
     // 构建请求体
-    const body = this.buildRequestBody(prompt, model, options);
+    const body = this.buildRequestBody(prompt, options);
 
     // 提交到队列
     const submitRes = await fetchWithTimeout(`${FAL_BASE_URL}/${model}`, {
@@ -126,7 +136,7 @@ export class FalFluxService {
     console.log(`[FalFlux] Queued: ${requestId}`);
 
     // 轮询结果
-    return await this.pollResult(model, requestId);
+    return await this.pollResult(model, submitData);
   }
 
   /**
@@ -138,21 +148,17 @@ export class FalFluxService {
     editPrompt: string,
     options?: Omit<FalFluxOptions, 'referenceImages'>
   ): Promise<string> {
-    const model = 'fal-ai/flux-kontext/max';
+    const model = falModelFor(1);
     console.log(`[FalFlux] Edit mode: transforming source image`);
 
     const body: Record<string, any> = {
       prompt: editPrompt,
       image_url: sourceImageUrl,
       guidance_scale: options?.guidanceScale ?? 3.5,
-      num_inference_steps: options?.numInferenceSteps ?? 28,
-      enable_safety_checker: options?.enableSafetyChecker ?? false,
     };
 
-    if (options?.aspectRatio) {
-      const sizeMap = this.getSize(options.aspectRatio);
-      body.image_size = sizeMap;
-    }
+    const ratio = falAspect(options?.aspectRatio);
+    if (ratio) body.aspect_ratio = ratio;
 
     const submitRes = await fetchWithTimeout(`${FAL_BASE_URL}/${model}`, {
       method: 'POST',
@@ -176,65 +182,30 @@ export class FalFluxService {
     const requestId = submitData.request_id;
     if (!requestId) throw new Error('fal.ai edit: no request_id');
 
-    return await this.pollResult(model, requestId);
+    return await this.pollResult(model, submitData);
   }
 
   // ═══════════════════════════════════════
   // 内部方法
   // ═══════════════════════════════════════
 
-  private buildRequestBody(prompt: string, model: string, options?: FalFluxOptions): Record<string, any> {
-    const body: Record<string, any> = {
+  private buildRequestBody(prompt: string, options?: FalFluxOptions): Record<string, any> {
+    const refs = options?.referenceImages || [];
+    return {
       prompt,
       num_images: 1,
-      enable_safety_checker: options?.enableSafetyChecker ?? false,
+      ...(refs.length ? { guidance_scale: options?.guidanceScale ?? 4.0 } : {}), // 只有 Kontext 有这个字段;比默认 3.5 稍高,跟得紧一些
+      aspect_ratio: falAspect(options?.aspectRatio) || '16:9',
+      ...(refs.length === 1 ? { image_url: refs[0] } : refs.length > 1 ? { image_urls: refs } : {}),
     };
-
-    // Kontext 模型：使用 image_url 传入参考图
-    if (model.includes('kontext') && options?.referenceImages?.length) {
-      // FLUX Kontext 使用 image_url 作为参考输入
-      body.image_url = options.referenceImages[0];
-
-      // 如果有多个参考图，在提示词中说明
-      if (options.referenceImages.length > 1) {
-        body.image_urls = options.referenceImages;
-      }
-
-      body.guidance_scale = options?.guidanceScale ?? 4.0; // 稍高引导以保持一致性
-      body.num_inference_steps = options?.numInferenceSteps ?? 30;
-    } else {
-      // FLUX Pro：标准文生图
-      body.guidance_scale = options?.guidanceScale ?? 3.5;
-      body.num_inference_steps = options?.numInferenceSteps ?? 28;
-    }
-
-    // 尺寸
-    if (options?.width && options?.height) {
-      body.image_size = { width: options.width, height: options.height };
-    } else if (options?.aspectRatio) {
-      body.image_size = this.getSize(options.aspectRatio);
-    } else {
-      body.image_size = { width: 1344, height: 768 }; // 默认 16:9
-    }
-
-    return body;
   }
 
-  private getSize(ratio: string): { width: number; height: number } {
-    const sizeMap: Record<string, { width: number; height: number }> = {
-      '1:1': { width: 1024, height: 1024 },
-      '16:9': { width: 1344, height: 768 },
-      '9:16': { width: 768, height: 1344 },
-      '4:3': { width: 1152, height: 896 },
-      '3:4': { width: 896, height: 1152 },
-      '2.35:1': { width: 1408, height: 600 },
-    };
-    return sizeMap[ratio] || sizeMap['16:9'];
-  }
-
-  private async pollResult(model: string, requestId: string, maxAttempts = 120): Promise<string> {
-    const statusUrl = `${FAL_BASE_URL}/${model}/requests/${requestId}/status`;
-    const resultUrl = `${FAL_BASE_URL}/${model}/requests/${requestId}`;
+  private async pollResult(model: string, submitted: FalSubmitResponse, maxAttempts = 120): Promise<string> {
+    // 用提交时返回的地址轮询;只认 fal 自己的域名(带着密钥去取,不能被响应指到别处)
+    const own = (u?: string) => (u && u.startsWith(`${FAL_BASE_URL}/`) ? u : '');
+    const base = `${FAL_BASE_URL}/${model}/requests/${submitted.request_id}`;
+    const statusUrl = own(submitted.status_url) || `${base}/status`;
+    const resultUrl = own(submitted.response_url) || base;
 
     for (let i = 0; i < maxAttempts; i++) {
       await sleep(2000);
