@@ -982,7 +982,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
           console.warn('[Editor] 转场回写跳过(非阻塞):', e instanceof Error ? e.message : e);
         }
 
-        // v12.51.0/v12.53.0 商业题材自动拼结构化文字卡(文字全走 ffmpeg drawtext,根治模型烤乱码):
+        // v12.51.0/v12.53.0 商业题材自动拼结构化文字卡(文字全走后期烧录,根治模型烤乱码):
         // 片头 Hook 卡(提留存)+ 片尾 CTA 卡。宁缺毋滥:非广告 / 无干净短句 → derive 返 null 不加。非阻塞。
         try {
           const { deriveEndCard, deriveHookCard, pickHookLine } = await import('@/lib/end-card');

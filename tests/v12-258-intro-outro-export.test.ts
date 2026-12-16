@@ -4,7 +4,8 @@
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
-import { buildWrapConcatFilters, escapeDrawtextText } from '@/services/intro-outro';
+import { buildWrapConcatFilters } from '@/services/intro-outro';
+import { escapeAssText } from '@/lib/ass-text';
 
 describe('v12.258 buildWrapConcatFilters(纯函数)', () => {
   it('三段都 scale+pad 到正片 WxH,concat n=3', () => {
@@ -47,11 +48,9 @@ describe('v12.258 · 复检修复锁', () => {
     expect(r).toMatch(/intro-\$\{crypto\.randomUUID\(\)\}/);   // 唯一目录
     expect(r).toMatch(/stream\.on\('close'/);                 // 发完清理
   });
-  it('#2 escapeDrawtextText 中和 %{...} 展开(花括号转全角)', () => {
-    const out = escapeDrawtextText('片名%{pts}测试');
-    expect(out).not.toContain('{');
-    expect(out).not.toContain('}');
-    expect(out).toContain('｛'); // 全角,drawtext 不会当展开标记
+  it('#2 片名里的花括号转全角(原来会被 drawtext 当展开标记,现在会被 ASS 当指令)', () => {
+    const out = escapeAssText('片名%{pts}测试');
+    expect(out).toBe('片名%｛pts｝测试');
   });
   it('#3 封面 ?key= 也能解析(resolveByKey 兜底)', () => {
     const r = fs.readFileSync('app/api/projects/[id]/export/route.ts', 'utf-8');

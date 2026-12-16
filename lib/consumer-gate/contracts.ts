@@ -237,9 +237,22 @@ export const CONTRACTS: GateContract[] = [
     scope: ['lib/', 'services/', 'app/'],
     allow: [
       { file: 'lib/text-control.ts', why: '字体候选表本体:系统字体作为最后兜底登记在此,并标注 EULA 限制' },
-      { file: 'lib/cover-title-burn.ts', why: '封面候选表本体:开源优先、系统字体列在末位兜底' },
       { file: 'lib/polish-docx.ts', why: '导出的是 Word HTML(.doc),font-family 只是让 Word 在本机查找字体,不嵌入字形,故不涉 EULA 分发' },
-      { file: 'lib/script-export.ts', why: 'v12.241 已把思源/Noto 提到 font-family 首位,系统字体只作末位回退(与 cover-title-burn 同款);正则查的是「出现」而非「排序」,故登记为例外' },
+      { file: 'lib/script-export.ts', why: 'v12.241 已把思源/Noto 提到 font-family 首位,系统字体只作末位回退;正则查的是「出现」而非「排序」,故登记为例外' },
+    ],
+  },
+  {
+    id: 'burned-text-must-be-laid-out',
+    rule: '往画面里烧字必须先按画面宽度排版(lib/text-fit),再经 lib/ass-text 的 assFilter 或 lib/subtitle-burn 交给 libass,禁止直接写 drawtext',
+    incident:
+      '字幕、片头片尾卡、封面标题、品牌片头、平台导出五处各写各的:都按画面高度定字号、都不看画面宽度,竖屏一行超过九个来字就从左右切掉,' +
+      'ffmpeg 照样退出码 0。其中三处用 drawtext,标题里带 % 时整行字消失(drawtext 把它当展开指令),同样不报错。',
+    entry: 'fitTitle() / planForFrame() from lib/text-fit;buildTextAss() / assFilter() from lib/ass-text',
+    forbid: /drawtext=/,
+    scope: ['app/', 'lib/', 'services/'],
+    allow: [
+      { file: 'lib/ai-watermark.ts', why: '「AI 生成」角标:右上角固定位置的一小行短文本(缺省 AI-GENERATED),会撑破滤镜串的字符先去掉' },
+      { file: 'services/subtitle.service.ts', why: 'v2.12 的 drawtext 字幕动效生成器:没有产品代码调用,只有单测在用' },
     ],
   },
   {

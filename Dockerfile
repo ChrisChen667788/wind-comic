@@ -105,21 +105,24 @@ COPY --from=builder --chown=nextjs:nodejs /app/skills ./skills
 # 随包的 Linux 版是 johnvansickle 静态版 7.0.2,它:
 #   ① 不认「变速 setpts 之后接 xfade」(帧率被标成 1/0,退出码 234):任何一镜被调速,整片合成失败,
 #      只剩全硬切 concat 兜底。零 key 演示(docker-compose.demo.yml)每次都撞,v13.1 实测;
-#   ② 没有 drawtext 滤镜:封面标题、片尾卡、AI 角标在这个镜像里全都起不来;
+#   ② 没有 drawtext 滤镜:「AI 生成」角标起不来;
 #   ③ 自带一套 fontconfig,上面那道中日韩字体自证验的是系统 fc-match,管不到它。
 # v13.6 时代码十几处各自按「ffmpeg-static 优先」解析,只能把随包二进制换成软链接;v13.8 起解析收口到
 # lib/ffmpeg-bin.ts,FFMPEG_PATH / FFPROBE_PATH(上面 ENV 设的)真的生效,随包二进制在 builder 阶段就删了。
 # 要换成自己的 ffmpeg:compose 里覆盖这两个变量。两边滤镜清单比过:系统版只少 rubberband/frei0r/dnn_* 等,代码一个都没用。
-# 下面让构建自己证明:随包二进制不在、$FFMPEG_PATH 缺 drawtext、或变速后接 xfade 起不来,都让镜像构建失败。
+# 下面让构建自己证明:随包二进制不在、$FFMPEG_PATH 缺 subtitles(字幕、文字卡、封面标题都靠它)或 drawtext(AI 角标)、或变速后接 xfade 起不来,都让镜像构建失败。
 RUN set -e; \
     for f in /app/node_modules/ffmpeg-static/ffmpeg /app/node_modules/ffprobe-static/bin; do \
       if [ -e "$f" ]; then echo "❌ 随包二进制 $f 进了镜像 —— 不该分发它,也会让人误以为合成用的是它,拒绝构建"; exit 1; fi; \
     done; \
     ff="$FFMPEG_PATH"; \
     "$FFPROBE_PATH" -version >/dev/null; \
-    if ! "$ff" -hide_banner -filters 2>/dev/null | grep -qw drawtext; then \
-      echo "❌ 合成用的 ffmpeg 没有 drawtext —— 封面标题/片尾卡会起不来,拒绝构建"; exit 1; \
-    fi; \
+    "$ff" -hide_banner -filters > /tmp/filters.txt 2>/dev/null; \
+    for need in subtitles drawtext; do \
+      if ! grep -qw "$need" /tmp/filters.txt; then \
+        echo "❌ 合成用的 ffmpeg 没有 $need 滤镜 —— 画面上的字会烧不出来,拒绝构建"; exit 1; \
+      fi; \
+    done; rm -f /tmp/filters.txt; \
     if ! "$ff" -v error -f lavfi -i color=c=red:s=64x64:d=2:r=24 -f lavfi -i color=c=blue:s=64x64:d=2:r=24 \
          -filter_complex "[0:v]fps=24[a];[1:v]fps=24,setpts=0.870*PTS,fps=24[b];[a][b]xfade=transition=fade:duration=0.5:offset=1.5[v]" \
          -map "[v]" -f null -; then \

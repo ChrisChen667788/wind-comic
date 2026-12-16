@@ -33,7 +33,7 @@ export function aspectDrifted(width: number, height: number, targetAspect: strin
 }
 
 /** ffprobe 读远端/本地图片宽高;失败 → null。 */
-async function probeImageSize(url: string): Promise<{ width: number; height: number } | null> {
+export async function probeImageSize(url: string): Promise<{ width: number; height: number } | null> {
   try {
     const { stdout } = await execFileAsync(resolveFFprobePath(), [
       '-v', 'error', '-select_streams', 'v:0',

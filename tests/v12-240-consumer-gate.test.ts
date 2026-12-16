@@ -12,6 +12,7 @@
  */
 import { describe, expect, it, beforeAll } from 'vitest';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { stripComments, runConsumerGate, type Violation } from '@/lib/consumer-gate/scan';
 import { fingerprint, normalizeSnippet, partition, loadBaseline, BASELINE_PATH } from '@/lib/consumer-gate/baseline';
@@ -199,4 +200,19 @@ describe('v12.241 存量债已清零', () => {
     const c = CONTRACTS.find((x) => x.id === 'sentinel-must-not-pass-writes');
     expect(c?.handlerScope).toEqual(['POST', 'PUT', 'PATCH', 'DELETE']);
   });
+});
+
+describe('往画面里烧字必须先排版(burned-text-must-be-laid-out)', () => {
+  it('**规则真的会报**:在假仓库的合成器、路由里直接写 drawtext 都被拦;角标那个文件放行', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-drawtext-'));
+    try {
+      const line = "export const f = (t: string) => `[v]drawtext=text='${t}':fontsize=72[o]`;\n";
+      for (const rel of ['services/video-composer.ts', 'app/api/x/route.ts', 'lib/new-title.ts', 'lib/ai-watermark.ts']) {
+        fs.mkdirSync(path.join(root, path.dirname(rel)), { recursive: true });
+        fs.writeFileSync(path.join(root, rel), line);
+      }
+      const hit = runConsumerGate(root).filter((v) => v.contractId === 'burned-text-must-be-laid-out').map((v) => v.file).sort();
+      expect(hit).toEqual(['app/api/x/route.ts', 'lib/new-title.ts', 'services/video-composer.ts']);
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  }, 180_000);
 });

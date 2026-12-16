@@ -19,14 +19,6 @@ import { speedCurveToSetpts, climaxRamp } from '@/lib/speed-curve';
 // v12.205:成片质量参数(env 可调)。CRF 23→20 减双重编码损耗(暗部/边缘细节);unsharp 轻锐化补 AI 视频糊边。
 const crfValue = (): string => process.env.CRF_QUALITY || '20';
 const unsharpFilter = (): string => process.env.UNSHARP_DISABLE === '1' ? '' : 'unsharp=luma_msize_x=3:luma_msize_y=3:luma_amount=0.3';
-// v12.222 合规:env 门控的「AI 生成」角标(默认关;出海/合规场景 AI_WATERMARK=1 开)。
-// 右上角半透明标签,drawtext 用 ASCII 文本(默认 AI-GENERATED,可 AI_WATERMARK_TEXT 覆盖)——
-// 免 CJK 字体路径依赖,跨平台(darwin/Linux)稳。清理引号/冒号/反斜杠防 filtergraph 注入。
-const aiWatermarkFilter = (): string => {
-  if (process.env.AI_WATERMARK !== '1') return '';
-  const txt = (process.env.AI_WATERMARK_TEXT || 'AI-GENERATED').replace(/[\\:'%]/g, '').slice(0, 32);
-  return `drawtext=text='${txt}':fontcolor=white@0.75:fontsize=h/32:x=w-tw-14:y=14:box=1:boxcolor=black@0.35:boxborderw=6`;
-};
 /**
  * v13.6:变速片段 —— `setpts` 之后必须把帧率重新钉成恒定值。
  *
@@ -61,6 +53,16 @@ export function ffmpegErrorDigest(stderr: unknown): string {
 }
 import fs from 'fs';
 import { audioUrlLoadKind } from '@/lib/audio-url';
+import { aiWatermarkFilter } from '@/lib/ai-watermark'; // v12.222 「AI 生成」角标(默认关)
+// 画面上的字。一律顶部静态导入:原先「时间轴定稿后重写字幕」那几段是 try 里的 require('@/lib/…'),vitest 解析不了别名、
+// 又被 catch 吞掉 —— 那几段从没在测试里跑过(和上面 speed-curve 是同一个坑)
+import { assFilter, shQuoteFilter, stageFontDir, textFont } from '@/lib/ass-text';
+import { buildKaraokeAss, karaokeFontSize, layoutKaraokeLines, type KaraokeAssOptions } from '@/lib/ass-karaoke';
+import { buildCaptionForceStyle, captionFontSize, captionSafeBottomRatio } from '@/lib/caption-style';
+import { buildEndCardAss, buildEndCardVf } from '@/lib/end-card';
+import { sniffTextLanguage } from '@/lib/language-detect';
+import { buildSrt, buildSrtWithStarts, findCjkFont, stripNonDialogueBrackets } from '@/lib/text-control';
+import { planForFrame, type CuesOf } from '@/lib/text-fit';
 import { impactSfxNode } from '@/lib/impact-sfx'; // v12.13.1 打击音效程序化合成
 import os from 'os';
 import https from 'https';
@@ -74,7 +76,7 @@ import { promisify } from 'util';
  * 病根实测:`execSync` 会**冻住整个 Node 事件循环**。用 10ms 心跳定时器量过 ——
  * 一次仅 2 秒黑屏视频的 ffmpeg 调用期间,**心跳触发次数为 0**(定时器一次都没跑),
  * 改 `execFile + await` 后同样的活儿有 9 次心跳、最大停顿 12ms。
- * 真实文字卡(1080p + 模糊背景 + CJK drawtext)要好几秒 —— 自托管多人实例上,
+ * 真实文字卡(1080p + 模糊背景 + 烧字)要好几秒 —— 自托管多人实例上,
  * 一个人合成会让**所有人的请求与 SSE 全部卡死**,而自托管正是本项目的卖点之一。
  *
  * 保留 shell 形式(而非 execFile 数组参数):这些命令带 `2>"…"` 重定向与已转义的引号,
@@ -626,12 +628,13 @@ export function pickStreamFrameRate(v: { avg_frame_rate?: unknown; r_frame_rate?
 }
 
 /**
- * v12.50.0/v12.53.0 结构化文字卡:把一张「文字全走 ffmpeg drawtext」的干净卡片拼到成片首/尾。
- * 解决广告 hook/CTA 被视频模型烤乱码英文的根因 —— 文字永远后期渲染(系统 CJK 字体),确定性、零乱码。
+ * v12.50.0/v12.53.0 结构化文字卡:把一张「文字全走后期烧录」的干净卡片拼到成片首/尾。
+ * 解决广告 hook/CTA 被视频模型烤乱码英文的根因 —— 文字永远后期渲染(开源 CJK 字体),确定性、零乱码。
  *  - bg='blur'(默认):取成片首帧(hook)/末帧(CTA)放大裁满 + 高斯模糊压暗作背景(承接画面氛围)
  *  - bg='solid':纯色卡
  *  - position='end'(默认,片尾 CTA)/ 'start'(片头 hook,提留存)
- * 文案一律写入 textfile 再喂 drawtext(绝不内联中文 → 无转义/乱码风险)。无 title/slogan → 原样返回不加卡。
+ * 文案先按画面宽度折行、缩字号,写进 ASS 文件再交给 libass(绝不内联进命令 → 无转义/乱码风险)。
+ * 无 title/slogan → 原样返回不加卡。
  */
 export async function attachTextCard(
   mainVideoPath: string,
@@ -641,8 +644,6 @@ export async function attachTextCard(
   const slogan = (opts.slogan || '').trim();
   if (!title && !slogan) return { outputPath: mainVideoPath, appended: false }; // 无文案 → 不加卡
 
-  const { buildEndCardVf } = await import('@/lib/end-card');
-  const { findCjkFont } = await import('@/lib/text-control');
   const position = opts.position ?? 'end';
   const dur = Math.max(1.2, Math.min(opts.durationSec ?? (position === 'start' ? 2.2 : 3.2), 6));
   // v12.234(对抗复检二轮自查):此前硬编码兜底 '/System/Library/Fonts/STHeiti Light.ttc' ——
@@ -665,12 +666,12 @@ export async function attachTextCard(
   const sh = sh$; // v12.282:async 化 —— 原为 execSync,会冻住事件循环
 
   try {
-    let titleFile: string | undefined;
-    let sloganFile: string | undefined;
-    if (title) { titleFile = path.join(tmpDir, 'title.txt'); fs.writeFileSync(titleFile, title, 'utf-8'); }
-    if (slogan) { sloganFile = path.join(tmpDir, 'slogan.txt'); fs.writeFileSync(sloganFile, slogan, 'utf-8'); }
-
-    const vf = buildEndCardVf({ w: opts.w, h: opts.h, fontFile, titleFile, sloganFile, bg, solidColor: opts.solidColor, accentColor: opts.accentColor });
+    const assFile = path.join(tmpDir, 'card.ass');
+    fs.writeFileSync(assFile, buildEndCardAss({
+      w: opts.w, h: opts.h, durSec: dur, title, slogan, accentColor: opts.accentColor,
+      font: textFont(fontFile, sniffTextLanguage(`${title}\n${slogan}`)),
+    }), 'utf-8');
+    const vf = buildEndCardVf({ w: opts.w, h: opts.h, assFile, fontsDir: stageFontDir(fontFile, tmpDir), bg, accentColor: opts.accentColor });
 
     // 1) 卡片背景输入(hook 取首帧、CTA 取末帧)
     let cardInputArgs: string;
@@ -685,7 +686,7 @@ export async function attachTextCard(
     // 2) 渲染卡片(静音轨,便于与成片 concat a=1)。v13.13:帧率跟随成片(修前写死 24,30fps 的成片加卡后被换回 24)
     const filmRate = await probeFrameRate(mainVideoPath);
     const cardPath = path.join(tmpDir, 'card.mp4');
-    await sh(`"${ff}" -y -v error ${cardInputArgs} -f lavfi -i anullsrc=r=44100:cl=stereo -vf "${vf}" -shortest -r ${filmRate} -c:v libx264 -crf 20 -preset fast -pix_fmt yuv420p -c:a aac -b:a 128k "${cardPath}"`);
+    await sh(`"${ff}" -y -v error ${cardInputArgs} -f lavfi -i anullsrc=r=44100:cl=stereo -vf "${shQuoteFilter(vf)}" -shortest -r ${filmRate} -c:v libx264 -crf 20 -preset fast -pix_fmt yuv420p -c:a aac -b:a 128k "${cardPath}"`);
 
     // 3) concat(重编码归一);position 决定卡在前(hook)还是在后(CTA)
     const outputDir = opts.outputDir || path.join(process.cwd(), 'data', 'composed');
@@ -861,10 +862,9 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
   // 周期清理 /var/folders 后, DB 里 finalVideoUrl 指向的文件就消失了, UI 显示
   // "本地合成视频文件已失效". 现在: 工作中间产物仍 /tmp (无所谓), 最终 mp4 写到
   // 项目根 data/composed/ (持久化, 跟 SQLite db 同生命周期).
-  const tmpDir = outputDir || path.join(os.tmpdir(), `qf-compose-${Date.now()}`);
-  if (!fs.existsSync(tmpDir)) {
-    fs.mkdirSync(tmpDir, { recursive: true });
-  }
+  const _ownsTmp = !outputDir;   // 同 v12.313:只清自己建的目录。下载的片段、配音、字幕、字体都在里面,成片不在(在下面的持久目录)
+  const tmpDir = outputDir || fs.mkdtempSync(path.join(os.tmpdir(), 'qf-compose-'));   // 名字随机:用完要删,不能和同一毫秒开始的另一次合成撞目录
+  fs.mkdirSync(tmpDir, { recursive: true });
   const persistentOutputDir = path.join(process.cwd(), 'data', 'composed');
   if (!fs.existsSync(persistentOutputDir)) {
     fs.mkdirSync(persistentOutputDir, { recursive: true });
@@ -937,6 +937,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
   }
 
   if (localClips.length === 0) {
+    cleanupOwnedTmp(tmpDir, _ownsTmp, 'compose(没有可用片段)');
     throw new Error('No valid video clips to compose');
   }
 
@@ -1036,10 +1037,15 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
   // v12.269:karaoke ASS 同样要在 durations 定稿 + xfade 时间轴算完后重写 —— 它此前**双重漂移**:
   // ① 用 c.duration(ORIGINAL,未含情绪调速/卡点/变速);② cursor 纯累加(未减 xfade 转场重叠)。
   // 存下路径与渲染参数,循环后按 clipStartSec 重建(与 SRT/配音/画面/打击音效同源)。
-  let assResync: { path: string; opts: { w: number; h: number; fontName: string; vertical: boolean; marginVRatio: number } } | null = null;
+  let assResync: { path: string; opts: KaraokeAssOptions } | null = null;
+  // 台词 → 按画面宽度折好行的字幕(lib/text-fit)。字幕文件会写两遍(先占位、时间轴定稿后重写),两遍必须用同一个
+  let cuesOf: CuesOf | undefined;
+  // 每镜的配音有多长:扫光、长台词拆条都要跟着说话走。调用方没给的(重新合成那条路从来不给)自己量
+  const speechSec: Record<number, number> = { ...options.voiceoverDurations };
+  const speechSecOf = (shotNumber: number | undefined) => speechSec[shotNumber as number] || undefined;
   try {
     const hasAnyDialogue = validClips.some((c) => (c?.dialogue || '').trim().length > 0);
-    const cjkFontForSub = (await import('@/lib/text-control')).findCjkFont();
+    const cjkFontForSub = findCjkFont();
     // v12.234(对抗复检二轮自查):FontName 兜底此前写死 'PingFang SC' —— 本机没有该字体也照样
     // 在 ASS 里指名要它,既绕过开源优先策略,又在字体缺失时渲染成豆腐块。
     // 实测截帧证实:无 CJK 字体时 ffmpeg 仍 exit=0,但中文全是 □□□□(静默产废片,比报错更糟)。
@@ -1051,50 +1057,49 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
       );
     }
     if (hasAnyDialogue && cjkFontForSub) {
-      const { buildSrt } = await import('@/lib/text-control');
+      for (const [shot, file] of localVoiceovers) {
+        if (!speechSec[shot]) speechSec[shot] = await getVideoDuration(file).catch(() => 0);
+      }
       const cjkFont = cjkFontForSub;
-      const fontName = path.basename(cjkFont, path.extname(cjkFont));
-      const fontDirFrag = `:fontsdir='${path.dirname(cjkFont).replace(/\\/g, '/').replace(/:/g, '\\:')}'`;
+      const spoken = validClips.map((c) => stripNonDialogueBrackets(c?.dialogue || ''));
+      const font = textFont(cjkFont, sniffTextLanguage(spoken.join('\n')));
+      const fontName = font.name;
+      const fontsDir = stageFontDir(cjkFont, tmpDir);
       const vertical = canvasH > canvasW;
       const captionStyle = options.captionStyle || 'clean';
+      const plan = planForFrame(spoken, {
+        w: canvasW, h: canvasH, measure: font.measure, lineRatio: font.face?.lineRatio ?? 1.1,
+        lineHeightPx: captionStyle === 'karaoke' ? karaokeFontSize(canvasH, vertical) : (captionFontSize(captionStyle, vertical) / 288) * canvasH,
+      });
+      cuesOf = plan.cuesOf;
 
       if (captionStyle === 'karaoke') {
         // v12.54.0 词级动效字幕(ASS karaoke 扫光)—— 行级时长均摊到字合成 \kf,libass 渲染。
-        const { buildKaraokeAss } = await import('@/lib/ass-karaoke');
-        const lines: Array<{ text: string; startSec: number; durSec: number; sweepSec?: number }> = [];
         let cursor = 0;
-        for (const c of validClips) {
-          const d = c.duration || 4;
-          if ((c.dialogue || '').trim()) {
-            const voDur = options.voiceoverDurations?.[c.shotNumber]; // v12.68 扫光对齐 TTS 真实时长
-            lines.push({ text: c.dialogue || '', startSec: cursor, durSec: d, sweepSec: voDur && voDur > 0 ? voDur : undefined });
-          }
-          cursor += d;
-        }
+        const lines = layoutKaraokeLines(validClips.map((c) => {
+          const durSec = c.duration || 4;
+          cursor += durSec;
+          return { dialogue: c.dialogue, startSec: cursor - durSec, durSec, speechSec: speechSecOf(c.shotNumber) }; // v12.68 扫光对齐 TTS 真实时长
+        }), plan.cuesOf);
         if (lines.length > 0) {
-          const { captionSafeBottomRatio } = await import('@/lib/caption-style');
-          const assOpts = { w: canvasW, h: canvasH, fontName, vertical, marginVRatio: captionSafeBottomRatio(options.platform, vertical) };
+          const assOpts = { w: canvasW, h: canvasH, fontName, vertical, marginVRatio: captionSafeBottomRatio(options.platform, vertical), fitted: { scale: plan.scale } };
           const ass = buildKaraokeAss(lines, assOpts);
           const assPath = path.join(tmpDir, 'subtitles.ass');
           fs.writeFileSync(assPath, ass, 'utf-8');
           assResync = { path: assPath, opts: assOpts }; // v12.269:时间轴定稿后按压缩起点重写
-          const escAss = assPath.replace(/\\/g, '/').replace(/:/g, '\\:');
-          subtitlesFilterFragment = `,subtitles='${escAss}'${fontDirFrag}`;
+          subtitlesFilterFragment = `,${assFilter(assPath, fontsDir)}`;
           console.log(`[Composer] 词级动效字幕(ASS karaoke)烧入: ${assPath} (font: ${cjkFont || 'system default'})`);
         }
       } else {
         // 注意: srt 时间轴按"成片播放时间"算 —— 按 ComposerClip.duration(ORIGINAL 时长)拼,和成片对齐。
-        const srtContent = buildSrt(validClips.map((c) => ({ dialogue: c.dialogue || '', duration: c.duration })));
+        const srtContent = buildSrt(validClips.map((c) => ({ dialogue: c.dialogue || '', duration: c.duration, speechSec: speechSecOf(c.shotNumber) })), cuesOf);
         if (srtContent.trim().length > 0) {
           const srtPath = path.join(tmpDir, 'subtitles.srt');
           fs.writeFileSync(srtPath, srtContent, 'utf-8');
           srtResyncPath = srtPath; // v12.195:durations 定稿后重写
-          // libass subtitles filter — 必须 escape colon (Windows path 兼容) + 内部单引号
-          const escapedPath = srtPath.replace(/\\/g, '/').replace(/:/g, '\\:');
           // v12.52.0 字幕风格预设(clean 与旧硬编码逐字符一致;social 给电商/广告大字抬高)
-          const { buildCaptionForceStyle } = await import('@/lib/caption-style');
-          const forceStyle = buildCaptionForceStyle(captionStyle, fontName, { vertical });
-          subtitlesFilterFragment = `,subtitles='${escapedPath}'${fontDirFrag}:force_style='${forceStyle}'`;
+          const forceStyle = buildCaptionForceStyle(captionStyle, fontName, { vertical, scale: plan.scale });
+          subtitlesFilterFragment = `,${assFilter(srtPath, fontsDir)}:force_style='${forceStyle}'`;
           console.log(`[Composer] 字幕烧入: ${srtPath} (font: ${cjkFont || 'system default'})`);
         }
       }
@@ -1221,9 +1226,14 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
       }
       if (srtResyncPath) {
         try {
-          const { buildSrt: srtF } = require('@/lib/text-control') as typeof import('@/lib/text-control');
-          fs.writeFileSync(srtResyncPath, srtF([{ dialogue: validClips[0]?.dialogue || '', duration: durations[0] }]), 'utf-8');
+          fs.writeFileSync(srtResyncPath, buildSrt([{ dialogue: validClips[0]?.dialogue || '', duration: durations[0], speechSec: speechSecOf(validClips[0]?.shotNumber) }], cuesOf), 'utf-8');
         } catch { /* 重写失败保留原字幕,不阻塞合成 */ }
+      }
+      if (assResync) {   // 扫光字幕同样按定稿时长重写(原来只有多镜那条路重写,单镜被调速后字幕和画面对不上)
+        try {
+          const one = { dialogue: validClips[0]?.dialogue, startSec: 0, durSec: durations[0], speechSec: speechSecOf(validClips[0]?.shotNumber) };
+          fs.writeFileSync(assResync.path, buildKaraokeAss(layoutKaraokeLines([one], cuesOf || ((t) => [t])), assResync.opts), 'utf-8');
+        } catch { /* 同上 */ }
       }
       // 添加淡入淡出效果
       videoFilter += `,fade=t=in:st=0:d=0.8,fade=t=out:st=${Math.max(0, durations[0] - 1)}:d=1`;
@@ -1267,6 +1277,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
         .output(outputPath)
         .on('progress', (p) => onProgress?.(50 + Math.round((p.percent || 0) * 0.5), '合成中...'))
         .on('end', () => {
+          cleanupOwnedTmp(tmpDir, _ownsTmp, 'compose');
           resolve({
             outputPath,
             totalDuration: durations[0],
@@ -1286,6 +1297,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
           const cause = ffmpegErrorDigest(stderr); // v13.6:与多镜路径同样打出病因行
           if (cause) console.error('[Composer] FFmpeg 报错原文:', cause);
           removeFailedOutput(outputPath);
+          cleanupOwnedTmp(tmpDir, _ownsTmp, 'compose');
           reject(err);
         })
         .run();
@@ -1382,7 +1394,6 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
     // 展示时长仍用各镜终值时长(变速/卡点已落账)。原 v12.195 只重写了「终值时长」,漏了 xfade 压缩位移。
     if (srtResyncPath) {
       try {
-        const { buildSrtWithStarts } = require('@/lib/text-control') as typeof import('@/lib/text-control');
         // 展示时长 = 到下一镜画面起点为止(末镜用自身终值时长)—— 与旧版「首尾相接不重叠」一致,
         // 避免压缩后本镜字幕尾巴压到下一镜起点上出现两行字幕。
         fs.writeFileSync(
@@ -1392,8 +1403,8 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
             // 极短镜下 gap 可能算成 0/负数,落进 buildSrtWithStarts「非法→5s」兜底会显示 5 秒错字幕
             // 并压住下一条。gap 不为正时退回该镜自身时长(= 旧版行为,绝不放大成 5s)。
             const gap = k < n - 1 ? clipStartSec[k + 1] - clipStartSec[k] : durations[k];
-            return { dialogue: c?.dialogue || '', startSec: clipStartSec[k], durSec: gap > 0 ? gap : durations[k] };
-          })),
+            return { dialogue: c?.dialogue || '', startSec: clipStartSec[k], durSec: gap > 0 ? gap : durations[k], speechSec: speechSecOf(c?.shotNumber) };
+          }), cuesOf),
           'utf-8',
         );
         console.log('[Composer] v12.264 SRT 时间轴按 xfade 压缩后画面起点重写(字幕/配音/画面三轨齐平)');
@@ -1404,20 +1415,14 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
     // 比 SRT 那条更严重:变速/卡点偏移 与 xfade 压缩位移 叠加。扫光 sweepSec 仍用 TTS 真实时长(不动)。
     if (assResync) {
       try {
-        const { buildKaraokeAss } = require('@/lib/ass-karaoke') as typeof import('@/lib/ass-karaoke');
-        const lines: Array<{ text: string; startSec: number; durSec: number; sweepSec?: number }> = [];
-        for (let k = 0; k < n; k++) {
-          const c = validClips[k];
-          if (!(c?.dialogue || '').trim()) continue;
-          const voDur = options.voiceoverDurations?.[c.shotNumber as number];
+        const lines = layoutKaraokeLines(validClips.map((c, k) => {
           const gap = k < n - 1 ? clipStartSec[k + 1] - clipStartSec[k] : durations[k];
-          lines.push({
-            text: c.dialogue || '',
-            startSec: clipStartSec[k],
+          return {
+            dialogue: c?.dialogue, startSec: clipStartSec[k],
             durSec: gap > 0 ? gap : durations[k], // 同 SRT 的 gap 退化保护
-            sweepSec: voDur && voDur > 0 ? voDur : undefined,
-          });
-        }
+            speechSec: speechSecOf(c?.shotNumber),
+          };
+        }), cuesOf || ((t) => [t]));
         if (lines.length > 0) {
           fs.writeFileSync(assResync.path, buildKaraokeAss(lines, assResync.opts), 'utf-8');
           console.log('[Composer] v12.269 karaoke ASS 时间轴按 xfade 压缩后画面起点重写(消除双重漂移)');
@@ -1681,6 +1686,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
         if (localMusicPath) {
           try { fs.unlinkSync(localMusicPath); } catch {}
         }
+        cleanupOwnedTmp(tmpDir, _ownsTmp, 'compose');   // 配音、字幕、字体也在里面
 
         // v12.206:EBU R128 双遍精确归一(opt-in,AUDIO_LOUDNORM_2PASS=1)——就地替换成片音频
         void (async () => {
@@ -1715,6 +1721,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
         if (localMusicPath) {
           try { fs.unlinkSync(localMusicPath); } catch {}
         }
+        cleanupOwnedTmp(tmpDir, _ownsTmp, 'compose');
         reject(err);
       })
       .run();

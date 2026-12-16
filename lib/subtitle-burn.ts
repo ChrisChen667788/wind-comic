@@ -55,11 +55,10 @@ export function resolveCjkFontName(): string {
   try {
     // 延迟 require:本模块被大量纯字符串测试引用,不该在 import 期就摸文件系统
     const { findCjkFont, isOpenLicenseFont } = require('./text-control') as typeof import('./text-control');
+    const { assFontName, pickFontFace } = require('./font-file') as typeof import('./font-file');
     const p = findCjkFont();
-    if (p && isOpenLicenseFont(p)) {
-      const base = p.split('/').pop() || '';
-      name = base.replace(/\.(otf|ttf|ttc)$/i, '');
-    }
+    // 名字从字体文件里读,不拿文件名猜:`NotoSansCJK-Regular.ttc` 里没有一款字体叫 NotoSansCJK-Regular
+    if (p && isOpenLicenseFont(p)) name = assFontName(pickFontFace(p), p);
   } catch { /* 解析失败就用开源兜底名 */ }
   cjkNameCache = name;
   return name;
@@ -160,10 +159,10 @@ export function styleToForceStyle(style: SubtitleStyle): string {
   return pairs.map(([k, v]) => `${k}=${v}`).join(',');
 }
 
-/** ffmpeg path 转义 — `:` `'` `\` 在 filtergraph 里有特殊含义, 要转义. */
+/** ffmpeg path 转义 — 单引号包着的滤镜参数里 `:` `'` `\` 要转义;单引号的写法与原因见 lib/ass-text 的 escapeFilterPath。 */
 export function escapeSubtitlePath(p: string): string {
-  // filtergraph: 反斜杠先转, 再转冒号 (Windows 盘符) 和单引号
-  return p.replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, "\\'");
+  // 反斜杠先转, 再转冒号 (Windows 盘符) 和单引号
+  return p.replace(/\\/g, '\\\\').replace(/:/g, '\\:').replace(/'/g, "'\\\\\\''");
 }
 
 /**
@@ -177,6 +176,7 @@ export function buildSubtitlesFilter(
   platform: SubtitlePlatform | string = 'default',
   overrides: Partial<SubtitleStyle> = {},
   lang?: string | null, // v12.180:目标语种(字体覆盖:ko/ja/ru 等跨平台可显)
+  fontsDir?: string | null, // 额外的字体目录:findCjkFont 找到的字体不一定装进了系统(项目自带 / CJK_FONT_FILE 指定)
 ): string {
   if (!srtOrAssPath) throw new Error('buildSubtitlesFilter: empty subtitle path');
   const style = getSubtitleStyleWithOverrides(platform, overrides);
@@ -189,5 +189,5 @@ export function buildSubtitlesFilter(
   // 显式声明 PlayResY=1080 后,预设值在任何输出分辨率下按比例正确落位(libass 字号/边距均按 Y 轴缩放)。
   const force = `${styleToForceStyle(style)},PlayResY=1080`;
   const escaped = escapeSubtitlePath(srtOrAssPath);
-  return `subtitles='${escaped}':force_style='${force}'`;
+  return `subtitles='${escaped}'${fontsDir ? `:fontsdir='${escapeSubtitlePath(fontsDir)}'` : ''}:force_style='${force}'`;
 }

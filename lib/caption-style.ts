@@ -9,6 +9,13 @@
 
 export type CaptionPreset = 'clean' | 'social' | 'bold' | 'karaoke';
 
+/** 各样式的字号(libass 默认坐标系:画面高 = 288)。 */
+export function captionFontSize(preset: CaptionPreset, vertical: boolean): number {
+  if (preset === 'social') return vertical ? 30 : 26;
+  if (preset === 'bold') return vertical ? 32 : 28;
+  return 24;
+}
+
 /**
  * 生成 libass force_style 串。
  *  - clean(默认):与旧版硬编码一致(FontSize=24,白字黑边,底部居中,MarginV=40)。
@@ -18,20 +25,21 @@ export type CaptionPreset = 'clean' | 'social' | 'bold' | 'karaoke';
 export function buildCaptionForceStyle(
   preset: CaptionPreset,
   fontName: string,
-  opts?: { vertical?: boolean },
+  opts?: { vertical?: boolean; scale?: number },   // scale:整部片统一的字号倍率(lib/text-fit 的 planSubtitles),缺省 1
 ): string {
   const vertical = !!opts?.vertical;
+  const size = Number((captionFontSize(preset, vertical) * (opts?.scale ?? 1)).toFixed(2));
   // 注意:此串走 SRT 默认坐标系(libass PlayResY=288),数值均为 288 空间设计值 ——
   // MarginV=40 即 14%H。v12.196:clean 竖屏抬到 58(≈20%H,抖音进度条/文案区之上)。
   switch (preset) {
     case 'social':
       // v12.196:BorderStyle=4 半透明底板(libass 原生),复杂画面上可读性远超纯描边
-      return `FontName=${fontName},FontSize=${vertical ? 30 : 26},Bold=1,PrimaryColour=&H00FFFFFF&,OutlineColour=&H00101010&,BackColour=&H99000000&,BorderStyle=4,Outline=3,Shadow=1,Alignment=2,MarginV=${vertical ? 120 : 56}`;
+      return `FontName=${fontName},FontSize=${size},Bold=1,PrimaryColour=&H00FFFFFF&,OutlineColour=&H00101010&,BackColour=&H99000000&,BorderStyle=4,Outline=3,Shadow=1,Alignment=2,MarginV=${vertical ? 120 : 56}`;
     case 'bold':
-      return `FontName=${fontName},FontSize=${vertical ? 32 : 28},Bold=1,PrimaryColour=&H00FFFFFF&,OutlineColour=&H00202020&,BackColour=&H99000000&,BorderStyle=4,Outline=4,Shadow=0,Alignment=2,MarginV=${vertical ? 100 : 48}`;
+      return `FontName=${fontName},FontSize=${size},Bold=1,PrimaryColour=&H00FFFFFF&,OutlineColour=&H00202020&,BackColour=&H99000000&,BorderStyle=4,Outline=4,Shadow=0,Alignment=2,MarginV=${vertical ? 100 : 48}`;
     case 'clean':
     default:
-      return `FontName=${fontName},FontSize=24,PrimaryColour=&H00FFFFFF&,OutlineColour=&H00000000&,Outline=2,Shadow=1,Alignment=2,MarginV=${vertical ? 58 : 40}`;
+      return `FontName=${fontName},FontSize=${size},PrimaryColour=&H00FFFFFF&,OutlineColour=&H00000000&,Outline=2,Shadow=1,Alignment=2,MarginV=${vertical ? 58 : 40}`;
   }
 }
 

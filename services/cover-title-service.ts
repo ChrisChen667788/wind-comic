@@ -1,6 +1,6 @@
 /**
  * services/cover-title-service (v12.3.2) — 封面标题烧入(阶段二十二)。
- * 把标题用 ffmpeg drawtext 烧进封面图,输出新图。无可用 CJK 字体 → 跳过(burned:false,
+ * 把标题烧进封面图,输出新图。无可用 CJK 字体 → 跳过(burned:false,
  * 调用方保留原图,诚实降级,中文不烧成方块)。远端图先下载到临时文件。
  */
 import { spawn } from 'child_process';
@@ -10,8 +10,11 @@ import path from 'path';
 import https from 'https';
 import http from 'http';
 import { resolveFFmpegPath } from '@/lib/ffmpeg-bin';
-import { buildCoverDrawtext, coverFontCandidates } from '@/lib/cover-title-burn';
+import { buildCoverTitleVf, coverFontCandidates, layoutCoverTitle } from '@/lib/cover-title-burn';
 import { getTitleSafeArea } from '@/lib/cover-candidates';
+import { buildTextAss, stageFontDir, textFont } from '@/lib/ass-text';
+import { sniffTextLanguage } from '@/lib/language-detect';
+import { probeImageSize } from '@/lib/image-aspect-guard';
 
 function runFfmpeg(bin: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
@@ -41,7 +44,7 @@ export interface BurnCoverResult { outputPath: string; burned: boolean; reason?:
  * 把 title 烧进封面图。inputPathOrUrl 可本地或 http(s)。outputDir 默认临时目录。
  * 无字体 → burned:false(复制原图);无标题 → burned:false(原图)。
  */
-export async function burnCoverTitle(inputPathOrUrl: string, title: string, opts?: { outputDir?: string; height?: number }): Promise<BurnCoverResult> {
+export async function burnCoverTitle(inputPathOrUrl: string, title: string, opts?: { outputDir?: string }): Promise<BurnCoverResult> {
   const outDir = opts?.outputDir || path.join(os.tmpdir(), 'qfmj-covers');
   fs.mkdirSync(outDir, { recursive: true });
 
@@ -66,15 +69,18 @@ export async function burnCoverTitle(inputPathOrUrl: string, title: string, opts
     return { outputPath, burned: false, reason: !cleanText ? 'no-title' : 'no-cjk-font' };
   }
 
-  const textfile = path.join(outDir, `title-${Date.now()}.txt`);
-  fs.writeFileSync(textfile, cleanText, 'utf-8');
-  const filter = buildCoverDrawtext({ width: 1080, height: opts?.height || 1920, safeArea: getTitleSafeArea(), fontFile: font, textfile });
-
+  // 按这张图的真实尺寸排版。原来不管图多大都按 1080×1920 定字号:720 宽的封面,标题超过 8 个字就切边
+  const { width: w, height: h } = (await probeImageSize(inputPath)) ?? { width: 1080, height: 1920 };
+  const workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cover-title-'));
   try {
-    await runFfmpeg(resolveFFmpegPath(), ['-y', '-i', inputPath, '-vf', filter, '-frames:v', '1', outputPath]);
+    const textf = textFont(font, sniffTextLanguage(cleanText));
+    const { block, box } = layoutCoverTitle({ w, h, title: cleanText, safeArea: getTitleSafeArea(), font: textf });
+    const assFile = path.join(workDir, 'title.ass');
+    fs.writeFileSync(assFile, buildTextAss({ w, h, durSec: 1, font: textf, blocks: [block] }), 'utf-8');
+    await runFfmpeg(resolveFFmpegPath(), ['-y', '-i', inputPath, '-vf', buildCoverTitleVf(box, assFile, stageFontDir(font, workDir)), '-frames:v', '1', outputPath]);
     return { outputPath, burned: true };
   } finally {
-    fs.unlink(textfile, () => {});
+    fs.rmSync(workDir, { recursive: true, force: true });
     if (tmpIn) fs.unlink(tmpIn, () => {});
   }
 }

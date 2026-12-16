@@ -10,11 +10,16 @@
 
 import { spawn } from 'child_process';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { resolveFFmpegPath } from '@/lib/ffmpeg-bin';
 import { buildAspectFilter, type ExportAspect, type FitMode } from '@/lib/video-export';
 import { buildSubtitlesFilter, escapeSubtitlePath, type SubtitlePlatform } from '@/lib/subtitle-burn';
 import { audioBitrateForPlatform } from '@/lib/audio-encode';
+import { findCjkFont, parseSrtCues, refitSrt } from '@/lib/text-control';
+import { stageFontDir, textFont } from '@/lib/ass-text';
+import { makeMeasure, planForFrame } from '@/lib/text-fit';
+import { getSubtitleStyle } from '@/lib/subtitle-burn';
 
 export interface PlatformExportOptions {
   /** 输入成片绝对路径. */
@@ -56,6 +61,26 @@ function runFfmpeg(bin: string, args: string[]): Promise<void> {
 }
 
 /**
+ * 把字幕按**目标画面**重新折行:同一份 SRT,横屏一行装得下 40 来个字,竖屏只有 15 个。
+ * 返回折好行的临时 SRT 与整部片统一的字号;读不懂的字幕文件返回 null(照原样烧)。
+ */
+export function fitPlatformSubtitles(srt: string, o: { w: number; h: number; platform: SubtitlePlatform; lang?: string | null }): { srt: string; fontSize: number } | null {
+  const cues = parseSrtCues(srt);
+  if (!cues.length) return null;
+  const style = getSubtitleStyle(o.platform, o.lang);
+  const font = textFont(findCjkFont(), o.lang);
+  // 平台样式里点名的字体不一定就是 findCjkFont 找到的那个(Arial、DejaVu Sans、没装的 Noto Sans JP 会被系统替换):
+  // 对得上才用它的真实字宽;对不上按「行高比例最小、字最宽」估,宁可早折行也不切字
+  const known = !!font.face && [font.name, font.face.family, font.face.fullName].includes(style.fontName);
+  const guess = makeMeasure(null);
+  const plan = planForFrame(cues.map((c) => c.text), {
+    w: o.w, h: o.h, lineHeightPx: (style.fontSize / 1080) * o.h,
+    lineRatio: known ? font.face!.lineRatio : 1.1, measure: known ? font.measure : (t) => guess(t) * 1.1,   // 平台样式多是粗体,比常规体宽
+  });
+  return { srt: refitSrt(cues, plan.cuesOf), fontSize: Number((style.fontSize * plan.scale).toFixed(1)) };
+}
+
+/**
  * 导出平台版本. 横竖屏转换 (+可选字幕烧录), 输出 mp4.
  */
 export async function exportForPlatform(opts: PlatformExportOptions): Promise<PlatformExportResult> {
@@ -79,6 +104,7 @@ export async function exportForPlatform(opts: PlatformExportOptions): Promise<Pl
   const args: string[] = ['-y', '-i', opts.inputPath];
 
   let subFilter = '';
+  let workDir: string | null = null;      // 折好行的字幕、要用的字体放这里,导完即删
   if (opts.subtitlePlatform && opts.subtitlePath && fs.existsSync(opts.subtitlePath)) {
     // v12.196:语种字体覆盖此前从未接入烧录路径(ja/ko/ru 在 Linux 上豆腐块)——
     // 显式 lang 优先,否则按字幕内容嗅探;canvasH 让 marginV 等比落安全区
@@ -89,7 +115,13 @@ export async function exportForPlatform(opts: PlatformExportOptions): Promise<Pl
         lang = sniffTextLanguage(fs.readFileSync(opts.subtitlePath, 'utf-8'));
       } catch { /* 嗅探失败保持原字体 */ }
     }
-    subFilter = buildSubtitlesFilter(opts.subtitlePath, opts.subtitlePlatform, {}, lang);
+    const fitted = /\.srt$/i.test(opts.subtitlePath)
+      ? fitPlatformSubtitles(fs.readFileSync(opts.subtitlePath, 'utf-8'), { w: aspectFilter.width, h: aspectFilter.height, platform: opts.subtitlePlatform, lang })
+      : null;
+    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-sub-'));
+    const burnPath = fitted ? path.join(workDir, 'subtitles.srt') : opts.subtitlePath;
+    if (fitted) fs.writeFileSync(burnPath, fitted.srt, 'utf-8');
+    subFilter = buildSubtitlesFilter(burnPath, opts.subtitlePlatform, fitted ? { fontSize: fitted.fontSize } : {}, lang, stageFontDir(findCjkFont(), workDir));
   }
 
   if (aspectFilter.filterComplex) {
@@ -111,7 +143,7 @@ export async function exportForPlatform(opts: PlatformExportOptions): Promise<Pl
     outputPath,
   );
 
-  await runFfmpeg(bin, args);
+  try { await runFfmpeg(bin, args); } finally { if (workDir) fs.rmSync(workDir, { recursive: true, force: true }); }
   if (!fs.existsSync(outputPath)) {
     throw new Error('exportForPlatform: ffmpeg finished but output missing');
   }

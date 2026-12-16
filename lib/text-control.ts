@@ -22,6 +22,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { timeCues, type CuesOf } from './text-fit';
 
 /**
  * 把对白文本替换成语义描述, 让视频模型知道"人物在说话"但不会试图画字.
@@ -103,10 +104,13 @@ export function buildSrtEntry(
  * 从 shots[] 构造完整 srt 文件内容.
  *
  * @param shots  按播放顺序排好的镜头数组, 每个含 dialogue + duration
+ * @param cuesOf 烧进画面时传(lib/text-fit 的 planSubtitles):一句台词 → 折好行的一条或几条字幕。
+ *               不传 = 原文一条,给「导出字幕文件」用 —— 字幕文件交给播放器自己折行,不能写死换行
  * @returns srt 文件内容字符串, 无 dialogue 镜头会被跳过
  */
 export function buildSrt(
-  shots: Array<{ dialogue?: string; duration?: number }>,
+  shots: Array<{ dialogue?: string; duration?: number; speechSec?: number }>,
+  cuesOf?: CuesOf,
 ): string {
   const parts: string[] = [];
   let cursor = 0;
@@ -114,8 +118,8 @@ export function buildSrt(
   for (const shot of shots) {
     const dur = typeof shot.duration === 'number' && shot.duration > 0 ? shot.duration : 5;
     const dialogue = stripNonDialogueBrackets(shot.dialogue || '');
-    if (dialogue) {
-      parts.push(buildSrtEntry(index, cursor, dur, dialogue));
+    for (const c of dialogue ? timeCues(cuesOf ? cuesOf(dialogue) : [dialogue], cursor, dur, shot.speechSec) : []) {
+      parts.push(buildSrtEntry(index, c.start, c.dur, c.text));
       index++;
     }
     cursor += dur;
@@ -130,10 +134,13 @@ export function buildSrt(
  * 与配音 adelay、画面 xfade offset 同源(均来自 computeXfadeTimeline),三轨齐平不脱节。
  *
  * @param shots 按播放顺序;startSec=该镜在压缩后输出时间轴的画面起点,durSec=字幕展示时长(通常=该镜终值时长)
+ *              speechSec=配音实际时长(有就传):长台词拆成几条时,在说话的那段时间里分完
+ * @param cuesOf 同 buildSrt
  * @returns srt 文件内容;无台词镜跳过。起点缺省/非法回退 0,时长缺省/非法回退 5s(与 buildSrt 一致)。
  */
 export function buildSrtWithStarts(
-  shots: Array<{ dialogue?: string; startSec?: number; durSec?: number }>,
+  shots: Array<{ dialogue?: string; startSec?: number; durSec?: number; speechSec?: number }>,
+  cuesOf?: CuesOf,
 ): string {
   const parts: string[] = [];
   let index = 1;
@@ -141,12 +148,36 @@ export function buildSrtWithStarts(
     const dur = typeof shot.durSec === 'number' && shot.durSec > 0 ? shot.durSec : 5;
     const start = typeof shot.startSec === 'number' && shot.startSec >= 0 ? shot.startSec : 0;
     const dialogue = stripNonDialogueBrackets(shot.dialogue || '');
-    if (dialogue) {
-      parts.push(buildSrtEntry(index, start, dur, dialogue));
+    for (const c of dialogue ? timeCues(cuesOf ? cuesOf(dialogue) : [dialogue], start, dur, shot.speechSec) : []) {
+      parts.push(buildSrtEntry(index, c.start, c.dur, c.text));
       index++;
     }
   }
   return parts.join('\n');
+}
+
+const SRT_TIME = /(\d+):(\d{2}):(\d{2})[,.](\d{1,3})\s*-->\s*(\d+):(\d{2}):(\d{2})[,.](\d{1,3})/;
+
+/** 读出 SRT 里的各条字幕(一条内的多行并成一行,中日文之间不补空格)。读不懂的块跳过。 */
+export function parseSrtCues(srt: string): Array<{ start: number; dur: number; text: string }> {
+  const out: Array<{ start: number; dur: number; text: string }> = [];
+  for (const block of srt.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n').split(/\n{2,}/)) {
+    const lines = block.split('\n');
+    const at = lines.findIndex((l) => SRT_TIME.test(l));
+    if (at < 0) continue;
+    const m = (lines[at].match(SRT_TIME) as RegExpMatchArray).slice(1).map(Number);
+    const sec = (i: number) => m[i] * 3600 + m[i + 1] * 60 + m[i + 2] + Number(`0.${String(m[i + 3]).padStart(3, '0')}`);
+    const text = lines.slice(at + 1).map((l) => l.trim()).filter(Boolean)
+      .reduce((a, l) => (a && /[\p{L}\p{N},.!?;:]$/u.test(a) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]$/u.test(a) ? `${a} ${l}` : a + l), '');
+    if (text) out.push({ start: sec(0), dur: Math.max(0, sec(4) - sec(0)), text });
+  }
+  return out;
+}
+
+/** 把现成的 SRT 按目标画面重新折行(平台导出用:同一份字幕,竖屏和横屏一行装得下的字数不一样)。 */
+export function refitSrt(cues: Array<{ start: number; dur: number; text: string }>, cuesOf: CuesOf): string {
+  return cues.flatMap((c) => timeCues(cuesOf(c.text), c.start, c.dur))
+    .map((c, i) => buildSrtEntry(i + 1, c.start, c.dur, c.text)).join('\n');
 }
 
 /**
@@ -188,9 +219,13 @@ const OPEN_LICENSE_CJK_FONTS = [
   // 项目自带(docker / 自部署预装 —— 最可控)
   path.join(process.cwd(), 'data', 'fonts', 'NotoSansCJK-Regular.otf'),
   path.join(process.cwd(), 'data', 'fonts', 'cjk.ttf'),
-  // Linux 常见发行版路径
+  // Linux 常见发行版路径(Debian/Ubuntu、Fedora、**Alpine —— 官方镜像就是它**、Arch)
   '/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc',
   '/usr/share/fonts/google-noto-cjk/NotoSansCJK-Regular.ttc',
+  '/usr/share/fonts/google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc',
+  '/usr/share/fonts/noto/NotoSansCJK-Regular.ttc',
+  '/usr/share/fonts/noto-cjk/NotoSansCJK-Regular.ttc',
+  '/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc',
   '/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc',
   '/usr/share/fonts/truetype/arphic/uming.ttc',
   // macOS 上用 brew/手动装的开源 CJK(Noto 与思源黑体同源,均 SIL OFL)
@@ -210,6 +245,38 @@ const SYSTEM_FALLBACK_CJK_FONTS = [
   '/Library/Fonts/Songti.ttc',
 ];
 
+/**
+ * 清单里的路径一个都不在时,到 Linux 的几个字体根目录里按文件名找。
+ *
+ * 路径清单天生会漏:各发行版把同一个字体包放在不同目录。官方镜像(Alpine)的 `/usr/share/fonts/noto/`
+ * 就一直不在清单里 —— 镜像构建时的字体自证查的是 `fc-match`,它过了;代码自己这条路却返回 null,
+ * 于是**用镜像部署的人,成片从来没有字幕、没有片头片尾卡,封面标题也烧不上**,日志里只有一行 warn。
+ */
+let scanned: string | null | undefined;
+function scanLinuxCjkFont(): string | null {
+  if (scanned !== undefined) return scanned;
+  scanned = null;
+  const home = process.env.HOME || '';
+  const roots = ['/usr/share/fonts', '/usr/local/share/fonts', ...(home ? [path.join(home, '.local/share/fonts'), path.join(home, '.fonts')] : [])];
+  const walk = (dir: string, depth: number): string | null => {
+    let list: fs.Dirent[] = [];
+    try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+    const hit = list.find((e) => /^(NotoSansCJK|NotoSansSC|SourceHanSans)[^/]*Regular[^/]*\.(ttc|otc|otf|ttf)$/i.test(e.name));
+    if (hit) return path.join(dir, hit.name);
+    if (depth <= 0) return null;
+    for (const e of list) { if (e.isDirectory()) { const f = walk(path.join(dir, e.name), depth - 1); if (f) return f; } }
+    return null;
+  };
+  for (const r of roots) { const f = walk(r, 3); if (f) { scanned = f; break; } }
+  return scanned;
+}
+
+/** 可以烧进成片的 CJK 字体候选,按优先级;封面标题(lib/cover-title-burn)与字幕用的是同一份,不各写一份。 */
+export function cjkFontCandidates(): string[] {
+  const found = OPEN_LICENSE_CJK_FONTS.some((p) => p && fs.existsSync(p)) ? null : scanLinuxCjkFont();
+  return [...OPEN_LICENSE_CJK_FONTS.filter(Boolean), ...(found ? [found] : []), ...SYSTEM_FALLBACK_CJK_FONTS];
+}
+
 let warnedSystemFont = false;
 
 export function findCjkFont(): string | null {
@@ -219,6 +286,8 @@ export function findCjkFont(): string | null {
   for (const p of OPEN_LICENSE_CJK_FONTS) {
     if (p && fs.existsSync(p)) return p;
   }
+  const scannedFont = scanLinuxCjkFont();
+  if (scannedFont) return scannedFont;
 
   // 一个开源字体都没有 → 退回系统字体,但要让运营者知道自己踩在哪条线上
   for (const p of SYSTEM_FALLBACK_CJK_FONTS) {

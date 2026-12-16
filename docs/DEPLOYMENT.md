@@ -382,8 +382,14 @@ S3_PUBLIC_BASE_URL=https://cdn.example.com  # 可选；未设则返回 endpoint/
 - 实际用的是哪一个:第一次用到 ffmpeg 时日志打 `[FFmpeg] Using binary: <路径> (from <来源>)`,ffprobe 同理打 `[FFprobe] ...`。变量在进程里读,改了要重启服务。
 - 合成、转码、抽帧、成片体检、本地口型、零 key 演示的假片……全部经这个入口;`lib/consumer-gate/contracts.ts` 的 `ffmpeg-binary-must-use-ffmpeg-bin` 门禁(CI 的 Security job 跑)拦住任何自己 import `ffmpeg-static` / `fluent-ffmpeg`、调 `setFfmpegPath`、按名字调 `ffprobe` 的新代码。**v13.8 之前这里写的「设 `FFMPEG_PATH`」并不成立**:合成器只认 ffmpeg-static 且会把 fluent-ffmpeg 自己对 `FFMPEG_PATH` 的读取盖掉,本地口型只认 `LIPSYNC_FFMPEG_PATH`,成片体检 / 画幅守门 / 角色锚抽帧按名字调 `ffprobe`(只装了 npm 依赖的机器上体检永远是「未知」)。
 - `next.config.ts` 把 `ffmpeg-static`、`ffprobe-static`、`fluent-ffmpeg` 设为 `serverExternalPackages`(不打包,保持二进制路径正确)。随包的两份二进制被删掉也能跑 —— 入口会往下找。
-- **Docker 镜像**:`apk add ffmpeg` 装系统 ffmpeg,并设 `FFMPEG_PATH=/usr/bin/ffmpeg`、`FFPROBE_PATH=/usr/bin/ffprobe`;npm 随包的 `ffmpeg-static` / `ffprobe-static` 二进制在构建阶段删掉,不进镜像(省掉约 380 MB,也不再分发它们)。构建期自证:`$FFMPEG_PATH` 必须有 `drawtext`、跑得通合成器的「变速 → xfade」滤镜链,随包二进制必须不在镜像里,任一条不满足就拒绝构建。要换成自己的 ffmpeg,在 compose 的 `environment` 里覆盖这两个变量即可。(v13.6 用的是把 `ffmpeg-static` 换成软链接的办法,那时代码不读变量。)不用随包版的原因:Linux 上随包的是 johnvansickle 静态版 7.0.2,它①不认「变速 `setpts` 之后接 `xfade`」(帧率被标成 1/0,退出码 234,任何一镜被调速整片合成就失败)、②没有 `drawtext`(封面标题 / 片尾卡 / AI 角标起不来)。macOS 上的 ffmpeg-static 是 6.0,两个问题本机都复现不了。
-- **从源码装在 Linux 上**(`npm install`)时默认用的是 ffmpeg-static 7.0.2:合成不受影响(v13.6 起变速片段在 `setpts` 之后补 `fps=<成片帧率>`;v13.13 起成片帧率按格式条的 24 / 25 / 30),但没有 `drawtext`。装好系统 ffmpeg 后设 `FFMPEG_PATH=/usr/bin/ffmpeg` 和 `FFPROBE_PATH=/usr/bin/ffprobe`(写进 `.env.local` 或服务的环境变量),重启即可;不需要做软链接。
+- **Docker 镜像**:`apk add ffmpeg` 装系统 ffmpeg,并设 `FFMPEG_PATH=/usr/bin/ffmpeg`、`FFPROBE_PATH=/usr/bin/ffprobe`;npm 随包的 `ffmpeg-static` / `ffprobe-static` 二进制在构建阶段删掉,不进镜像(省掉约 380 MB,也不再分发它们)。构建期自证:`$FFMPEG_PATH` 必须有 `subtitles`(libass)和 `drawtext`、跑得通合成器的「变速 → xfade」滤镜链,随包二进制必须不在镜像里,任一条不满足就拒绝构建。要换成自己的 ffmpeg,在 compose 的 `environment` 里覆盖这两个变量即可。(v13.6 用的是把 `ffmpeg-static` 换成软链接的办法,那时代码不读变量。)不用随包版的原因:Linux 上随包的是 johnvansickle 静态版 7.0.2,它①不认「变速 `setpts` 之后接 `xfade`」(帧率被标成 1/0,退出码 234,任何一镜被调速整片合成就失败)、②没有 `drawtext`(「AI 生成」角标起不来;封面标题和片头片尾卡原来也用它,现在改走 `subtitles`,不受影响)。macOS 上的 ffmpeg-static 是 6.0,两个问题本机都复现不了。
+- **从源码装在 Linux 上**(`npm install`)时默认用的是 ffmpeg-static 7.0.2:合成不受影响(v13.6 起变速片段在 `setpts` 之后补 `fps=<成片帧率>`;v13.13 起成片帧率按格式条的 24 / 25 / 30),但没有 `drawtext`(只影响「AI 生成」角标)。装好系统 ffmpeg 后设 `FFMPEG_PATH=/usr/bin/ffmpeg` 和 `FFPROBE_PATH=/usr/bin/ffprobe`(写进 `.env.local` 或服务的环境变量),重启即可;不需要做软链接。
+
+**烧进画面的字(字幕、片头片尾卡、品牌片头片尾、封面标题、平台导出字幕):**
+- 都由 libass(`subtitles` 滤镜)画。画之前先按画面宽度排好(`lib/text-fit.ts`,字宽从字体文件里读):标题先折行、再缩字;字幕每条最多两行,整部片用同一个字号,竖屏字身高不小于画面宽的 1/16,还装不下的长台词拆成前后几条依次显示。
+- 字体按这个顺序找:`CJK_FONT_FILE` → 项目的 `data/fonts/NotoSansCJK-Regular.otf` / `cjk.ttf` → 各发行版装 Noto Sans CJK、文泉驿的目录 → `/usr/share/fonts` 等目录里叫 `NotoSansCJK*` / `NotoSansSC*` / `SourceHanSans*` 的 Regular → macOS 系统字体(只作兜底,商用授权受限,会告警)。封面标题可以另设 `COVER_FONT_FILE`。
+- **一个都找不到就不烧字**(烧出来也是方框):成片照常出,日志有 `[subtitles] ⚠️ 找不到可用 CJK 字体`。Debian / Ubuntu 装 `fonts-noto-cjk`,Alpine 装 `font-noto-cjk`。官方镜像自带;但 **13.27.0 及更早的镜像**把字体装在代码没去找的目录,出的片没有字幕、没有片头片尾卡,封面也烧不上标题 —— 换新镜像即可,换不了就设 `CJK_FONT_FILE=/usr/share/fonts/noto/NotoSansCJK-Regular.ttc`。
+- 字体集合(`.ttc`)按台词的语种挑字形:中文用 SC、日文用 JP、韩文用 KR。
 
 **ffmpeg 功能用途：**
 
@@ -711,7 +717,7 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | `NEXT_PUBLIC_APP_HOST` | 可选 | `http://localhost:3000` | 邮件通知中的点击链接域名（lib/email-sender.ts） |
 | `MOCK_ENGINES` | 可选 | — | `1` 全局使用 mock 引擎（不调真实 API，本地开发/CI 用）；自动隐含 `PLUGIN_CHAIN_MODE=primary` |
 | `DEMO_ADMIN` | 可选 | — | `1` 将 demo seed 用户设为 admin 角色（本地调试用） |
-| `CJK_FONT_FILE` | 可选 | 系统字体候选列表 | 字幕烧录用 CJK 字体文件绝对路径，优先于系统字体扫描 |
+| `CJK_FONT_FILE` | 可选 | 自动找开源中文字体 | 烧进画面的字用哪个字体文件(绝对路径);找字体的顺序见 [§7](#7-ffmpeg-用途清单) |
 | `FFMPEG_PATH` | 可选 | 随包 ffmpeg-static → 系统 ffmpeg | 指定所有合成/转码/抽帧用的 ffmpeg(路径或 PATH 上的命令名);官方镜像设为 `/usr/bin/ffmpeg`(见 [§7](#7-ffmpeg-用途清单)) |
 | `FFPROBE_PATH` | 可选 | 随包 ffprobe-static → 系统 ffprobe | 指定 ffprobe;与 `FFMPEG_PATH` 各管各的;官方镜像设为 `/usr/bin/ffprobe` |
 | `VITEST` | 测试内部 | — | vitest 注入标志，禁用限流等生产行为 |

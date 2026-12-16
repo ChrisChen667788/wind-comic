@@ -4,13 +4,15 @@
  * 病根:广告/商业片的收尾「产品卡 / 卖点 / CTA」此前由视频模型在画面里渲染文字 ——
  * minimax/Hailuo 对 CJK 文字渲染力差 + 对 "no text" 负向**软忽略**,结果烤出一片乱码英文
  * (实测精华水广告结尾 "Comamsale El Idolata..." + broken-English tagline)。纯 prompt 无法
- * 100% 杜绝。**根治法**:CTA 文字永远走后期 ffmpeg drawtext(系统 CJK 字体,确定性、零乱码),
+ * 100% 杜绝。**根治法**:CTA 文字永远走后期烧录(开源 CJK 字体,确定性、零乱码),
  * 拼一张干净片尾卡到成片末尾,模型只负责画面、不负责认字。
  *
- * 本模块只产**布局 + ffmpeg filter 串**(纯函数,可单测);真正跑 ffmpeg + 写 textfile 在
- * video-composer.appendEndCard。
+ * 本模块只产**版式 + ASS 文本 + ffmpeg filter 串**(纯函数,可单测);真正跑 ffmpeg、写文件在
+ * video-composer.attachTextCard。文字先按画面宽度折行、缩字号(lib/text-fit),再由 libass 画(lib/ass-text)。
  */
 import type { TargetLanguage } from './language-detect';
+import { fitTitle } from './text-fit';
+import { assFilter, blockHeight, buildTextAss, type TextBlock, type TextFont } from './ass-text';
 
 export interface EndCardText {
   title?: string;     // 主标语(大字,1-2 行),如「下一个发光的\n会是你吗?」
@@ -102,7 +104,7 @@ export function commercialDirectorAnchor(): string {
 /**
  * 主管线自动派生片尾卡文案:**宁缺毋滥** —— 只有「确为商业题材」且「末镜有一句干净 CTA 台词」
  * 才出卡;否则返回 null(不加卡,避免硬塞低质卡反伤成片)。CTA 文字取 Writer 真实台词(干净中文),
- * 由 ffmpeg drawtext 渲染(不交给视频模型 → 零乱码)。
+ * 由后期烧录(不交给视频模型 → 零乱码)。
  */
 export function deriveEndCard(idea: string, lastDialogue?: string, productLine?: string): EndCardText | null {
   if (!isCommercialIdea(idea)) return null;
@@ -148,36 +150,25 @@ export function pickHookLine(dialogues: Array<string | undefined | null>, maxSca
 export interface EndCardLayout {
   titleSize: number;
   sloganSize: number;
-  titleY: number;     // 主标 y(像素)
+  titleY: number;     // 主标第一行顶端 y(只有一行时)
   sloganY: number;    // 副标 y
   accentY: number;    // 玫瑰点缀线 y
   accentW: number;
-  lineSpacing: number;
+  maxWidth: number;   // 文字最宽占到多少像素(左右留白)
 }
 
 /** 按画布尺寸算字号/位置 —— 竖屏字相对更大、整体偏上居中;横屏稍小、垂直居中。 */
 export function endCardLayout(w: number, h: number): EndCardLayout {
   const vertical = h > w;
-  const titleSize = Math.round(h * (vertical ? 0.058 : 0.095));
-  const sloganSize = Math.round(h * (vertical ? 0.026 : 0.042));
-  // 主标放在 ~40% 高度(双行从这里起),副标在其下方,点缀线居中两者之间
-  const titleY = Math.round(h * (vertical ? 0.37 : 0.34));
-  const sloganY = Math.round(h * (vertical ? 0.565 : 0.62));
-  const accentY = Math.round(h * (vertical ? 0.52 : 0.55));
   return {
-    titleSize,
-    sloganSize,
-    titleY,
-    sloganY,
-    accentY,
+    titleSize: Math.round(h * (vertical ? 0.058 : 0.095)),
+    sloganSize: Math.round(h * (vertical ? 0.026 : 0.042)),
+    titleY: Math.round(h * (vertical ? 0.37 : 0.34)),
+    sloganY: Math.round(h * (vertical ? 0.565 : 0.62)),
+    accentY: Math.round(h * (vertical ? 0.52 : 0.55)),
     accentW: Math.round(w * 0.16),
-    lineSpacing: Math.round(titleSize * 0.32),
+    maxWidth: Math.round(w * 0.86),
   };
-}
-
-/** drawtext 的 fontfile/textfile 路径在 filter 串里要转义 `:`(Win 盘符)与 `\`;单引号包裹防空格。 */
-export function escapeDrawtextPath(p: string): string {
-  return p.replace(/\\/g, '/').replace(/:/g, '\\:');
 }
 
 /** v12.74.0 品牌色规范化:'#FF5533' / 'ff5533' / '0xFF5533' → ffmpeg 色串 '0xFF5533';非法 → null。 */
@@ -187,35 +178,53 @@ export function normalizeHexColor(c?: string | null): string | null {
   return m ? `0x${m[1].toUpperCase()}` : null;
 }
 
+/**
+ * 把主标 / 副标排进画面。点缀线是固定的锚:主标行数多了往上长,副标行数多了往下长,三者不会叠在一起。
+ * 一行就装得下的短标题,位置与字号和原来一样。
+ */
+export function layoutEndCardText(o: {
+  w: number; h: number; title?: string; slogan?: string; accentColor?: string; font: Pick<TextFont, 'measure'>;
+}): TextBlock[] {
+  const L = endCardLayout(o.w, o.h);
+  const blocks: TextBlock[] = [];
+  if (o.title) {
+    const t = fitTitle(o.title, { maxWidth: L.maxWidth, px: L.titleSize, maxRows: 4, measure: o.font.measure });
+    const gap = L.titleSize * 0.55;
+    blocks.push({ ...t, color: '0xFFFFFF', top: Math.max(o.h * 0.06, Math.min(L.titleY, L.accentY - gap - blockHeight(t.rows.length, t.px))) });
+  }
+  if (o.slogan) {
+    const s = fitTitle(o.slogan, { maxWidth: L.maxWidth, px: L.sloganSize, maxRows: 4, measure: o.font.measure });
+    blocks.push({ ...s, color: normalizeHexColor(o.accentColor) || '0xF3D9DE', top: L.sloganY });
+  }
+  return blocks;
+}
+
 export interface EndCardVfInput {
   w: number;
   h: number;
-  /**
-   * CJK 字体绝对路径。v12.234 起类型允许 null,但**生产不会走到 null**:
-   * 上游 video-composer 在解析不到开源 CJK 字体时会直接抛错拒绝出片 ——
-   * 因为实测截帧证明,不指定 fontfile 时 ffmpeg 默认字体**没有 CJK 字形**,
-   * 中文全渲染成豆腐块 □□□□ 且进程仍 exit=0(静默产废片,比报错更糟)。
-   * 这里保留 null 分支只是防御性的:本函数是纯字符串构造,不该因为字体缺失而崩在测试里。
-   */
-  fontFile: string | null;
-  titleFile?: string;     // 主标 textfile 路径(UTF-8,可含换行)
-  sloganFile?: string;    // 副标 textfile 路径
+  /** buildEndCardAss 的产物(写在临时目录里) */
+  assFile: string;
+  /** 只放了要用的那个字体的目录(lib/ass-text 的 stageFontDir) */
+  fontsDir: string | null;
   bg: 'blur' | 'solid';   // blur=用末帧模糊压暗(承接画面);solid=纯色卡
-  solidColor?: string;    // bg=solid 时背景色,默认深玫瑰棕
   accentColor?: string;   // v12.74 品牌色(点缀线+副标),接受 #RRGGBB/0xRRGGBB;缺省玫瑰(零回归)
+}
+
+/** 卡上的文字 → ASS。 */
+export function buildEndCardAss(o: {
+  w: number; h: number; durSec: number; title?: string; slogan?: string; accentColor?: string; font: TextFont;
+}): string {
+  return buildTextAss({ w: o.w, h: o.h, durSec: o.durSec, font: o.font, blocks: layoutEndCardText(o) });
 }
 
 /**
  * 构造片尾卡 `-vf` 滤镜串(输入 1 路视频:末帧静图 或 lavfi color)。
- * blur:`scale increase+crop` 填满 → gblur → 压暗提饱和 → drawtext;
- * 文字一律取自 textfile(绝不内联中文,杜绝转义/乱码)。
+ * blur:`scale increase+crop` 填满 → gblur → 压暗提饱和;然后点缀线、文字。
+ * 文字一律在 ASS 文件里(绝不内联进命令,杜绝转义/乱码)。
  */
 export function buildEndCardVf(input: EndCardVfInput): string {
-  const { w, h, fontFile } = input;
+  const { w, h } = input;
   const L = endCardLayout(w, h);
-  // v12.234:无字体时省略 fontfile= 片段,而非硬塞 macOS 系统字体路径(那会绕过开源优先策略,
-  // 把受 EULA 约束的字形烧进对外分发的成片)。真正的「没字体怎么办」由上游决定:拒绝出片。
-  const fontFrag = fontFile ? `fontfile='${escapeDrawtextPath(fontFile)}':` : '';
   const parts: string[] = [];
 
   if (input.bg === 'blur') {
@@ -226,27 +235,13 @@ export function buildEndCardVf(input: EndCardVfInput): string {
     // solid 卡:输入本就是 color 源,无需 scale;仅轻微暗角可选,这里保持纯净
   }
 
-  // 点缀线(在主副标之间)——v12.74 品牌色可配,缺省玫瑰
+  // 点缀线(在主副标之间)——v12.74 品牌色可配,缺省玫瑰。
+  // x 直接给数:drawbox 表达式里的 `w` 是**方框自己的宽**不是画面宽,原来写 (w-宽)/2 恒为 0,线一直贴在最左边
   const accent = normalizeHexColor(input.accentColor) || '0xE8A0AE';
   parts.push(
-    `drawbox=x=(w-${L.accentW})/2:y=${L.accentY}:w=${L.accentW}:h=3:color=${accent}@0.9:t=fill`,
+    `drawbox=x=${Math.round((w - L.accentW) / 2)}:y=${L.accentY}:w=${L.accentW}:h=3:color=${accent}@0.9:t=fill`,
   );
-
-  if (input.titleFile) {
-    const tf = escapeDrawtextPath(input.titleFile);
-    parts.push(
-      `drawtext=${fontFrag}textfile='${tf}':fontcolor=white:fontsize=${L.titleSize}` +
-        `:line_spacing=${L.lineSpacing}:x=(w-text_w)/2:y=${L.titleY}`,
-    );
-  }
-  if (input.sloganFile) {
-    const sf = escapeDrawtextPath(input.sloganFile);
-    parts.push(
-      `drawtext=${fontFrag}textfile='${sf}':fontcolor=${normalizeHexColor(input.accentColor) ? `${accent}` : '0xF3D9DE'}:fontsize=${L.sloganSize}` +
-        `:x=(w-text_w)/2:y=${L.sloganY}`,
-    );
-  }
-
+  parts.push(assFilter(input.assFile, input.fontsDir));
   parts.push('format=yuv420p');
   return parts.join(',');
 }

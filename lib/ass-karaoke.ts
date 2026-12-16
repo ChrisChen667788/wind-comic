@@ -9,6 +9,9 @@
  * 零外部依赖,视觉上与配音同步(精度到句级,字内为线性扫光)。纯函数产 ASS 文本,libass(ffmpeg 已用)渲染。
  */
 
+import { timeCues, type CuesOf } from './text-fit';
+import { stripNonDialogueBrackets } from './text-control';
+
 export interface KaraokeLine {
   text: string;
   startSec: number;
@@ -29,6 +32,30 @@ export interface KaraokeAssOptions {
   secondaryColour?: string;
   /** v12.79:字幕底边距占画面高的比例(平台安全区避让)。缺省 竖屏 0.10 / 横屏 0.08。 */
   marginVRatio?: number;
+  /** 行已经由 layoutKaraokeLines 折好(text 里带换行):按这个倍率定字号,不再自己折行、逐句缩字。 */
+  fitted?: { scale: number };
+}
+
+/** 未缩放的字号(libass 的 FontSize = 行高,像素)。竖屏 ~7.5%H、横屏 ~6%H。 */
+export const karaokeFontSize = (h: number, vertical: boolean): number => Math.round(h * (vertical ? 0.075 : 0.06));
+
+/**
+ * 各镜台词 → 折好行、排好时间的扫光字幕。长台词拆成前后几条,扫光一条接一条,在说话的那段时间里扫完。
+ * 「(沉稳)」「(音乐渐强)」这类舞台提示不进字幕 —— 普通字幕(buildSrt)一直是剔掉的,这条路原来漏了。
+ */
+export function layoutKaraokeLines(
+  shots: Array<{ dialogue?: string; startSec: number; durSec: number; speechSec?: number }>,
+  cuesOf: CuesOf,
+): KaraokeLine[] {
+  return shots.flatMap((s) => {
+    const text = stripNonDialogueBrackets(s.dialogue || '');
+    const speech = s.speechSec && s.speechSec > 0 ? Math.min(s.speechSec, s.durSec) : undefined;
+    const cues = timeCues(text ? cuesOf(text) : [], s.startSec, s.durSec, speech);
+    return cues.map((c, i) => ({
+      text: c.text, startSec: c.start, durSec: c.dur,
+      sweepSec: i < cues.length - 1 ? c.dur : speech === undefined ? undefined : Math.max(0.2, s.startSec + speech - c.start),
+    }));
+  });
 }
 
 /** 秒 → ASS 时间 H:MM:SS.cs(厘秒)。 */
@@ -91,7 +118,8 @@ export function wrapKaraokeTokens(tokens: string[], budget: number): string[][] 
 export function buildKaraokeLineText(text: string, durSec: number, budget?: number): string {
   const tokens = tokenizeForKaraoke(text);
   if (tokens.length === 0) return '';
-  const rows = budget && budget > 0 ? wrapKaraokeTokens(tokens, budget) : [tokens];
+  const rows = text.includes('\n') ? text.split('\n').map(tokenizeForKaraoke).filter((r) => r.length)   // 已经折好行
+    : budget && budget > 0 ? wrapKaraokeTokens(tokens, budget) : [tokens];
   const flat = rows.flat();
   const totalCs = Math.max(1, Math.round(durSec * 100));
   const per = Math.floor(totalCs / flat.length);
@@ -117,7 +145,7 @@ export function buildKaraokeAss(lines: KaraokeLine[], opts: KaraokeAssOptions): 
   const secondary = opts.secondaryColour || '&H00FFFFFF'; // 白(未扫)
   // ASS 用真实分辨率作 PlayRes,字号/边距按高度百分比算(libass 在 PlayResY 坐标系里量字号),
   // 否则像 30 这种绝对值在 1280 高的画布上会非常小。竖屏 ~7.5%H、横屏 ~6%H,抬高避 CTA/UI。
-  const fontSize = Math.round(h * (vertical ? 0.075 : 0.06));
+  const fontSize = Math.round(karaokeFontSize(h, vertical) * (opts.fitted?.scale ?? 1));
   const marginV = Math.round(h * (opts.marginVRatio ?? (vertical ? 0.1 : 0.08)));
   const outline = Math.max(2, Math.round(fontSize * 0.06));
 
@@ -131,6 +159,7 @@ export function buildKaraokeAss(lines: KaraokeLine[], opts: KaraokeAssOptions): 
       const end = assTime(l.startSec + Math.max(0.2, l.durSec));
       // v12.68.0:扫光按 TTS 真实时长(clamp 到 [0.2, durSec]),显示仍到镜末
       const sweep = Math.max(0.2, Math.min(l.sweepSec ?? l.durSec, l.durSec));
+      if (opts.fitted) return `Dialogue: 0,${start},${end},Default,,0,0,0,,${buildKaraokeLineText(l.text, sweep)}`;
       // v12.117:按画面宽/字号算行宽预算(扣左右 40px 边距),超宽折 2 行;
       // 折完最长行仍超宽(超长台词)→ 行内 {\\fs} 缩字号恰好塞进画面(只缩该句)
       const budget = (w - 80) / fontSize;

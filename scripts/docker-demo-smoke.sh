@@ -106,4 +106,55 @@ if [ -n "$WANT" ]; then
 else
   echo "   (容器没设 FFMPEG_PATH,跳过)"
 fi
+# 镜像里装了中文字体 ≠ 代码找得到它。13.27.0 及之前的镜像就是这样:构建时 fc-match 自证通过,而代码自己的字体清单里
+# 没有 Alpine 的目录,于是每部片都跳过字幕烧录 —— 成片照出、日志只有一行 warn,这个冒烟一直是绿的。
+# 上面那部片发现不了:假引擎编的剧本没有台词。所以再粘一份带对白的剧本,出竖屏片(最容易切字),直接数成片画面上的字。
+echo "⑦ 带台词的竖屏片:字幕真的烧进画面,而且没被左右切掉"
+SCRIPT='第1场 旧书店 夜
+△画面：林默推开门，抖落伞上的雨水，昏黄的灯光照在满墙的旧书上。
+林默：老板，还有人在吗？我是来取三年前寄放在这里的那只旧怀表的。
+第2场 书店里间 夜
+△画面：老板取出一个落灰的木盒，双手递给林默，窗外的雨越下越大。
+老板：你妹妹走之前反复叮嘱我，这只表如果开始倒着走，就一定要亲手交给你。
+第3场 弄堂口 夜
+△画面：林默站在雨里打开木盒，怀表的指针突然停住，路灯一盏接一盏熄灭。
+林默：它已经倒着走了三天，每天夜里十二点整，都会停在同一个位置。'
+CREATE_BODY="$(python3 -c 'import json,sys; print(json.dumps({"idea":sys.argv[1],"aspect":"9:16","duration":30}))' "$SCRIPT")"
+curl -sN --max-time 300 -X POST "$BASE/api/create-stream" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$CREATE_BODY" > "$WORK/sse2.log" || true
+URL="$(python3 - "$WORK/sse2.log" <<'PY'
+import json, sys
+done = None
+for line in open(sys.argv[1], encoding='utf-8'):
+    if line.startswith('data: ') and '"type":"complete"' in line:
+        done = json.loads(line[6:])['data']
+print(((done or {}).get('editResult') or {}).get('finalVideoUrl') or '')
+PY
+)"
+docker logs "$CONTAINER" > "$WORK/container.log" 2>&1 || true
+if grep -qF '找不到可用 CJK 字体' "$WORK/container.log"; then
+  fail "代码找不到中文字体,成片没有字幕:$(grep -m1 -F '找不到可用 CJK 字体' "$WORK/container.log")"
+fi
+[ -n "$URL" ] || fail "带台词的剧本没有出片:$(head -c 400 "$WORK/sse2.log")"
+case "$URL" in http*) ;; *) URL="$BASE$URL" ;; esac
+curl -sf -H "Authorization: Bearer $TOKEN" -o "$WORK/film2.mp4" "$URL" || fail "下载成片失败:$URL"
+docker exec -i "$CONTAINER" sh -c 'cat > /tmp/smoke-film2.mp4 && "$FFMPEG_PATH" -v error -ss 1.5 -i /tmp/smoke-film2.mp4 -frames:v 1 -vf scale=720:1280 -f rawvideo -pix_fmt gray - ; rm -f /tmp/smoke-film2.mp4' \
+  < "$WORK/film2.mp4" > "$WORK/frame.gray" || fail "取不出成片画面"
+python3 - "$WORK/frame.gray" <<'PY' || fail "字幕不对(见上一行)"
+import sys
+W, H = 720, 1280
+px = open(sys.argv[1], 'rb').read()
+assert len(px) == W * H, f'画面大小不对:{len(px)}'
+# 纯白的字描着黑边:只数「白点且左右 12 像素内有黑点」,浅色画面不会被当成字
+cols, n, rows = [], 0, set()
+for y in range(H // 2, H):
+    row = px[y * W:(y + 1) * W]
+    for x in range(W):
+        if row[x] >= 245 and min(row[max(0, x - 12):x + 13]) < 40:
+            n += 1; cols.append(x); rows.add(y)
+assert n > 1500, f'成片下半部分没有字幕(白字像素只有 {n})'
+left, right = min(cols), W - 1 - max(cols)
+print(f'   ✅ 字幕 {n} 个像素,离左边 {left}、右边 {right},高 {max(rows) - min(rows)}')
+assert left >= 14 and right >= 14, f'字幕贴到画面边了:左 {left} 右 {right}'
+PY
 echo "✅ 零 key 演示在这个镜像里出了一部完整成片"

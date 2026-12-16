@@ -7,6 +7,7 @@
  *   ③成片 AI 角标 env 门控(默认关,AI_WATERMARK=1 开)。
  */
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
+import { aiWatermarkFilter } from '@/lib/ai-watermark';
 import { buildDramaPackage } from '@/lib/drama-package';
 import { createDouyinAdapter } from '@/lib/publish-adapters/douyin';
 
@@ -55,13 +56,7 @@ describe('v12.222 drama-package 结构化 AI 声明', () => {
 });
 
 describe('v12.222 AI 角标 env 门控', () => {
-  // aiWatermarkFilter 是模块私有,通过 env 行为侧验:默认关,开启后成片滤镜含 drawtext。
-  // 这里直接复现同逻辑断言 env 语义(与 video-composer 内实现一致),锁「默认不加水印」不回潮。
-  const build = () => {
-    if (process.env.AI_WATERMARK !== '1') return '';
-    const txt = (process.env.AI_WATERMARK_TEXT || 'AI-GENERATED').replace(/[\\:'%]/g, '').slice(0, 32);
-    return `drawtext=text='${txt}':fontcolor=white@0.75:fontsize=h/32:x=w-tw-14:y=14:box=1:boxcolor=black@0.35:boxborderw=6`;
-  };
+  const build = aiWatermarkFilter;
   let saved: string | undefined;
   let savedText: string | undefined;
   beforeEach(() => { saved = process.env.AI_WATERMARK; savedText = process.env.AI_WATERMARK_TEXT; });

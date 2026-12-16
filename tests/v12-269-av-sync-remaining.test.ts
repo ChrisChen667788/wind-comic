@@ -13,19 +13,23 @@ import { describe, it, expect } from 'vitest';
 import { computeXfadeTimeline } from '@/services/video-composer';
 import fs from 'fs';
 
+import { layoutKaraokeLines } from '@/lib/ass-karaoke';
+
 const SRC = fs.readFileSync('services/video-composer.ts', 'utf-8');
 
 describe('v12.269 · ① karaoke ASS 时间轴同源', () => {
   it('存下重写句柄,并在时间轴算完后按 clipStartSec 重建', () => {
     expect(SRC).toContain('assResync = { path: assPath, opts: assOpts }');
-    expect(SRC).toContain("require('@/lib/ass-karaoke')");
+    expect(SRC, '重写字幕的那几段不能再用 require(别名在 vitest 里解析不了,会被 catch 吞掉)').not.toMatch(/= require\('@\/lib\/(ass-karaoke|text-control)'\)/);
     expect(SRC).toContain('startSec: clipStartSec[k]');
-    // 扫光仍对齐 TTS 真实时长(不能被这次改动弄丢)
-    expect(SRC).toContain('sweepSec: voDur && voDur > 0 ? voDur : undefined');
+    // 扫光仍对齐 TTS 真实时长(真渲染的检查在 text-burn-render.test.ts)
+    const [l] = layoutKaraokeLines([{ dialogue: '你好', startSec: 3, durSec: 4, speechSec: 2 }], (t) => [t]);
+    expect(l).toMatchObject({ startSec: 3, durSec: 4, sweepSec: 2 });
+    expect(layoutKaraokeLines([{ dialogue: '你好', startSec: 0, durSec: 4 }], (t) => [t])[0].sweepSec).toBeUndefined();
   });
 
   it('沿用 SRT 的 gap 退化保护(极短镜不产生 0/负时长)', () => {
-    const karaokeBlock = SRC.slice(SRC.indexOf('if (assResync)'));
+    const karaokeBlock = SRC.slice(SRC.indexOf('    // v12.269:karaoke ASS 同法重写'));
     expect(karaokeBlock).toContain('durSec: gap > 0 ? gap : durations[k]');
   });
 

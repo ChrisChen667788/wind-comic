@@ -154,6 +154,10 @@ describe('v13.6 · 健康检查探的是能不能登录,不是首页', () => {
     expect(smoke).toContain('scripts/docker-demo-smoke.sh');
     expect(smoke).toContain('DEMO_PASSWORD=');
     const script = read('scripts/docker-demo-smoke.sh');
+    // 镜像装了字体 ≠ 代码找得到:要看成片真的烧了字幕(13.27.0 及之前的镜像一直没烧,冒烟一直绿)
+    expect(script).toContain('找不到可用 CJK 字体');
+    expect(script).toContain('"aspect":"9:16"');
+    expect(script, '看画面,不只看日志').toMatch(/rawvideo -pix_fmt gray/);
     expect(script).toContain('/api/health');
     expect(script, '必须识别 concat 兜底 —— v13.1 的病就是它').toContain('concat');
     expect(script).toContain('ffprobe');
@@ -184,13 +188,14 @@ describe('v13.6 · 镜像里的合成用系统 ffmpeg,且构建期自证', () =>
     expect(builder).toContain('rm -rf node_modules/ffprobe-static/bin');
   });
 
-  it('自证三件事:随包二进制不在、$FFMPEG_PATH 有 drawtext、能跑「变速 → xfade」;不过就 exit 1;在切换非 root 用户之前', () => {
+  it('自证三件事:随包二进制不在、$FFMPEG_PATH 有 subtitles 和 drawtext、能跑「变速 → xfade」;不过就 exit 1;在切换非 root 用户之前', () => {
     const start = DOCKERFILE.indexOf('RUN set -e; \\\n    for f in /app/node_modules/ffmpeg-static/ffmpeg');
     const block = DOCKERFILE.slice(start, DOCKERFILE.indexOf('自证通过', start));
     expect(start, '窗口自证:找不到自证那段 RUN').toBeGreaterThan(0);
     expect(block.length, '窗口自证').toBeGreaterThan(100);
     expect(block).toContain('ff="$FFMPEG_PATH"');
-    expect(block).toContain('grep -qw drawtext');
+    expect(block).toContain('for need in subtitles drawtext; do');
+    expect(block).toContain('grep -qw "$need"');
     expect(block).toMatch(/setpts=[^,]+,fps=24\[b\];\[a\]\[b\]xfade/);
     expect((block.match(/exit 1/g) || []).length).toBeGreaterThanOrEqual(3);
     expect(DOCKERFILE.indexOf('USER nextjs')).toBeGreaterThan(start);
