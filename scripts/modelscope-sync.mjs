@@ -55,11 +55,14 @@ function sh(cmd, args, opts = {}) {
 /** 导出 git 跟踪的内容到临时目录 —— 绝不直接传工作目录。 */
 export function exportTracked(dest) {
   fs.mkdirSync(dest, { recursive: true });
-  const tar = sh('git', ['archive', 'HEAD'], { encoding: 'buffer' });
-  const tmp = path.join(dest, '.export.tar');
-  fs.writeFileSync(tmp, tar);
-  sh('tar', ['-xf', tmp, '-C', dest]);
-  fs.unlinkSync(tmp);
+  // 带上 LFS 成片后,完整 tar 已超过 sh 的 256 MiB 输出缓冲。让 git 直接写文件。
+  const tmp = path.resolve(dest, '.export.tar');
+  try {
+    sh('git', ['archive', 'HEAD', '--format=tar', '--output', tmp]);
+    sh('tar', ['-xf', tmp, '-C', dest]);
+  } finally {
+    fs.rmSync(tmp, { force: true });
+  }
   const files = [];
   (function walk(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
