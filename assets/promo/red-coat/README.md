@@ -1,8 +1,8 @@
 # Wind Comic · The Red Coat / 红雨衣
 
-车门一开，女儿就认出了父亲。可父亲还认得她吗？在 3D 导演台上，让他们各退两步，再把 50 毫米换成 35 毫米。
+车门一开，女儿就认出了父亲。可父亲还认得她吗？在 Wind Comic 的 3D 导演台上，让两人隔开三米。站位不变，把 50 毫米换成 35 毫米，就能把两人都留在画面里。
 
-She knows her father the moment he steps off the train. Does he know her? See how the scene changes when both actors take two steps back.
+She knows her father the moment he steps off the train. Does he know her? Put three meters between them. Keep both actors in place and switch from a 50 mm lens to a 35 mm lens to bring them both into frame.
 
 [![The Red Coat](ZH.jpg)](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/CN.mp4)
 
@@ -11,9 +11,9 @@ She knows her father the moment he steps off the train. Does he know her? See ho
 | 中文 · 普通话 | [60 秒](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/CN.mp4) | [横版](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/CN-1080p.mp4) |
 | Mandarin · English subtitles | [60 seconds](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/EN.mp4) | [Landscape](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/EN-1080p.mp4) |
 | 中文竖版 · Vertical | [9∶16](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/Vertical.mp4) | [1080 × 1920](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/Vertical.mp4) |
-| 红雨衣 · Standalone short | [18 秒](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/Red-Coat.mp4) | [1920 × 1080](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/Red-Coat.mp4) |
+| 红雨衣 · Standalone short | [30 秒](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/Red-Coat.mp4) | [1920 × 1080](https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/Red-Coat.mp4) |
 
-导演台为实录，雨夜戏为原创动态分镜。
+3D 导演台实录 · 雨夜戏由 Seedance 2.5 生成 · MiniMax 与 MOSS 配音。
 
 ## 宣传物料 · Press kit
 

@@ -32,9 +32,9 @@
 <p align="center">
   <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/EN.mp4"><img src="assets/promo/red-coat/EN.jpg" width="100%" alt="The Red Coat · Rehearse before you roll." /></a><br/>
   <b>The Red Coat · Rehearse before you roll.</b><br/>
-  <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/EN.mp4">60s · English subtitles</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/CN.mp4">中文配音与字幕</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/Vertical.mp4">Vertical</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/Red-Coat.mp4">18s short</a><br/>
+  <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/EN.mp4">60s · English subtitles</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/CN.mp4">中文配音与字幕</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/Vertical.mp4">Vertical</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/Red-Coat.mp4">30s short</a><br/>
   <a href="https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/EN-1080p.mp4">1080p</a> · <a href="assets/promo/red-coat/README.md">Press kit</a><br/>
-  <sub>Mandarin audio. Includes a live 3D stage demonstration and an original animatic.</sub>
+  <sub>Mandarin audio. Recorded in Wind Comic’s 3D director’s view, with a short film generated using Seedance 2.5 and voices by MiniMax and MOSS.</sub>
 </p>
 
 ---
