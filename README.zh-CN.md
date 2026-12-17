@@ -20,6 +20,14 @@
   <sub>国内 AtomGit 托管(自动同步自 GitHub):<a href="https://atomgit.com/ChrisChen667788/wind-comic">atomgit.com/ChrisChen667788/wind-comic</a></sub>
 </p>
 
+<p align="center">
+  <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/CN.mp4"><img src="assets/promo/red-coat/ZH.jpg" width="100%" alt="《红雨衣》 · 先排戏，再开机。" /></a><br/>
+  <b>《红雨衣》 · 先排戏，再开机。</b><br/>
+  <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/EN.mp4">60s · English subtitles</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/CN.mp4">中文配音与字幕</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/Vertical.mp4">竖版</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/promo/red-coat/Red-Coat.mp4">18 秒雨夜短片</a><br/>
+  <a href="https://github.com/ChrisChen667788/wind-comic/raw/main/assets/promo/red-coat/CN-1080p.mp4">1080p</a> · <a href="assets/promo/red-coat/README.md">宣传物料</a><br/>
+  <sub>导演台为实录，雨夜戏为原创动态分镜。</sub>
+</p>
+
 ---
 
 <!-- sponsor-slot:start -->
