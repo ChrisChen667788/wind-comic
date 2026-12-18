@@ -144,8 +144,9 @@ interface ImageGenerateResult {
 | `gemini-image` | Nano Banana (Gemini Image) | yes (3) | 55 | `GEMINI_API_KEY`(`GEMINI_IMAGE_ENABLED=0` 可关) |
 | `openai-gpt-image` | GPT Image | no | 60 | `OPENAI_IMAGE_ENABLED=1` + key |
 | `minimax-h3` | MiniMax H3 text to image | no | 61 | `MINIMAX_IMAGE_MODEL=MiniMax-H3-Image`(或 `-Highspeed`)+ `MINIMAX_API_KEY`;按量计费,见 `.env.example` 的说明 |
+| `imagineart` | ImagineArt | yes (1, public URL only) | 62 | `IMAGINE_API_KEY`(`IMAGINE_IMAGE_ENABLED=0` 可关) |
 
-这三个不在内置名单里:某个请求只要有其中一个接得下(按参考图张数算),出图这一路就会先走 plugin 链(不必设 `PLUGIN_CHAIN_MODE`;显式设成 `off` 则不走),全失败再回内置链。
+这几个不在内置名单里:某个请求只要有其中一个接得下(按参考图张数算),出图这一路就会先走 plugin 链(不必设 `PLUGIN_CHAIN_MODE`;显式设成 `off` 则不走),全失败再回内置链。
 
 想让你的 provider 抢首位 — 设 priority < 90.
 
