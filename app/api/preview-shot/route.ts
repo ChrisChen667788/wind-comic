@@ -27,7 +27,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
-import { MidjourneyService, hasMidjourney } from '@/services/midjourney.service';
 import { MinimaxService } from '@/services/minimax.service';
 import { API_CONFIG } from '@/lib/config';
 import { checkPlan } from '@/lib/plan-gate';
@@ -113,7 +112,8 @@ export async function POST(request: NextRequest) {
 
   // 拼一个简短的视觉 prompt — 不调 LLM, 直接用 idea + 画风模板
   // 故意保持 ≤ 200 字, 让上游 API 快速吃下不超 token
-  const visualPrompt = buildPreviewVisualPrompt(cleanedIdea, style, aspect);
+  // v13.18 起视频那路先转纯文本;出图这路原来没转 —— idea 里的 `--ar 9:16` 夹在模板句子中间发给 MJ,会被读错。两路统一先转再拼
+  const visualPrompt = buildPreviewVisualPrompt(toPlainPrompt(cleanedIdea), toPlainPrompt(style), aspect);
 
   console.log(`[preview-shot] user=${userId} style=${style} aspect=${aspect} videoToo=${videoToo} prompt="${visualPrompt.slice(0, 80)}..."`);
 
@@ -130,23 +130,13 @@ export async function POST(request: NextRequest) {
   const t0 = Date.now();
   const warnings: string[] = [];
 
-  // ── Step 1: MJ 出 1 张分镜图 ──
+  // ── Step 1: 出 1 张分镜图(走图像注册表,配了哪家用哪家;issue #11 后续:原来写死 MJ,没配 MJ 就 422)──
   let imageUrl = '';
-  if (!hasMidjourney()) {
-    return NextResponse.json(
-      { error: 'MIDJOURNEY 未配置, 试拍依赖 MJ 出图' },
-      { status: 422 },
-    );
-  }
   try {
-    const mj = new MidjourneyService();
-    imageUrl = await mj.generateImage(visualPrompt, {
-      aspectRatio: aspect,
-      // 试拍跳过 upscale, 直接拿 grid 即可 (省时间, 成本低)
-      skipUpscale: true,
-    });
-    if (!imageUrl) throw new Error('MJ 返回空 imageUrl');
-    console.log(`[preview-shot] image done: ${imageUrl.slice(0, 80)}`);
+    const { generatePreviewFrame } = await import('@/lib/preview-frame');
+    const frame = await generatePreviewFrame(visualPrompt, aspect);
+    imageUrl = frame.imageUrl;
+    console.log(`[preview-shot] image done (${frame.provider}): ${imageUrl.slice(0, 80)}`);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     return NextResponse.json(
@@ -162,14 +152,14 @@ export async function POST(request: NextRequest) {
       warnings.push('MINIMAX_API_KEY 未配置, 跳过视频生成 (只返图片)');
     } else {
       try {
-        // v13.18:MiniMax 不认 MJ 参数语法 —— idea / style 先转纯文本再拼。拼好的 visualPrompt 再转不行:
-        // idea 里的 `--no text` 会把模板后面逗号隔开的「cinematic style, 16:9 aspect ratio」当成它的值,改写成「no …」
-        const plainVisual = buildPreviewVisualPrompt(toPlainPrompt(cleanedIdea), toPlainPrompt(style), aspect);
-        const motionPrompt = `${plainVisual}\n\nCamera: subtle slow push-in, smooth ease-in-out. ` +
+        // v13.18:MiniMax 不认 MJ 参数语法 —— idea / style 先转纯文本再拼(visualPrompt 现在就是这样拼的)
+        const motionPrompt = `${visualPrompt}\n\nCamera: subtle slow push-in, smooth ease-in-out. ` +
           `Maintain photographic realism, preserve original lighting and color palette of the input image. ` +
           `Avoid: morphing artifacts, face distortion, hand mutation.`;
         const minimax = new MinimaxService();
-        videoUrl = await minimax.generateVideo(imageUrl, motionPrompt, { duration: 5 });
+        // 首帧可能存在本机(站内地址):转成内嵌图再交(MiniMax 收内嵌首帧,v13.30 真机确认)
+        const { toEngineImage } = await import('@/lib/first-frame');
+        videoUrl = await minimax.generateVideo(toEngineImage(imageUrl) || imageUrl, motionPrompt, { duration: 5 });
         if (!videoUrl) throw new Error('Minimax 返回空 videoUrl');
         console.log(`[preview-shot] video done: ${videoUrl.slice(0, 80)}`);
       } catch (e) {

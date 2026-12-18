@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/app/api/auth/lib';
-import { MidjourneyService, hasMidjourney } from '@/services/midjourney.service';
 import { MinimaxService } from '@/services/minimax.service';
 import { API_CONFIG } from '@/lib/config';
 import { persistAsset } from '@/lib/asset-storage';
@@ -28,7 +27,6 @@ export async function POST(request: NextRequest) {
     ? body.providers.filter((p: string) => ['veo', 'minimax', 'kling'].includes(p))
     : ['veo', 'minimax'];
   if (idea.length < 10) return NextResponse.json({ message: 'idea 至少 10 字' }, { status: 400 });
-  if (!hasMidjourney()) return NextResponse.json({ message: 'MJ 未配置(出图依赖)' }, { status: 422 });
 
   // 仿真人硬 prompt(禁 3D/CGI/octane)
   // v13.9:原来写死 `vertical ${aspect}` —— 横屏 / 方形请求的提示词写着「vertical 16:9」,与画幅字段相反
@@ -37,22 +35,25 @@ export async function POST(request: NextRequest) {
     `${ideaText}. ${styleText}, ${orientation} ${aspect}. photorealistic, shot on ARRI/RED cinema camera, ` +
     `real human skin with visible pores and fine hair, natural film grain, true-to-life lighting, ` +
     `ultra-detailed, advertising photography. NO 3d render, NO CGI, NO cartoon, NO anime, NO octane render, NO illustration.`;
-  const visualPrompt = visualFor(idea, style);
   // v13.18:Veo / MiniMax / 可灵都不认 MJ 参数语法,用户写的 idea / style 先转纯文本再拼模板 ——
-  // 拼好再转,style 里的 `--no blur` 会把后面的「vertical 9:16」当成它的值,改写成「no vertical 9:16」
+  // 拼好再转,style 里的 `--no blur` 会把后面的「vertical 9:16」当成它的值,改写成「no vertical 9:16」。出图那句原来没转(夹在句中发给 MJ),现在一起转
+  const visualPrompt = visualFor(toPlainPrompt(idea), toPlainPrompt(style));
   const motionPrompt =
-    `${visualFor(toPlainPrompt(idea), toPlainPrompt(style))}\n\nCamera: subtle slow push-in, smooth ease-in-out. ` +
+    `${visualPrompt}\n\nCamera: subtle slow push-in, smooth ease-in-out. ` +
     `Maintain photographic realism, preserve lighting/color of the input image. Avoid morphing, face distortion, hand mutation.`;
 
-  // ── 出图一次(共享首帧)──
+  // ── 出图一次(共享首帧;走图像注册表,issue #11 后续:原来写死 MJ,没配 MJ 就 422)──
   let imageUrl = '';
   try {
-    imageUrl = await new MidjourneyService().generateImage(visualPrompt, { aspectRatio: aspect, skipUpscale: true });
-    if (!imageUrl) throw new Error('MJ 空 imageUrl');
+    const { generatePreviewFrame } = await import('@/lib/preview-frame');
+    imageUrl = (await generatePreviewFrame(visualPrompt, aspect)).imageUrl;
   } catch (e) {
     return NextResponse.json({ message: `出图失败: ${e instanceof Error ? e.message : e}`.slice(0, 200) }, { status: 422 });
   }
-  const imgPersist = await persistAsset(imageUrl, { ext: '.png' }).catch(() => null);
+  const imgPersist = /^https?:/.test(imageUrl) ? await persistAsset(imageUrl, { ext: '.png' }).catch(() => null) : null;
+  // 首帧存在本机时:MiniMax / 可灵转成内嵌图再发(它们收);Veo 只收公网地址 —— 这一路说清楚没法对比,不偷偷按纯文字出
+  const { toEngineImage } = await import('@/lib/first-frame');
+  const engineFrame = toEngineImage(imageUrl) || imageUrl;
 
   // ── 每引擎在同一首帧上各出一遍 ──
   const results: Array<{ provider: string; ok: boolean; videoUrl?: string; error?: string; ms: number }> = [];
@@ -63,14 +64,15 @@ export async function POST(request: NextRequest) {
       if (p === 'veo') {
         const { VeoService, hasVeo } = await import('@/services/veo.service');
         if (!hasVeo()) throw new Error('veo 未配置');
+        if (!/^https?:/.test(imageUrl)) throw new Error('Veo 只收公网图片地址,这次的首帧存在本机(配 S3 等对象存储后可比)');
         url = await new VeoService().generateVideo(imageUrl, motionPrompt, { duration: 5, aspectRatio: aspect });
       } else if (p === 'minimax') {
         if (!API_CONFIG.minimax.apiKey) throw new Error('minimax 未配置');
-        url = await new MinimaxService().generateVideo(imageUrl, motionPrompt, { duration: 5, aspectRatio: aspect });
+        url = await new MinimaxService().generateVideo(engineFrame, motionPrompt, { duration: 5, aspectRatio: aspect });
       } else if (p === 'kling') {
         const { KlingService, hasKling } = await import('@/services/kling.service');
         if (!hasKling()) throw new Error('kling 未配置');
-        url = await new KlingService().generateVideo(imageUrl, motionPrompt, { duration: 5, aspectRatio: aspect });
+        url = await new KlingService().generateVideo(engineFrame, motionPrompt, { duration: 5, aspectRatio: aspect });
       }
       if (!url) throw new Error('空 videoUrl');
       const persisted = await persistAsset(url, { ext: '.mp4' }).catch(() => null);

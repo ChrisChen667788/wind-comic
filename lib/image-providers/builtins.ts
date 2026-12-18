@@ -78,6 +78,7 @@ registerImageProvider({
       cref: input.cref,
       sref: input.sref,
       cw: input.cw ?? 100,
+      ...(input.draft ? { skipUpscale: true } : {}), // 试拍 / 引擎对比:原来直调 MJ 时就跳过放大(省一次放大的时间和钱)
     });
     if (!url || url.startsWith('data:')) throw new Error('MJ returned mock');
     return { imageUrl: url, provider: 'mj' };

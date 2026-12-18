@@ -147,53 +147,125 @@ const post = async (mod: Promise<{ POST: (r: any, c: any) => Promise<Response> }
   return { status: res.status, text: await res.text() };
 };
 
-describe('项目封面', () => {
+describe('项目封面(走图像注册表:issue #11 后续,原来写死 MiniMax)', () => {
   const covers = (id: string) => post(import('@/app/api/projects/[id]/covers/route'), `http://localhost/api/projects/${id}/covers`, id);
-  it('**锁了主角:三张都带着他的图出,图存在本机也送得到(内嵌图)**;提示词里写明照着参考图里的人', async () => {
+  const got: any[] = [];
+  /** 注册几家桩引擎代替真实出图;refFail:带角色图时抛错、不带时出图;b64:返回 base64 内嵌图(GPT Image / Gemini 的样子) */
+  const reg = async (providers: Array<{ id: string; inline?: boolean; refs?: boolean; fail?: boolean; refFail?: boolean; b64?: boolean }>) => {
+    await import('@/lib/image-providers/builtins');
+    const { registerImageProvider, clearImageProviders } = await import('@/lib/image-providers/registry');
+    clearImageProviders();
+    for (const p of providers) {
+      registerImageProvider({
+        id: p.id, name: p.id, supportsRefs: p.refs !== false, maxRefImages: p.refs === false ? 0 : 4, priority: 1, available: () => true,
+        ...(p.inline ? { acceptsInlineRefs: true } : {}),
+        generate: async (i: any) => {
+          got.push({ id: p.id, ...i });
+          if (p.fail || (p.refFail && i.cref)) throw new Error('down');
+          return { imageUrl: p.b64 ? inline(`cover-${got.length}`) : `https://out.test/${p.id}-${got.length}.png`, provider: p.id };
+        },
+      });
+    }
+    return clearImageProviders;
+  };
+  beforeEach(() => { got.length = 0; });
+  it('**锁了主角:三张都带着他的图出,图存在本机也送得到(内嵌图,只交给收得下的引擎)**;提示词里写明照着参考图里的人', async () => {
     const id = await mk({ primary: LIN, locked: [{ name: '林晚', role: 'lead', cw: 125, imageUrl: LIN }], cast: [['林晚', 'https://cdn.example/sheet-lin.png']], shots: [['林晚'], ['林晚']] });
-    const r = await covers(id);
-    expect(r.status).toBe(200);
-    expect(h.mm.map((c) => c.kind)).toEqual(['refs', 'refs', 'refs']);
-    expect(h.mm.every((c) => c.refs?.length === 1 && c.refs[0] === inline('f-lin'))).toBe(true);
-    expect(h.mm[0].prompt).toMatch(/same person as in the reference image/);
-    const body = JSON.parse(r.text);
-    expect(body.characterRef).toMatchObject({ name: '林晚', used: true, source: 'user' });
-    expect(body.characterRef.note).toContain('「林晚」的形象图');
-    // GET 也带回这句说明(刷新页面后还看得到)
-    const { GET } = await import('@/app/api/projects/[id]/covers/route');
-    expect((await (await GET(new Request(`http://localhost/api/projects/${id}/covers`) as any, { params: Promise.resolve({ id }) })).json()).characterRef.used).toBe(true);
+    const clear = await reg([{ id: 'http-only' }, { id: 'inline-ok', inline: true }]);
+    try {
+      const r = await covers(id);
+      expect(r.status).toBe(200);
+      expect(got.map((g) => g.id)).toEqual(['inline-ok', 'inline-ok', 'inline-ok']);
+      expect(got.every((g) => g.cref === inline('f-lin'))).toBe(true);
+      expect(got.every((g) => g.aspectRatio === '9:16')).toBe(true);
+      expect(got[0].prompt).toMatch(/same person as in the reference image/);
+      const body = JSON.parse(r.text);
+      expect(body.characterRef).toMatchObject({ name: '林晚', used: true, source: 'user' });
+      expect(body.characterRef.note).toContain('「林晚」的形象图');
+      // GET 也带回这句说明(刷新页面后还看得到)
+      const { GET } = await import('@/app/api/projects/[id]/covers/route');
+      expect((await (await GET(new Request(`http://localhost/api/projects/${id}/covers`) as any, { params: Promise.resolve({ id }) })).json()).characterRef.used).toBe(true);
+    } finally { clear(); }
   });
   it('没锁角色:用出场最多那个人的定妆图', async () => {
     const id = await mk({ cast: [['林晚', 'https://cdn.example/sheet-lin.png'], ['陆沉', 'https://cdn.example/sheet-lu.png']], shots: [['陆沉'], ['陆沉', '林晚'], ['陆沉']] });
-    await covers(id);
-    expect(h.mm.every((c) => c.refs?.[0] === 'https://cdn.example/sheet-lu.png')).toBe(true);
+    const clear = await reg([{ id: 'any' }]);
+    try {
+      await covers(id);
+      expect(got.length).toBe(3);
+      expect(got.every((g) => g.cref === 'https://cdn.example/sheet-lu.png')).toBe(true);
+    } finally { clear(); }
   });
   it('**用户用繁体起名、剧本写简体:照样用他的图**', async () => {
     const id = await mk({ primary: LIN, locked: [{ name: '陳曉明', role: 'lead', cw: 125, imageUrl: LIN }], cast: [['陈晓明', 'https://cdn.example/sheet.png']], shots: [['陈晓明']] });
-    await covers(id);
-    expect(h.mm.every((c) => c.refs?.[0] === inline('f-lin'))).toBe(true);
+    const clear = await reg([{ id: 'inline-ok', inline: true }]);
+    try {
+      await covers(id);
+      expect(got.every((g) => g.cref === inline('f-lin'))).toBe(true);
+    } finally { clear(); }
   });
   it('谁都没有图:照旧按文字出,不说「照着谁画」', async () => {
     const id = await mk({ cast: [['林晚', '']], shots: [['林晚']] });
-    const body = JSON.parse((await covers(id)).text);
-    expect(h.mm.map((c) => c.kind)).toEqual(['text', 'text', 'text']);
-    expect(body.characterRef).toMatchObject({ name: '林晚', used: false });
-    expect(body.characterRef.note).toBeUndefined();
+    const clear = await reg([{ id: 'any' }]);
+    try {
+      const body = JSON.parse((await covers(id)).text);
+      expect(got.map((g) => g.cref)).toEqual([undefined, undefined, undefined]);
+      expect(body.characterRef).toMatchObject({ name: '林晚', used: false });
+      expect(body.characterRef.note).toBeUndefined();
+    } finally { clear(); }
   });
-  it('**带图出失败:这一张退回按文字画,并标出来**(整组出不来比没带上更糟,但不能不说)', async () => {
+  it('**带图出失败:这一张退回按文字画,并标出来**(整组出不来比没带上更糟,但不能不说);第二轮的提示词不再写「照着参考图」', async () => {
     const id = await mk({ primary: LIN, locked: [{ name: '林晚', role: 'lead', cw: 125, imageUrl: LIN }], shots: [['林晚']] });
-    h.mmFail = true;
-    const body = JSON.parse((await covers(id)).text);
-    expect(h.mm.map((c) => c.kind)).toEqual(['refs', 'refs', 'refs', 'text', 'text', 'text']);
-    expect(body.candidates.every((c: any) => c.refDropped === true && c.imageUrl)).toBe(true);
-    expect(body.characterRef.note).toMatch(/3 张没带上/);
+    const clear = await reg([{ id: 'picky', inline: true, refFail: true }]);
+    try {
+      const body = JSON.parse((await covers(id)).text);
+      expect(got.filter((g) => g.cref).length).toBe(3);
+      const textRound = got.filter((g) => !g.cref);
+      expect(textRound.length).toBe(3);
+      expect(textRound.every((g) => !/reference image/.test(g.prompt))).toBe(true);
+      expect(body.candidates.every((c: any) => c.refDropped === true && c.imageUrl)).toBe(true);
+      expect(body.characterRef.note).toMatch(/3 张没带上/);
+    } finally { clear(); }
   });
   it('主角图读不出来(文件没了):按文字画,并说明', async () => {
     const gone = '/api/serve-file?key=0000000000000000000000000000000000000000000000000000000000000000';
     const id = await mk({ primary: gone, locked: [{ name: '林晚', role: 'lead', cw: 125, imageUrl: gone }], shots: [['林晚']] });
-    const body = JSON.parse((await covers(id)).text);
-    expect(h.mm.map((c) => c.kind)).toEqual(['text', 'text', 'text']);
-    expect(body.characterRef.note).toMatch(/读不出来/);
+    const clear = await reg([{ id: 'any' }]);
+    try {
+      const body = JSON.parse((await covers(id)).text);
+      expect(got.map((g) => g.cref)).toEqual([undefined, undefined, undefined]);
+      expect(body.characterRef.note).toMatch(/读不出来/);
+    } finally { clear(); }
+  });
+  it('**引擎返回 base64 内嵌图(GPT Image / Gemini):落盘成站内地址再交出去**(原来一律判成「出图返回空」);不依赖 MiniMax', async () => {
+    const id = await mk({ cast: [['林晚', '']], shots: [['林晚']] });
+    const clear = await reg([{ id: 'gpt-image-like', b64: true }]);
+    try {
+      const r = await covers(id);
+      expect(r.status).toBe(200);
+      expect(got.map((g) => g.id), '真走了注册表里的那家(没回退到写死的 MiniMax)').toEqual(['gpt-image-like', 'gpt-image-like', 'gpt-image-like']);
+      const body = JSON.parse(r.text);
+      expect(body.candidates.map((c: any) => String(c.imageUrl).startsWith('/api/serve-file'))).toEqual([true, true, true]);
+      expect(JSON.stringify(body)).not.toContain('data:image');
+    } finally { clear(); }
+  });
+  it('**一家出图引擎都没配:422 说清楚去配置**(不是「请稍后重试」;原来写死 MiniMax、没配也是 422)', async () => {
+    const id = await mk({ cast: [['林晚', '']], shots: [['林晚']] });
+    const clear = await reg([]);
+    try {
+      const r = await covers(id);
+      expect(r.status).toBe(422);
+      expect(JSON.parse(r.text).error).toMatch(/没有可用的出图引擎 —— 配一家出图服务的密钥/);
+    } finally { clear(); }
+  });
+  it('一家都画不成:502,每张的报错里有引擎给的原因', async () => {
+    const id = await mk({ cast: [['林晚', '']], shots: [['林晚']] });
+    const clear = await reg([{ id: 'down', fail: true }]);
+    try {
+      const r = await covers(id);
+      expect(r.status).toBe(502);
+      expect(JSON.parse(r.text).candidates.every((c: any) => /down/.test(c.error))).toBe(true);
+    } finally { clear(); }
   });
 });
 

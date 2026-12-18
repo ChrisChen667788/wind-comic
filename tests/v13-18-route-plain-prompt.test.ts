@@ -70,14 +70,10 @@ vi.mock('@/services/veo.service', async (importOriginal) => {
   }
   return { ...m, VeoService, hasVeo: () => true };
 });
-vi.mock('@/services/midjourney.service', async (importOriginal) => {
-  const m = await importOriginal<typeof import('@/services/midjourney.service')>();
-  // 试拍 / 引擎对比的首帧:MJ 认参数语法,出图这一步不在本版范围,只给一张图让后面的视频引擎跑起来
-  class MidjourneyService {
-    async generateImage(): Promise<string> { return 'https://cdn.example/frame.png'; }
-  }
-  return { ...m, MidjourneyService, hasMidjourney: () => true };
-});
+// 试拍 / 引擎对比的首帧:issue #11 后续起走图像注册表(lib/preview-frame),出图那句也要先转纯文本(原来夹着 MJ 参数发给 MJ)
+vi.mock('@/lib/preview-frame', () => ({
+  generatePreviewFrame: async (prompt: string) => { h.calls.push({ engine: 'preview-frame', prompt }); return { imageUrl: 'https://cdn.example/frame.png', provider: 'stub' }; },
+}));
 vi.mock('@/services/fal-flux.service', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/services/fal-flux.service')>();
   class FalFluxService {
@@ -232,6 +228,7 @@ describe('v13.18 · 试拍(/api/preview-shot)的视频段', () => {
       const res = await POST(post('/api/preview-shot', { idea: input.text, aspect: '9:16' }));
       expect(res.status, await res.clone().text()).toBe(200);
       expectPlain('minimax', input.keep);
+      expectPlain('preview-frame', input.keep);
     });
   }
 
@@ -251,7 +248,7 @@ describe('v13.18 · 引擎对比工具(/api/tools/video-compare)', () => {
       const { POST } = await import('@/app/api/tools/video-compare/route');
       const res = await POST(post('/api/tools/video-compare', { idea: input.text, aspect: '9:16', providers: ['veo', 'minimax', 'kling'] }));
       expect(res.status, await res.clone().text()).toBe(200);
-      for (const engine of ['veo', 'minimax', 'kling']) expectPlain(engine, input.keep);
+      for (const engine of ['preview-frame', 'veo', 'minimax', 'kling']) expectPlain(engine, input.keep);
     });
   }
 

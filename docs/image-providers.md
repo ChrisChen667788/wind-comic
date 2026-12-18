@@ -20,7 +20,7 @@ if (process.env.MY_REPLICATE_KEY) {
     name: 'My Replicate Endpoint',
     supportsRefs: true,
     maxRefImages: 4,
-    priority: 50,                   // 数字小 = 高优先级. 内置 mj=100 / minimax-multi=90 / kontext=110
+    priority: 50,                   // 数字小 = 高优先级. 内置 minimax-multi=90 / kontext=110 / mj=115 / minimax-single=120
     available: () => !!process.env.MY_REPLICATE_KEY,
     async generate({ prompt, aspectRatio, referenceImages, cref, sref }) {
       const r = await fetch('https://api.replicate.com/v1/predictions', {
@@ -132,10 +132,10 @@ interface ImageGenerateResult {
 
 | id | name | refs | priority | env requirement |
 |---|---|---|---|---|
-| `mj` | Midjourney via gateway | yes (2) | 100 | `OPENAI_API_KEY` (vectorengine) or `QINGYUNTOP_API_KEY` |
 | `minimax-multi` | Minimax image-01 (subject reference) | yes (1) | 90 | `MINIMAX_API_KEY` |
+| `kontext` | `IMAGE_MODEL`(默认 `flux.1-kontext-pro`)via OpenAI 兼容网关 | yes (8) | 110 | `QINGYUNTOP_API_KEY` / `VEO_API_KEY` / `OPENAI_API_KEY` 任一(按这个顺序取 key 和对应网关) |
+| `mj` | Midjourney via gateway | yes (2) | 115 | `MJ_API_KEY` |
 | `minimax-single` | Minimax image-01 (text-to-image) | no | 120 | `MINIMAX_API_KEY` |
-| `kontext` | flux.1-kontext-pro | yes (4) | 110 | `OPENAI_API_KEY` or `QINGYUNTOP_API_KEY` |
 
 按需开启的 provider(各自一个文件,由 `builtins.ts` 引入;没配就不参与):
 
@@ -143,11 +143,21 @@ interface ImageGenerateResult {
 |---|---|---|---|---|
 | `gemini-image` | Nano Banana (Gemini Image) | yes (3) | 55 | `GEMINI_API_KEY`(`GEMINI_IMAGE_ENABLED=0` 可关) |
 | `openai-gpt-image` | GPT Image | no | 60 | `OPENAI_IMAGE_ENABLED=1` + key |
-| `minimax-h3` | MiniMax H3 text to image | no | 61 | `MINIMAX_IMAGE_MODEL=MiniMax-H3-Image`(或 `-Highspeed`)+ `MINIMAX_API_KEY`;按量计费,见 `.env.example` 的说明 |
+| `minimax-h3` | MiniMax H3 text to image | no | 61 | `MINIMAX_IMAGE_MODEL=MiniMax-H3-Image`(或 `-Highspeed`)+ `MINIMAX_API_KEY`,且 `MINIMAX_BASE_URL` 是官方地址(`api.minimax.cn` / `api.minimax.io`;默认的 `api.minimaxi.com` 会自动换成 `.cn`,填网关地址则不启用);按量计费,见 `.env.example` 的说明 |
 
 这三个不在内置名单里:某个请求只要有其中一个接得下(按参考图张数算),出图这一路就会先走 plugin 链(不必设 `PLUGIN_CHAIN_MODE`;显式设成 `off` 则不走),全失败再回内置链。
 
 想让你的 provider 抢首位 — 设 priority < 90.
+
+**谁走这张表**:整片生成时出图走编排器(默认先走内置链;请求里有上面按需开启的引擎接得下时先走 plugin 链)。
+季封面、项目封面、角色三视图、试拍和视频引擎对比的首帧直接走注册表 —— 配了哪家用哪家,不再写死某一家
+(项目封面原来写死 MiniMax、试拍 / 引擎对比原来写死 Midjourney,没配就 422)。
+
+**返回内嵌图的引擎**(GPT Image、Gemini 返回 base64):编排器出图的出口和上面几个入口都会先落盘、换成站内地址
+(配了 S3 则是公网地址)再往下传。
+
+**注册表之外还有一档**:编排器内置链在掉进占位图之前,最后会试 OpenRouter 图像(`OPENROUTER_API_KEY`,
+`lib/image-providers/openrouter-image.ts`,只收文字、不收参考图)。它不在注册表里,上面两张表不列。
 
 想让 v3.2 plugin 全替代内置 — 不要 import `lib/image-providers/builtins.ts`, 或在 chain start 之前 `clearImageProviders()`.
 

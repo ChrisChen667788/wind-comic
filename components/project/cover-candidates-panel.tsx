@@ -135,7 +135,7 @@ export function CoverCandidatesPanel({ projectId, title: titleProp }: { projectI
       {degraded && <div className="cinema-mono text-[10px] text-[var(--primary)] mb-2 opacity-80">部分封面出图失败, 已展示成功的几张 (可重新生成)</div>}
 
       {candidates.length === 0 && !loading && (
-        <div className="cinema-mono text-[11px] opacity-50">按 片名 + 主角 + 画风 生成 3 张 9:16 封面候选 (复用 MiniMax image-01;主角有图就照着画)。标题不烧进图, 在「安全区」叠层预览, 避免平台 UI 遮挡。</div>
+        <div className="cinema-mono text-[11px] opacity-50">按 片名 + 主角 + 画风 生成 3 张 9:16 封面候选 (用你配好的出图引擎;主角有图就照着画)。标题不烧进图, 在「安全区」叠层预览, 避免平台 UI 遮挡。</div>
       )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

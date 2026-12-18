@@ -74,14 +74,10 @@ vi.mock('@/services/happyhorse.service', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/services/happyhorse.service')>();
   return { ...m, getHappyHorseService: () => null };
 });
-vi.mock('@/services/midjourney.service', async (importOriginal) => {
-  const m = await importOriginal<typeof import('@/services/midjourney.service')>();
-  class MidjourneyService {
-    // video-compare 出首帧这一步:记下提示词就失败,后面的付费引擎一个都不进
-    async generateImage(prompt: string): Promise<string> { h.mj.push(prompt); throw new Error('stop-after-prompt'); }
-  }
-  return { ...m, MidjourneyService, hasMidjourney: () => h.mjOn };
-});
+// video-compare 出首帧这一步(issue #11 后续起走图像注册表 lib/preview-frame):记下提示词就失败,后面的付费引擎一个都不进
+vi.mock('@/lib/preview-frame', () => ({
+  generatePreviewFrame: async (prompt: string) => { h.mj.push(prompt); throw new Error('stop-after-prompt'); },
+}));
 vi.mock('@/services/video-composer', async (importOriginal) => {
   const m = await importOriginal<typeof import('@/services/video-composer')>();
   return {
@@ -410,7 +406,6 @@ describe('v13.9 · 决策日志 / 素材标题 / 引擎对比工具', () => {
   });
 
   it.each([['16:9', 'horizontal'], ['1:1', 'square'], ['9:16', 'vertical']])('video-compare:%s 的出图提示词写 %s(原来一律写 vertical)', async (aspect, word) => {
-    h.mjOn = true;
     const { POST } = await import('@/app/api/tools/video-compare/route');
     const res = await POST(jsonReq('http://localhost/api/tools/video-compare', { idea: '一位老人在晨光里给盆栽浇水', aspect }));
     expect(res.status).toBe(422); // 假 MJ 记下提示词就失败,不进付费引擎

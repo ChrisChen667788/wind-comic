@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.33</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.34</sup></sub></h1>
 
 <p align="center">
   <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
@@ -286,7 +286,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **7761 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **7770 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -417,7 +417,7 @@ KPI 卡: 平均冲突分 / 反转数 / 通过状态. 每镜柱状图 + 反转 ar
 |---|---|---|---|
 | **LLM**(编剧 / 导演 / 质检) | `claude-sonnet-4-6` | — | MiniMax |
 | **视频** | `veo3.1-pro`(Veo 3.1 Pro) | Kling | **MiniMax Hailuo** |
-| **图像** | `flux-2-pro`(`IMAGE_MODEL`) | Midjourney(`mj_imagine`) | **MiniMax image-01** |
+| **图像** | `flux.1-kontext-pro`(`IMAGE_MODEL`,可换成 `flux-2-pro` 等) | Midjourney(`mj_imagine`) | **MiniMax image-01** |
 | **配音 TTS** | MiniMax T2A(`speech-2.8-hd`) | — | — |
 | **音乐 BGM** | ElevenLabs Music(`ELEVENLABS_API_KEY`) | 自托管 ACE-Step / YuE(`MUSIC_SELFHOST_URL`) | MiniMax music-2.6(新账号已停服)|
 
@@ -534,7 +534,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 7761/7761 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 7770/7770 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

@@ -58,6 +58,8 @@ export interface ImageGenerateInput {
   cw?: number;
   /** UI label, 仅日志用 */
   label?: string;
+  /** 草稿出图(试拍 / 引擎对比的首帧):要快要省。MJ 据此跳过放大(只拿四宫格里那张);别的引擎可以忽略 */
+  draft?: boolean;
   /** 进度回调 (可选 — 长任务) */
   onProgress?: (pct: number, msg: string) => void;
 }

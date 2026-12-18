@@ -260,7 +260,8 @@ function identifiers(file: string): Set<string> {
  * 以及 provider 注册表的 `dispatchImageGenerate(`。初版只认 generateImage,自查时发现
  * regenerate-asset-image / 角色工作室 / 系列封面三条走注册表的路扫不到 —— 那正是新路由漏网的方式。
  */
-const IMAGE_CALLS = new Set(['generateImage', 'generateImageWithRefs', 'editImage', 'dispatchImageGenerate']);
+// generatePreviewFrame:试拍 / 引擎对比的首帧(lib/preview-frame,内部走 dispatchImageGenerate;issue #11 后续)
+const IMAGE_CALLS = new Set(['generateImage', 'generateImageWithRefs', 'editImage', 'dispatchImageGenerate', 'generatePreviewFrame']);
 function callsGenerateImage(file: string): boolean {
   const sf = parse(file);
   let hit = false;

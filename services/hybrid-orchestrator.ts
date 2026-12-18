@@ -1090,7 +1090,8 @@ export class HybridOrchestrator {
       }
       void recordCostLog({ userId: this.userId, projectId: this.projectId, engine: 'image', costCny: _imgCost, metadata: { label: opts?.label } });
     }
-    return url;
+    // GPT Image / Gemini 经注册表返回 base64 真图:先落盘换站内地址(调用方一直拿 data: 判「占位图」,真图被当失败丢掉);占位图不是 base64,原样返回
+    return (await import('@/lib/inline-image')).persistInlineImage(url);
   }
 
   private imageRefNotices = new Set<string>();

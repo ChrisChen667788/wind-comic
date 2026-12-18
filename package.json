@@ -1,6 +1,6 @@
 {
   "name": "wind-comic",
-  "version": "13.33.0",
+  "version": "13.34.0",
   "description": "Wind Comic — multi-agent AI pipeline that turns a one-line idea into a finished short-form drama: script → cinematic storyboards → video, with built-in character consistency, beat-aligned editing, and an open agent ensemble.",
   "main": "index.js",
   "homepage": "https://github.com/ChrisChen667788/wind-comic",
@@ -143,7 +143,7 @@
     "jsdom": "^29.1.1",
     "postcss": "^8.5.35",
     "puppeteer": "^25.19.0",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "vitest": "^4.1.12"
   },
   "overrides": {

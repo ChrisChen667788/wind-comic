@@ -2,7 +2,7 @@
  * v9.1.3 — AI 竖屏封面候选端点.
  *
  * GET  → 已落库的封面候选 (project_assets type='cover-candidates') 或 {candidates:[], safeArea}
- * POST → 读剧本(片名/主角) + 项目画风 → buildCoverPrompts(3) → MiniMax image-01 (9:16)
+ * POST → 读剧本(片名/主角) + 项目画风 → buildCoverPrompts(3) → 图像注册表(9:16;issue #11 后续:原来写死 MiniMax image-01,没配就 422)
  *        → 覆盖落库 → 返回 {candidates, safeArea, degraded, characterRef}
  *        issue #2 后续:主角有图(用户传的或定妆图)就照着画(image-01 的主体参考);原来只按文字写「protagonist 某某」,
  *        封面上的人和片子里的对不上。本机存的图先转成内嵌图(官方:image_file 收公网 URL 或 Base64 Data URL)。
@@ -12,7 +12,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { listAssetsByType, deleteAssetsByType, createAsset } from '@/lib/repos/asset-repo';
 import { getProject } from '@/lib/repos/project-repo';
-import { API_CONFIG } from '@/lib/config';
 import {
   buildCoverPrompts, pickProtagonist, getTitleSafeArea, COVER_ASPECT,
   type CoverCandidate,
@@ -42,6 +41,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 }
 
+const NO_ENGINE = '没有可用的出图引擎 —— 配一家出图服务的密钥(MiniMax / GPT Image / Gemini / FLUX 网关 / Midjourney 任一)';
+
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // v12.230(鉴权复扫收口):v12.218「鉴权总修」只修了对抗报告点名的端点,
@@ -68,10 +69,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   const style = String((proj as any).style_id || (proj as any).styleId || '').trim();
 
-  if (!API_CONFIG.minimax.apiKey) {
-    return NextResponse.json({ error: 'MINIMAX_API_KEY 未配置, 封面依赖 MiniMax image-01 出图' }, { status: 422 });
-  }
-
   // 封面上画谁、照哪张图(用户锁的主角优先,其次剧本里出场最多的人;图:用户传的 > 定妆图)
   const { loadProjectCast, coverSubject } = await import('@/lib/character-refs');
   const { toEngineRef } = await import('@/lib/engine-refs');
@@ -87,28 +84,40 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   };
 
   const comps = buildCoverPrompts({ title, protagonist: characterRef.name || '', style, count: 3, withReference: !!ref });
+  const textComps = ref ? buildCoverPrompts({ title, protagonist: characterRef.name || '', style, count: 3, withReference: false }) : comps;
 
-  // 并行出 3 张 9:16; 单张失败不拖累其他
-  const { MinimaxService } = await import('@/services/minimax.service');
-  const svc = new MinimaxService();
-  // 带图出失败(图过期、引擎拒收)时这一张退回按文字画,并标出来 —— 封面整组出不来比没带上角色图更糟
+  // 并行出 3 张 9:16,走图像注册表(配了哪家用哪家,和季封面同一入口);单张失败不拖累其他
+  await import('@/lib/image-providers/builtins');
+  const { dispatchImageGenerate } = await import('@/lib/image-providers/registry');
+  const { countUsableRefs, hasInlineRefs } = await import('@/lib/image-providers/refs');
+  const { persistAsset } = await import('@/lib/asset-storage');
+  // 带图出没画成(没有收得下这张图的引擎、图过期、引擎拒收)时这一张退回按文字画,并标出来 —— 封面整组出不来比没带上角色图更糟
   const refDropped = new Set<number>();
   const settled = await Promise.allSettled(
     comps.map(async (c, i) => {
-      if (!ref) return svc.generateImage(c.prompt, { aspectRatio: COVER_ASPECT });
-      try {
-        return await svc.generateImageWithRefs(c.prompt, [ref], { aspectRatio: COVER_ASPECT });
-      } catch (e) {
-        console.warn(`[covers] ${c.key} 带主角图出失败,这一张按文字画:`, e instanceof Error ? e.message.slice(0, 120) : e);
+      const base = { prompt: c.prompt, aspectRatio: COVER_ASPECT as '9:16' };
+      let gen = ref
+        ? await dispatchImageGenerate({ ...base, cref: ref }, { refCount: countUsableRefs({ cref: ref }), inlineRefs: hasInlineRefs({ cref: ref }), refsRequired: true })
+        : await dispatchImageGenerate(base, { refCount: 0 });
+      if (!gen.result?.imageUrl && ref) {
+        console.warn(`[covers] ${c.key} 带主角图没画成,这一张按文字画:`, gen.tried.map((t) => t.error).join(' | ').slice(0, 160));
         refDropped.add(i);
-        return svc.generateImage(c.prompt, { aspectRatio: COVER_ASPECT });
+        const again = await dispatchImageGenerate({ ...base, prompt: textComps[i].prompt }, { refCount: 0 });
+        gen = { result: again.result, tried: [...gen.tried, ...again.tried] };   // 两轮都失败时报错里两轮的原因都要有
       }
+      const url = gen.result?.imageUrl;
+      if (!url) throw new Error(gen.tried.length ? gen.tried.map((t) => `${t.id}: ${t.error}`).join(' | ') : NO_ENGINE);
+      if (!url.startsWith('data:')) return url;
+      // GPT Image / Gemini 返回 base64 内嵌图:落盘换成站内地址(原来一律判成「出图返回空」);存不下要如实说,别算成引擎没出图
+      const saved = await persistAsset(url, { ext: '.png' }).catch(() => null);
+      if (!saved?.url) throw new Error('图已画好,但存不下来(本机存储不可用),这张没能保存');
+      return saved.url;
     }),
   );
   const candidates: CoverCandidate[] = comps.map((c, i) => {
     const r = settled[i];
-    if (r.status === 'fulfilled' && r.value && !String(r.value).startsWith('data:')) {
-      return { ...c, imageUrl: String(r.value), ...(refDropped.has(i) ? { refDropped: true } : {}) };
+    if (r.status === 'fulfilled' && r.value) {
+      return { ...c, ...(refDropped.has(i) ? { prompt: textComps[i].prompt, refDropped: true } : {}), imageUrl: String(r.value) };
     }
     const reason = r.status === 'rejected'
       ? (r.reason instanceof Error ? r.reason.message : String(r.reason))
@@ -131,6 +140,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   if (ok.length === 0) {
+    // 一家出图引擎都没配:是配置问题,不是「稍后重试」能好的
+    if (candidates.every((c) => c.error === NO_ENGINE)) {
+      return NextResponse.json({ candidates, safeArea, degraded: true, characterRef, error: NO_ENGINE }, { status: 422 });
+    }
     return NextResponse.json({ candidates, safeArea, degraded: true, characterRef, error: '全部封面出图失败, 请稍后重试' }, { status: 502 });
   }
   return NextResponse.json({ candidates, safeArea, degraded, characterRef });

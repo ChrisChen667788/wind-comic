@@ -4,7 +4,7 @@
  * 锁:
  *   - 缺 idea / 太短 / 太长 → 400
  *   - guardrail 注入拦截 → 400 + category=injection
- *   - MJ 未配置 → 422
+ *   - 一家出图引擎都没配(或都出不了图)→ 422(issue #11 后续:原来写死 MJ,只认 MJ)
  *   - happy: imageUrl + videoUrl + prompt + elapsedMs + warnings[]
  *   - videoToo=false 跳过视频, 即便 Minimax 可用也不调
  *   - Minimax 失败时 → image 仍返回 + warning 提示
@@ -26,13 +26,12 @@ vi.mock('../app/api/auth/lib', () => ({
   getUserFromRequest: () => ({ sub: 'test-user' }),
 }));
 
-vi.mock('@/services/midjourney.service', () => ({
-  hasMidjourney: () => HAS_MJ_KEY,
-  MidjourneyService: class {
-    async generateImage() {
-      if (MJ_BEHAVIOR === 'throw') throw new Error('mj boom');
-      return 'http://example.com/mj-preview.png';
-    }
+// 首帧走图像注册表(lib/preview-frame):HAS_MJ_KEY 现在表示「有没有一家出图引擎可用」
+vi.mock('@/lib/preview-frame', () => ({
+  generatePreviewFrame: async () => {
+    if (!HAS_MJ_KEY) throw new Error('没有可用的出图引擎(配一家出图服务的密钥)');
+    if (MJ_BEHAVIOR === 'throw') throw new Error('mj boom');
+    return { imageUrl: 'http://example.com/mj-preview.png', provider: 'mj' };
   },
 }));
 
@@ -111,12 +110,12 @@ describe('/api/preview-shot validation', () => {
     expect(body.category).toBe('injection');
   });
 
-  it('422 when MJ not configured', async () => {
+  it('422 when no image engine can produce the frame (any configured engine works, not only MJ)', async () => {
     HAS_MJ_KEY = false;
     const POST = await importPost();
     const res = await POST(mkReq({ idea: '一个唐朝长安少年剑客复仇的故事' }));
     expect(res.status).toBe(422);
-    expect((await res.json()).error).toContain('MIDJOURNEY');
+    expect((await res.json()).error).toContain('没有可用的出图引擎');
   });
 });
 

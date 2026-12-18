@@ -278,7 +278,7 @@ export function PreviewShotModal({
                 {tryWithVideo ? '出图 + 5s 视频生成中, 通常 30-60s ...' : '出图中, 通常 15-30s ...'}
               </p>
               <p className="cinema-mono text-[10px] opacity-40">
-                试拍只动 1 镜 + MJ + Minimax I2V, 不消耗完整 pipeline 算力
+                试拍只动 1 镜(出图用你配好的引擎 + Minimax I2V), 不消耗完整 pipeline 算力
               </p>
             </div>
           )}
