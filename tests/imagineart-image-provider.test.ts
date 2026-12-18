@@ -124,6 +124,17 @@ describe('imagineart submit-and-poll (mocked fetch)', () => {
     await expect(generateImagineArt({ prompt: 'x' }, ENV, fetchFn as any, noSleep)).rejects.toThrow(/content rejected/);
   });
 
+  it('an unknown status fails at once instead of polling to the timeout', async () => {
+    const fetchFn = vi.fn(async (url: string) =>
+      url.endsWith('/image/generate')
+        ? jsonResponse({ data: { id: 'gen-4' } })
+        : jsonResponse({ data: { status: 'mystery' } }),
+    );
+    await expect(generateImagineArt({ prompt: 'x' }, ENV, fetchFn as any, noSleep))
+      .rejects.toThrow(/unknown generation status: mystery/);
+    expect(fetchFn).toHaveBeenCalledTimes(2);
+  });
+
   it('a submit error surfaces status and detail, and nothing is polled', async () => {
     const fetchFn = vi.fn(async () => jsonResponse({ message: 'invalid api key' }, 401));
     await expect(generateImagineArt({ prompt: 'x' }, ENV, fetchFn as any, noSleep)).rejects.toThrow(/HTTP 401.*invalid api key/);

@@ -129,6 +129,9 @@ export async function generateImagineArt(
       const detail = data?.error?.message || data?.error || data?.message || 'no detail given';
       throw new Error(`imagineart generation failed: ${String(detail).slice(0, 160)}`);
     }
+    if (status !== 'pending' && status !== 'processing') {
+      throw new Error(`imagineart returned an unknown generation status: ${status || '(empty)'}`);
+    }
     if (Date.now() >= deadline) throw new Error(`imagineart generation ${id} timed out`);
     await sleep(POLL_INTERVAL_MS);
   }
