@@ -173,7 +173,7 @@
 **为什么相信我们**:
 - 7761 个单测全过
 - TypeScript 严格模式
-- 21 个 sprint 迭代 (v2.0 → v13.32)
+- 21 个 sprint 迭代 (v2.0 → v13.33)
 - 完整 changelog 见 ROADMAP.md
 - 自己写了 docs/COMPETITIVE-GAP.md 客观对照差距 (我们坦白哪里还输)
 
@@ -208,7 +208,7 @@ Repo: github.com/ChrisChen667788/wind-comic
 
 **vs Competitors** (verified 2026-12-07: all four Artificial Analysis boards read live, every vendor fact that changed checked a second time, and every open-source star count pulled from the GitHub API — reading the board directly overturned two research agents on one entry). Text-to-video is still on v2.1 (Kling 3.0 1080p Pro = 1000); image-to-video moved to v2.1. **With audio, Utopai X (no API) and Wan 3.0 tie at 1172 on T2V**, ahead of MiniMax H3 768p (1163); **Seedance 2.5 leads I2V** (1163) just ahead of newcomer **MAGI-2** (1162; Sand AI, native 30s). **Kling 4.0 is now callable** (3–30s per generation, up to 10 keyframes, 9 dialogue languages) and sits at #11 on T2V and #6 on I2V; **Gemini Omni Flash 1.2** (3–15s) is #7 on T2V. Native 30-second single takes are now offered by four models (Seedance 2.5, Wan 3.0, Kling 4.0, MAGI-2) — and our own Kling and Vidu integrations are still a generation behind (`kling-v3`, `viduq3`). **The Sora 2 API shut down on 2026-09-24 as announced**; this project drops it from the model chain automatically. **Open source alone is no longer the differentiator**: OpenMontage (86.1k★, AGPL), Toonflow (23.9k★, MIT), ViMax (13.2k★, MIT) and ArcReel (7.3k★, AGPL) all cover script-to-video. What still holds, stated narrowly: **no product we could find combines a pacing audit that can block as an independent gate + EDL/AAF timeline export + open-source self-hosting for commercial use** (our blocking mode is opt-in via `PACING_GATE=block`; the default only warns).
 
-**Trust signals**: 7761 vitest tests · TypeScript strict · 21 sprints (v2.0 → v13.32) · Honest self-audit in `docs/COMPETITIVE-GAP-2026-05.md`.
+**Trust signals**: 7761 vitest tests · TypeScript strict · 21 sprints (v2.0 → v13.33) · Honest self-audit in `docs/COMPETITIVE-GAP-2026-05.md`.
 
 ---
 
@@ -304,7 +304,7 @@ Wind Comic 走相反路线: **流水线 + 多 Agent + 严格契约**. 每个 age
 **链接**
 
 - GitHub: https://github.com/ChrisChen667788/wind-comic
-- ROADMAP: 完整 21 个 sprint changelog (v2.0 → v13.32)
+- ROADMAP: 完整 21 个 sprint changelog (v2.0 → v13.33)
 - LLM 接入文档: `docs/llm-providers.md`
 - 竞品对照: `docs/COMPETITIVE-GAP-2026-05.md`
 
@@ -352,7 +352,7 @@ Wind Comic takes the opposite approach: **pipeline + multi-agent + strict contra
 **Links**
 
 - GitHub: https://github.com/ChrisChen667788/wind-comic
-- ROADMAP: 21 sprints documented (v2.0 → v13.32)
+- ROADMAP: 21 sprints documented (v2.0 → v13.33)
 - LLM swap docs: `docs/llm-providers.md`
 - Competitive self-audit: `docs/COMPETITIVE-GAP-2026-05.md`
 
