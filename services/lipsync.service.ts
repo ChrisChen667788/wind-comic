@@ -23,6 +23,7 @@
 
 // v2.24 G: API_CONFIG / fetch / sleep 移到 lipsync-providers.ts
 import { selectProvider, listAvailableProviders } from '@/services/lipsync-providers';
+import { mockEnginesEnabled } from '@/lib/mock-providers';
 
 export interface LipSyncOptions {
   /** 嘴型对齐的语言 — Kling 支持 zh / en, 默认 zh */
@@ -52,7 +53,8 @@ export class LipSyncService {
    * 当前环境是否能跑 lip-sync. v2.24 G: 走 provider router, 任一 provider 可用即可.
    */
   isAvailable(): boolean {
-    if (this.disabled) return false;
+    // 演示模式(MOCK_ENGINES=1)一个真引擎都不碰:原来配了 KELING / SYNCSO / MINIMAX 任一 key,演示的片子也会被送去真对口型
+    if (this.disabled || mockEnginesEnabled()) return false;
     return !!selectProvider();
   }
 
@@ -76,6 +78,9 @@ export class LipSyncService {
     // Pre-flight
     if (this.disabled) {
       return { videoUrl, applied: false, warning: 'lip-sync 已 disable (LIPSYNC_DISABLED=1)' };
+    }
+    if (mockEnginesEnabled()) {
+      return { videoUrl, applied: false, warning: '演示模式(MOCK_ENGINES=1)不调真口型引擎,保持原片' };
     }
     if (!videoUrl || !audioUrl) {
       return { videoUrl, applied: false, warning: 'videoUrl / audioUrl 缺失' };

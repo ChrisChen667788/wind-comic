@@ -23,6 +23,8 @@
  *     但老账号可能仍可用,留着不花成本;真恢复了也能自动被用上。
  */
 
+import { mockAssetBase, mockEnginesEnabled, mockSeed } from './mock-providers';
+
 export interface MusicRequest {
   prompt: string;
   /** 期望时长(秒);各家上限不同,由各 provider 自行夹取 */
@@ -72,6 +74,12 @@ export class NoMusicProviderError extends Error {
  * 只说「作曲失败」的话,用户无从判断该充值、该换 key、还是该等供应商恢复。
  */
 export async function generateMusic(req: MusicRequest): Promise<{ url: string; provider: string }> {
+  // 演示模式(MOCK_ENGINES=1)一个真引擎都不碰 —— 原来这里照样按顺序去试 ElevenLabs / 自托管 / MiniMax,
+  // 同时配了真 key 时演示也会真扣费。和图像 / 视频 / 配音一样给本地确定性假音轨(正弦 WAV,最长 30 秒)
+  if (mockEnginesEnabled()) {
+    const d = Math.min(Math.max(Math.round(Number(req.durationSec) || 30), 1), 30);
+    return { url: `${mockAssetBase()}/api/mock-assets/voice/${mockSeed(`music|${req.prompt}|${req.style ?? ''}`)}.wav?d=${d}`, provider: 'mock-music' };
+  }
   const attempts: Array<{ id: string; reason: string }> = [];
 
   for (const p of listMusicProviders()) {
