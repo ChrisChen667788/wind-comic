@@ -5,6 +5,7 @@ import {
   type ProviderHealth, type ProviderKind,
 } from '@/lib/provider-health';
 import { probeMinimaxVideo } from '@/lib/minimax-video-probe';
+import { probeSeedanceArk } from '@/lib/seedance-ark-probe';
 import { API_CONFIG, DEFAULT_MINIMAX_TTS_MODEL } from '@/lib/config';
 
 export const runtime = 'nodejs';
@@ -161,10 +162,13 @@ export async function GET(request: NextRequest) {
   // Promise 是 truthy,能过 filter(Boolean),再被序列化成 `{}`,
   // 于是「加了探测」和「没加」在接口输出上一模一样(第一版就是这么废的)。
   const mjHealth = await probeMidjourney(process.env.MJ_BASE_URL || veBase, process.env.MJ_API_KEY);
+  // v13.31:配了就探(零成本 GET,不建任务);没配算可选,不进整体判定
+  const seedHealth = await probeSeedanceArk((url, init) => timedFetch(url, init));
 
   // 未接入的可选 provider (仅提示)
   const optionals = [
     mjHealth,
+    seedHealth,
     optionalProvider('fal-flux', 'fal / FLUX (图像一致性)', 'image', process.env.FAL_KEY),
     optionalProvider('elevenlabs', 'ElevenLabs (配音)', 'tts', process.env.ELEVENLABS_API_KEY),
     optionalProvider('runway', 'Runway (视频)', 'video', process.env.RUNWAY_API_KEY),
@@ -172,7 +176,7 @@ export async function GET(request: NextRequest) {
 
   const providers = [...probes, ...optionals];
   const payload = {
-    overall: overallHealth(probes), // 整体只看已配置的核心 provider
+    overall: overallHealth(seedHealth.status === 'not_configured' ? probes : [...probes, seedHealth]), // 整体只看已配置的核心 provider(配了 Seedance 它就是整片视频的第一档)
     checkedAt: new Date().toISOString(),
     providers,
   };

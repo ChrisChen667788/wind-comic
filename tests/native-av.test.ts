@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import {
   nativeAudioEnabled,
   isNativeAudioProvider,
+  NATIVE_AUDIO_ENGINES,
   shouldUseNativeAudio,
   nativeAudioShotNumbers,
   partitionDialogueShots,
@@ -27,6 +28,8 @@ describe('isNativeAudioProvider', () => {
   it('原生音频引擎(含变体)→ true', () => {
     expect(isNativeAudioProvider('grok-imagine')).toBe(true);
     expect(isNativeAudioProvider('seedance')).toBe(true);
+    expect(isNativeAudioProvider('seedance-ark'), 'v13.31 方舟接口:单列在清单里').toBe(true);
+    expect(NATIVE_AUDIO_ENGINES).toContain('seedance-ark');
     expect(isNativeAudioProvider('veo')).toBe(true);
     expect(isNativeAudioProvider('kling')).toBe(true);
     expect(isNativeAudioProvider('kling-flf')).toBe(true); // 变体前缀

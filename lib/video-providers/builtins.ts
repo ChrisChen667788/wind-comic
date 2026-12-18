@@ -8,6 +8,7 @@
  * 设计契约见 image-providers/builtins.ts. 这里只包 adapter, 不动 service 内部.
  */
 
+import { SeedanceArkService, arkModelSpec, hasSeedanceArk, seedanceArkModel } from '@/services/seedance-ark.service';
 import { registerVideoProvider } from './registry';
 import type { VideoGenerateInput } from './types';
 import '@/lib/mock-providers'; // v10.4.0: mock 三件套常驻注册(MOCK_ENGINES=1 才 available)
@@ -422,6 +423,38 @@ registerVideoProvider({
     }
     input.onProgress?.(1, 'seedance: done');
     return { videoUrl: r.videoUrl, provider: 'seedance', upstreamId: r.taskId };
+  },
+});
+
+// ─── Provider 6b: Seedance 2.x(火山方舟接口,官方方舟或同格式网关)─────────────
+// v13.31:SEEDANCE_ARK_API_KEY 配了才 available()。和上面那个走火山 visual 接口的 'seedance' 是两回事
+// (那个用的 req_key 在官方文档里查不到)。优先级 45:配了就排在内置引擎前面 —— 它收角色图(参考图模式)
+// 也收内嵌图,见 services/seedance-ark.service.ts 文件头。失败由注册表换下一家。
+registerVideoProvider({
+  id: 'seedance-ark',
+  name: 'Seedance 2.x(方舟接口)',
+  priority: 45,
+  supportsImage2Video: true,
+  supportsText2Video: true,
+  supportsLastFrame: false,
+  supportsSubjectReference: true,
+  // 官方:图片「URL、Base64 编码、素材 ID」都收,Base64 写成 data:image/<格式小写>;base64,…
+  acceptsInlineImages: true,
+  supportsNativeAudio: true, // generate_audio;主管线默认自己配音,只在要原生音频时开
+  // 静态导入(这个服务很轻):函数里 require('@/…') 在测试环境解析不了、被 try/catch 吞掉,测不到
+  get maxDurationSec() { return arkModelSpec(seedanceArkModel()).maxDuration; },
+  available: () => hasSeedanceArk(),
+  async generate(input: VideoGenerateInput) {
+    const r = await new SeedanceArkService().generateVideo(input.prompt, {
+      firstFrame: input.firstFrameUrl,
+      subjects: input.subjectReferences?.map((s) => ({ imageUrl: s.imageUrl, name: s.name })),
+      referenceImages: input.referenceImages,
+      aspectRatio: input.aspectRatio,
+      durationSec: input.durationSec,
+      nativeAudio: input.nativeAudio,
+      onProgress: input.onProgress,
+    });
+    return { videoUrl: r.videoUrl, provider: 'seedance-ark', upstreamId: r.taskId, ...(r.estCostCny ? { estCostCny: r.estCostCny } : {}), ...(r.refsDropped ? { refsDropped: r.refsDropped } : {}) };
   },
 });
 

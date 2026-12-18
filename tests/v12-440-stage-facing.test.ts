@@ -703,10 +703,10 @@ describe('v12.440 · 所有出片路径都带导演台站位(修前只有整片�
       const route4kSrc = fs.readFileSync('app/api/projects/[id]/regenerate-shot-4k/route.ts', 'utf-8');
       // v13.9:分镜文字先转纯文本再进注入口(4K 直调可灵,编排器里的 toPlainPrompt 管不到这里)
       expect(route4kSrc).toMatch(/const videoPrompt = await withStageDirective\(projectId, shotNumber, toPlainPrompt\(customPrompt \|\| storyboard\.prompt\)\)/);
-      const i = route4kSrc.indexOf('k.regenerateShotAt4K(');
-      // v13.30:首帧先转成可灵取得到的形式(本机存储时是内嵌图)
+      // v13.30:首帧先转成引擎取得到的形式(本机存储时是内嵌图);v13.31:配了方舟 Seedance 走它,否则可灵 —— 两条都拿注入过站位的 videoPrompt
       expect(route4kSrc).toMatch(/const engineFrame = toEngineImage\(storyboard\.imageUrl\)/);
-      expect(route4kSrc.slice(i, route4kSrc.indexOf(')', route4kSrc.indexOf('videoPrompt', i)) + 1)).toMatch(/engineFrame,\s*videoPrompt/);
+      expect(route4kSrc).toMatch(/new KlingService\(\)\.regenerateShotAt4K\(engineFrame,\s*videoPrompt,/);
+      expect(route4kSrc).toMatch(/new SeedanceArkService\(\)\.generateVideo\(videoPrompt,\s*\{\s*firstFrame: engineFrame,/);
     });
 
     it('全仓只剩这一个注入口:没有别处自己拼 stageDirectiveForShot', () => {

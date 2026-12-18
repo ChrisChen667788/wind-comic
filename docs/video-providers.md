@@ -146,6 +146,20 @@ interface VideoGenerateResult {
 | `kling`         | 70       | ✓   | ✓   | ✓   | ✗   | 10     | Kling v1 + 首尾帧融合 + 4K Master |
 | `minimax-video` | 80       | ✓   | ✓   | ✗   | ✓   | 10     | Hailuo-2.3 + S2V-01 多主体一致性 |
 | `vidu`          | 90       | ✓   | ✗   | ✗   | ✗   | 8      | Vidu I2V only — 最后兜底 |
+| `seedance-ark`  | 45       | ✓   | ✓   | ✗   | ✓   | 30(2.0 系 15) | Seedance 2.x · 火山方舟接口(或同格式网关),默认 2.5 标准版;收内嵌图;有角色图时走参考图模式 |
+
+**方舟 Seedance(`seedance-ark`)配了就会被用到**:默认 `PLUGIN_CHAIN_MODE=off` 时整片视频不走注册表,
+但只要配了 `SEEDANCE_ARK_API_KEY`(且没显式设 `PLUGIN_CHAIN_MODE`),视频这一路会自动按 primary 走注册表,
+它排在前面;失败仍落回编排器的引擎链。单镜重生(重拍按钮 / 自动修复)和单镜 4K 重渲也优先用它(带这一镜每个人的图),见 `.env.example`。
+
+**角色图里有真人脸**:方舟官方不收含真人人脸的参考图(错误码 `InputImageSensitiveContentDetected.PrivacyInformation`)。
+被拒时这一镜去掉角色图、只用分镜图作首帧再出一次,页面上会说明;想带上角色图,换成插画 / 非写实风格。
+官方只信任**同一个方舟账号** 30 天内的三类原始产物:Seedance 2.x 生成的含人脸视频、这类视频的尾帧图片、
+Seedream 5.5 / 5.0 文生图的含人脸图片(压缩或转发后可能失效;走网关时账号是网关的,通常用不上)。
+
+**有的网关参考图只收公网地址**:实测一个按方舟格式转发的网关,参考图模式发本机图片(内嵌图)回
+「base64 image is not supported」,首帧模式照收。这时同样去掉角色图、只用分镜图作首帧出片并说明;
+素材放到对象存储(配 S3 等,图片有公网地址)后角色图就能带上。
 
 ---
 

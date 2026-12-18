@@ -46,9 +46,21 @@ export async function pluginVideoRefs(input: {
   };
 }
 
-/** 引擎链里谁出的片;不带图那一轮出的带 `(no-frame)` 标记 */
-export function splitNoFrame(provider: string): { provider: string; noFrame: boolean } {
-  return provider.endsWith('(no-frame)') ? { provider: provider.slice(0, -'(no-frame)'.length), noFrame: true } : { provider, noFrame: false };
+/** 引擎链里谁出的片;不带图那一轮出的带 `(no-frame)` 标记,角色图被上游拒掉的带 `(no-refs:原因)` */
+export function splitNoFrame(provider: string): { provider: string; noFrame: boolean; noRefs: boolean; noRefsWhy?: string } {
+  let p = provider;
+  const m = /\(no-refs(?::([a-z]+))?\)$/.exec(p);
+  if (m) p = p.slice(0, m.index);
+  const noFrame = p.endsWith('(no-frame)'); if (noFrame) p = p.slice(0, -'(no-frame)'.length);
+  return { provider: p, noFrame, noRefs: !!m, ...(m?.[1] ? { noRefsWhy: m[1] } : {}) };
+}
+
+/** 给用户看的一句话:角色图被上游拒了,这一镜只按分镜图出。why:privacy 判含真人脸;inline 网关的参考图只收公网地址 */
+export function noRefsNotice(provider: string, shotNumber: number | undefined, why?: string): string {
+  const head = `⚠️ 第 ${shotNumber ?? '?'} 镜:${provider} 拒收这一镜的角色图`;
+  const tail = '改成只用分镜图作首帧出片 —— 人物长相以分镜图为准,可能和角色图有出入。';
+  if (why === 'inline') return `${head}(它的参考图只收公网地址,本机存的图片带不上),${tail}素材放到对象存储(配 S3 等,图片有公网地址)后可以带上`;
+  return `${head}(判为含真人人脸,官方不收真人脸参考图),${tail}换成插画 / 非写实风格的角色图可以带上`;
 }
 
 /** 给用户看的一句话:这一镜没带上存在本机的分镜图 / 角色图 */

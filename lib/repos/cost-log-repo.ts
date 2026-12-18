@@ -93,7 +93,9 @@ export function estimateLipsyncCostCny(provided?: number, durationSec?: number):
 // 不列进来的话会落到 ¥0.3/s 的默认兜底,**低估 4 倍**,v12.413 的任务预算闸就形同虚设:
 // 一条 30s 长镜按 ¥9 记账、实际花 ¥36,预算还没拦住钱已经出去了。
 // (这里取 1080P 的保守上限 —— 宁高勿低,与本表既有约定一致。)
-const VIDEO_RATE_CNY_PER_SEC: Record<string, number> = { veo: 0.6, kling: 0.2, minimax: 0.1, vidu: 0.3, wan: 1.2 };
+// v13.31:补 seedance-ark(只认这个 id:旧的即梦 'seedance' 不是这套价目,不跟着涨)—— 方舟官方价按 token 计,720p 每秒约 2.16 万 token:2.0 标准版约 ¥0.99/s、2.5 标准版约 ¥1.51/s
+// (1080p / 4K 更贵,4K 重渲另算)。不列进来会落到 ¥0.3/s 兜底,低估 3–5 倍。取 2.5 标准版 720p,宁高勿低。
+const VIDEO_RATE_CNY_PER_SEC: Record<string, number> = { veo: 0.6, kling: 0.2, minimax: 0.1, vidu: 0.3, wan: 1.2, 'seedance-ark': 1.5 };
 export function videoRateForProvider(providerId?: string): number {
   if (!providerId) return 0.3;
   const id = providerId.toLowerCase();

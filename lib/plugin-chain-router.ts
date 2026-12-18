@@ -169,8 +169,27 @@ async function tryVideoPlugin(input: VideoGenerateInput): Promise<PluginAttempt<
     const reasons = r.tried.map((t) => t.error).join(' | ').slice(0, 60);
     throw new Error(`video plugin chain empty / all-failed: ${reasons || 'no providers'}`);
   }
-  // 不带图那一轮出的片要让调用方知道(lib/video-plugin-refs 的 splitNoFrame)
-  return { value: r.result.videoUrl, provider: r.result.provider + (r.result.framesIgnored ? '(no-frame)' : '') };
+  // 不带图那一轮出的 / 角色图被上游拒掉的片,要让调用方知道(lib/video-plugin-refs 的 splitNoFrame)
+  return { value: r.result.videoUrl, provider: r.result.provider + (r.result.framesIgnored ? '(no-frame)' : '') + (r.result.refsDropped ? `(no-refs:${r.result.refsDropped})` : '') };
+}
+
+/**
+ * 默认 PLUGIN_CHAIN_MODE=off 时整片视频只走编排器里那四家(Veo / MiniMax / 可灵 / HappyHorse),注册表里的引擎都用不上。
+ * 用户配了方舟 Seedance(SEEDANCE_ARK_API_KEY)就是要用它 → 只把视频这一路提为 primary(同出图那边 v12.239 的先例);
+ * 它失败仍落回编排器的引擎链。用户显式设了 PLUGIN_CHAIN_MODE(哪怕是 off)就听他的。
+ */
+async function videoModeOverride(): Promise<PluginChainMode | undefined> {
+  const raw = (process.env.PLUGIN_CHAIN_MODE || '').trim().toLowerCase();
+  if (raw === 'off' || raw === 'primary' || raw === 'shadow' || getPluginChainMode() !== 'off') return undefined;
+  try {
+    const { getVideoProvider } = await import('./video-providers/registry');
+    return getVideoProvider('seedance-ark')?.available() ? 'primary' : undefined;
+  } catch { return undefined; }
+}
+
+/** 整片视频这一刻会不会先走注册表 —— 单镜重生跟着它走(lib/regen-registry),两条路一致 */
+export async function videoChainPrimary(): Promise<boolean> {
+  return getPluginChainMode() === 'primary' || (await videoModeOverride()) === 'primary';
 }
 
 export async function withVideoPlugin(
@@ -178,7 +197,7 @@ export async function withVideoPlugin(
   fallback: () => Promise<string>,
   onProvider?: (provider?: string) => void, // v12.29.0(P1):回传真出片 provider id(供原生音画判定)
 ): Promise<string> {
-  return runWithPlugin('video', () => tryVideoPlugin(input), fallback, onProvider);
+  return runWithPlugin('video', () => tryVideoPlugin(input), fallback, onProvider, await videoModeOverride());
 }
 
 // ─── TTS ──────────────────────────────────────────────────────────────────

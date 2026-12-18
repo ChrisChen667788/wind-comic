@@ -27,9 +27,17 @@ export interface CostEstimateInput {
 }
 
 /** 单镜视频秒单价(¥/秒),含 mode 档位加成。导出供 COGS 报告复用。 */
+/**
+ * v13.31 方舟 Seedance(seedance-ark):官方价按 token 计,720p 2.0 标准版约 ¥0.99/s、2.5 标准版约 ¥1.51/s,取后者。
+ * 单独列、不进上面那张表 —— 进表会把「未知引擎取最贵档」从 ¥0.3 抬到 ¥1.5,所有人的预估一起跳。
+ * 配了它而没点名引擎时,整片视频会先走它(plugin-chain-router 的 videoModeOverride),按它估。
+ */
+export const SEEDANCE_ARK_RATE = 1.5;
+
 export function videoRatePerSec(provider?: string | null, mode?: string | null): number {
   const p = (provider || '').toLowerCase();
-  const base = VIDEO_CNY_PER_SEC[p] ?? MAX_VIDEO_RATE;
+  const arkOn = !!(process.env.SEEDANCE_ARK_API_KEY || process.env.ARK_API_KEY);
+  const base = p === 'seedance-ark' || (!p && arkOn) ? SEEDANCE_ARK_RATE : (VIDEO_CNY_PER_SEC[p] ?? MAX_VIDEO_RATE);
   const m = (mode || 'std').toLowerCase();
   return base * (VIDEO_MODE_MULTIPLIER[m] ?? 1);
 }

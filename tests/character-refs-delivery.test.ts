@@ -461,6 +461,46 @@ describe('用户自己接的视频引擎(插件链):分镜图存在本机', () =
   }, 60_000);
 });
 
+describe('插件链出的片按真出片的引擎估价(v13.31)', () => {
+  it('**方舟 Seedance 出的片:任务预算闸按它的 ¥1.5/s 估**(原来插件链出的片一律按 ¥0.3/s,一条 8 秒少估 4/5)', async () => {
+    process.env.PLUGIN_CHAIN_MODE = 'primary';
+    await import('@/lib/video-providers/builtins');
+    const { registerVideoProvider, clearVideoProviders } = await import('@/lib/video-providers/registry');
+    clearVideoProviders();
+    registerVideoProvider({ id: 'seedance-ark', name: 'x', priority: 1, supportsImage2Video: true, supportsText2Video: true, supportsLastFrame: false, supportsSubjectReference: true, maxDurationSec: 15, acceptsInlineImages: true, available: () => true,
+      generate: async () => ({ videoUrl: 'https://out.test/seed.mp4', provider: 'seedance-ark' }) });
+    try {
+      const m = make('none');
+      const asked: number[] = [];
+      const tb = (m.o as any).taskBudget;
+      const orig = tb.request.bind(tb);
+      tb.request = (c: number, what: string) => { if (what === '视频生成') asked.push(c); return orig(c, what); };
+      await m.o.runVideoProducer([{ shotNumber: 1, imageUrl: FRAME, prompt: 'p' }], 'seedance-ark', [], [],
+        { title: 't', synopsis: 's', shots: [{ shotNumber: 1, sceneDescription: 'rain', characters: [], dialogue: '', action: 'stands', emotion: 'cold' }] });
+      expect(asked).toEqual([12]);
+    } finally { clearVideoProviders(); }
+  }, 60_000);
+});
+
+describe('引擎拒收角色图(方舟:判含真人脸),改成只用分镜图出的', () => {
+  it.each([['privacy', /第 1 镜:seedance-ark 拒收这一镜的角色图\(判为含真人人脸/], ['inline', /第 1 镜:seedance-ark 拒收这一镜的角色图\(它的参考图只收公网地址/]] as const)('**整片生成时页面上说清楚是哪一镜、哪家引擎、为什么**(%s);出片照常算它的', async (why, said) => {
+    process.env.PLUGIN_CHAIN_MODE = 'primary';
+    await import('@/lib/video-providers/builtins');
+    const { registerVideoProvider, clearVideoProviders } = await import('@/lib/video-providers/registry');
+    clearVideoProviders();
+    registerVideoProvider({ id: 'seedance-ark', name: 'x', priority: 1, supportsImage2Video: true, supportsText2Video: true, supportsLastFrame: false, supportsSubjectReference: true, maxDurationSec: 15, acceptsInlineImages: true, available: () => true,
+      generate: async () => ({ videoUrl: 'https://out.test/seed.mp4', provider: 'seedance-ark', refsDropped: why }) });
+    try {
+      const m = make();
+      await m.o.runVideoProducer([{ shotNumber: 1, imageUrl: FRAME, prompt: 'p' }], 'seedance-ark', [{ character: '陆沉', imageUrl: 'https://cdn.example/sheet-lu.png' }], [],
+        { title: 't', synopsis: 's', shots: [{ shotNumber: 1, sceneDescription: 'rain', characters: ['陆沉'], dialogue: '', action: 'stands', emotion: 'cold' }] });
+      expect(m.said().join()).toMatch(said);
+      expect(m.said().join(), '估价用的还是 seedance-ark(标记拆干净了)').not.toMatch(/no-refs/);
+      expect(h.calls, '没有落回内置引擎').toEqual([]);
+    } finally { clearVideoProviders(); }
+  }, 60_000);
+});
+
 describe('用户自己接的视频引擎(插件链):角色图读不出来', () => {
   it('**角色图文件不在了:照样出片,但告诉用户这一镜少了几张**', async () => {
     process.env.PLUGIN_CHAIN_MODE = 'primary';

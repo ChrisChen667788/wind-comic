@@ -11,7 +11,7 @@
  */
 
 /** 自带原生音频的引擎(按 provider id 基名;变体如 kling-flf 用前缀匹配)。 */
-export const NATIVE_AUDIO_ENGINES = ['grok-imagine', 'seedance', 'veo', 'kling', 'ltx'] as const;
+export const NATIVE_AUDIO_ENGINES = ['grok-imagine', 'seedance', 'seedance-ark', 'veo', 'kling', 'ltx'] as const; // seedance-ark:方舟接口(v13.31),单列出来,不靠 'seedance' 前缀碰上
 
 /** 全局开关:env NATIVE_AV=1 开启(项目级开关可后续叠加)。 */
 export function nativeAudioEnabled(): boolean {

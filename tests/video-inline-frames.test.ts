@@ -113,8 +113,11 @@ describe('编排器交给引擎链之前', () => {
     expect((await pluginVideoRefs({ firstFrameUrl: '/api/serve-file?key=x', subjects: [], names: [] })).firstFrameUrl, '没转成功的站内地址不交').toBeUndefined();
   });
   it('「不带图出的」标记拆得开,提示说得清是哪一镜、谁出的', () => {
-    expect(splitNoFrame('selfhost(no-frame)')).toEqual({ provider: 'selfhost', noFrame: true });
-    expect(splitNoFrame('kling')).toEqual({ provider: 'kling', noFrame: false });
+    expect(splitNoFrame('selfhost(no-frame)')).toEqual({ provider: 'selfhost', noFrame: true, noRefs: false });
+    expect(splitNoFrame('kling')).toEqual({ provider: 'kling', noFrame: false, noRefs: false });
+    expect(splitNoFrame('seedance-ark(no-refs:privacy)'), 'v13.31:角色图被上游拒掉的,带原因').toEqual({ provider: 'seedance-ark', noFrame: false, noRefs: true, noRefsWhy: 'privacy' });
+    expect(splitNoFrame('x(no-frame)(no-refs:inline)')).toEqual({ provider: 'x', noFrame: true, noRefs: true, noRefsWhy: 'inline' });
+    expect(splitNoFrame('x(no-refs)')).toEqual({ provider: 'x', noFrame: false, noRefs: true });
     expect(noFrameNotice('selfhost', 3)).toMatch(/第 3 镜.*改由 selfhost 出片.*没带上/);
     expect(lostRefsNotice(0, 3)).toBeNull();
     expect(lostRefsNotice(2, 3)).toMatch(/第 3 镜:有 2 张角色图/);
@@ -165,7 +168,7 @@ describe('自托管视频端点', () => {
     expect(p.acceptsInlineImages).toBe(true);
     // 官方文档写明收、服务层也原样(或去前缀)发出去的:MiniMax、可灵、Vidu 官方接口。其余的服务层会把内嵌图丢掉,不能声明
     const declared = [...builtin.values()].filter((x) => x.acceptsInlineImages).map((x) => x.id).sort();
-    expect(declared).toEqual(['kling', 'minimax-video', 'mock-video', 'selfhost', 'vidu']);
+    expect(declared).toEqual(['kling', 'minimax-video', 'mock-video', 'seedance-ark', 'selfhost', 'vidu']);
   });
 });
 

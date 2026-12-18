@@ -1,7 +1,8 @@
 /**
  * POST /api/projects/[id]/regenerate-shot-4k · v2.16 P1.3
  *
- * 真 4K per-shot 重新渲染 — 可灵 kling-v3 的 4k 档,而不是 export 路径的 ffmpeg 上采样。
+ * 真 4K per-shot 重新渲染,而不是 export 路径的 ffmpeg 上采样。v13.31 起配了方舟 Seedance 就用它(2.0 / 2.5 标准版出 4K,
+ * 分镜图作开场画面 + 这一镜每个人的图);没配才用可灵 kling-v3 的 4k 档(只收首帧)。见 lib/regen-4k-engine。
  * v13.30:原来发的是已下线的 kling-v1-6 + 可灵不认的 mode 'professional',这条路从没出过片(见 kling.service)。
  * 首帧 = 这一镜的分镜图(照着用户的角色图画的);本机存储时转成内嵌图再发(原来原样发站内地址,可灵打不开)。
  *
@@ -32,6 +33,9 @@ import { parseProjectAspect } from '@/lib/orchestrator-project-context';
 import { storyboardText } from '@/lib/storyboard-text';
 import { toPlainPrompt } from '@/lib/midjourney-params';
 import { toEngineImage } from '@/lib/first-frame';
+import { noRefsNotice } from '@/lib/video-plugin-refs';
+import { SeedanceArkService } from '@/services/seedance-ark.service';
+import { estimate4kCostCny, pick4kEngine, seedance4kModel, seedance4kNotice, shotPeopleFor4k } from '@/lib/regen-4k-engine';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -105,14 +109,31 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     );
   }
 
-  if (!API_CONFIG.keling.apiKey || API_CONFIG.keling.apiKey.startsWith('your_')) {
+  // v13.31:配了方舟 Seedance 就用它(出 4K、还收角色图);没配才用可灵(只收首帧)
+  const engine = pick4kEngine(process.env, API_CONFIG.keling.apiKey);
+  if (!engine) {
     return new Response(
-      JSON.stringify({ error: 'KELING_API_KEY 未配置, 4K 重渲依赖可灵 kling-v3' }),
+      JSON.stringify({ error: '4K 重渲要配 SEEDANCE_ARK_API_KEY(方舟 Seedance,带角色图)或 KELING_API_KEY(可灵 kling-v3,只带首帧)' }),
+      { status: 422, headers: { 'Content-Type': 'application/json' } },
+    );
+  }
+  const ark4k = seedance4kModel();
+  if (engine === 'seedance' && !ark4k.ok) {
+    return new Response(
+      JSON.stringify({ error: `Seedance 型号 ${ark4k.model} 不出 4K —— 把 SEEDANCE_ARK_4K_MODEL 设成 2.0 或 2.5 标准版` }),
       { status: 422, headers: { 'Content-Type': 'application/json' } },
     );
   }
 
-  // 本机存的分镜图可灵打不开 —— 读出来转成内嵌图(公网地址原样)
+  // 单次 4K 几块到二十几块钱:和别的花钱接口一样先过预算(原来这条不查也不记账)
+  const est4k = estimate4kCostCny(engine, duration, ark4k.model);
+  if (_g.userId) {
+    const { assertBudget } = await import('@/lib/budget-enforce');
+    const b = await assertBudget({ userId: _g.userId, pendingCostCny: est4k });
+    if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
+  }
+
+  // 本机存的分镜图外面打不开 —— 读出来转成内嵌图(公网地址原样)
   const engineFrame = toEngineImage(storyboard.imageUrl);
   if (!engineFrame) {
     return new Response(
@@ -129,29 +150,44 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       };
 
       try {
-        send('status', {
-          message: `🎬 第 ${shotNumber} 镜 4K 重渲启动(可灵 kling-v3 · 4K · ${duration}s,要几分钟)。首帧用这一镜的分镜图 —— 它是照着你的角色图画的;可灵这个接口不另收角色图`,
-        });
-
         const t0 = Date.now();
-        const k = new KlingService();
-        // v12.440:4K 重渲绕开编排器直调可灵,同样要带导演台站位(与单镜重生同一注入口)
+        // v12.440:4K 重渲绕开编排器直调引擎,同样要带导演台站位(与单镜重生同一注入口)
         const { withStageDirective } = await import('@/lib/stage-scene-store');
-        // v13.9:分镜文字是给 MJ 出图写的(`--ar 16:9 --no text …`),可灵只收纯文本 —— 与单镜重生同一处理
+        // v13.9:分镜文字是给 MJ 出图写的(`--ar 16:9 --no text …`),视频引擎只收纯文本 —— 与单镜重生同一处理
         const videoPrompt = await withStageDirective(projectId, shotNumber, toPlainPrompt(customPrompt || storyboard.prompt));
-        const videoUrl = await k.regenerateShotAt4K(
-          engineFrame,
-          videoPrompt,
-          {
+        const onProgress = (progress: number, status?: string) => { send('progress', { progress, status, shotNumber }); };
+        let videoUrl: string;
+        let engineLabel: string;
+        let costCny = est4k;
+        if (engine === 'seedance') {
+          const { people, lost } = await shotPeopleFor4k(projectId, shotNumber);
+          send('status', { message: seedance4kNotice(shotNumber, duration, people, lost) });
+          const r = await new SeedanceArkService().generateVideo(videoPrompt, {
+            firstFrame: engineFrame, subjects: people, aspectRatio: projectVideoAspect(projectId), durationSec: duration,
+            // 轮询总时长要短于这条路由的 maxDuration(900 秒),否则路由先断、片子出来了也存不进库(实测 2.5 的 4K 约 5.5 分钟)
+            resolution: '4k', model: ark4k.model, maxPolls: Math.floor((maxDuration - 60) / 5), onProgress,
+          });
+          videoUrl = r.videoUrl;
+          engineLabel = `seedance-4k:${r.model}`;
+          if (r.refsDropped) send('status', { message: noRefsNotice('Seedance', shotNumber, r.refsDropped) });
+          costCny = r.estCostCny ?? est4k;
+        } else {
+          send('status', {
+            message: `🎬 第 ${shotNumber} 镜 4K 重渲启动(可灵 kling-v3 · 4K · ${duration}s,要几分钟)。首帧用这一镜的分镜图 —— 它是照着你的角色图画的;可灵这个接口不另收角色图`,
+          });
+          videoUrl = await new KlingService().regenerateShotAt4K(engineFrame, videoPrompt, {
             duration,
             aspectRatio: projectVideoAspect(projectId), // v12.467:9:16 项目 4K 重渲也要竖屏
-            onProgress: (progress, status) => {
-              send('progress', { progress, status, shotNumber });
-            },
-          },
-        );
+            onProgress,
+          });
+          engineLabel = 'kling-v3-4k';
+        }
 
         const elapsedMs = Date.now() - t0;
+        if (_g.userId) {
+          const { recordCostLog } = await import('@/lib/repos/cost-log-repo');
+          await recordCostLog({ userId: _g.userId, projectId, engine: `video-${engineLabel}`, resolution: '4k', durationSec: duration, costCny, metadata: { shotNumber } });
+        }
         console.log(`[regen-4k] shot ${shotNumber} done in ${elapsedMs}ms → ${videoUrl.slice(0, 80)}`);
 
         // v12.347:注释写「持久化」,做的却是把**可灵返回的外链**直接当 persistentUrl 存。
@@ -162,7 +198,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         try {
           await updateAssetBySelector(
             projectId, { type: 'video', shotNumber },
-            { mediaUrls: [p4k?.url || videoUrl], persistentUrl: p4k?.url || null, data: { quality: '4k', engine: 'kling-v3-4k', regeneratedAt: new Date().toISOString() } },
+            { mediaUrls: [p4k?.url || videoUrl], persistentUrl: p4k?.url || null, data: { quality: '4k', engine: engineLabel, regeneratedAt: new Date().toISOString() } },
           );
         } catch (e) {
           console.warn('[regen-4k] DB update failed (non-fatal):', e);
@@ -171,7 +207,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         send('completed', {
           videoUrl,
           shotNumber,
-          model: 'kling-v3-4k',
+          model: engineLabel,
           quality: '4k',
           durationSec: duration,
           elapsedMs,
