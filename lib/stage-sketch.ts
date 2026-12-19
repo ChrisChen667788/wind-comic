@@ -25,6 +25,7 @@ import zlib from 'node:zlib';
 import type { StageScene } from './stage-blocking';
 import { projectScene, cameraViewOf, horizonScreenY } from './stage-blocking';
 import { poseSkeletonOf } from './pose-skeleton';
+import { rasterizeStage, type RasterMesh } from './stage-raster';
 
 // ── 最小 PNG 编码 ──────────────────────────────────────────────────
 
@@ -80,6 +81,9 @@ type RGB = [number, number, number];
 
 class Canvas {
   buf: Uint8Array;
+  /** v13.35:画面上有白模时,每个像素上模型的深度;画人物前把 `depth` 设成他的深度,被模型挡住的像素就不落笔 */
+  occluder: Float32Array | null = null;
+  depth = 0;
   constructor(readonly w: number, readonly h: number, bg: RGB = [255, 255, 255]) {
     this.buf = new Uint8Array(w * h * 3);
     for (let i = 0; i < w * h; i++) {
@@ -89,6 +93,7 @@ class Canvas {
   px(x: number, y: number, c: RGB) {
     const xi = Math.round(x), yi = Math.round(y);
     if (xi < 0 || yi < 0 || xi >= this.w || yi >= this.h) return;
+    if (this.occluder && this.occluder[yi * this.w + xi] < this.depth) return;
     const i = (yi * this.w + xi) * 3;
     this.buf[i] = c[0]; this.buf[i + 1] = c[1]; this.buf[i + 2] = c[2];
   }
@@ -127,6 +132,8 @@ export interface StageSketchOptions {
   height?: number;
   /** 画三分线参考(默认画;它同时提示模型这是构图草图而非成片) */
   thirds?: boolean;
+  /** 道具 / 场景 / 替身的网格,按模型地址取(v13.35);缺的画成同尺寸的方块 */
+  meshes?: ReadonlyMap<string, RasterMesh>;
 }
 
 const GUIDE: RGB = [200, 200, 200];
@@ -157,15 +164,21 @@ export function renderStageSketch(scene: StageScene, opts: StageSketchOptions = 
   const hy = horizonScreenY(scene);
   if (hy >= -1 && hy <= 1) cv.hline(Math.round(((1 - hy) / 2) * H), HORIZON);
 
+  // v13.35:先画白模(带深度),再画人物 —— 站在桌子后面的人,下半身被桌子挡住
+  const raster = rasterizeStage(scene, W, H, opts.meshes ?? new Map(), (x, y, tone) => cv.px(x, y, [tone, tone, tone]));
+
   const projected = projectScene(scene)
-    .filter((p) => p.inFrame)
+    .filter((p) => p.inFrame && !raster?.drawnActors.has(p.id))
     .sort((a, b) => b.distanceM - a.distanceM);   // 远 → 近,近的覆盖远的
 
   // 归一化(+1 顶 / -1 底)→ 像素 y
   const toY = (n: number) => ((1 - n) / 2) * H;
   const toX = (n: number) => ((n + 1) / 2) * W;
 
+  if (raster) cv.occluder = raster.z;
   for (const p of projected) {
+    // 减一点:脚底与地面白模同深,不让地面把脚吃掉
+    if (raster) cv.depth = raster.depthOf(p.id) - 0.15;
     const yTop = toY(p.screenTop);
     const yBot = toY(p.screenBottom);
     const bodyH = Math.abs(yBot - yTop);

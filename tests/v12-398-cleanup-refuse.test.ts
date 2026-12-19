@@ -20,29 +20,17 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { extractReferences } from '@/lib/storage-references';
 
 const SRC = fs.readFileSync(path.join(process.cwd(), 'app/api/cron/cleanup-media/route.ts'), 'utf-8');
 const code = SRC.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
-/** 复刻修复后的抽名逻辑(route 里的函数没导出) */
+/** v13.35 起抽引用在 lib/storage-references,直接测真函数;`.mp4` 等补全与 route 的 KNOWN_EXTS 同一做法 */
 const RE = /([A-Za-z0-9._-]+\.(?:mp4|mov|webm|png|jpe?g|webp|mp3|wav|m4a|srt|edl|xml|aaf))/g;
-const KEY_RE = /key=([0-9a-zA-Z_-]{8,})/g;
-const EXTS = ['mp4', 'mov', 'webm', 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'wav', 'm4a', 'srt'];
 function refsOf(raw: string): Set<string> {
-  const out = new Set<string>();
-  if (!raw) return out;
-  let d = raw;
-  try { d = decodeURIComponent(raw); } catch { /* 保持原串 */ }
-  for (const blob of d === raw ? [raw] : [raw, d]) {
-    RE.lastIndex = 0;
-    for (const m of blob.matchAll(RE)) out.add(m[1]);
-    KEY_RE.lastIndex = 0;
-    for (const m of blob.matchAll(KEY_RE)) {
-      out.add(m[1]);
-      for (const e of EXTS) out.add(`${m[1]}.${e}`);
-    }
-  }
-  return out;
+  const r = { keys: new Set<string>(), names: new Set<string>() };
+  extractReferences(raw, r);
+  return new Set([...r.names, ...[...r.keys].flatMap((k) => [k, `${k}.mp4`])]);
 }
 
 describe('内容寻址的引用', () => {

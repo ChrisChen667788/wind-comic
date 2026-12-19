@@ -12,6 +12,7 @@ import { loadList } from '@/lib/load-list';
 import { LoadErrorState } from '@/components/ui/load-error-state';
 import { countText } from '@/lib/metric-display';
 import { assetDisplayTitle, buildStoryboardIndex } from '@/lib/asset-title';
+import { StageModelLibrary } from '@/components/assets/stage-model-library';
 
 interface AssetItem {
   id: string;
@@ -59,6 +60,8 @@ export default function AssetsPage() {
   // v12.434:同角色库。v12.345 的注释里写过「整个素材库空白至今」—— 同一条路径。
   const [loadError, setLoadError] = useState<string | null>(null);
   const [filter, setFilter] = useState('all');
+  // v13.35:素材库分两半 —— 创作过程自动产出的,和可以反复用的 3D 模型
+  const [view, setView] = useState<'made' | 'models'>('made');
   const [videoModalOpen, setVideoModalOpen] = useState(false);
   const [videoSrc, setVideoSrc] = useState('');
   const [videoTitle, setVideoTitle] = useState('');
@@ -147,10 +150,21 @@ export default function AssetsPage() {
             素材库
           </h2>
           <p className="text-sm text-[var(--muted)] mt-1">
-            创作产生的数字资产 · 共 {countText(assets.length, loadError)} 个
+            {view === 'made' ? <>创作产生的数字资产 · 共 {countText(assets.length, loadError)} 个</> : '导演台用的道具、场景、角色模型 · 传一次,以后每个项目都能用'}
           </p>
         </div>
+        <div role="tablist" aria-label="素材库" className="flex gap-1 rounded-xl bg-white/5 p-1">
+          {([['made', '创作产出'], ['models', '3D 模型']] as const).map(([id, label]) => (
+            <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-medium ${view === id ? 'bg-[#E8C547]/20 text-[#E8C547]' : 'text-gray-400 hover:text-white'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      {view === 'models' ? <StageModelLibrary /> : (
+        <>
 
       {/* 类型筛选 */}
       <div className="flex gap-2 mb-6 overflow-x-auto pb-2">
@@ -268,6 +282,8 @@ export default function AssetsPage() {
             );
           })}
         </div>
+      )}
+        </>
       )}
 
       <VideoModal

@@ -13,8 +13,12 @@
  *   - 信息密度:三栏 (tools rail / canvas / inspector) + 底部 status bar
  */
 
-.cinema-page {
-  /* 调色板 — 全部覆盖, 不影响其他页 */
+/*
+ * 调色板放在 :root(v13.35)。此前只定义在 .cinema-page 上,而弹窗经 portal 挂在 <body> 下、不在它里面:
+ * 导演台弹窗里 border-[var(--cinema-amber)] 取不到值,退回文字颜色 —— 选中的焦距 / 视角按钮和没选中的一样是白边;
+ * 工作台页面(素材库等)用到这些变量的地方同样如此。
+ */
+:root {
   --cinema-bg:           #0A0908;
   --cinema-surface:      #13110F;
   --cinema-surface-2:    #1A1715;
@@ -33,7 +37,9 @@
   --cinema-border:       rgba(245, 241, 234, 0.08);
   --cinema-border-hi:    rgba(245, 241, 234, 0.16);
   --cinema-shadow:       0 1px 0 rgba(245, 241, 234, 0.04) inset, 0 8px 32px rgba(0, 0, 0, 0.55);
+}
 
+.cinema-page {
   background:
     linear-gradient(to bottom, #11100E 0%, #0A0908 60%, #0A0908 100%);
   color: var(--cinema-text);

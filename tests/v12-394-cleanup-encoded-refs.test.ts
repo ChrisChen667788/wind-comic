@@ -23,22 +23,18 @@
 import { describe, it, expect } from 'vitest';
 import fs from 'fs';
 import path from 'path';
+import { extractReferences } from '@/lib/storage-references';
 
 const SRC = fs.readFileSync(path.join(process.cwd(), 'app/api/cron/cleanup-media/route.ts'), 'utf-8');
 const code = SRC.split('\n').filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).join('\n');
 
-/** 复刻修复后的抽名逻辑,用来测行为(route 里的函数没有导出) */
-const RE = /([A-Za-z0-9._-]+\.(?:mp4|mov|webm|png|jpe?g|webp|mp3|wav|m4a|srt|edl|xml|aaf))/g;
+/** v13.35 起抽名逻辑在 lib/storage-references(两条清理路径共用),直接测真函数;`decode = false` 复刻修复前的行为作对照 */
+const OLD_RE = /([A-Za-z0-9._-]+\.(?:mp4|mov|webm|png|jpe?g|webp|mp3|wav|m4a|srt|edl|xml|aaf))/g;
 function extract(raw: string, decode: boolean): Set<string> {
-  const out = new Set<string>();
-  if (!raw) return out;
-  let d = raw;
-  if (decode) { try { d = decodeURIComponent(raw); } catch { /* 保持原串 */ } }
-  for (const blob of d === raw ? [raw] : [raw, d]) {
-    RE.lastIndex = 0;
-    for (const m of blob.matchAll(RE)) out.add(m[1]);
-  }
-  return out;
+  if (!decode) return new Set([...raw.matchAll(OLD_RE)].map((m) => m[1]));
+  const refs = { keys: new Set<string>(), names: new Set<string>() };
+  extractReferences(raw, refs);
+  return refs.names;
 }
 
 /** owner 库里的真实形态 */
@@ -87,21 +83,8 @@ describe('URL 编码路径里的文件名', () => {
 });
 
 describe('route 接线', () => {
-  it('抽名前先 decodeURIComponent', () => {
-    const i = code.indexOf('referencedBasenames');
-    const end = code.indexOf('return names;', i);
-    expect(i).toBeGreaterThan(0);
-    expect(end, '窗口右界找不到').toBeGreaterThan(i);
-    const win = code.slice(i, end);
-    expect(win, '窗口自证').toContain('matchAll');
-    expect(win).toContain('decodeURIComponent');
-  });
-
-  it('解码失败要兜住 —— 孤立的 % 会让 decodeURIComponent 抛', () => {
-    const i = code.indexOf('decodeURIComponent');
-    const win = code.slice(Math.max(0, i - 120), i + 200);
-    expect(win).toContain('try');
-    expect(win).toContain('catch');
+  it('引用清单取自全库扫描 —— 与 storage 那条清理路径同一份(v13.35)', () => {
+    expect(code).toMatch(/const \{ names, keys \} = await collectStorageReferences\(\)/);
   });
 
   it('读不到引用时一个都不删 —— 这条既有保护不能被本版弄丢', () => {

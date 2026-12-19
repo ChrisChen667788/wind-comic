@@ -171,7 +171,7 @@ export default function ProjectDetailPage() {
   const [inspectShot, setInspectShot] = useState<InspectShot | null>(null);
   const [specOverrides, setSpecOverrides] = useState<Record<number, ShotSpec>>({});
   // v12.318 导演台:当前打开的镜 + 已摆过位的镜号(chip 高亮用,省一次全量刷新)
-  const [stageShot, setStageShot] = useState<{ shotNumber: number; title?: string; scene?: StageScene | null; characters?: string[]; sketch?: StageSketchInfo | null } | null>(null);
+  const [stageShot, setStageShot] = useState<{ shotNumber: number; title?: string; text?: string; scene?: StageScene | null; characters?: string[]; sketch?: StageSketchInfo | null } | null>(null);
   // v12.330:逐帧检视 —— v12.315 的片段重拍与 v12.328 的逐帧检视此前都只有 API、没有入口
   const [frameShot, setFrameShot] = useState<{ shotNumber: number; title?: string } | null>(null);
   const [stagedShots, setStagedShots] = useState<Record<number, true>>({});
@@ -906,6 +906,7 @@ export default function ProjectDetailPage() {
                             setStageShot({
                               shotNumber: sb.shotNumber,
                               title: sbText.slice(0, 60) || undefined,
+                              text: sbText || undefined,
                               scene,
                               sketch,
                               characters: scriptShot?.characters,
@@ -1378,6 +1379,7 @@ export default function ProjectDetailPage() {
           projectId={id}
           shotNumber={stageShot.shotNumber}
           shotTitle={stageShot.title}
+          shotText={stageShot.text}
           initialScene={stageShot.scene}
           initialSketch={stageShot.sketch}
           aspect={project?.aspect}

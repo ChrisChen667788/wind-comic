@@ -4,7 +4,7 @@
   <img src="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/banner.jpg" alt="Wind Comic — One line of text. One finished short drama." width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.34</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.35</sup></sub></h1>
 
 <p align="center">
   <b>One sentence in. A finished short-form drama out — script, cast, storyboards, voiceover, timeline, mp4.</b><br/>
@@ -19,7 +19,7 @@
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-7770%2F7770-2ea44f"  alt="7770 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-7870%2F7870-2ea44f"  alt="7870 tests passing" />
   <img src="https://img.shields.io/badge/Node-20%2B-339933?logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16" />
 </p>
@@ -107,6 +107,29 @@ Three views of the same engine. **Open on GitHub to watch them animate** — flo
 <sub>**Data flow** — the artifact refinery. One line of text is refined stage-by-stage (`TEXT → JSON → PNG → IMG → MP4`); every artifact is persisted to the dual-driver DB + asset store and is independently reusable, so any stage can be re-run in isolation.</sub>
 
 > 🎞️ Diagrams are **animated SVG, authored as code** in [`assets/diagrams/`](https://raw.githubusercontent.com/ChrisChen667788/wind-comic/main/assets/diagrams/) — crisp at any zoom, versioned with the source. *(Animation renders on GitHub; the ModelScope mirror shows static PNG.)*
+
+---
+
+## 🆕 New in v13.35 — build a 3D model once, use it in every shot
+
+**3D model library** *(v13.35)* — props, sets and character models, filed by category and by level of detail (white model / rough / finished) and shared across projects. Upload a GLB from Blender, Tripo or anything else: it is measured, counted and given a thumbnail on the way in, and uploading the same file again hands back the one you already have. When you open the director's console, models your shot description mentions come first, so you reuse before you make.
+
+**24 white models included** — tables, chairs, sofa, bed, bookshelf, door, window, stairs, street lamp, car, plus four sets (room, corridor, alley, rooftop). All are built by a Blender script in this repo and ship under MIT. Nothing to generate, nothing to upload.
+
+**On the stage** — drag, rotate, scale or raise them; a character model can stand in for an actor's mannequin. One set of spatial facts feeds four places: the 3D preview, the prompt (`Set pieces: rectangular table at frame center next to Lu Chen; sofa right of center in the background`), the staging check ("the cabinet hides Lin Wan's face") and the layout sketch, which now draws the models' real outlines and who stands behind what.
+
+<table>
+<tr>
+<td width="50%"><img src="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/v13/03-stage-models.jpg" alt="Director's console with a room, table, chair, bookshelf and sofa from the library; below, models matching this shot's description" width="100%" /></td>
+<td width="50%"><img src="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/v13/04-whitebox-layout-sketch.jpg" alt="Layout sketch of the same shot: outlines of the room and furniture, with correct occlusion" width="100%" /></td>
+</tr>
+<tr>
+<td><sub>All five models come from the library. The shot mentions a dining table, chair, bookshelf and sofa, so those are listed first.</sub></td>
+<td><sub>The layout sketch of the same shot, drawn on the server: no engine call, no cost. It goes to the engines that actually follow a sketch.</sub></td>
+</tr>
+</table>
+
+> **Limits**: models are static, so an actor with a pose (sitting, kneeling) keeps the mannequin. Set models fix the space but stay out of the prompt; the script's scene description says what the place is. Models using Draco or Meshopt compression, or with more than 500,000 faces, are turned away with a note on how to fix them. Sending the sketch to Seedream / Kontext is still unconfirmed by a real call (see below).
 
 ---
 
@@ -304,7 +327,7 @@ Every finding points at the shots to change. All pure functions over existing fi
 ### 9. **Bring Your Own LLM** (v3.1.3)
 Every text-LLM call (Director / Writer / Vision / Audit) goes through one OpenAI-compatible `chat/completions` endpoint. Want to swap to DeepSeek / OpenAI / Claude (via OpenRouter) / Qwen / local Ollama? **Edit 3 lines in `.env`. Zero code change.** See [`docs/llm-providers.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/llm-providers.md) for the full matrix.
 
-### 10. **7770 tests, TypeScript strict, no fake "coming soon"s**
+### 10. **7870 tests, TypeScript strict, no fake "coming soon"s**
 Every feature listed above is in `main`, type-checked, unit-tested, and visible at `/projects/[id]` if you `npm install && npm run dev` right now.
 
 ---
@@ -678,7 +701,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 We're open to PRs. Two things matter most:
 1. **Don't break the multi-agent contracts.** Each agent has explicit input/output shapes — see `types/agents.ts`.
-2. **Tests gate everything.** Vitest 7770/7770 must stay green. Add tests for new lib/service files.
+2. **Tests gate everything.** Vitest 7870/7870 must stay green. Add tests for new lib/service files.
 
 See [`CONTRIBUTING.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/CONTRIBUTING.md) for the repo's contribution guide.
 

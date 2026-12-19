@@ -196,7 +196,7 @@ jobs:
         run: npx playwright install --with-deps chrome
 
       - name: E2E director stage + 3D viewport
-        run: npx playwright test e2e/director-stage.spec.ts e2e/stage3d.spec.ts --project=desktop --workers=1 --reporter=line
+        run: npx playwright test e2e/director-stage.spec.ts e2e/stage3d.spec.ts e2e/stage-models.spec.ts --project=desktop --workers=1 --reporter=line
         env:
           # 不设 NODE_ENV=test:那样 lib/db 每进程用一个随机库,走查直连的 data/qfmj.db 就不是服务器那份(见 e2e/helpers/demo-db.ts)
           MOCK_ENGINES: '1'

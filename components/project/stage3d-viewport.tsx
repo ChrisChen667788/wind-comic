@@ -21,15 +21,17 @@
  * 不拖动时不占 GPU。不支持 WebGL 由调用方退回 2D 预览(探测在弹窗里,不从本文件导入以免 three 进首包)。
  */
 
-import { Component, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { Component, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Grid, Line } from '@react-three/drei';
 import { Plane, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
 import {
-  horizontalFovDeg, verticalFovDeg, frameSize,
+  horizontalFovDeg, verticalFovDeg, frameSize, poseOf,
   type StageScene, type ProjectedActor,
 } from '@/lib/stage-blocking';
 import { mannequin3D } from '@/lib/pose-skeleton';
+import { placementOf, standInPlacement } from '@/lib/stage-props';
+import { StageModelObject } from './stage3d-model';
 
 export type Stage3DView = 'orbit' | 'lens';
 
@@ -83,7 +85,7 @@ export function frustumSegments(scene: StageScene, lengthM = 4): [number, number
   return segs;
 }
 
-type Drag = { kind: 'actor'; id: string } | { kind: 'camera' } | null;
+type Drag = { kind: 'actor' | 'prop'; id: string } | { kind: 'camera' } | null;
 
 /**
  * 人偶绕 Y 轴的转角(弧度);没设朝向返回 null(v12.440)。
@@ -134,6 +136,26 @@ function LabelProjector({ anchors, labels }: { anchors: AnchorMap; labels: Label
     }
   });
   return null;
+}
+
+type ModelState = (url: string, state: 'ready' | 'failed') => void;
+
+/** 换成素材库模型的人物(v13.35)。标签锚点与人偶同一处:头顶上方 0.18 米 */
+function StandIn({ actor, inFrame, draggable, onDragStart, labelAnchor, onModelState }: {
+  actor: StageScene['actors'][number];
+  inFrame: boolean;
+  draggable: boolean;
+  onDragStart: (e: ThreeEvent<PointerEvent>) => void;
+  labelAnchor: (obj: Object3D | null) => void;
+  onModelState: ModelState;
+}) {
+  const at = standInPlacement(actor);
+  return (
+    <>
+      <StageModelObject url={actor.standIn!.url} at={at} tint={inFrame ? IN_FRAME : OFF_FRAME} onPointerDown={draggable ? onDragStart : undefined} onState={onModelState} />
+      <group ref={labelAnchor} position={toThree(actor.x, actor.z, at.ref.size.h + 0.18)} />
+    </>
+  );
 }
 
 function Mannequin({
@@ -193,13 +215,15 @@ function Mannequin({
 }
 
 function StageContents({
-  scene, projected, view, onActorMove, onCameraMove, anchors,
+  scene, projected, view, onActorMove, onPropMove, onCameraMove, onModelState, anchors,
 }: {
   scene: StageScene;
   projected: ProjectedActor[];
   view: Stage3DView;
   onActorMove?: (id: string, x: number, z: number) => void;
+  onPropMove?: (id: string, x: number, z: number) => void;
   onCameraMove?: (x: number, z: number) => void;
+  onModelState: ModelState;
   anchors: AnchorMap;
 }) {
   const drag = useRef<Drag>(null);
@@ -228,6 +252,7 @@ function StageContents({
     const x = Number(clamp(hit.x, -BOUNDS.x, BOUNDS.x).toFixed(2));
     const z = Number(clamp(-hit.z, BOUNDS.zMin, BOUNDS.zMax).toFixed(2));
     if (t.kind === 'camera') onCameraMove?.(x, z);
+    else if (t.kind === 'prop') onPropMove?.(t.id, x, z);
     else onActorMove?.(t.id, x, z);
   };
   return (
@@ -263,13 +288,24 @@ function StageContents({
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
 
-      {scene.actors.map((a) => (
-        <group key={a.id} onPointerMove={move}>
-          <Mannequin
-            actor={a} inFrame={inFrame.get(a.id) ?? false}
-            draggable={canDrag} onDragStart={start({ kind: 'actor', id: a.id })}
-            labelAnchor={(obj) => { if (obj) anchors.current.set(a.id, obj); else anchors.current.delete(a.id); }}
-          />
+      {scene.actors.map((a) => {
+        const common = {
+          actor: a, inFrame: inFrame.get(a.id) ?? false, draggable: canDrag, onDragStart: start({ kind: 'actor', id: a.id }),
+          labelAnchor: (obj: Object3D | null) => { if (obj) anchors.current.set(a.id, obj); else anchors.current.delete(a.id); },
+        };
+        return (
+          <group key={a.id} onPointerMove={move}>
+            {/* 设了姿态就回到人偶:静态模型摆不出坐、跪(布局草图同一规则) */}
+            {a.standIn && !poseOf(a) ? <StandIn {...common} onModelState={onModelState} /> : <Mannequin {...common} />}
+          </group>
+        );
+      })}
+
+      {/* v13.35 道具与场景。场景不接拖动:它铺满整个片场,点哪都会抓到它,人就拖不动了 */}
+      {(scene.props || []).map((p) => (
+        <group key={p.id} onPointerMove={move}>
+          <StageModelObject url={p.url} at={placementOf(p)} white={p.white} onState={onModelState}
+            onPointerDown={canDrag && p.category === 'prop' ? start({ kind: 'prop', id: p.id }) : undefined} />
         </group>
       ))}
 
@@ -325,12 +361,13 @@ export class GlBoundary extends Component<{ fallback: ReactNode; children: React
 }
 
 export default function Stage3DViewport({
-  scene, projected, view, onActorMove, onCameraMove, fallback,
+  scene, projected, view, onActorMove, onPropMove, onCameraMove, fallback,
 }: {
   scene: StageScene;
   projected: ProjectedActor[];
   view: Stage3DView;
   onActorMove?: (id: string, x: number, z: number) => void;
+  onPropMove?: (id: string, x: number, z: number) => void;
   onCameraMove?: (x: number, z: number) => void;
   /** WebGL 起不来时显示的内容(调用方传 2D 预览) */
   fallback: ReactNode;
@@ -339,6 +376,11 @@ export default function Stage3DViewport({
   const [glFailed, setGlFailed] = useState(false);
   const anchors = useRef(new Map<string, Object3D>());
   const labels = useRef(new Map<string, HTMLElement>());
+  const [models, setModels] = useState<Record<string, 'ready' | 'failed'>>({});
+  const onModelState = useCallback<ModelState>((url, state) => setModels((m) => (m[url] === state ? m : { ...m, [url]: state })), []);
+  const urls = [...new Set([...(scene.props || []).map((p) => p.url), ...scene.actors.flatMap((a) => (a.standIn && !poseOf(a) ? [a.standIn.url] : []))])];
+  const pending = urls.filter((u) => !models[u]).length;
+  const failed = [...(scene.props || []), ...scene.actors.flatMap((a) => (a.standIn ? [a.standIn] : []))].filter((p) => models[p.url] === 'failed').map((p) => p.name);
   const glFactory = useMemo(() => makeRendererFactory((err) => {
     console.warn('[stage3d] WebGL 渲染器建不起来,退回 2D:', err);
     setGlFailed(true);
@@ -352,11 +394,12 @@ export default function Stage3DViewport({
         className="relative w-full overflow-hidden rounded-md border border-[var(--cinema-border)] bg-[#15171c] mx-auto touch-none"
         style={{ aspectRatio: ratio, maxHeight: 420, maxWidth: view === 'lens' ? `${(420 * width) / height}px` : undefined }}
         data-stage3d-view={view}
+        data-models-ready={`${urls.length - pending}/${urls.length}`}
       >
         <Canvas
           frameloop="demand" dpr={[1, 2]} gl={glFactory as any}
         >
-          <StageContents scene={scene} projected={projected} view={view} onActorMove={onActorMove} onCameraMove={onCameraMove} anchors={anchors} />
+          <StageContents scene={scene} projected={projected} view={view} onActorMove={onActorMove} onPropMove={onPropMove} onCameraMove={onCameraMove} onModelState={onModelState} anchors={anchors} />
           <LabelProjector anchors={anchors} labels={labels} />
         </Canvas>
         {/* 名字标签:画布外的普通 DOM,位置由 LabelProjector 每帧写入;首帧前先藏着,免得在左上角闪一下 */}
@@ -372,6 +415,11 @@ export default function Stage3DViewport({
             </span>
           ))}
         </div>
+        {(pending > 0 || failed.length > 0) && (
+          <p className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white">
+            {pending > 0 ? `正在读模型 ${urls.length - pending}/${urls.length}` : `${[...new Set(failed)].join('、')} 的模型文件读不出来,先用线框代替`}
+          </p>
+        )}
         {view === 'lens' && (
           // 三分线叠加在画布上方,和 2D 预览/PNG 草图同一套参考线
           <div className="pointer-events-none absolute inset-0">

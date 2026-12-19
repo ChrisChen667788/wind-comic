@@ -400,6 +400,28 @@ CREATE TABLE IF NOT EXISTS shot_vision_audits (
   reasoning TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stage_models (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  category TEXT NOT NULL,                        
+  grade TEXT NOT NULL,                           
+  name TEXT NOT NULL,
+  prompt_en TEXT NOT NULL DEFAULT '',            
+  tags TEXT NOT NULL DEFAULT '[]',               
+  file_url TEXT NOT NULL,                        
+  file_key TEXT NOT NULL,
+  thumbnail TEXT NOT NULL DEFAULT '',
+  size_bytes INTEGER NOT NULL,
+  triangles INTEGER NOT NULL,
+  textures INTEGER NOT NULL DEFAULT 0,
+  width_m REAL NOT NULL,                         
+  height_m REAL NOT NULL,
+  depth_m REAL NOT NULL,
+  yaw_offset INTEGER NOT NULL DEFAULT 0,         
+  solid INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS subscriptions (
   id TEXT PRIMARY KEY,
   user_id TEXT UNIQUE NOT NULL,
@@ -804,6 +826,25 @@ ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "composition" INTEGER;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "issues" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "reasoning" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "category" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "grade" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "name" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "prompt_en" TEXT DEFAULT '' NOT NULL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "tags" TEXT DEFAULT '[]' NOT NULL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "file_url" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "file_key" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "thumbnail" TEXT DEFAULT '' NOT NULL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "size_bytes" INTEGER;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "triangles" INTEGER;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "textures" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "width_m" REAL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "height_m" REAL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "depth_m" REAL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "yaw_offset" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "solid" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "subscriptions" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "subscriptions" ADD COLUMN IF NOT EXISTS "tier_id" TEXT DEFAULT 'free' NOT NULL;
 ALTER TABLE "subscriptions" ADD COLUMN IF NOT EXISTS "status" TEXT DEFAULT 'active' NOT NULL;
@@ -922,6 +963,8 @@ CREATE INDEX IF NOT EXISTS idx_review_status_status ON project_review_status(sta
 CREATE INDEX IF NOT EXISTS idx_scheduled_publishes_due ON scheduled_publishes(status, scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_scheduled_publishes_project ON scheduled_publishes(project_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_shot_audits_project ON shot_vision_audits(project_id, shot_number);
+CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
 CREATE INDEX IF NOT EXISTS idx_team_invites_owner ON team_invites(owner_user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_template_favorites_user ON template_favorites(user_id);
 CREATE INDEX IF NOT EXISTS idx_template_share_tokens_asset ON template_share_tokens(asset_id);

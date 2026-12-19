@@ -18,6 +18,7 @@ import { shouldRefuseSweep } from './cleanup-guard';
 import path from 'path';
 import crypto from 'crypto';
 import { getStorageDriver, LOCAL_STORAGE_ROOT } from './storage';
+import { collectStorageReferences } from './storage-references';
 
 // v10.4.4: 目录常量统一收口到 lib/storage(写侧 adapter 与读侧 resolveByKey 同源)
 const STORAGE_ROOT = LOCAL_STORAGE_ROOT;
@@ -105,6 +106,7 @@ export function extFromContentType(ct: string): string {
     'audio/wav': '.wav',
     'audio/aac': '.aac',
     'audio/mp4': '.m4a',
+    'model/gltf-binary': '.glb',
   };
   const base = ct.split(';')[0].trim().toLowerCase();
   return m[base] || '.bin';
@@ -275,7 +277,7 @@ export function normalizeAssetRow<T extends { media_urls?: string; persistent_ur
  * 顺序按命中率排(成片 mp4 / 分镜图 png-jpg 最常被 serve-file 请求),命中即停,
  * 未命中的候选只是一次 404 的 GET,成本可控。列表与 `extFromContentType` 的值域保持一致。
  */
-const S3_FALLBACK_EXTS = ['.mp4', '.png', '.jpg', '.webp', '.mp3', '.wav', '.m4a', '.aac', '.webm', '.mov', '.gif', '.svg', '.bin'];
+const S3_FALLBACK_EXTS = ['.mp4', '.png', '.jpg', '.webp', '.mp3', '.wav', '.m4a', '.aac', '.webm', '.mov', '.gif', '.svg', '.glb', '.bin'];
 
 /**
  * 根据 key 拿到**本机可读**的文件;本地缺失时(且配了 S3)自动从 S3 回源一份。
@@ -342,33 +344,28 @@ export function resolveByKey(key: string): { absPath: string; ext: string } | nu
  * 只有「无人引用的孤儿」才按龄清理 —— 那才是这个函数本来该做的事。
  * 读引用失败时(库锁、schema 变更)**一个都不删**:宁可多占磁盘,不可误删不可恢复的产物。
  */
-export function listReferencedKeys(): Set<string> {
-  const keys = new Set<string>();
-  const { db } = require('./db');
-  // persistent_url 与 media_urls 两处都可能带 key,都要认
-  const rows = db.prepare(
-    `SELECT persistent_url, media_urls FROM project_assets
-     WHERE persistent_url LIKE '%serve-file%' OR media_urls LIKE '%serve-file%'`,
-  ).all() as Array<{ persistent_url?: string; media_urls?: string }>;
-  for (const r of rows) {
-    for (const blob of [r.persistent_url || '', r.media_urls || '']) {
-      for (const m of blob.matchAll(/key=([0-9a-zA-Z_-]+)/g)) keys.add(m[1]);
-    }
-  }
-  return keys;
+export async function listReferencedKeys(): Promise<Set<string>> {
+  // v13.35:不再只看 project_assets 的 persistent_url / media_urls —— 全库扫,见 lib/storage-references
+  return (await collectStorageReferences()).keys;
 }
 
-export function cleanup(opts?: { maxAgeDays?: number; dryRun?: boolean }): {
+export async function cleanup(opts?: { maxAgeDays?: number; dryRun?: boolean; dir?: string }): Promise<{
   removed: number; skippedReferenced: number; freedMB: number; aborted?: string;
-} {
-  ensureStorage();
+}> {
+  // v13.35:测试用的是临时空库,磁盘却是真的 —— 在开发机的主目录里跑测试时,真实素材在空库里「一个引用都没有」,
+  // 会被当成没人用的删掉。测试必须传自己的临时目录。
+  if (process.env.VITEST && !opts?.dir && !opts?.dryRun) {
+    throw new Error('测试里不能对真实存储目录执行清理:请传 dir 指到临时目录');
+  }
+  const root = opts?.dir ?? STORAGE_ROOT;
+  if (!opts?.dir) ensureStorage();
   const days = opts?.maxAgeDays ?? 30;
   const cutoff = Date.now() - days * 24 * 3600 * 1000;
 
   // 读不到引用就**什么都不删** —— 删除不可逆,而多占磁盘是可逆的。
   let referenced: Set<string>;
   try {
-    referenced = listReferencedKeys();
+    referenced = await listReferencedKeys();
   } catch (e) {
     const why = e instanceof Error ? e.message : String(e);
     console.error(`[storage-cleanup] 读引用失败,本次不删任何文件:${why}`);
@@ -381,8 +378,8 @@ export function cleanup(opts?: { maxAgeDays?: number; dryRun?: boolean }): {
     // 边走边删的话,等发现「一个文件都没被引用」时,前面的已经删掉了。
     const tally = { total: 0, referenced: 0 };
     const doomed: Array<{ path: string; size: number }> = [];
-    for (const f of fs.readdirSync(STORAGE_ROOT)) {
-      const p = path.join(STORAGE_ROOT, f);
+    for (const f of fs.readdirSync(root)) {
+      const p = path.join(root, f);
       let stat: fs.Stats;
       try { stat = fs.statSync(p); } catch { continue; }
       if (!stat.isFile()) continue;
@@ -391,7 +388,7 @@ export function cleanup(opts?: { maxAgeDays?: number; dryRun?: boolean }): {
       // 对 `<key>png`(缺点)反推出 `<key>png` ≠ 引用表里的 `<key>` → 误判孤儿。
       // 存量坏文件也靠这行保住(源头修了,但已落盘的还在)。
       const m = f.match(/^([a-f0-9]{16,64})/i);
-      const key = m ? m[1] : f.replace(/\.[^.]*$/, '');
+      const key = m ? m[1].toLowerCase() : f.replace(/\.[^.]*$/, '');
       if (referenced.has(key)) { tally.referenced++; continue; }   // 被引用 → 永不删
       if (stat.mtimeMs >= cutoff) continue;
       doomed.push({ path: p, size: stat.size });

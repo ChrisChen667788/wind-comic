@@ -23,6 +23,16 @@
 
 import type { ShotSize, CameraAngle, LensId } from './cinematography';
 import { poseHeightFactor } from './pose-skeleton';
+import { LENS_MM, sensorDims, horizontalFovDeg, verticalFovDeg, thirdsOf } from './stage-lens';
+import {
+  describePropsCn, projectProps, propsDirective, propsHidingFaces, validateStageProps, validateModelRef,
+  type ProjectedProp, type StageModelRef, type StageProp,
+} from './stage-props';
+
+// v13.35:镜头换算抽到 stage-lens(道具投影要用同一份),这里原样再导出
+export { SENSOR_LONG_MM, sensorDims, frameSize, horizontalFovDeg, verticalFovDeg } from './stage-lens';
+export type { ProjectedProp, StageModelRef, StageProp } from './stage-props';
+export { projectProps, STAGE_MAX_PROPS } from './stage-props';
 
 export interface StageActor {
   id: string;
@@ -46,6 +56,11 @@ export interface StageActor {
    * 词表里的每一项都对应一句写死的英文短语,顺带保证同一动作在每一镜的说法一致。
    */
   posePreset?: PosePresetId;
+  /**
+   * 替身模型(v13.35):素材库里的角色模型。**只影响 3D 预览与布局草图的样子**,不进提示词 ——
+   * 人长什么样由角色参考图和提示词决定。设了姿态时不用(静态模型摆不出坐、跪),仍画人偶。
+   */
+  standIn?: StageModelRef;
 }
 
 /** 姿态预设 id —— 短剧里最常用的一批身体动作(不含朝向,朝向是 `facingDeg`) */
@@ -117,6 +132,8 @@ export interface StageScene {
    * 项目改了画幅,几何自动跟着变。缺省按 3:2,与修前完全一致(向后兼容)。
    */
   aspect?: string;
+  /** 道具与场景模型(v13.35);缺省 = 没摆过,提示词 / 体检 / 草图与修前逐字、逐像素相同 */
+  props?: StageProp[];
 }
 
 export interface ProjectedActor {
@@ -165,10 +182,6 @@ export interface FacingInFrame {
   /** 人物朝向与「人→机位」方向的夹角,0 = 正对镜头,180 = 背对 */
   offCameraDeg: number;
 }
-
-const LENS_MM: Record<string, number> = {
-  '18': 18, '24': 24, '35': 35, '50': 50, '85': 85, '100': 100, anamorphic: 40,
-};
 
 /**
  * 舞台存储类型(v12.462 从 stage-scene-store 挪来):项目页要用它从资产里认出「这一镜摆过位」,
@@ -262,53 +275,17 @@ export function validateStagePayload(body: unknown, isPose: (v: unknown) => bool
     else if (a.facingDeg !== undefined && !Number.isFinite(a.facingDeg)) {
       return { ok: false, error: `第 ${i + 1} 个人物的 facingDeg 必须是数字(度),收到 ${JSON.stringify(a.facingDeg).slice(0, 20)}` };
     }
+    if (a.standIn === null || a.standIn === undefined) delete a.standIn;
+    else {
+      const ref = validateModelRef(a.standIn, `第 ${i + 1} 个人物的替身`);
+      if (!ref.ok) return ref;
+      a.standIn = ref.value;
+    }
     actors.push(a);
   }
-  return { ok: true, scene: { actors, camera } };
-}
-
-/** 35mm 全画幅的长边(毫米) */
-export const SENSOR_LONG_MM = 36;
-
-/**
- * 按画幅算等效传感器尺寸(v12.439)——**长边固定 36mm**。
- *
- * 为什么是长边而不是对角线:16:9 是对全画幅的上下裁切,宽度仍是 36mm(与 3:2 同一个水平视角);
- * 竖拍就是把机身转 90°,长边变成了高。于是同一支 35mm 镜头,16:9 水平 54.4°,9:16 水平 32.3°。
- * 按对角线固定会得出 9:16 水平 33.7°、1:1 边长 30.6mm(比 3:2 的短边还窄),都与直觉和实拍不符。
- *
- * 缺省(无画幅)返回 36×24,与修前一致。
- */
-export function sensorDims(aspect?: string | null): { sW: number; sH: number } {
-  const m = typeof aspect === 'string' ? aspect.trim().match(/^(\d+(?:\.\d+)?)\s*:\s*(\d+(?:\.\d+)?)$/) : null;
-  const r = m ? Number(m[1]) / Number(m[2]) : NaN;
-  if (!(r > 0) || !Number.isFinite(r)) return { sW: 36, sH: 24 };
-  return r >= 1 ? { sW: SENSOR_LONG_MM, sH: SENSOR_LONG_MM / r } : { sW: SENSOR_LONG_MM * r, sH: SENSOR_LONG_MM };
-}
-
-/**
- * v12.439:按画幅给出画面像素尺寸 —— 草图 PNG 与导演台预览共用。
- *
- * 宽高比取自 `sensorDims`(同一个解析器),**不另解析一次画幅字符串**:
- * 若草图按 16:9 出图而几何按 36×24 投影,人会被横向拉宽,和提示词里的景别对不上。
- * 面积固定(默认 960×540),于是 16:9→960×540、9:16→540×960、1:1→720×720,与修前三档完全一致。
- */
-export function frameSize(aspect?: string | null, area = 960 * 540): { width: number; height: number } {
-  const { sW, sH } = sensorDims(aspect);
-  const r = sW / sH;
-  return { width: Math.round(Math.sqrt(area * r)), height: Math.round(Math.sqrt(area / r)) };
-}
-
-/** 水平视角(度) */
-export function horizontalFovDeg(lens: LensId | undefined, aspect?: string | null): number {
-  const f = LENS_MM[String(lens || '35')] ?? 35;
-  return (2 * Math.atan(sensorDims(aspect).sW / (2 * f)) * 180) / Math.PI;
-}
-
-/** 垂直视角(度)—— 画幅高 24mm。v12.317 草图要按真实透视画,故须分开算。 */
-export function verticalFovDeg(lens: LensId | undefined, aspect?: string | null): number {
-  const f = LENS_MM[String(lens || '35')] ?? 35;
-  return (2 * Math.atan(sensorDims(aspect).sH / (2 * f)) * 180) / Math.PI;
+  const props = validateStageProps(b.props);
+  if (!props.ok) return props;
+  return { ok: true, scene: { actors, camera, ...(props.value.length ? { props: props.value } : {}) } };
 }
 
 const norm180 = (deg: number) => {
@@ -343,15 +320,6 @@ export function inferCameraAngle(camHeightM: number, subjectHeightM = 1.7): Came
   if (d > 0.35) return 'high';
   if (d < -0.35) return 'low';
   return 'eye';
-}
-
-function thirdsOf(screenX: number, inFrame: boolean): ProjectedActor['thirds'] {
-  if (!inFrame) return 'off-frame';
-  if (screenX <= -0.55) return 'left';
-  if (screenX <= -0.18) return 'center-left';
-  if (screenX < 0.18) return 'center';
-  if (screenX < 0.55) return 'center-right';
-  return 'right';
 }
 
 const isFacingSet = (a: StageActor) => typeof a.facingDeg === 'number' && Number.isFinite(a.facingDeg);
@@ -520,7 +488,7 @@ export function projectScene(scene: StageScene): ProjectedActor[] {
 }
 
 export interface StagingIssue {
-  kind: 'off-frame' | 'occluded' | 'camera-inside-actor' | 'empty-frame' | 'no-face-to-camera';
+  kind: 'off-frame' | 'occluded' | 'camera-inside-actor' | 'empty-frame' | 'no-face-to-camera' | 'prop-hides-face' | 'camera-inside-prop';
   actorId?: string;
   message: string;
 }
@@ -557,6 +525,21 @@ export function auditStaging(scene: StageScene): StagingIssue[] {
         kind: 'camera-inside-actor', actorId: a.id,
         message: `机位几乎与 ${a.name || a.id} 重合(<0.35m)—— 会穿模,请后撤机位`,
       });
+    }
+  }
+
+  // v13.35:道具
+  const props = projectProps(scene);
+  for (const { prop, actor } of propsHidingFaces(props, projected)) {
+    issues.push({
+      kind: 'prop-hides-face', actorId: actor.id,
+      message: `${prop.name}挡住了${actor.name || actor.id}的脸 —— 挪开道具、换机位,或抬高机位`,
+    });
+  }
+  for (const p of props) {
+    // 场景模型(房间、街巷)本来就是把机位放在里面拍的;实心道具里面拍不到东西
+    if (p.cameraInside && p.category === 'prop' && p.solid) {
+      issues.push({ kind: 'camera-inside-prop', message: `机位在${p.name}里面 —— 画面会被它糊住,请挪开机位或道具` });
     }
   }
 
@@ -630,7 +613,8 @@ export function describeStaging(scene: StageScene): string {
   const projected = projectScene(scene);
   const cam = scene.camera;
   const inFrame = projected.filter((p) => p.inFrame);
-  if (inFrame.length === 0) return '';
+  const propsCn = describePropsCn(scene, inFrame);
+  if (inFrame.length === 0) return propsCn;
 
   const THIRDS_CN: Record<string, string> = {
     left: '画面左侧', 'center-left': '中偏左', center: '画面中央',
@@ -656,7 +640,7 @@ export function describeStaging(scene: StageScene): string {
       return `${who}位于${THIRDS_CN[p.thirds]}(${SIZE_CN[p.shotSize]},距机位约 ${p.distanceM.toFixed(1)} 米${face}${act}${occ})`;
     });
 
-  return `${view.cn}${tilt},${horizontalFovDeg(cam.lens, scene.aspect).toFixed(0)}° 水平视角;${parts.join(';')}。`;
+  return `${view.cn}${tilt},${horizontalFovDeg(cam.lens, scene.aspect).toFixed(0)}° 水平视角;${parts.join(';')}。${propsCn}`;
 }
 
 /**
@@ -666,10 +650,11 @@ export function describeStaging(scene: StageScene): string {
  * 混中文进去会让非中文引擎把它当画面文字渲染 —— 与 v2.22 那次 CJK 乱码同一类坑。
  */
 export function stageDirectiveForShot(scene: StageScene | null | undefined): string {
-  if (!scene?.camera || !Array.isArray(scene.actors) || scene.actors.length === 0) return '';
+  if (!scene?.camera || !Array.isArray(scene.actors)) return '';
   const projected = projectScene(scene);
   const inFrame = projected.filter((p) => p.inFrame);
-  if (inFrame.length === 0) return '';
+  const setPieces = propsDirective(scene, inFrame);
+  if (inFrame.length === 0 && !setPieces) return '';
 
   const POS: Record<string, string> = {
     left: 'at frame left', 'center-left': 'left of center', center: 'at frame center',
@@ -695,7 +680,7 @@ export function stageDirectiveForShot(scene: StageScene | null | undefined): str
   // 「抬高但平视」也写成 looking down,与 3D 预览、草图对不上。正常高度平视不写:旧舞台这句话逐字不变。
   // 「. Staging:」标记保持原样,withStageDirective 靠它判断「已经带过站位句」。
   const angle = cameraViewOf(scene.camera).en;
-  return `. Staging: ${angle ? `${angle}; ` : ''}${parts.join('; ')}`;
+  return `. Staging: ${[angle, ...parts].filter(Boolean).join('; ')}${setPieces ? `${angle || parts.length ? '. ' : ''}${setPieces}` : ''}`;
 }
 
 export interface CameraView {

@@ -46,9 +46,9 @@ describe('v12.343 扩展名归一', () => {
   });
 
   it('实现未漂移:cleanup 仍用前缀反推 key,不是去扩展名', () => {
-    const win = SRC.slice(SRC.indexOf('export function cleanup('));
+    const win = SRC.slice(SRC.indexOf('export async function cleanup('));
     expect(win).toMatch(/const m = f\.match\(\/\^\(\[a-f0-9\]\{16,64\}\)\/i\);/);
-    expect(win).toContain('const key = m ? m[1] : ');
+    expect(win).toContain('const key = m ? m[1].toLowerCase() : ');
   });
 
   // ——— 行为断言:两套语义必须对同一文件名给出一致结论 ———

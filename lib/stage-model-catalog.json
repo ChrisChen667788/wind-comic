@@ -1,0 +1,481 @@
+[
+  {
+    "key": "table",
+    "name": "方桌",
+    "en": "rectangular table",
+    "category": "prop",
+    "match": [
+      "方桌",
+      "餐桌",
+      "书桌",
+      "办公桌",
+      "桌子",
+      "桌前",
+      "桌边",
+      "桌上"
+    ],
+    "size": {
+      "w": 1.2,
+      "h": 0.75,
+      "d": 0.8
+    },
+    "triangles": 308,
+    "solid": false
+  },
+  {
+    "key": "round-table",
+    "name": "圆桌",
+    "en": "round table",
+    "category": "prop",
+    "match": [
+      "圆桌",
+      "茶桌",
+      "酒桌",
+      "咖啡桌"
+    ],
+    "size": {
+      "w": 1.1,
+      "h": 0.75,
+      "d": 1.1
+    },
+    "triangles": 324,
+    "solid": false
+  },
+  {
+    "key": "tea-table",
+    "name": "矮几",
+    "en": "low tea table",
+    "category": "prop",
+    "match": [
+      "矮几",
+      "茶几",
+      "案几",
+      "几案",
+      "炕桌"
+    ],
+    "size": {
+      "w": 1.2,
+      "h": 0.35,
+      "d": 0.55
+    },
+    "triangles": 176,
+    "solid": false
+  },
+  {
+    "key": "chair",
+    "name": "椅子",
+    "en": "chair",
+    "category": "prop",
+    "match": [
+      "椅子",
+      "木椅",
+      "座椅",
+      "椅上"
+    ],
+    "size": {
+      "w": 0.45,
+      "h": 0.9,
+      "d": 0.45
+    },
+    "triangles": 352,
+    "solid": false
+  },
+  {
+    "key": "sofa",
+    "name": "沙发",
+    "en": "sofa",
+    "category": "prop",
+    "match": [
+      "沙发"
+    ],
+    "size": {
+      "w": 2,
+      "h": 0.82,
+      "d": 0.9
+    },
+    "triangles": 496,
+    "solid": true
+  },
+  {
+    "key": "bed",
+    "name": "床",
+    "en": "double bed",
+    "category": "prop",
+    "match": [
+      "床上",
+      "床边",
+      "床头",
+      "床前",
+      "病床",
+      "大床",
+      "卧床"
+    ],
+    "size": {
+      "w": 1.66,
+      "h": 1.05,
+      "d": 2.08
+    },
+    "triangles": 440,
+    "solid": false
+  },
+  {
+    "key": "cabinet",
+    "name": "柜子",
+    "en": "tall cabinet",
+    "category": "prop",
+    "match": [
+      "柜子",
+      "衣柜",
+      "橱柜",
+      "立柜",
+      "药柜"
+    ],
+    "size": {
+      "w": 1,
+      "h": 1.8,
+      "d": 0.502
+    },
+    "triangles": 248,
+    "solid": true
+  },
+  {
+    "key": "bookshelf",
+    "name": "书架",
+    "en": "bookshelf",
+    "category": "prop",
+    "match": [
+      "书架",
+      "书柜"
+    ],
+    "size": {
+      "w": 1.017,
+      "h": 2,
+      "d": 0.32
+    },
+    "triangles": 1396,
+    "solid": true
+  },
+  {
+    "key": "bar-counter",
+    "name": "吧台",
+    "en": "bar counter",
+    "category": "prop",
+    "match": [
+      "吧台",
+      "柜台",
+      "前台",
+      "收银台"
+    ],
+    "size": {
+      "w": 2.5,
+      "h": 1.1,
+      "d": 0.64
+    },
+    "triangles": 308,
+    "solid": true
+  },
+  {
+    "key": "door",
+    "name": "门",
+    "en": "open door in its frame",
+    "category": "prop",
+    "match": [
+      "房门",
+      "木门",
+      "推门",
+      "开门",
+      "门框",
+      "门前",
+      "门后",
+      "门口"
+    ],
+    "size": {
+      "w": 1.04,
+      "h": 2.18,
+      "d": 0.63
+    },
+    "triangles": 300,
+    "solid": true
+  },
+  {
+    "key": "window",
+    "name": "窗",
+    "en": "window frame",
+    "category": "prop",
+    "match": [
+      "窗户",
+      "窗前",
+      "窗边",
+      "窗框",
+      "窗外",
+      "窗台"
+    ],
+    "yM": 0.9,
+    "size": {
+      "w": 1.5,
+      "h": 1.3,
+      "d": 0.2
+    },
+    "triangles": 308,
+    "solid": false
+  },
+  {
+    "key": "stairs",
+    "name": "楼梯",
+    "en": "flight of stairs",
+    "category": "prop",
+    "match": [
+      "楼梯",
+      "台阶",
+      "阶梯",
+      "石阶"
+    ],
+    "size": {
+      "w": 1.4,
+      "h": 1.8,
+      "d": 3
+    },
+    "triangles": 440,
+    "solid": false
+  },
+  {
+    "key": "pillar",
+    "name": "柱子",
+    "en": "stone pillar",
+    "category": "prop",
+    "match": [
+      "柱子",
+      "石柱",
+      "廊柱",
+      "立柱",
+      "柱后"
+    ],
+    "size": {
+      "w": 0.56,
+      "h": 3,
+      "d": 0.56
+    },
+    "triangles": 412,
+    "solid": true
+  },
+  {
+    "key": "railing",
+    "name": "栏杆",
+    "en": "railing",
+    "category": "prop",
+    "match": [
+      "栏杆",
+      "护栏",
+      "扶手"
+    ],
+    "size": {
+      "w": 2,
+      "h": 1.05,
+      "d": 0.07
+    },
+    "triangles": 596,
+    "solid": false
+  },
+  {
+    "key": "bench",
+    "name": "长椅",
+    "en": "park bench",
+    "category": "prop",
+    "match": [
+      "长椅",
+      "长凳",
+      "公园椅"
+    ],
+    "size": {
+      "w": 1.6,
+      "h": 0.92,
+      "d": 0.555
+    },
+    "triangles": 572,
+    "solid": false
+  },
+  {
+    "key": "street-lamp",
+    "name": "路灯",
+    "en": "street lamp",
+    "category": "prop",
+    "match": [
+      "路灯",
+      "街灯",
+      "灯柱",
+      "灯杆"
+    ],
+    "size": {
+      "w": 0.32,
+      "h": 3.89,
+      "d": 1.04
+    },
+    "triangles": 376,
+    "solid": false
+  },
+  {
+    "key": "tree",
+    "name": "树",
+    "en": "leafy tree",
+    "category": "prop",
+    "match": [
+      "大树",
+      "树下",
+      "树旁",
+      "老槐",
+      "梧桐",
+      "柳树",
+      "银杏",
+      "树林",
+      "树荫"
+    ],
+    "size": {
+      "w": 2.681,
+      "h": 4.523,
+      "d": 2.57
+    },
+    "triangles": 608,
+    "solid": false
+  },
+  {
+    "key": "car",
+    "name": "汽车",
+    "en": "parked car",
+    "category": "prop",
+    "match": [
+      "汽车",
+      "轿车",
+      "出租车",
+      "车旁",
+      "车门",
+      "车里",
+      "停车",
+      "跑车"
+    ],
+    "size": {
+      "w": 2.12,
+      "h": 1.449,
+      "d": 4.42
+    },
+    "triangles": 988,
+    "solid": true
+  },
+  {
+    "key": "folding-screen",
+    "name": "屏风",
+    "en": "folding screen",
+    "category": "prop",
+    "match": [
+      "屏风"
+    ],
+    "size": {
+      "w": 1.787,
+      "h": 1.82,
+      "d": 0.142
+    },
+    "triangles": 1104,
+    "solid": true
+  },
+  {
+    "key": "crate",
+    "name": "木箱",
+    "en": "wooden crate",
+    "category": "prop",
+    "match": [
+      "木箱",
+      "箱子",
+      "货箱"
+    ],
+    "size": {
+      "w": 0.62,
+      "h": 0.6,
+      "d": 0.62
+    },
+    "triangles": 628,
+    "solid": true
+  },
+  {
+    "key": "room",
+    "name": "房间",
+    "en": "room with three walls",
+    "category": "scene",
+    "match": [
+      "房间",
+      "客厅",
+      "卧室",
+      "书房",
+      "办公室",
+      "病房",
+      "屋内",
+      "室内"
+    ],
+    "size": {
+      "w": 7,
+      "h": 3,
+      "d": 9
+    },
+    "triangles": 146,
+    "solid": true
+  },
+  {
+    "key": "corridor",
+    "name": "走廊",
+    "en": "long corridor",
+    "category": "scene",
+    "match": [
+      "走廊",
+      "过道",
+      "长廊",
+      "楼道"
+    ],
+    "size": {
+      "w": 2.4,
+      "h": 2.8,
+      "d": 13
+    },
+    "triangles": 266,
+    "solid": true
+  },
+  {
+    "key": "alley",
+    "name": "街巷",
+    "en": "narrow alley between buildings",
+    "category": "scene",
+    "match": [
+      "小巷",
+      "巷子",
+      "巷口",
+      "街巷",
+      "胡同",
+      "街道",
+      "街头",
+      "街口"
+    ],
+    "size": {
+      "w": 8.14,
+      "h": 7.32,
+      "d": 20.02
+    },
+    "triangles": 1010,
+    "solid": false
+  },
+  {
+    "key": "rooftop",
+    "name": "天台",
+    "en": "rooftop with parapet",
+    "category": "scene",
+    "match": [
+      "天台",
+      "屋顶",
+      "楼顶",
+      "露台"
+    ],
+    "size": {
+      "w": 12.08,
+      "h": 2.74,
+      "d": 12.04
+    },
+    "triangles": 406,
+    "solid": false
+  }
+]

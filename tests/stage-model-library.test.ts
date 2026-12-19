@@ -1,0 +1,390 @@
+/**
+ * v13.35 —— 3D 模型素材库:真库、真存储、真接口。重点是「同一件东西不做第二遍」:
+ * 同一个文件只存一份、按镜头描述先推荐库里已有的、用过的记得住、存进去的文件不会被定时清理删掉。
+ */
+import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
+import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+
+let who = 'u-1335';
+vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: who } : null) }));
+vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
+
+import { db, now } from '@/lib/db';
+import { GET, POST } from '@/app/api/stage-models/route';
+import { PATCH, DELETE } from '@/app/api/stage-models/[id]/route';
+import { GET as STAGE_GET, POST as STAGE_POST } from '@/app/api/projects/[id]/stage/route';
+import { createStageModel, listStageModels } from '@/lib/repos/stage-model-repo';
+import { BUILTIN_MODELS, guessGrade, guessRealSize, modelMatchScore, placeModel, rankModels, suggestForShot, cleanTags, toModelRef, type StageModel } from '@/lib/stage-models';
+import { collectStorageReferences, extractReferences } from '@/lib/storage-references';
+import { cleanup } from '@/lib/asset-storage';
+import { LOCAL_STORAGE_ROOT, contentHashKey, storagePut } from '@/lib/storage';
+import { loadStageMesh } from '@/lib/stage-model-files';
+import { propFootprint } from '@/lib/stage-props';
+import { boxGlb } from './helpers/make-glb';
+
+const PID = `p1335-${Date.now()}`;
+let seq = 0;
+/** 每次都不一样大,免得撞上别的用例已经传过的 */
+const freshGlb = (h = 0.9) => boxGlb(0.5 + ++seq / 1000 + Math.random() / 1e4, h, 0.4);
+/** 手拼 multipart:jsdom 的 FormData 与 Node 的 Request 不互通,直接传会挂住(见 v12-448-ref-video-route) */
+const multipart = (buf: Buffer, fields: Record<string, string>, name: string) => {
+  const b = '----v1335';
+  return {
+    headers: { 'content-type': `multipart/form-data; boundary=${b}` },
+    body: Buffer.concat([
+      ...Object.entries(fields).map(([k, v]) => Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)),
+      Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: model/gltf-binary\r\n\r\n`), buf, Buffer.from(`\r\n--${b}--\r\n`),
+    ]),
+  };
+};
+const upload = async (buf: Buffer, fields: Record<string, string> = {}, name = '木凳.glb') => {
+  const res = await POST(new Request('http://t/api/stage-models', { method: 'POST', ...multipart(buf, fields, name) } as any) as any);
+  return { status: res.status, body: await res.json() };
+};
+const params = (id: string) => ({ params: Promise.resolve({ id }) });
+const patch = async (id: string, body: unknown) => {
+  const res = await PATCH(new Request('http://t/x', { method: 'PATCH', body: JSON.stringify(body) }) as any, params(id));
+  return { status: res.status, body: await res.json() };
+};
+const list = async (qs = '') => (await GET(new Request(`http://t/api/stage-models${qs}`) as any)).json();
+
+// jsdom 换掉了全局 File / Blob,Node 的 multipart 解析器只认原生的(生产跑在 Node 里,不受影响)
+const jsdomGlobals = { File: globalThis.File, Blob: globalThis.Blob };
+beforeAll(() => { Object.assign(globalThis, { File: NodeFile, Blob: NodeBlob }); });
+afterAll(() => { Object.assign(globalThis, jsdomGlobals); });
+
+beforeAll(() => {
+  for (const u of ['u-1335', 'u-other']) db.prepare(`INSERT OR IGNORE INTO users (id, email, password_hash, name, role, created_at) VALUES (?, ?, 'x', ?, 'user', ?)`).run(u, `${u}@test.local`, u, now());
+  db.prepare(`INSERT OR IGNORE INTO projects (id, user_id, title, status, aspect, created_at, updated_at) VALUES (?, 'u-1335', 'v13.35', 'draft', '16:9', ?, ?)`).run(PID, now(), now());
+});
+beforeEach(() => { who = 'u-1335'; });
+
+describe('上传入库', () => {
+  it('检查 → 落盘 → 缩略图 → 入库,量出来的数据对得上', async () => {
+    const buf = freshGlb(0.9);
+    const { status, body } = await upload(buf, { category: 'prop', tags: '凳子,木凳、凳子' });
+    expect(status).toBe(201);
+    const m: StageModel = body.model;
+    expect(m).toMatchObject({ name: '木凳', category: 'prop', grade: 'white', triangles: 12, textures: 0, usedCount: 0, solid: true, tags: ['凳子', '木凳'] });
+    expect(m.size.h).toBeCloseTo(0.9, 3);
+    expect(m.url).toBe(`/api/serve-file?key=${contentHashKey(buf)}`);
+    expect(fs.readFileSync(path.join(LOCAL_STORAGE_ROOT, `${contentHashKey(buf)}.glb`)).equals(buf)).toBe(true);
+    const thumb = fs.readFileSync(path.join(LOCAL_STORAGE_ROOT, `${m.thumbnail.match(/key=(\w+)/)![1]}.png`));
+    expect(thumb.subarray(1, 4).toString()).toBe('PNG');
+  });
+
+  it('**同一个文件再传一次:返回原来那件,不覆盖用户改过的名字**', async () => {
+    const buf = freshGlb();
+    const a = await upload(buf);
+    await patch(a.body.model.id, { name: '我的凳子' });
+    const b = await upload(buf, {}, '另一个名字.glb');
+    expect(b.status).toBe(200);
+    expect(b.body.reused).toBe(true);
+    expect(b.body.model).toMatchObject({ id: a.body.model.id, name: '我的凳子' });
+  });
+
+  it('两个请求同时传同一个文件,也只有一行', async () => {
+    const buf = freshGlb();
+    const before = (await listStageModels(who)).length;
+    const [a, b] = await Promise.all([upload(buf), upload(buf)]);
+    expect(a.body.model.id).toBe(b.body.model.id);
+    expect((await listStageModels(who)).length).toBe(before + 1);
+  });
+
+  it('同一个文件两个用户各有一条,互相看不见、也动不了', async () => {
+    const buf = freshGlb();
+    const mine = (await upload(buf)).body.model;
+    who = 'u-other';
+    const theirs = await upload(buf);
+    expect(theirs.body.reused).toBe(false);
+    expect((await list()).models.map((m: StageModel) => m.id)).not.toContain(mine.id);
+    expect((await patch(mine.id, { name: '抢过来' })).status).toBe(404);
+    expect((await DELETE(new Request('http://t/x', { method: 'DELETE' }) as any, params(mine.id))).status).toBe(404);
+  });
+
+  it.each([
+    ['坏文件', Buffer.from('not a glb at all, just some text'), {}, /不是 GLB/],
+    ['分类乱写', freshGlb(), { category: 'animal' }, /分类只能是/],
+    ['英文名填了中文', freshGlb(), { promptEn: '红椅子' }, /只能用英文/],
+    ['尺寸离谱', freshGlb(), { measureM: '9999' }, /0\.01–300/],
+  ])('拒收:%s', async (_n, buf, fields, msg) => {
+    const before = (await listStageModels(who)).length;
+    const r = await upload(buf, fields as Record<string, string>);
+    expect(r.status).toBe(400);
+    expect(r.body.error).toMatch(msg);
+    expect((await listStageModels(who)).length).toBe(before);
+  });
+
+  it('声明的大小超限:读正文之前就拒', async () => {
+    const res = await POST(new Request('http://t/x', { method: 'POST', headers: { 'content-length': String(90 * 1024 * 1024) }, body: 'x' }) as any);
+    expect(res.status).toBe(413);
+  });
+
+  it('**没声明大小、边传边灌**:读到上限就停,不等它传完', async () => {
+    let sent = 0;
+    const chunk = new Uint8Array(1024 * 1024);
+    const body = new ReadableStream({ pull(c) { if (sent >= 400) c.close(); else { sent++; c.enqueue(chunk); } } });
+    const res = await POST(new Request('http://t/x', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=x' }, body, duplex: 'half' } as any) as any);
+    expect(res.status).toBe(413);
+    expect(sent, '400MB 只读了四十几 MB').toBeLessThan(45);
+  });
+
+  it('没登录:读写都 401', async () => {
+    who = '';
+    expect((await upload(freshGlb())).status).toBe(401);
+    expect((await GET(new Request('http://t/api/stage-models') as any)).status).toBe(401);
+    expect((await patch('x', {})).status).toBe(401);
+  });
+
+  it('上传时填了实际尺寸:高按填的,宽深等比', async () => {
+    const r = await upload(boxGlb(50, 100, 25 + Math.random() / 100), { measureM: '1.8', category: 'character' });
+    expect(r.body.model.size.h).toBeCloseTo(1.8, 3);
+    expect(r.body.model.size.w).toBeCloseTo(0.9, 3);
+    expect(r.body.model.size.d).toBeCloseTo(0.45, 2);
+  });
+});
+
+describe('修改', () => {
+  it('改尺寸等比、改朝向会重画缩略图、没给的字段不动', async () => {
+    const m: StageModel = (await upload(boxGlb(1 + Math.random() / 1000, 0.5, 0.2), { promptEn: 'plank' })).body.model;
+    const bigger = (await patch(m.id, { measureM: m.size.h * 2 })).body.model as StageModel;
+    expect(bigger.size.w).toBeCloseTo(m.size.w * 2, 3);
+    expect(bigger).toMatchObject({ promptEn: 'plank', thumbnail: m.thumbnail, name: m.name });
+    const turned = (await patch(m.id, { yawOffsetDeg: 90 })).body.model as StageModel;
+    expect(turned.yawOffsetDeg).toBe(90);
+    expect(turned.thumbnail).not.toBe(m.thumbnail);
+  });
+  it('清空英文名是合法的(= 不进提示词);空名字不行', async () => {
+    const m = (await upload(freshGlb(), { promptEn: 'stool' })).body.model;
+    expect((await patch(m.id, { promptEn: '' })).body.model.promptEn).toBe('');
+    expect((await patch(m.id, { name: '  ' })).status).toBe(400);
+  });
+});
+
+describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已摆的镜头', () => {
+  const stage = async (body: Record<string, unknown>) => {
+    const res = await STAGE_POST(new Request('http://t/s', { method: 'POST', body: JSON.stringify({ camera: { x: 0, z: 0, yawDeg: 0 }, actors: [{ id: 'a0', name: '林晚', x: 0, z: 5 }], ...body }) }) as any, params(PID));
+    return { status: res.status, body: await res.json() };
+  };
+  const read = async (shot: number) => (await STAGE_GET(new Request(`http://t/s?shot=${shot}`) as any, params(PID))).json();
+
+  it('保存后读得回来;同一镜存两次只记一次,换一镜再记一次', async () => {
+    const m: StageModel = (await upload(freshGlb(), { promptEn: 'stool' })).body.model;
+    const p = placeModel(m, []);
+    const r = await stage({ shotNumber: 1, props: [p] });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body.directive).toContain('Set pieces: stool');
+    expect((await read(1)).scene.props).toEqual([{ ...p }]);
+    await stage({ shotNumber: 1, props: [p] });
+    const used = async () => (await listStageModels(who)).find((x) => x.id === m.id)!.usedCount;
+    expect(await used()).toBe(1);
+    await stage({ shotNumber: 2, props: [p] });
+    expect(await used()).toBe(2);
+    await stage({ shotNumber: 2, props: [] });
+    expect(await used(), '从镜头上移走,数字要跟着减').toBe(1);
+    // 从库里删掉:镜头里照旧,文件也还在
+    expect((await DELETE(new Request('http://t/x', { method: 'DELETE' }) as any, params(m.id))).status).toBe(200);
+    expect((await read(1)).scene.props[0].url).toBe(m.url);
+    expect(await loadStageMesh(m.url)).not.toBeNull();
+    expect((await collectStorageReferences()).keys.has(m.url.slice(-32)), '镜头还在用,清理时必须认得').toBe(true);
+  });
+
+  it('只摆场景(不进提示词)也算「变了」—— 草图会不同,旧分镜该标待重渲', async () => {
+    await stage({ shotNumber: 3 });
+    const room = placeModel(BUILTIN_MODELS.find((m) => m.id === 'builtin:room')!, []);
+    const a = await stage({ shotNumber: 3, props: [room] });
+    expect(a.body.directive).not.toContain('Set pieces');
+    expect(a.body.changed).toBe(true);
+    expect((await stage({ shotNumber: 3, props: [room] })).body.changed, '原样再存不打扰').toBe(false);
+    expect((await stage({ shotNumber: 3, props: [{ ...room, z: room.z + 1 }] })).body.changed).toBe(true);
+    const off = await stage({ shotNumber: 3, props: [] });
+    expect(off.body.changed).toBe(true);
+    expect((await read(3)).scene.props).toBeUndefined();
+  });
+
+  it('换了模型的人物挪一点点:提示词那句没变,旧分镜不打成待重渲,但草图要跟上', async () => {
+    const { renderStageSketchForShot } = await import('@/lib/stage-sketch-store');
+    const standIn = toModelRef(BUILTIN_MODELS.find((m) => m.id === 'builtin:pillar')!);
+    const at = (x: number) => [{ id: 'a0', name: '林晚', x, z: 5, standIn }];
+    await stage({ shotNumber: 6, actors: at(0) });
+    const before = await renderStageSketchForShot(PID, 6);
+    const r = await stage({ shotNumber: 6, actors: at(0.25) });
+    expect(r.body.changed).toBe(false);
+    expect(r.body.sketchRerendered).toBe(true);
+    expect(r.body.sketch.url).not.toBe(before!.sketchUrl);
+    expect((await stage({ shotNumber: 6, actors: at(0.25) })).body.sketchRerendered, '没动就不重渲').toBe(false);
+  });
+
+  it('外链模型地址:400,什么都没存', async () => {
+    const r = await stage({ shotNumber: 9, props: [{ ...placeModel(BUILTIN_MODELS[0], []), url: 'https://evil.example/x.glb' }] });
+    expect(r.status).toBe(400);
+    expect((await read(9)).scene).toBeNull();
+  });
+
+  it('模型文件没了:草图照出(画成同尺寸方块),不报错', async () => {
+    const { renderStageSketchForShot } = await import('@/lib/stage-sketch-store');
+    await stage({ shotNumber: 4, props: [{ ...placeModel(BUILTIN_MODELS[0], []), url: `/api/serve-file?key=${'f'.repeat(32)}` }] });
+    const a = await renderStageSketchForShot(PID, 4);
+    await stage({ shotNumber: 5 });
+    const b = await renderStageSketchForShot(PID, 5);
+    expect(a!.sketchUrl).not.toBe(b!.sketchUrl);
+    // 文件在的时候画的是真实造型,不是同尺寸的方块
+    await stage({ shotNumber: 5, props: [placeModel(BUILTIN_MODELS[0], [])] });
+    expect((await renderStageSketchForShot(PID, 5))!.sketchUrl).not.toBe(a!.sketchUrl);
+  });
+});
+
+describe('先在库里找', () => {
+  const make = (over: Partial<StageModel>): StageModel => ({ ...BUILTIN_MODELS[0], id: 'x', builtin: undefined, tags: [], promptEn: '', usedCount: 0, ...over });
+
+  it('按镜头描述推荐:描述里出现的才给,单字不算,自己的排在自带的前面', () => {
+    const mine = make({ id: 'mine', name: '红木沙发', tags: ['沙发'] });
+    const got = suggestForShot('深夜的客厅,林晚坐在沙发边,身后的书架落满灰尘', [...BUILTIN_MODELS, mine]).map((m) => m.id);
+    expect(got[0]).toBe('mine');
+    expect(got).toEqual(expect.arrayContaining(['builtin:sofa', 'builtin:bookshelf', 'builtin:room']));
+    expect(got).not.toContain('builtin:car');
+    // 「专门」「床前明月」里的单字:门、树、窗 不该因为一个字就冒出来
+    expect(suggestForShot('他专门赶来,神情建树颇丰', BUILTIN_MODELS)).toEqual([]);
+    expect(suggestForShot('', BUILTIN_MODELS)).toEqual([]);
+    expect(suggestForShot(undefined, BUILTIN_MODELS)).toEqual([]);
+  });
+
+  it('搜索:名字最准,标签、英文名次之;不相干的不出现', () => {
+    const ids = (q: string) => rankModels(BUILTIN_MODELS, { q }).map((m) => m.id);
+    expect(ids('沙发')[0]).toBe('builtin:sofa');
+    expect(ids('餐桌')[0]).toBe('builtin:table');
+    expect(ids('car')[0]).toBe('builtin:car');
+    expect(ids('宇宙飞船')).toEqual([]);
+    expect(modelMatchScore('桌子', { name: '桌子', tags: [], promptEn: '' })).toBe(1);
+  });
+
+  it('没有搜索词:自己的在前,用得多的在前;分类与精细度可叠加', () => {
+    const a = make({ id: 'a', usedCount: 1, grade: 'fine' }), b = make({ id: 'b', usedCount: 5, grade: 'fine' }), c = make({ id: 'c', category: 'scene', grade: 'fine' });
+    expect(rankModels([...BUILTIN_MODELS, a, b, c], {}).slice(0, 3).map((m) => m.id)).toEqual(['b', 'a', 'c']);
+    expect(rankModels([...BUILTIN_MODELS, a, b, c], { category: 'prop', grade: 'fine' }).map((m) => m.id)).toEqual(['b', 'a']);
+  });
+
+  it('新摆的道具不与已有的重叠,也不摆出片场', () => {
+    const placed: ReturnType<typeof placeModel>[] = [];
+    for (const key of ['sofa', 'bookshelf', 'cabinet', 'chair']) placed.push(placeModel(BUILTIN_MODELS.find((m) => m.id === `builtin:${key}`)!, placed));
+    const spans = placed.map((p) => { const xs = propFootprint(p).map(([x]) => x); return [Math.min(...xs), Math.max(...xs)]; }).sort((a, b) => a[0] - b[0]);
+    for (let i = 1; i < spans.length; i++) expect(spans[i][0]).toBeGreaterThan(spans[i - 1][1]);
+    expect(new Set(placed.map((p) => p.id)).size).toBe(4);
+    const wide = BUILTIN_MODELS.find((m) => m.id === 'builtin:sofa')!;
+    let many: ReturnType<typeof placeModel>[] = [];
+    for (let i = 0; i < 12; i++) many = [...many, placeModel(wide, many)];
+    for (const p of many) expect(Math.abs(p.x)).toBeLessThanOrEqual(6);
+  });
+
+  it('场景摆上去,机位站在入口里侧(不在墙外看一面墙)', () => {
+    for (const m of BUILTIN_MODELS.filter((x) => x.category === 'scene')) {
+      const zs = propFootprint(placeModel(m, [])).map(([, z]) => z);
+      expect(Math.min(...zs), m.name).toBeCloseTo(-1, 2);
+    }
+  });
+
+  it('猜实际尺寸:像米就照用,像厘米除以 100,归一化的给常见尺寸', () => {
+    expect(guessRealSize({ w: 0.5, h: 1.75, d: 0.3 }, 'character').h).toBeCloseTo(1.75);
+    expect(guessRealSize({ w: 50, h: 172, d: 30 }, 'character').h).toBeCloseTo(1.72);
+    expect(guessRealSize({ w: 0.4, h: 1, d: 0.2 }, 'character').h).toBeCloseTo(1.7);
+    expect(guessRealSize({ w: 1, h: 0.4, d: 0.9 }, 'scene').w).toBeCloseTo(8);
+    expect(guessRealSize({ w: 1.2, h: 0.75, d: 0.8 }, 'prop')).toEqual({ w: 1.2, h: 0.75, d: 0.8 });
+    expect(guessGrade({ triangles: 300, textures: 0 })).toBe('white');
+    expect(guessGrade({ triangles: 300, textures: 2 })).toBe('rough');
+    expect(guessGrade({ triangles: 90_000, textures: 0 })).toBe('rough');
+    expect(cleanTags('桌子, 书桌、桌子;  餐 桌 ')).toEqual(['桌子', '书桌', '餐 桌']);
+  });
+});
+
+describe('自带白模清单 = 文件本身', () => {
+  it('每一件:尺寸、面数、实心与否都与文件量出来的一致,缩略图在', async () => {
+    const { readGlb } = await import('@/lib/glb');
+    const { solidFill, SOLID_MIN_FILL } = await import('@/lib/stage-model-render');
+    expect(BUILTIN_MODELS.length).toBe(fs.readdirSync('public/stage-models').filter((f) => f.endsWith('.glb')).length);
+    for (const m of BUILTIN_MODELS) {
+      const r = readGlb(fs.readFileSync(`public${m.url}`));
+      if (!r.ok) throw new Error(`${m.id}: ${r.error}`);
+      const s = [0, 1, 2].map((i) => r.mesh.max[i] - r.mesh.min[i]);
+      expect([m.size.w, m.size.h, m.size.d], m.id).toEqual(s.map((v) => Number(v.toFixed(3))));
+      expect(m.triangles, m.id).toBe(r.mesh.triangles);
+      expect(m.solid, m.id).toBe(solidFill(r.mesh) >= SOLID_MIN_FILL);
+      expect(Math.abs(r.mesh.min[1]), `${m.id} 没有落地`).toBeLessThan(1e-4);
+      expect(fs.existsSync(`public${m.thumbnail}`), m.id).toBe(true);
+      expect(m.promptEn, '进提示词的必须是英文').toMatch(/^[a-z ]+$/);
+      expect(toModelRef(m).white).toBe(true);
+    }
+  });
+});
+
+describe('定时清理不动有人用的文件', () => {
+  // 只在临时目录里删。真实存储目录不能碰:测试库是空的,那里的文件会全被当成没人用的
+  let dir = '';
+  beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'v1335-cleanup-')); });
+  afterEach(() => { fs.rmSync(dir, { recursive: true, force: true }); });
+  const put = (tag: string) => {
+    const key = contentHashKey(Buffer.from(`${tag}-${Math.random()}`)), file = path.join(dir, `${key}.glb`), t = Date.now() / 1000 - 90 * 86400;
+    fs.writeFileSync(file, tag); fs.utimesSync(file, t, t);
+    return { key, url: `/api/serve-file?key=${key}`, file };
+  };
+
+  it('测试里不许对真实存储目录动手', async () => { await expect(cleanup({ maxAgeDays: 30 })).rejects.toThrow(/临时目录/); });
+
+  it('**存在素材库 / 角色库 / 舞台数据里的旧文件全部活下来,没人用的才删**', async () => {
+    const inLibrary = put('lib'), inCharacter = put('char'), inStage = put('stage'), orphan = put('orphan'), inAsset = put('asset');
+    await createStageModel({ userId: who, category: 'prop', grade: 'white', name: 'x', promptEn: '', tags: [], fileKey: inLibrary.key, thumbnail: '', sizeBytes: 1, triangles: 1, textures: 0, size: { w: 1, h: 1, d: 1 }, yawOffsetDeg: 0, solid: false });
+    db.prepare(`INSERT INTO global_assets (id, user_id, type, name, thumbnail, metadata, created_at, updated_at) VALUES (?, ?, 'character', 'x', ?, '{}', ?, ?)`).run(`ga-${inCharacter.key}`, who, inCharacter.url, now(), now());
+    const asset = (id: string, data: string, url: string | null) => db.prepare(`INSERT INTO project_assets (id, project_id, type, name, data, media_urls, persistent_url, version, created_at, updated_at) VALUES (?, ?, 'x', 'x', ?, '[]', ?, 1, ?, ?)`).run(id, PID, data, url, now(), now());
+    asset(`pa1-${inStage.key}`, JSON.stringify({ props: [{ url: inStage.url }] }), null);
+    asset(`pa2-${inAsset.key}`, '{}', inAsset.url);
+    const r = await cleanup({ maxAgeDays: 30, dir });
+    expect(r).toMatchObject({ removed: 1, skippedReferenced: 4 });
+    for (const [name, p] of Object.entries({ inLibrary, inCharacter, inStage, inAsset })) expect(fs.existsSync(p.file), name).toBe(true);
+    expect(fs.existsSync(orphan.file), '没人用的仍然要清').toBe(false);
+  });
+
+  it('行数多(分页取)也一条不漏', async () => {
+    const keys = Array.from({ length: 450 }, (_, i) => contentHashKey(Buffer.from(`page-${i}`)));
+    const ins = db.prepare(`INSERT INTO project_assets (id, project_id, type, name, data, media_urls, version, created_at, updated_at) VALUES (?, ?, 'x', 'x', ?, '[]', 1, ?, ?)`);
+    db.transaction(() => keys.forEach((k) => ins.run(`pg-${k}-${Math.random()}`, PID, JSON.stringify({ u: k }), now(), now())))();
+    const { keys: got } = await collectStorageReferences();
+    expect(keys.filter((k) => !got.has(k))).toEqual([]);
+  });
+
+  it('PG 部署:读不到引用就整轮不删(本机 SQLite 里的旧引用会让「一个都没被引用」的自检失效)', async () => {
+    const old = process.env.DB_DRIVER;
+    const orphan = put('pg');
+    process.env.DB_DRIVER = 'pg';
+    try {
+      expect(await cleanup({ maxAgeDays: 30, dir })).toMatchObject({ removed: 0, aborted: expect.stringContaining('pg') });
+    } finally { if (old === undefined) delete process.env.DB_DRIVER; else process.env.DB_DRIVER = old; }
+    expect(fs.existsSync(orphan.file)).toBe(true);
+  });
+
+  it('认引用:编码一次、编码两次、对象存储直链、JSON 里、单独一列的 key', () => {
+    const K = 'ab'.repeat(16), refs = (s: string) => { const r = { keys: new Set<string>(), names: new Set<string>() }; extractReferences(s, r); return r; };
+    expect(refs(`/api/serve-file?key=${K}`).keys.has(K)).toBe(true);
+    expect(refs(encodeURIComponent(`/api/serve-file?key=${K}`)).keys.has(K)).toBe(true);
+    expect(refs(encodeURIComponent(encodeURIComponent(`/x?key=${K}`))).keys.has(K)).toBe(true);
+    expect(refs(`https://cdn.example/bucket/${K}.mp4`).keys.has(K)).toBe(true);
+    expect(refs(JSON.stringify({ a: [{ url: `/api/serve-file?key=${K.toUpperCase()}` }] })).keys.has(K)).toBe(true);
+    expect(refs(K).keys.has(K)).toBe(true);
+    expect(refs('/api/serve-file?path=%2Fdata%2Fcomposed%2Ffinal-7.mp4&sig=x%').names.has('final-7.mp4'), '末尾有孤立的 %,整串解码会抛').toBe(true);
+  });
+});
+
+describe('取文件', () => {
+  it('模型文件:类型对、可长期缓存;别的文件缓存策略不变', async () => {
+    const { GET: serve } = await import('@/app/api/serve-file/route');
+    const { NextRequest } = await import('next/server');
+    const get = async (key: string) => serve(new NextRequest(`http://t/api/serve-file?key=${key}`));
+    const glb = await storagePut(freshGlb(), 'model/gltf-binary', '.glb'), txt = await storagePut(Buffer.from(`t${Math.random()}`), 'image/png', '.png');
+    const a = await get(glb.key), b = await get(txt.key);
+    expect(a.headers.get('content-type')).toBe('model/gltf-binary');
+    expect(a.headers.get('cache-control')).toContain('immutable');
+    expect(b.headers.get('cache-control')).toBe('no-cache');
+    await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
+  });
+});

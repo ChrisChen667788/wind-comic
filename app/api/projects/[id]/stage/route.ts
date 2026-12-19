@@ -11,6 +11,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { getStageScene, saveStageScene, stageReport, stageDirectiveForShot, withProjectAspect } from '@/lib/stage-scene-store';
 import { POSE_PRESETS, validateStagePayload, type StageScene } from '@/lib/stage-blocking';
+import { propsFingerprint } from '@/lib/stage-props';
 import { getShotSketch, renderStageSketchForShot } from '@/lib/stage-sketch-store';
 
 /** 姿态预设白名单 —— 不认识的 id 直接拒,而不是落库后由几何层静默忽略(facingDeg 就栽过这个) */
@@ -80,7 +81,13 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // v12.465:相机本身动了也算变 —— 俯仰在 ±8° 内、机高同一档、朝向微调时,提示词那句可能一字不差,
   // 但草图的地平线 / 透视已经不同(对抗复审撞到:俯仰 0→5° 存了,导演台草图还是旧地平线)
   const cam = (c?: StageScene['camera']) => c && [c.x, c.z, c.yawDeg, c.lens ?? '35', c.heightM ?? 1.6, c.pitchDeg ?? 0].join('|');
-  const changed = directive !== beforeDirective || (!!before && cam(before.camera) !== cam(scene.camera));
+  // v13.35:道具 / 场景 / 替身换了也算 —— 场景模型和没填英文名的道具不进提示词,但草图会跟着变
+  const models = (s: StageScene) => `${propsFingerprint(s.props)}|${JSON.stringify((s.actors || []).map((a) => a.standIn && [a.id, a.standIn.url, a.standIn.yawOffsetDeg ?? 0]))}`;
+  // 草图只看画面:人挪了二三十厘米、提示词那句没变,已出的分镜不必打成待重渲,但草图要跟上(重渲不花钱)
+  const look = (s: StageScene) => JSON.stringify((s.actors || []).map((a) => [a.id, a.x, a.z, a.heightM ?? 1.7, a.facingDeg ?? null, a.posePreset ?? null]));
+  const changed = directive !== beforeDirective
+    || (!!before && (cam(before.camera) !== cam(scene.camera) || models(before) !== models(scene)))
+    || (!before && !!scene.props?.length);
 
   // 以下是**保存之后的附带动作**:站位已经落库,它们失败只记日志、不能把这次保存报成失败 ——
   // 否则用户看到「保存失败」重试,实际上已经存上了。
@@ -103,7 +110,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   let sketchRerendered = false;
   try {
     sketch = await getShotSketch(id, shotNumber);
-    if (sketch?.mode === 'stage' && changed) {
+    if (sketch?.mode === 'stage' && (changed || (!!before && look(before) !== look(scene)))) {
       const r = await renderStageSketchForShot(id, shotNumber);
       if (r) { sketch = r.sketch; sketchRerendered = true; }
     }

@@ -1,0 +1,259 @@
+'use client';
+
+/**
+ * components/assets/stage-model-library (v13.35) — 3D 模型素材库。
+ *
+ * 两处共用:素材库页(`mode="manage"`,上传 / 改 / 删)与导演台(`mode="pick"`,挑一件摆上台)。
+ * 搜索、排序、「这一镜用得上」都走 lib/stage-models 的同一套规则;自带白模不经接口,断网也能用。
+ */
+
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CircleNotch, CubeFocus, PencilSimple, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
+import { getToken } from '@/lib/auth';
+import { loadList } from '@/lib/load-list';
+import {
+  AXIS_CN, BUILTIN_MODELS, GRADE_HINT, measureAxis, MODEL_CATEGORIES, MODEL_FILE_MAX_MB, MODEL_GRADES, MODEL_NAME_MAX, rankModels, suggestForShot,
+  type ModelCategory, type ModelGrade, type StageModel,
+} from '@/lib/stage-models';
+
+const authInit = (init: RequestInit = {}): RequestInit => {
+  const t = getToken();
+  return t ? { ...init, headers: { ...init.headers, Authorization: `Bearer ${t}` } } : init;
+};
+
+const CATEGORY_TABS = [['all', '全部'], ...Object.entries(MODEL_CATEGORIES)] as [ModelCategory | 'all', string][];
+const field = 'bg-transparent border border-[var(--cinema-border)] rounded px-1.5 py-1 text-[11px]';
+const pill = (on: boolean) => `px-2 py-0.5 rounded border text-[11px] ${on ? 'border-[var(--cinema-amber)]' : 'border-[var(--cinema-border)] opacity-60 hover:opacity-100'}`;
+const meters = (n: number) => (n >= 10 ? n.toFixed(0) : n.toFixed(n < 1 ? 2 : 1));
+const faces = (n: number) => (n >= 10_000 ? `${(n / 10_000).toFixed(1)} 万面` : `${n} 面`);
+
+export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint }: {
+  mode?: 'manage' | 'pick';
+  onPick?: (m: StageModel) => void;
+  /** 这一镜的画面描述:据此把库里用得上的排到最前 */
+  shotText?: string;
+  busyHint?: string;
+}) {
+  const [mine, setMine] = useState<StageModel[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [category, setCategory] = useState<ModelCategory | 'all'>('all');
+  const [grade, setGrade] = useState<ModelGrade | ''>('');
+  const [q, setQ] = useState('');
+  const [uploading, setUploading] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true); setLoadError('');
+    const r = await loadList<StageModel>('/api/stage-models', { init: authInit(), pick: (b) => (b as { models?: unknown })?.models });
+    if (r.ok) setMine(r.items); else setLoadError(r.reason);
+    setLoading(false);
+  }, []);
+  useEffect(() => { void load(); }, [load]);
+
+  const all = useMemo(() => [...mine, ...BUILTIN_MODELS], [mine]);
+  const shown = useMemo(() => rankModels(all, { category: category === 'all' ? undefined : category, grade: grade || undefined, q }), [all, category, grade, q]);
+  const suggested = useMemo(() => (mode === 'pick' && !q.trim() ? suggestForShot(shotText, all) : []), [mode, q, shotText, all]);
+
+  async function upload(file: File) {
+    setMsg(null);
+    if (!/\.glb$/i.test(file.name)) return setMsg({ text: '只收 .glb 文件 —— Blender、Tripo 等工具导出时选 glTF Binary (.glb)', bad: true });
+    if (file.size > MODEL_FILE_MAX_MB * 1024 * 1024) return setMsg({ text: `文件超过 ${MODEL_FILE_MAX_MB}MB,请先减面或压缩贴图`, bad: true });
+    setUploading(true);
+    try {
+      const form = new FormData();
+      form.set('file', file);
+      form.set('category', category === 'all' ? 'prop' : category);
+      const r = await fetch('/api/stage-models', authInit({ method: 'POST', body: form }));
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || !b.model) throw new Error(b.error || b.message || `HTTP ${r.status}`);
+      setMine((list) => [b.model, ...list.filter((m) => m.id !== b.model.id)]);
+      // 让刚传的这件一定看得到:清掉会把它筛掉的条件
+      setQ(''); setGrade(''); if (category !== 'all') setCategory(b.model.category);
+      setEditing(b.model.id);
+      setMsg({ text: b.reused ? `库里已经有这个文件(「${b.model.name}」),直接用它,没有重复存` : `已入库 —— 核对一下分类、实际尺寸和英文名` });
+    } catch (e) {
+      setMsg({ text: `上传失败:${e instanceof Error ? e.message : String(e)}`, bad: true });
+    } finally { setUploading(false); }
+  }
+
+  async function save(id: string, patch: Record<string, unknown>): Promise<string | null> {
+    try {
+      const r = await fetch(`/api/stage-models/${id}`, authInit({ method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) }));
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok || !b.model) return b.error || b.message || `HTTP ${r.status}`;
+      setMine((list) => list.map((m) => (m.id === id ? b.model : m)));
+      return null;
+    } catch (e) { return e instanceof Error ? e.message : String(e); }
+  }
+
+  async function remove(m: StageModel) {
+    if (!confirm(`从素材库移除「${m.name}」?已经摆进镜头的不受影响。`)) return;
+    setMsg(null);
+    try {
+      const r = await fetch(`/api/stage-models/${m.id}`, authInit({ method: 'DELETE' }));
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error || b.message || `HTTP ${r.status}`);
+      setMine((list) => list.filter((x) => x.id !== m.id));
+      setEditing((e) => (e === m.id ? null : e));
+    } catch (e) { setMsg({ text: `移除失败:${e instanceof Error ? e.message : String(e)}`, bad: true }); }
+  }
+
+  const editingModel = mine.find((m) => m.id === editing);
+  const grid = mode === 'pick' ? 'grid grid-cols-3 sm:grid-cols-4 gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3';
+  const card = (m: StageModel) => (
+    <ModelCard key={m.id} model={m} mode={mode} onPick={onPick} onEdit={m.builtin ? undefined : () => setEditing(m.id === editing ? null : m.id)} onRemove={m.builtin ? undefined : () => remove(m)} />
+  );
+
+  return (
+    <div data-stage-model-library={mode} className="space-y-2">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div role="group" aria-label="分类" className="flex gap-1">
+          {CATEGORY_TABS.map(([id, label]) => (
+            <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)} className={pill(category === id)}>{label}</button>
+          ))}
+        </div>
+        <select aria-label="精细度" value={grade} onChange={(e) => setGrade(e.target.value as ModelGrade | '')} className={field}>
+          <option value="">全部精细度</option>
+          {(Object.keys(MODEL_GRADES) as ModelGrade[]).map((g) => <option key={g} value={g}>{MODEL_GRADES[g]}</option>)}
+        </select>
+        <input type="search" aria-label="搜索模型" placeholder="搜名字、标签" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} min-w-0 flex-1 max-w-56`} />
+        <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}
+          title={`上传 GLB 模型(≤ ${MODEL_FILE_MAX_MB}MB),自动入库,以后直接用`}
+          className="ml-auto flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px] disabled:opacity-50">
+          {uploading ? <CircleNotch size={12} className="animate-spin" /> : <UploadSimple size={12} />} 上传模型
+        </button>
+        <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden aria-label="选择 GLB 文件"
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
+      </div>
+
+      {busyHint && <p className="text-[11px] opacity-70">{busyHint}</p>}
+      {msg && <p role={msg.bad ? 'alert' : 'status'} className={`text-[11px] ${msg.bad ? 'text-[var(--cinema-amber)]' : 'opacity-75'}`}>{msg.text}</p>}
+      {loadError && (
+        <p role="alert" className="text-[11px] text-[var(--cinema-amber)]">
+          你自己的模型没读出来({loadError}),下面只有自带的白模。<button type="button" onClick={load} className="underline">重试</button>
+        </p>
+      )}
+      {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
+
+      {suggested.length > 0 && (
+        <section data-suggested aria-label="这一镜用得上">
+          <p className="mb-1 text-[11px] opacity-70">这一镜的描述里提到的,库里已经有:</p>
+          <div className={grid}>{suggested.map(card)}</div>
+          <p className="mt-2 mb-1 text-[11px] opacity-70">全部</p>
+        </section>
+      )}
+      {loading && !mine.length && <p className="text-[11px] opacity-60">正在读你的模型…</p>}
+      {shown.length ? <div className={grid} data-model-grid>{shown.map(card)}</div> : (
+        <div className="py-8 text-center text-[12px] opacity-60">
+          <CubeFocus size={28} className="mx-auto mb-2 opacity-50" />
+          {q.trim() ? `没有找到「${q.trim()}」` : category === 'character' ? '还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶' : '这一类还没有模型'}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ModelCard({ model: m, mode, onPick, onEdit, onRemove }: {
+  model: StageModel; mode: 'manage' | 'pick'; onPick?: (m: StageModel) => void; onEdit?: () => void; onRemove?: () => void;
+}) {
+  const picture = (
+    <>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={m.thumbnail} alt="" loading="lazy" className="aspect-square w-full object-contain bg-[#f8f8f8]" />
+      <span className="absolute top-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[10px] text-white">{MODEL_CATEGORIES[m.category]} · {MODEL_GRADES[m.grade]}</span>
+      {m.usedCount > 0 && <span className="absolute top-1 right-1 rounded bg-[var(--cinema-amber)] px-1 py-0.5 text-[10px] text-black">用过 {m.usedCount} 镜</span>}
+    </>
+  );
+  return (
+    <div data-model-card={m.id} className="overflow-hidden rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)]">
+      {mode === 'pick' ? (
+        <button type="button" onClick={() => onPick?.(m)} aria-label={`把${m.name}摆上台`} className="relative block w-full">{picture}</button>
+      ) : <div className="relative">{picture}</div>}
+      <div className="p-1.5 text-[11px]">
+        <div className="flex items-center gap-1">
+          <span className="truncate font-medium" title={m.name}>{m.name}</span>
+          {m.builtin ? <span className="ml-auto shrink-0 text-[10px] opacity-50">自带</span> : (
+            <span className="ml-auto flex shrink-0 gap-1">
+              {onEdit && <button type="button" onClick={onEdit} aria-label={`编辑${m.name}`} className="opacity-60 hover:opacity-100"><PencilSimple size={12} /></button>}
+              {onRemove && <button type="button" onClick={onRemove} aria-label={`移除${m.name}`} className="opacity-60 hover:opacity-100"><Trash size={12} /></button>}
+            </span>
+          )}
+        </div>
+        <p className="mt-0.5 truncate text-[10px] opacity-60" title={`宽 × 高 × 深,${faces(m.triangles)}`}>
+          {meters(m.size.w)}×{meters(m.size.h)}×{meters(m.size.d)} 米 · {faces(m.triangles)}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave: (p: Record<string, unknown>) => Promise<string | null>; onClose: () => void }) {
+  const axis = measureAxis(m.size);
+  const [name, setName] = useState(m.name);
+  const [category, setCategory] = useState(m.category);
+  const [grade, setGrade] = useState(m.grade);
+  const [promptEn, setPromptEn] = useState(m.promptEn);
+  const [tags, setTags] = useState(m.tags.join('、'));
+  const [measure, setMeasure] = useState(String(Number(m.size[axis].toFixed(2))));
+  const [yaw, setYaw] = useState(m.yawOffsetDeg);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setSaving(true); setError('');
+    const measureM = Number(measure);
+    const err = await onSave({
+      name, category, grade, promptEn, tags,
+      // 没动过的尺寸不送:界面只显示两位小数,原样送回去会把 0.4567 改成 0.46
+      ...(measureM !== Number(m.size[axis].toFixed(2)) ? { measureM } : {}),
+      yawOffsetDeg: yaw,
+    });
+    setSaving(false);
+    if (err) setError(err); else onClose();
+  }
+  return (
+    <form onSubmit={submit} data-model-editor={m.id} className="flex gap-3 rounded-md border border-[var(--cinema-amber)]/50 p-2 text-[11px]">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src={m.thumbnail} alt={m.name} className="h-24 w-24 shrink-0 rounded bg-[#f8f8f8] object-contain" />
+      <div className="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-2">
+        <label className="flex items-center gap-1">名字<input value={name} maxLength={MODEL_NAME_MAX} onChange={(e) => setName(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <div className="flex gap-1">
+          <select aria-label="分类" value={category} onChange={(e) => setCategory(e.target.value as ModelCategory)} className={`${field} flex-1`}>
+            {(Object.keys(MODEL_CATEGORIES) as ModelCategory[]).map((c) => <option key={c} value={c}>{MODEL_CATEGORIES[c]}</option>)}
+          </select>
+          <select aria-label="模型精细度" value={grade} title={GRADE_HINT[grade]} onChange={(e) => setGrade(e.target.value as ModelGrade)} className={`${field} flex-1`}>
+            {(Object.keys(MODEL_GRADES) as ModelGrade[]).map((g) => <option key={g} value={g}>{MODEL_GRADES[g]}</option>)}
+          </select>
+        </div>
+        <label className="flex items-center gap-1" title="会进提示词,例如 red wooden chair;不填就不进">英文名<input value={promptEn} maxLength={60} placeholder="进提示词,不填就不进" onChange={(e) => setPromptEn(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <label className="flex items-center gap-1" title="镜头描述里出现这些词时,会推荐这件模型">标签<input value={tags} placeholder="用顿号分开" onChange={(e) => setTags(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <label className="flex items-center gap-1" title="3D 软件导出的单位常常不准,按实物填">
+          实际{AXIS_CN[axis]}<input type="number" min={0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />米
+        </label>
+        <div className="flex items-center gap-1">
+          <button type="button" onClick={() => setYaw((yaw + 90) % 360)} title="缩略图里看到的不是正面时,转到正面朝前再保存" className={pill(false)}>正面转 90°</button>
+          <span className="opacity-60">{yaw ? `已转 ${yaw}°` : '未转'}</span>
+        </div>
+        <div className="flex items-center gap-2 sm:col-span-2">
+          <button type="submit" disabled={saving} className="rounded border border-[var(--cinema-amber)] px-2.5 py-1 disabled:opacity-50">{saving ? '保存中…' : '保存'}</button>
+          <button type="button" onClick={onClose} className="opacity-60 hover:opacity-100">取消</button>
+          {error && <span role="alert" className="text-[var(--cinema-amber)]">{error}</span>}
+        </div>
+      </div>
+    </form>
+  );
+}
+
+/** 「加一件」按钮:导演台里用,样式与「添加人物」一致 */
+export function AddModelButton({ open, onClick, disabled, title }: { open: boolean; onClick: () => void; disabled?: boolean; title?: string }) {
+  return (
+    <button type="button" aria-expanded={open} onClick={onClick} disabled={disabled} title={title}
+      className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--cinema-border)] text-[10px] disabled:opacity-40">
+      <Plus size={10} /> {open ? '收起素材库' : '从素材库加模型'}
+    </button>
+  );
+}

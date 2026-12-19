@@ -955,6 +955,32 @@ function initSchema(db: Database.Database): void {
     updated_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS idx_workflows_user ON agent_workflows(user_id, updated_at);
+
+  -- v13.35: 3D 模型素材库 — 导演台用的道具 / 场景 / 角色模型, 按分类与精细度存, 跨项目复用. 详见 lib/stage-models.ts.
+  CREATE TABLE IF NOT EXISTS stage_models (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    category TEXT NOT NULL,                        -- 'character' | 'scene' | 'prop'
+    grade TEXT NOT NULL,                           -- 'white' 白模 | 'rough' 粗模 | 'fine' 精模
+    name TEXT NOT NULL,
+    prompt_en TEXT NOT NULL DEFAULT '',            -- 进提示词的英文名; 空 = 不进
+    tags TEXT NOT NULL DEFAULT '[]',               -- JSON array, 搜索与「这一镜用得上」推荐用
+    file_url TEXT NOT NULL,                        -- /api/serve-file?key=<内容哈希>
+    file_key TEXT NOT NULL,
+    thumbnail TEXT NOT NULL DEFAULT '',
+    size_bytes INTEGER NOT NULL,
+    triangles INTEGER NOT NULL,
+    textures INTEGER NOT NULL DEFAULT 0,
+    width_m REAL NOT NULL,                         -- 实际尺寸(米)
+    height_m REAL NOT NULL,
+    depth_m REAL NOT NULL,
+    yaw_offset INTEGER NOT NULL DEFAULT 0,         -- 正面修正 0/90/180/270
+    solid INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
+  CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
   `);
 }
 

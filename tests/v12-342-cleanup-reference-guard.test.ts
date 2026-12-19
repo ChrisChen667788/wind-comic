@@ -28,8 +28,9 @@ const CRON = fs.readFileSync('app/api/cron/cleanup-media/route.ts', 'utf-8');
 
 describe('v12.342 · 核心不变式:被引用的文件永不删除', () => {
   it('引用命中的分支在龄检查**之前**(否则老文件仍会被删)', () => {
-    const i = AS.indexOf('export function cleanup');
-    const body = AS.slice(i, i + 2200);
+    const i = AS.indexOf('export async function cleanup');
+    expect(i).toBeGreaterThan(0);
+    const body = AS.slice(i);
     const iRef = body.indexOf('referenced.has(key)');
     const iAge = body.indexOf('stat.mtimeMs >= cutoff');
     expect(iRef, '找不到引用检查').toBeGreaterThan(0);
@@ -48,11 +49,9 @@ describe('v12.342 · 核心不变式:被引用的文件永不删除', () => {
     expect(AS).toMatch(/replace\(\/\\\.\[\^\.\]\*\$\/, ''\)/);
   });
 
-  it('引用来源同时认 persistent_url 与 media_urls(只看一个会漏)', () => {
-    const i = AS.indexOf('export function listReferencedKeys');
-    const fn = AS.slice(i, i + 900);
-    expect(fn).toContain('persistent_url');
-    expect(fn).toContain('media_urls');
+  it('引用来源是全库扫描(v13.35:只看 project_assets 两列会漏掉素材库、角色库、舞台数据)', () => {
+    // 行为在 tests/stage-model-library.test.ts 用真库真文件验:存在这些地方的旧文件都要活下来
+    expect(AS).toMatch(/export async function listReferencedKeys[\s\S]{0,260}await collectStorageReferences\(\)\)\.keys/);
   });
 });
 

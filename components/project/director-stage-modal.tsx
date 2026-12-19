@@ -30,7 +30,9 @@ import {
   type StageScene, type StageActor, type PosePresetId, type StageSketchInfo,
 } from '@/lib/stage-blocking';
 import type { LensId } from '@/lib/cinematography';
+import { projectProps, propFootprint, type StageProp } from '@/lib/stage-props';
 import { PosePhotoButton } from './pose-photo-button';
+import { StagePropsPanel, standInPatch } from './stage-props-panel';
 
 /**
  * 不能从 stage3d-viewport 静态导入 —— 那会把 three 整个拖进项目页首包,dynamic() 就白做了。
@@ -69,7 +71,7 @@ const wz2py = (z: number) => PH - ((z - ZMIN) / (ZMAX - ZMIN)) * PH;
 const px2wx = (px: number) => (px / PW) * 2 * WX - WX;
 const py2wz = (py: number) => ((PH - py) / PH) * (ZMAX - ZMIN) + ZMIN;
 
-type DragTarget = { kind: 'actor'; id: string } | { kind: 'facing'; id: string } | { kind: 'camera' } | null;
+type DragTarget = { kind: 'actor'; id: string } | { kind: 'facing'; id: string } | { kind: 'prop'; id: string } | { kind: 'camera' } | null;
 
 /** 俯视图朝向箭头的长度(米)—— 按世界坐标算再映射成像素,俯视图横纵比例尺不同,直接用像素画角度会歪 */
 const FACING_ARROW_M = 0.8;
@@ -77,6 +79,7 @@ const FACING_ARROW_M = 0.8;
 const FACING_SNAP_DEG = 5;
 /** 键盘:方向键每次移动(米),按住 Shift 为大步;Q / E 每次转朝向(度) */
 const KEY_STEP_M = 0.1, KEY_BIG_STEP_M = 0.5, KEY_TURN_DEG = 15;
+const NO_PROPS: StageProp[] = [];
 const clampStage = (x: number, z: number) => ({
   x: Number(Math.max(-WX, Math.min(WX, x)).toFixed(2)),
   z: Number(Math.max(ZMIN, Math.min(ZMAX, z)).toFixed(2)),
@@ -113,11 +116,13 @@ const SKETCH_SOURCE: Record<string, string> = {
 };
 
 export function DirectorStageModal({
-  projectId, shotNumber, shotTitle, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
+  projectId, shotNumber, shotTitle, shotText, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
 }: {
   projectId: string;
   shotNumber: number;
   shotTitle?: string;
+  /** 这一镜的画面描述(全文);素材库据此推荐用得上的模型(v13.35) */
+  shotText?: string;
   /** 项目画幅(如 '9:16');决定画面宽高比 → 谁在画内、景别多大。与服务端 getStageScene 挂的是同一个值 */
   aspect?: string | null;
   initialScene?: StageScene | null;
@@ -206,6 +211,10 @@ export function DirectorStageModal({
     setScene((s) => (s.actors.length <= 1 ? s : { ...s, actors: s.actors.filter((a) => a.id !== id) }));
     setFocusId((f) => (f === id ? null : f));
   }
+  const props = scene.props ?? NO_PROPS;
+  const setProps = (next: StageProp[]) => setScene((s) => ({ ...s, props: next }));
+  const patchProp = (id: string, p: Partial<StageProp>) => setScene((s) => ({ ...s, props: (s.props ?? []).map((q) => (q.id === id ? { ...q, ...p } : q)) }));
+  const projectedProps = useMemo(() => projectProps(framed), [framed]);
   const missingCast = useMemo(() => missingCastNames(characterNames, scene.actors), [characterNames, scene.actors]);
 
   function onPointerMove(e: React.PointerEvent) {
@@ -219,6 +228,7 @@ export function DirectorStageModal({
     const nx = Number(clamp(x, -WX, WX).toFixed(2));
     const nz = Number(clamp(z, ZMIN, ZMAX).toFixed(2));
     if (t.kind === 'camera') patchCamera({ x: nx, z: nz });
+    else if (t.kind === 'prop') patchProp(t.id, { x: nx, z: nz });
     else if (t.kind === 'facing') {
       const a = scene.actors.find((q) => q.id === t.id);
       const deg = a ? facingFromPoint(a, x, z, FACING_SNAP_DEG) : null;
@@ -231,10 +241,21 @@ export function DirectorStageModal({
    * 方向键移动(↑ = 离机位更远,与俯视图上方一致),Shift 大步;Q / E 逆 / 顺时针转朝向,
    * 未设朝向时第一次按先设成「朝向机位」;Delete / Backspace 清除朝向。
    */
-  function onStageKey(e: React.KeyboardEvent, target: { kind: 'actor'; id: string } | { kind: 'camera' }) {
+  function onStageKey(e: React.KeyboardEvent, target: { kind: 'actor' | 'prop'; id: string } | { kind: 'camera' }) {
     const step = e.shiftKey ? KEY_BIG_STEP_M : KEY_STEP_M;
     const d = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] } as Record<string, [number, number]>)[e.key];
     const a = target.kind === 'actor' ? scene.actors.find((q) => q.id === target.id) : undefined;
+    const p = target.kind === 'prop' ? props.find((q) => q.id === target.id) : undefined;
+    if (p) {
+      // v13.35 道具:方向键移动、Q / E 转、Delete 移走 —— 与人物同一套键位(人物的 Delete 是清朝向,道具没有「未设朝向」)
+      const key = e.key.toLowerCase();
+      if (d) patchProp(p.id, clampStage(p.x + d[0], p.z + d[1]));
+      else if (key === 'q' || key === 'e') patchProp(p.id, { yawDeg: (p.yawDeg + (key === 'e' ? KEY_TURN_DEG : -KEY_TURN_DEG) + 360) % 360 });
+      else if (e.key === 'Delete' || e.key === 'Backspace') setProps(props.filter((q) => q.id !== p.id));
+      else return;
+      e.preventDefault();
+      return;
+    }
     if (d) {
       e.preventDefault();
       if (target.kind === 'camera') patchCamera(clampStage(scene.camera.x + d[0], scene.camera.z + d[1]));
@@ -260,7 +281,7 @@ export function DirectorStageModal({
     try {
       const r = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera }),
+        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, props }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b?.message || b?.error || `HTTP ${r.status}`);
@@ -290,7 +311,7 @@ export function DirectorStageModal({
       // 先存再渲 —— 服务端按**库里的**舞台渲图,不存就渲的是上一次的位置
       const s = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera }),
+        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, props }),
       });
       const sb = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sb?.error || `保存舞台失败 HTTP ${s.status}`);
@@ -335,6 +356,11 @@ export function DirectorStageModal({
       {Math.abs(horizonY) <= 1 && (
         <line data-horizon x1={0} y1={((1 - horizonY) / 2) * frame.height} x2={frame.width} y2={((1 - horizonY) / 2) * frame.height} stroke="#ccc" />
       )}
+      {/* v13.35 道具:平面预览只画包围盒的轮廓(远处的先画),真实造型看 3D 视角或布局草图 */}
+      {projectedProps.filter((p) => p.inFrame && p.category === 'prop').sort((a, b) => b.distanceM - a.distanceM).map((p) => (
+        <polygon key={p.id} data-flat-prop={p.id} fill="rgba(120,130,145,0.16)" stroke="#8a92a0" strokeWidth={0.8}
+          points={p.poly.map(([x, y]) => `${((x + 1) / 2) * frame.width},${((1 - y) / 2) * frame.height}`).join(' ')} />
+      ))}
       {projected.filter((p) => p.inFrame).sort((a, b) => b.distanceM - a.distanceM).map((p) => {
         const yTop = ((1 - p.screenTop) / 2) * frame.height;
         const yBot = ((1 - p.screenBottom) / 2) * frame.height;
@@ -381,6 +407,23 @@ export function DirectorStageModal({
               <rect width={PW} height={PH} fill="rgba(127,127,127,0.06)" />
               {/* 视野扇形 —— 一眼看出谁在画面里 */}
               <polygon points={`${camPx},${camPy} ${frustum(-1)} ${frustum(1)}`} fill="rgba(245,180,60,0.14)" />
+              {/* v13.35 模型的占地:场景只画边线、不接鼠标;道具可拖、可用键盘 */}
+              {props.map((p) => {
+                const pts = propFootprint(p).map(([x, z]) => `${wx2px(x)},${wz2py(z)}`).join(' ');
+                if (p.category === 'scene') return <polygon key={p.id} data-scene-footprint={p.id} points={pts} fill="none" stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" pointerEvents="none" />;
+                return (
+                  <g key={p.id} data-prop={p.id} tabIndex={0} role="button" style={{ cursor: 'grab', outline: 'none' }}
+                    aria-label={`${p.name}:方向键移动(Shift 大步),Q / E 转,Delete 移走`}
+                    onPointerDown={(e) => startDrag(e, { kind: 'prop', id: p.id })}
+                    onKeyDown={(e) => onStageKey(e, { kind: 'prop', id: p.id })}
+                    onFocus={() => setFocusId(p.id)} onBlur={() => setFocusId((f) => (f === p.id ? null : f))}>
+                    {/* 细长的道具(栏杆、路灯)加一圈透明描边,不然点不中 */}
+                    <polygon points={pts} fill="rgba(140,150,165,0.35)" stroke="transparent" strokeWidth={8} />
+                    <polygon points={pts} fill="none" stroke={focusId === p.id ? 'var(--cinema-amber, #f5b43c)' : 'currentColor'} strokeOpacity={focusId === p.id ? 1 : 0.5} strokeWidth={focusId === p.id ? 2 : 1} pointerEvents="none" />
+                    <text x={wx2px(p.x)} y={wz2py(p.z) + 3} textAnchor="middle" fontSize={9} fill="currentColor" opacity={0.8} pointerEvents="none">{p.name}</text>
+                  </g>
+                );
+              })}
               {scene.actors.map((a) => {
                 const p = projected.find((q) => q.id === a.id);
                 return (
@@ -554,6 +597,7 @@ export function DirectorStageModal({
                   </div>
                 )}
                 onActorMove={(aid, x, z) => patchActor(aid, { x, z })}
+                onPropMove={(pid, x, z) => patchProp(pid, { x, z })}
                 onCameraMove={(x, z) => patchCamera({ x, z })}
               />
             )}
@@ -573,6 +617,11 @@ export function DirectorStageModal({
                   <code className="block mt-1 text-[10px] break-all">{directive}</code>
                 </details>
               )}
+            </div>
+            {/* v13.35 道具与场景模型:放在预览正下方,挑一件马上看得到效果 */}
+            <div className="mt-3 border-t border-[var(--cinema-border)] pt-2">
+              <StagePropsPanel props={props} actors={scene.actors} shotText={shotText} onChange={setProps} onFocus={setFocusId}
+                onStandIn={(aid, m) => patchActor(aid, standInPatch(m))} />
             </div>
           </div>
         </div>

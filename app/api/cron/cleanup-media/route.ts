@@ -12,10 +12,14 @@ import { shouldRefuseSweep } from '@/lib/cleanup-guard';
 import fs from 'fs';
 import path from 'path';
 import { cleanup } from '@/lib/asset-storage';
+import { collectStorageReferences } from '@/lib/storage-references';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+/** 内容寻址的文件名 = key + 扩展名;引用里只有 key 时补全成文件名来比 */
+const KNOWN_EXTS = ['mp4', 'mov', 'webm', 'png', 'jpg', 'jpeg', 'webp', 'gif', 'svg', 'mp3', 'wav', 'm4a', 'aac', 'srt', 'glb'];
 
 /**
  * 按龄清理目录 —— **被数据库引用的文件永不删除**(v12.342)。
@@ -28,62 +32,18 @@ export const maxDuration = 300;
  * 现在:先取库里所有仍被引用的**文件名**,命中的一律跳过,不管多老。
  * 取引用失败就整轮不删 —— 删除不可逆,占磁盘可逆。
  */
-function referencedBasenames(): Set<string> | null {
+async function referencedBasenames(): Promise<Set<string> | null> {
   try {
-    const { db } = require('@/lib/db');
-    const rows = db.prepare(
-      `SELECT persistent_url, media_urls FROM project_assets
-       WHERE persistent_url IS NOT NULL OR media_urls IS NOT NULL`,
-    ).all() as Array<{ persistent_url?: string; media_urls?: string }>;
-    const names = new Set<string>();
-    const RE = /([A-Za-z0-9._-]+\.(?:mp4|mov|webm|png|jpe?g|webp|mp3|wav|m4a|srt|edl|xml|aaf))/g;
-    const KEY_RE = /key=([0-9a-zA-Z_-]{8,})/g;
-    const KNOWN_EXTS = ['mp4', 'mov', 'webm', 'png', 'jpg', 'jpeg', 'webp', 'mp3', 'wav', 'm4a', 'srt'];
-    for (const r of rows) {
-      for (const raw of [r.persistent_url || '', r.media_urls || '']) {
-        if (!raw) continue;
-        // v12.394:**先解码再抽文件名**。
-        //
-        // DB 里的成片 URL 是 serveFilePathUrl() 用 encodeURIComponent 生成的:
-        //   /api/serve-file?path=%2FUsers%2F…%2Fcomposed%2Ffinal-1788071173502.mp4&sig=…
-        // 而上面那个字符类不含 `%`,匹配从 `2F` 起步,抽出来的是
-        // **「2Ffinal-1788071173502.mp4」**;而 sweepDir 比对的是磁盘上的真名
-        // 「final-1788071173502.mp4」—— `referenced.has(f)` 于是**恒为 false**。
-        //
-        // `referenced.has()` 是这段清理逻辑**唯一**的保护(其余只有 mtime 阈值),
-        // 保护恒假 = 所有被引用的成片在 7 天后照删不误。实测:composed 目录 16 个成片,
-        // 修复前受保护 **0 个**;库里有 124 条这种 URL 编码形态的资产。
-        // owner 那次「30 个项目 534 个素材被清空」,机制就在这里。
-        //
-        // 解码串与原串**都**扫一遍:没编码的 URL 解码后不变(只扫一次),
-        // 而多扫一遍原串能兜住「解码失败」「双重编码」这类边角 —— 引用集只会变大,
-        // 而这个集合是**保护名单**,宁可多留不该多删。
-        let decoded = raw;
-        try {
-          decoded = decodeURIComponent(raw);
-        } catch {
-          // 非法转义(如孤立的 %)会抛 —— 保持原串,至少不比以前差
-        }
-        for (const blob of decoded === raw ? [raw] : [raw, decoded]) {
-          RE.lastIndex = 0;
-          for (const m of blob.matchAll(RE)) names.add(m[1]);
-          // v12.398:`?key=` 形态的引用**抽不出文件名** —— storage 是内容寻址的,
-          // 磁盘上叫 `<sha256>.mp4`,而 URL 里只有 `?key=<sha256>`、没有扩展名,
-          // 上面那个要求后缀的正则一个都抓不到。实测 613 条引用是这种形态,
-          // 而 data/storage/assets 里 160 个文件按当前引用集**受保护数是 0**。
-          // 它今天不在清理列表里(只扫 composed / exports / media),
-          // 所以还没出事 —— 但哪天有人把 storage 加进来,160 个素材会一次删光。
-          // 把 key 也收进保护名单,顺便把「key + 常见扩展名」的组合也加上,
-          // 这样按文件名比对的 sweepDir 也能认得。
-          KEY_RE.lastIndex = 0;
-          for (const m of blob.matchAll(KEY_RE)) {
-            names.add(m[1]);
-            for (const ext of KNOWN_EXTS) names.add(`${m[1]}.${ext}`);
-          }
-        }
-      }
+    // v13.35:引用从**全库**取(lib/storage-references),不再只看 project_assets 两列 ——
+    // 角色库、资产库、项目封面、评论附件同样会指向这里的文件。
+    // URL 编码(v12.394)与 `?key=` 形态(v12.398)两个老坑都在那边处理。
+    const { names, keys } = await collectStorageReferences();
+    const out = new Set(names);
+    for (const k of keys) {
+      out.add(k);
+      for (const ext of KNOWN_EXTS) out.add(`${k}.${ext}`);
     }
-    return names;
+    return out;
   } catch (e) {
     console.error('[cleanup-media] 读引用失败,本轮不删任何文件:', e instanceof Error ? e.message : e);
     return null;
@@ -173,14 +133,14 @@ async function handle(request: Request) {
   const dryRun = url.searchParams.get('dryRun') === '1';
   const root = process.cwd();
   // 一次性取引用清单,三个目录共用;取不到则整轮不删(见 referencedBasenames)
-  const refs = referencedBasenames();
+  const refs = await referencedBasenames();
   const report = {
     dryRun,
     referenceLookup: refs === null ? 'failed(本轮不删)' : `${refs.size} 个被引用文件受保护`,
     composed: sweepDir(path.join(root, 'data', 'composed'), 7, dryRun, refs),
     exports: sweepDir(path.join(root, 'data', 'exports'), 7, dryRun, refs),
     media: sweepDir(path.join(root, 'data', 'media'), 14, dryRun, refs),
-    storage: cleanup({ maxAgeDays: 30, dryRun }),   // v12.342:干跑也走同一条逻辑,报告才有意义
+    storage: await cleanup({ maxAgeDays: 30, dryRun }),   // v12.342:干跑也走同一条逻辑,报告才有意义
   };
   const totalRemoved = report.composed.removed + report.exports.removed + report.media.removed + (report.storage.removed || 0);
   return NextResponse.json({ ...report, totalRemoved, ranAt: new Date().toISOString() });

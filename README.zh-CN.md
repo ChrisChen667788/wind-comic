@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.34</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.35</sup></sub></h1>
 
 <p align="center">
   <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
@@ -92,6 +92,29 @@
 <sub>**数据流程** —— 素材精炼厂。一句话被逐级精炼(`TEXT → JSON → PNG → IMG → MP4`);每一级产物都落库(双驱动)+ 存档、可独立复用,任意一级都能单独重跑。</sub>
 
 > 🎞️ 三张图都是**用代码手写的动画 SVG**,源文件在 [`assets/diagrams/`](assets/diagrams/) —— 任意缩放都清晰、跟源码一起版本管理。*(GitHub 上动画生效;ModelScope 镜像用静态 PNG。)*
+
+---
+
+## 🆕 v13.35 新增 —— 3D 模型做一次,以后每一镜都能用
+
+**3D 模型素材库** *(v13.35)* —— 道具、场景、角色模型按分类和精细度(白模 / 粗模 / 精模)入库,跨项目复用。上传一个 GLB(Blender、Tripo 等工具都能导出)会自动量尺寸、数面数、画缩略图;同一个文件再传一次直接用原来那件,不重复存。打开导演台时,这一镜的描述里提到「沙发」「书架」,库里已有的就排在最前面 —— 先用有的,没有再去做。
+
+**自带 24 件白模** —— 桌椅、沙发、床、书架、门窗、楼梯、路灯、汽车,以及房间、走廊、街巷、天台四个场景,全部由仓库里的 Blender 脚本拼出来,随 MIT 发布,不用生成也不用上传。
+
+**摆进导演台** —— 拖、转、缩放、垫高都行,角色模型可以替换某个人物的人偶。同一份空间关系用在四处:3D 预览、提示词(`Set pieces: rectangular table at frame center next to 陆沉; sofa right of center in the background`)、体检(「柜子挡住了林晚的脸」)、布局草图。草图画的是模型的真实轮廓和前后遮挡,不再只有人形灰块。
+
+<table>
+<tr>
+<td width="50%"><img src="assets/v13/03-stage-models.jpg" alt="导演台:房间、方桌、椅子、书架、沙发都来自素材库;下方按这一镜的描述列出库里用得上的模型" width="100%" /></td>
+<td width="50%"><img src="assets/v13/04-whitebox-layout-sketch.jpg" alt="同一镜的布局草图:房间、家具的轮廓与人物的前后遮挡" width="100%" /></td>
+</tr>
+<tr>
+<td><sub>五件模型都来自素材库。描述里写了「餐桌、椅子、书架、沙发」,素材库把它们列在最前。</sub></td>
+<td><sub>同一镜的布局草图,在服务端画,不调引擎、不花钱。交给真会按草图构图的引擎锁构图。</sub></td>
+</tr>
+</table>
+
+> **边界**:模型是静止的,人物设了坐、跪等姿态时仍用人偶。场景模型只决定空间关系,不进提示词 —— 环境是什么以剧本的场景描述为准。用了 Draco / Meshopt 压缩或超过 50 万面的模型不收,会说明怎么改。草图送 Seedream / Kontext 锁构图仍未真调确认(见下)。
 
 ---
 
@@ -286,7 +309,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **7770 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **7870 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -534,7 +557,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 7770/7770 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 7870/7870 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

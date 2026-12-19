@@ -42,14 +42,16 @@ export async function GET(request: NextRequest) {
     //   · 配了 S3_PUBLIC_BASE_URL → 302 到公网直链(省一次回源流量,CDN 友好);
     //   · 否则(私有桶)→ 从 S3 拉一份落本地再服务,顺带让本 Pod 的 ffmpeg 消费方也能用。
     const local = resolveByKey(keyParam);
-    if (local) return serveLocalFile(request, local.absPath);
+    if (local) return serveLocalFile(request, local.absPath, local.ext === '.glb');
 
     if (isS3Mode()) {
       const resolved = await resolveByKeyOrFetch(keyParam);
       if (resolved) {
-        const publicUrl = s3PublicUrl(`${keyParam}${resolved.ext}`);
+        // v13.35:3D 模型由页面脚本 fetch 来读,跳到对象存储的域名要那边配 CORS —— 直接从本机给,不跳
+        const isModel = resolved.ext === '.glb';
+        const publicUrl = isModel ? null : s3PublicUrl(`${keyParam}${resolved.ext}`);
         if (publicUrl) return NextResponse.redirect(publicUrl, 302);
-        return serveLocalFile(request, resolved.absPath);
+        return serveLocalFile(request, resolved.absPath, isModel);
       }
     }
     return NextResponse.json({ error: 'Asset not found' }, { status: 404 });
@@ -142,8 +144,10 @@ export async function GET(request: NextRequest) {
 
 /**
  * 服务本地文件(统一处理 Range + content-type + safe stream)。
+ * `immutable`:内容寻址的模型文件(v13.35)—— key 就是内容哈希,永远不变;几 MB 到几十 MB 的模型
+ * 每开一次导演台重下一遍没有必要。
  */
-function serveLocalFile(request: NextRequest, resolvedPath: string): Response {
+function serveLocalFile(request: NextRequest, resolvedPath: string, immutable = false): Response {
   const stat = fs.statSync(resolvedPath);
   const ext = path.extname(resolvedPath).toLowerCase();
 
@@ -160,6 +164,7 @@ function serveLocalFile(request: NextRequest, resolvedPath: string): Response {
     '.webp': 'image/webp',
     '.gif': 'image/gif',
     '.svg': 'image/svg+xml',
+    '.glb': 'model/gltf-binary',
   };
 
   const contentType = mimeTypes[ext] || 'application/octet-stream';
@@ -253,7 +258,7 @@ function serveLocalFile(request: NextRequest, resolvedPath: string): Response {
       'Content-Length': String(stat.size),
       'Accept-Ranges': 'bytes',
       'Content-Disposition': `inline; filename="${path.basename(resolvedPath)}"`,
-      'Cache-Control': 'no-cache',
+      'Cache-Control': immutable ? 'public, max-age=31536000, immutable' : 'no-cache',
     },
   });
 }
