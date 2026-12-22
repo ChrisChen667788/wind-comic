@@ -14,7 +14,7 @@
 
 站位、视线、机位，先在本地试。等这场戏排好了，再把站位带进生成提示词，少为一个人站错位置重拍。
 
-[Wind Comic 项目源码](https://github.com/ChrisChen667788/wind-comic)
+[Wind Comic 开源项目](https://github.com/ChrisChen667788/wind-comic)
 
 ## 短视频标题
 

@@ -11,7 +11,7 @@
 ## 〇. v6 产品介绍页 (ModelScope「介绍」可直接粘贴 · 图片走 GitHub raw 绝对链)
 
 > **Wind Comic 🌬️ 风之漫剧 —— 一句话进,整片短剧出。**
-> 不是再给你一个 5 秒片段,而是一条**诚实的多 Agent 流水线** + 一个**生产级创作工作室**:剧本 → 角色 → 分镜 → 配音 → 多轨时间线 → 成片 mp4,全部从同一句创意开始。MITNC-1.0,**7870 单测全过**,所有功能都在 `main` 里跑得起来,不是 PPT。
+> 不是再给你一个 5 秒片段,而是一条**诚实的多 Agent 流水线** + 一个**生产级创作工作室**:剧本 → 角色 → 分镜 → 配音 → 多轨时间线 → 成片 mp4,全部从同一句创意开始。MIT 开源,**7870 单测全过**,所有功能都在 `main` 里跑得起来,不是 PPT。
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/ChrisChen667788/wind-comic/main/assets/v6/wind-comic-v6-tour.gif" alt="Wind Comic v6 巡览" width="100%" />
@@ -77,7 +77,7 @@
 ### English
 
 > **Wind Comic 🌬️ — one sentence in, a finished short-form drama out.**
-> Not another 5-second clip — an **honest multi-agent pipeline** + a **production-grade studio**: script → cast → storyboards → voiceover → multi-track timeline → final mp4, all from one idea. Source available under MITNC-1.0, **7870 tests passing**, every feature live in `main` (no slideware).
+> Not another 5-second clip — an **honest multi-agent pipeline** + a **production-grade studio**: script → cast → storyboards → voiceover → multi-track timeline → final mp4, all from one idea. MIT open-source, **7870 tests passing**, every feature live in `main` (no slideware).
 
 **v6 turned it from a runnable demo into a usable studio —**
 
@@ -91,7 +91,7 @@
 
 > Stack: Next.js 16 + React 19 + Tailwind v4 · SQLite/Postgres dual-driver · Yjs realtime collab · 4-language i18n · built-in API health board · 7870 tests passing
 
-> 🔗 GitHub (full code + docs + screenshots): **github.com/ChrisChen667788/wind-comic** · 🪪 MITNC-1.0 · ⭐ Star it if it helps
+> 🔗 GitHub (full code + docs + screenshots): **github.com/ChrisChen667788/wind-comic** · 🪪 MIT · ⭐ Star it if it helps
 
 ---
 
@@ -99,9 +99,9 @@
 
 ### 中文版
 
-> **Wind Comic 🌬️ — 可自托管的多 Agent AI 漫剧 / 短剧流水线作者**
+> **Wind Comic 🌬️ — 开源多 Agent AI 漫剧 / 短剧流水线作者**
 >
-> 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 + 锁画风 + 中文字幕真烧入 + Logic Pro 风时间线 + 实时多人协作 + 接你自己的 LLM. MITNC-1.0, 7870 单测全过.
+> 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 + 锁画风 + 中文字幕真烧入 + Logic Pro 风时间线 + 实时多人协作 + 接你自己的 LLM. MIT 开源, 7870 单测全过.
 >
 > 🔗 GitHub: github.com/ChrisChen667788/wind-comic
 > 🎬 适合: 竖屏短剧创作者 · 内容营销团队 · 漫画/漫剧工作室 · 独立电影人 · AI 开源开发者
@@ -110,9 +110,9 @@
 
 ### English version
 
-> **Wind Comic 🌬️ — Author of the self-hosted multi-agent AI short-drama pipeline**
+> **Wind Comic 🌬️ — Author of the open-source multi-agent AI short-drama pipeline**
 >
-> One sentence in. Finished short drama out. 8-agent pipeline · character DNA lock · style bible · real CJK subtitles · Logic Pro-style timeline · real-time multiplayer · BYO LLM. MITNC-1.0. 7870 tests passing.
+> One sentence in. Finished short drama out. 8-agent pipeline · character DNA lock · style bible · real CJK subtitles · Logic Pro-style timeline · real-time multiplayer · BYO LLM. MIT licensed. 7870 tests passing.
 >
 > 🔗 GitHub: github.com/ChrisChen667788/wind-comic
 > 🎬 Built for: vertical-drama creators · content marketing teams · comic/manhua studios · indie filmmakers · open-source builders
@@ -128,9 +128,9 @@
 ```
 项目名: Wind Comic 🌬️
 版本: v3.1.3 (2026-05-18)
-类型: 可自托管的 AI 应用 · 多 Agent 流水线
+类型: 开源 AI 应用 · 多 Agent 流水线
 赛道: 文生短剧 / 竖屏漫剧 / Cinema 协作
-许可: MIT + NO CLAUDE (MITNC-1.0)
+许可: MIT
 仓库: github.com/ChrisChen667788/wind-comic
 ```
 
@@ -182,9 +182,9 @@
 ```
 Name: Wind Comic 🌬️
 Release: v3.1.3 (2026-05-18)
-Type: Self-hosted AI app · Multi-agent pipeline
+Type: Open-source AI app · Multi-agent pipeline
 Domain: Text-to-short-drama · Vertical comic · Cinema collaboration
-License: MIT + NO CLAUDE (MITNC-1.0)
+License: MIT
 Repo: github.com/ChrisChen667788/wind-comic
 ```
 
@@ -266,7 +266,7 @@ Repo: github.com/ChrisChen667788/wind-comic
 
 **Wind Comic 是什么**
 
-Wind Comic 是一条**可自托管的多 Agent AI 短剧生成流水线**. 一句创意 (例如"重生归来的霸总当街拆穿前未婚妻的婚礼骗局") 输入, 8 个 AI agent 各司其职逐步产出: 剧本 → 角色三视图 → 场景概念图 → 多镜分镜 → 视频成片 → 配音 + BGM + 中文字幕 → 最终 mp4. 全过程在你自己的机器上, 可选接 Minimax / Veo / Kling 等图像 / 视频引擎, LLM 端 OpenAI 兼容 (DeepSeek / Claude / 通义 / Kimi / 本地 Ollama 都行).
+Wind Comic 是一条**开源的多 Agent AI 短剧生成流水线**. 一句创意 (例如"重生归来的霸总当街拆穿前未婚妻的婚礼骗局") 输入, 8 个 AI agent 各司其职逐步产出: 剧本 → 角色三视图 → 场景概念图 → 多镜分镜 → 视频成片 → 配音 + BGM + 中文字幕 → 最终 mp4. 全过程在你自己的机器上, 可选接 Minimax / Veo / Kling 等图像 / 视频引擎, LLM 端 OpenAI 兼容 (DeepSeek / Claude / 通义 / Kimi / 本地 Ollama 都行).
 
 **为什么不是又一个 "AI 视频" 工具**
 
@@ -308,13 +308,13 @@ Wind Comic 走相反路线: **流水线 + 多 Agent + 严格契约**. 每个 age
 - LLM 接入文档: `docs/llm-providers.md`
 - 竞品对照: `docs/COMPETITIVE-GAP-2026-05.md`
 
-⭐ MITNC-1.0, 7870 单测, 持续迭代中.
+⭐ MIT 开源, 7870 单测, 持续迭代中.
 
 ### English version
 
 **What is Wind Comic?**
 
-Wind Comic is a **self-hosted multi-agent AI pipeline for short-form drama generation**. Input one sentence (e.g. "A reborn CEO confronts his cheating ex-fiancée at her wedding"), 8 specialized AI agents pass off in sequence: script → character turnarounds → scene concept art → multi-shot storyboards → video → voiceover + BGM + Chinese subtitles → final mp4. Runs on your own machine. Plugs into optional providers (Minimax / Veo / Kling / etc.) for images and video. The LLM side is OpenAI-compatible (works with DeepSeek / Claude / Qwen / Kimi / local Ollama out of the box).
+Wind Comic is an **open-source multi-agent AI pipeline for short-form drama generation**. Input one sentence (e.g. "A reborn CEO confronts his cheating ex-fiancée at her wedding"), 8 specialized AI agents pass off in sequence: script → character turnarounds → scene concept art → multi-shot storyboards → video → voiceover + BGM + Chinese subtitles → final mp4. Runs on your own machine. Plugs into optional providers (Minimax / Veo / Kling / etc.) for images and video. The LLM side is OpenAI-compatible (works with DeepSeek / Claude / Qwen / Kimi / local Ollama out of the box).
 
 **Why not just another "AI video" tool**
 
@@ -356,7 +356,7 @@ Wind Comic takes the opposite approach: **pipeline + multi-agent + strict contra
 - LLM swap docs: `docs/llm-providers.md`
 - Competitive self-audit: `docs/COMPETITIVE-GAP-2026-05.md`
 
-⭐ MITNC-1.0. 7870 tests passing. Shipping continuously.
+⭐ MIT licensed. 7870 tests passing. Shipping continuously.
 
 ---
 
@@ -365,12 +365,12 @@ Wind Comic takes the opposite approach: **pipeline + multi-agent + strict contra
 | 字段 | 推荐填写 |
 |---|---|
 | **作品名** | Wind Comic 🌬️ — 多 Agent AI 漫剧流水线 |
-| **作品类型** | 可自托管应用 (Studio Application) |
+| **作品类型** | 开源应用 (Studio Application) |
 | **赛道标签** | 文生视频, 多 Agent, 短剧, 漫剧, Cinema, 协作工具 |
 | **技术标签** | Next.js, TypeScript, Yjs, Minimax, Kling, Veo, OpenAI-compatible, FFmpeg, Web Audio API |
 | **场景标签** | 短视频创作, 内容营销, 漫画改编, 独立电影, 自托管 |
-| **许可证** | [MIT + NO CLAUDE (MITNC-1.0)](https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE) · `LicenseRef-MITNC-1.0` |
-| **价格** | 免费 / 源码可查 |
+| **许可证** | MIT |
+| **价格** | 免费 / 开源 |
 | **代码仓库** | github.com/ChrisChen667788/wind-comic |
 | **首屏 banner** | 用 `assets/banner.jpg` |
 | **演示视频** | (待录制 — 用项目实拍 + 流水线可视化) |

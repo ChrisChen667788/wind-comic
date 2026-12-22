@@ -131,8 +131,8 @@ const STEPS = [
   },
   {
     title: '步骤 6/8 · 许可证',
-    body: 'LicenseRef-MITNC-1.0',
-    instruction: '填写自定义许可标识。如仅可选预设项，请选其他并附上 GitHub 仓库的 LICENSE 链接。',
+    body: 'MIT',
+    instruction: '选择 MIT (或在 license 字段输入)',
   },
   {
     title: '步骤 7/8 · 仓库链接',

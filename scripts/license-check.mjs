@@ -2,7 +2,7 @@
 /**
  * v12.226 — 生产依赖许可证门禁(CI 加固 · 🟠-17 / 🟡-22)。
  *
- * 为什么需要:本项目采用 MITNC-1.0， `ffmpeg-static` 实际拉的是 **GPL-3.0-or-later** 的 FFmpeg 二进制。
+ * 为什么需要:本项目声明 MIT,但 `ffmpeg-static` 实际拉的是 **GPL-3.0-or-later** 的 FFmpeg 二进制。
  * 源码分发无碍(依赖非 vendored),但**打包分发(Docker 镜像等)会连带 GPL-3 义务** —— 这是
  * 企业采购/尽调必问的一条,不能靠"没人注意"过关。
  *
@@ -45,7 +45,7 @@ const KNOWN_COPYLEFT = {
   },
   '@img/sharp-libvips*': {
     license: 'LGPL-3.0-or-later',
-    why: 'sharp 图像处理的 libvips 二进制。LGPL **动态链接使用不传染**;分发时须允许终端用户替换/重链该库,并提供该库源码获取途径。依赖的授权条款单独适用。',
+    why: 'sharp 图像处理的 libvips 二进制。LGPL **动态链接使用不传染**;分发时须允许终端用户替换/重链该库,并提供该库源码获取途径。不影响本项目 MIT 授权。',
   },
 };
 

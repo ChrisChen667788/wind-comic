@@ -85,4 +85,4 @@ Wind Comic ships with image-generation scripts under `scripts/` for marketing as
 
 ## Licensing
 
-By submitting a new contribution, you agree to license it under [MIT + NO CLAUDE (MITNC-1.0)](LICENSE). Please identify any third-party material and preserve its original notices. See [license scope](LICENSE-SCOPE.md) for earlier contributions.
+By contributing, you agree your contributions will be licensed under the [MIT License](LICENSE).

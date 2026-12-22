@@ -1,5 +1,5 @@
 """
-导演台自带白模(v13.35)。全部由本脚本从基本体拼出来,不含任何第三方素材,授权范围见仓库根目录的 LICENSE-SCOPE.md。
+导演台自带白模(v13.35)。全部由本脚本从基本体拼出来,不含任何第三方素材,随仓库以 MIT 发布。
 
 用法(Blender 4.2+):
   blender --background --factory-startup --python scripts/stage-models/build_whitebox.py -- public/stage-models

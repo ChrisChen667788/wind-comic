@@ -8,7 +8,7 @@
 ## 🔥 One-liner
 
 > **One sentence in. One finished short drama out.**
-> A self-hosted pipeline with eight agents and a timeline editor. Source available under MITNC-1.0.
+> Open-source multi-agent pipeline. Eight agents where a video model alone is one. A timeline editor Kling doesn't have. Open source — Higgsfield isn't.
 
 ---
 
@@ -22,7 +22,7 @@
 > ▸ Real CJK subtitles
 > ▸ Multiplayer timeline (Yjs CRDT)
 > ▸ Bring your own LLM
-> ▸ MITNC-1.0 · 7870 tests
+> ▸ MIT · 7870 tests
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -31,7 +31,7 @@
 ## 🔥 Product Hunt — Tagline + 1st comment
 
 **Tagline (40 chars max):**
-> Self-hosted 1-line → full short drama AI
+> Open-source 1-line → full short drama AI
 
 **Description:**
 > Wind Comic is the first **honest multi-agent AI pipeline** for short-form drama. Instead of one black-box model, 8 specialists pass off with strict contracts: Writer → Director → Style Bible → Character Designer → Storyboard (with Vision audit) → Video → Editor.
@@ -44,13 +44,13 @@
 > - **Real-time multiplayer** via Yjs CRDT — live cursors, presence avatars, Y.Map segment locks
 > - **BYO LLM** in 3 env vars — OpenAI / Anthropic / DeepSeek / Qwen / Kimi / OpenRouter / Ollama (local)
 >
-> MITNC-1.0. 7870 tests passing. Self-hostable on Node 20+.
+> MIT licensed. 7870 tests passing. Self-hostable on Node 20+.
 
 ---
 
 ## 🔥 Hacker News — "Show HN" title
 
-> Show HN: Wind Comic – Self-hosted multi-agent AI turns one sentence into a finished short drama
+> Show HN: Wind Comic – Open-source multi-agent AI turns one sentence into a finished short drama
 
 **First comment (background):**
 
@@ -68,7 +68,7 @@
 >
 > 5. **Provider-agnostic LLM.** Every LLM call routes through one OpenAI-compatible `chat/completions` endpoint via subprocess (to dodge Next.js Turbopack's fetch quirks). Swap providers by editing 3 env vars. Tested on OpenAI, Anthropic-via-OpenRouter, DeepSeek, Qwen, MiniMax, GLM, Kimi, local Ollama. See `docs/llm-providers.md`.
 >
-> 8 months, v2.0 → v13.35, 7870 vitest tests, TypeScript strict, MITNC-1.0. Honestly happy for criticism — `docs/COMPETITIVE-GAP-2026-05.md` is our own self-audit of where we still lose vs Kling/Higgsfield.
+> 8 months, v2.0 → v13.35, 7870 vitest tests, TypeScript strict, MIT. Honestly happy for criticism — `docs/COMPETITIVE-GAP-2026-05.md` is our own self-audit of where we still lose vs Kling/Higgsfield.
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -77,11 +77,11 @@
 ## 🔥 Reddit — r/MachineLearning, r/aivideo, r/SideProject
 
 **Title:**
-> [P] Published the source for an 8-agent AI pipeline that turns 1 sentence into a finished short-form drama (7870 tests, MITNC-1.0)
+> [P] Open-sourced an 8-agent AI pipeline that turns 1 sentence into a finished short-form drama (7870 tests, MIT)
 
 **Body:**
 
-I'm sharing **Wind Comic** — a self-hosted alternative to the "one giant model" approach. The core idea: short-form drama needs multiple specialized agents handing off with explicit consistency contracts, not one model trying to do everything.
+I'm sharing **Wind Comic** — an open-source alternative to the "one giant model" approach. The core idea: short-form drama needs multiple specialized agents handing off with explicit consistency contracts, not one model trying to do everything.
 
 The 8 agents:
 1. **Director** — story plan, character roles, style keywords
@@ -97,7 +97,7 @@ On top of the pipeline: a **multi-track Cinema Timeline** (Logic Pro vibe) with 
 
 The LLM is provider-agnostic — `docs/llm-providers.md` documents how to swap between OpenAI / Claude / DeepSeek / Qwen / Kimi / local Ollama by editing 3 env vars.
 
-Tech: Next.js 16 + TypeScript strict + SQLite + Web Audio API + Yjs. 7870 vitest tests passing. MITNC-1.0.
+Tech: Next.js 16 + TypeScript strict + SQLite + Web Audio API + Yjs. 7870 vitest tests passing. MIT.
 
 Honest competitor comparison: README's vs-competitors table is kept current (**verified 2026-12-07**: all four Artificial Analysis boards read live, every vendor fact that changed checked a second time, and every open-source star count pulled from the GitHub API — reading the board directly overturned two research agents on one entry). Text-to-video is still on v2.1 (Kling 3.0 1080p Pro = 1000); image-to-video moved to v2.1. **With audio, Utopai X (no API) and Wan 3.0 tie at 1172 on T2V**, ahead of MiniMax H3 768p (1163); **Seedance 2.5 leads I2V** (1163) just ahead of newcomer **MAGI-2** (1162; Sand AI, native 30s). **Kling 4.0 is now callable** (3–30s per generation, up to 10 keyframes, 9 dialogue languages) and sits at #11 on T2V and #6 on I2V; **Gemini Omni Flash 1.2** (3–15s) is #7 on T2V. Native 30-second single takes are now offered by four models (Seedance 2.5, Wan 3.0, Kling 4.0, MAGI-2) — and our own Kling and Vidu integrations are still a generation behind (`kling-v3`, `viduq3`). **The Sora 2 API shut down on 2026-09-24 as announced**; this project drops it from the model chain automatically. **Open source alone is no longer the differentiator**: OpenMontage (86.1k★, AGPL), Toonflow (23.9k★, MIT), ViMax (13.2k★, MIT) and ArcReel (7.3k★, AGPL) all cover script-to-video. What still holds, stated narrowly: **no product we could find combines a pacing audit that can block as an independent gate + EDL/AAF timeline export + open-source self-hosting for commercial use** (our blocking mode is opt-in via `PACING_GATE=block`; the default only warns).
 
@@ -109,7 +109,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 > 8 months ago we asked: why does every "AI video" tool give us 5-second clips when we actually need 30-second short dramas with consistent characters?
 >
-> Today we're sharing the source under MITNC-1.0.
+> Today we're open-sourcing the answer.
 >
 > **Wind Comic** is a multi-agent AI pipeline:
 > ▸ 1 sentence → finished short drama (script + characters + storyboard + video + voiceover + BGM + subtitles)
@@ -118,7 +118,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 > ▸ Real CJK subtitles (no more garbled-glyph issues)
 > ▸ Logic Pro-style timeline with real-time multiplayer
 > ▸ Bring your own LLM (12+ providers supported)
-> ▸ MITNC-1.0, 7870 tests passing
+> ▸ MIT licensed, 7870 tests passing
 >
 > If you're a vertical-drama studio, content marketing team, indie filmmaker, or comic adaptation studio — give it 10 minutes.
 >
@@ -132,7 +132,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 # How we built an 8-agent AI pipeline that beats single-model generation at short-form drama
 
-> TL;DR: A clip model gives you a few seconds. We give you 30 seconds + character consistency + real Chinese subtitles + a multiplayer timeline editor. Source available under MITNC-1.0. 7870 tests.
+> TL;DR: A clip model gives you a few seconds. We give you 30 seconds + character consistency + real Chinese subtitles + a multiplayer timeline editor. Open source. MIT. 7870 tests.
 
 Most "AI video" tools take a prompt and run it through one giant model. The result feels like a tech demo, not a show. Characters change faces between shots. Visual style drifts. Chinese subtitles render as garbled glyphs. No sense of pacing.
 
@@ -146,11 +146,11 @@ We took the opposite approach: 8 specialized agents, each an expert at their rol
 
 > # 🌬️ Wind Comic
 >
-> Self-hosted multi-agent AI pipeline that turns one sentence into a finished short-form drama. Built for vertical drama, comic adaptation, content marketing, and indie filmmaking.
+> Open-source multi-agent AI pipeline that turns one sentence into a finished short-form drama. Built for vertical drama, comic adaptation, content marketing, and indie filmmaking.
 >
 > **Why it's different**: 8 specialized agents (not one black-box model), Style Bible Frame locks visual identity, 8-dim Character DNA + Vision retry locks faces, real CJK subtitles burned via ffmpeg, multiplayer timeline via Yjs CRDT, bring-your-own LLM (12+ providers).
 >
-> MITNC-1.0 · Next.js 16 · TypeScript · 7870 tests passing
+> MIT · Next.js 16 · TypeScript · 7870 tests passing
 >
 > Source: github.com/ChrisChen667788/wind-comic
 
@@ -158,10 +158,10 @@ We took the opposite approach: 8 specialized agents, each an expert at their rol
 
 ## 🔥 GitHub repo `about` tag
 
-> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · MITNC-1.0 · 7870 tests.
+> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · MIT · 7870 tests.
 
 ---
 
 ## 🔥 GitHub topics
 
-`ai` `agents` `multi-agent` `video-generation` `text-to-video` `pipeline` `next-js` `typescript` `cinema` `storyboard` `yjs` `crdt` `realtime-collaboration` `comic-generation` `short-drama` `chinese-ai` `midjourney` `minimax` `kling` `veo` `llm-agnostic` `byo-llm` `source-available`
+`ai` `agents` `multi-agent` `video-generation` `text-to-video` `pipeline` `next-js` `typescript` `cinema` `storyboard` `yjs` `crdt` `realtime-collaboration` `comic-generation` `short-drama` `chinese-ai` `midjourney` `minimax` `kling` `veo` `llm-agnostic` `byo-llm` `open-source`
