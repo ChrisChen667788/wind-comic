@@ -15,6 +15,9 @@ dist
 build
 *.md
 !README.md
+!LICENSE-SCOPE.md
+!public/cases/NOTICE.md
+!skills/screenwriter/SKILL.md
 tests
 e2e
 playwright-report

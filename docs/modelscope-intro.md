@@ -16,7 +16,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
+  <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MITNC--1.0-blue.svg" alt="MIT + NO CLAUDE (MITNC-1.0)" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
   <img src="https://img.shields.io/badge/Tests-7870%2F7870-2ea44f"  alt="7870 tests passing" />
@@ -114,7 +114,7 @@ Three views of the same engine. **Open on GitHub to watch them animate** — flo
 
 **3D model library** *(v13.35)* — props, sets and character models, filed by category and by level of detail (white model / rough / finished) and shared across projects. Upload a GLB from Blender, Tripo or anything else: it is measured, counted and given a thumbnail on the way in, and uploading the same file again hands back the one you already have. When you open the director's console, models your shot description mentions come first, so you reuse before you make.
 
-**24 white models included** — tables, chairs, sofa, bed, bookshelf, door, window, stairs, street lamp, car, plus four sets (room, corridor, alley, rooftop). All are built by a Blender script in this repo and ship under MIT. Nothing to generate, nothing to upload.
+**24 white models included** — tables, chairs, sofa, bed, bookshelf, door, window, stairs, street lamp, car, plus four sets (room, corridor, alley, rooftop). All are built by a Blender script in this repo. See the [license scope](https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE-SCOPE.md) for licensing details. Nothing to generate, nothing to upload.
 
 **On the stage** — drag, rotate, scale or raise them; a character model can stand in for an actor's mannequin. One set of spatial facts feeds four places: the 3D preview, the prompt (`Set pieces: rectangular table at frame center next to Lu Chen; sofa right of center in the background`), the staging check ("the cabinet hides Lin Wan's face") and the layout sketch, which now draws the models' real outlines and who stands behind what.
 
@@ -342,7 +342,7 @@ Every feature listed above is in `main`, type-checked, unit-tested, and visible 
 
 > **🔴 We overclaimed last round — four "only we have this" claims retracted (verified 2026-09-03).** This is not competitors catching up; the claims were **too broad to begin with**: ① "EDL/AAF export is unique to us" — **Descript has had it**: Timeline Export covers Premiere XML, FCPXML, Reaper (EDL) and **Pro Tools/Logic (AAF)**. ② "the only MIT, self-hostable end-to-end AI short-drama platform" — **false**: `EvoLinkAI/ai-short-drama` (MIT + Docker + novel→script→storyboard→image→video→voice→film) qualifies too, alongside LocalMiniDrama, Toonflow, huobao-drama and others. ③ "BYO multi-provider registry is unique" — **PopShort.AI already ships cross-vendor models** (Veo 3.1 / Kling / Seedance / Nano Banana Pro). ④ "no competitor does pacing/reversal auditing" — **Volcano Drama** publicly claims a multi-agent verification mechanism with 200+ shot strategies optimising conflict, reversal and climax. **What survives, stated narrowly**: Volcano Drama optimises *inline during generation*, and Descript exports but has neither pacing audit nor an open licence — so as of 2026-09-03, **no single product has all three of「pacing audit hardened into an independent blocking engineering gate + EDL/AAF export + open-source self-hostable for commercial use」**. Note this is **narrower** than last round: "pacing audit" alone no longer holds; it must be "an independent blocking gate". **⚠️ Self-correction (2026-09-25): until v12.455 this did not match the code** — the pacing audit only warned (the comment in `writer-agent` literally says non-blocking). v12.455 adds a real block: with `PACING_GATE=block`, a script that fails the audit stops before character design, is never auto-released on a timeout, and cannot be bypassed by resuming; the `pacingGate` request field can only tighten the server setting, and proceeding anyway takes an explicit `pacingOverride: true`, which is recorded on the script asset; the default is still warn-only. Also, the "EDL export" leg of the triple is no longer rare in open source: [openframe](https://github.com/murongg/openframe) (AGPL) already exports FCPXML/EDL, CozyClay (AGPL) exports an OTIO cut list according to its README, and [ArcReel](https://github.com/ArcReel/ArcReel) (AGPL, 7.3k★) has committed to an editing-timeline model. **Re-checked 2026-12-07: still no product with all three.** Open-source scale (GitHub API, 2026-12-07): OpenMontage **86.1k★** (AGPL; up from 68.3k in 53 days), Toonflow 23.9k★ (MIT), ViMax **13.2k★** (MIT), ArcReel 7.3k★ (AGPL), DramaClaw 6.6k★ (Elastic 2.0, not FOSS), BigBanana 2.5k★ (non-commercial), aid-studio 2.0k★ (MIT, new this round), CozyClay 1.9k★ (AGPL). OpenMontage is still the one to watch, and still has no timeline-file export (EDL/FCPXML/AAF) — its "edit decision list" is an internal step before Remotion renders. Full analysis: [`docs/COMPETITIVE-GAP-2026-12.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/COMPETITIVE-GAP-2026-12.md).
 > **v12.214→244 双线推进**。**产品层**:GPT Image / Nano Banana(Gemini)接入插件式图像 provider 链(issue #11,社区 @flobo3 提议,`OPENAI_IMAGE_ENABLED` / `GEMINI_API_KEY` 门控、原生 i2i 接角色一致性契约);**多集连续生成补上「剧情记忆」**(第 N 集 Writer 注入前几集前情提要 + 承接纪律,对标红果/阅文的 60~100 集连续,此前各集独立成篇)。**平台/工程层**:六轮独立对抗复检把安全洞从 CRITICAL 到 LOW 全清(SSRF 逐跳重验重定向 + IPv6 全隧道变体 / serve-file 签名能力 URL / WebSocket 鉴权 / 预算护栏),并把反复踩的「改了守卫却没跟到消费方」这个病**固化成 CI 入库门禁**(`npm run gate:consumer`,零容忍,上线即抓到 2 个人肉复检漏掉的真 SSRF)。
-> 结论不变:**生成层已是红海(竞品在出片/多镜/音频都第一梯队),Wind Comic 护城河收窄到「制作/平台层」**——节奏审计、智能剪辑、字幕烧入、协作、自托管、开源、BYO。
+> 结论不变:**生成层已是红海(竞品在出片/多镜/音频都第一梯队),Wind Comic 护城河收窄到「制作/平台层」**——节奏审计、智能剪辑、字幕烧入、协作、自托管、源码可查、BYO。
 
 | Capability | Veo 3.1 | Kling 4.0 | Seedance 2.5 | Gemini Omni Flash 1.2 | MiniMax H3 | ViMax (open-source) | **Wind Comic** |
 |---|---|---|---|---|---|---|---|
@@ -355,7 +355,7 @@ Every feature listed above is in `main`, type-checked, unit-tested, and visible 
 | Real-time multiplayer timeline | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ Yjs CRDT + Y.Map locks + cursors** |
 | Self-hostable | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重开放(排除美/欧/英/韩) | ✅ runs locally (generation steps call hosted APIs, as ours do) | **✅ Next.js + SQLite/Postgres** |
 | BYO LLM (OpenAI / Claude / DeepSeek / local) | ❌ | ❌ | ❌ | ❌(它自己就是模型) | ❌ | ⚠️ 需改代码 | **✅ 12+ providers via .env** |
-| Open source | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **✅ MIT** |
+| Source access | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **[Source available · MITNC-1.0](https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE)** |
 | Per-shot regenerate with custom prompt | ⚠️ | ✅ | ✅ region edit (timestamp + marked area, 2.5) | ✅ multi-turn conversational editing | ⚠️ reference-guided regeneration; no instruction-editing endpoint in the official API docs | ✅ video-edit 端点 | **✅ + reference image upload** |
 | Pacing / conflict audit | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ v2 (v12.275): shot score + reversal detection **plus** conflict-curve shape (escalating / flat / front-loaded / no-climax), drag-segment localisation to exact shot ranges, opening-density check, and duration-rhythm analysis — every finding names the shots to fix** · optional hard gate `PACING_GATE=block` (v12.455; default only warns) |
 | Editable timeline export (EDL / FCP7 XML) | ❌ | ❌ | ⚠️ Dreamina can push assets into CapCut, not a timeline | ❌ | ❌ | ❌ | **✅ EDL (CMX 3600) + FCP7 XML (Premiere / DaVinci) + built-in multi-track timeline** |
@@ -410,7 +410,7 @@ Every feature listed above is in `main`, type-checked, unit-tested, and visible 
 
 1. **拉高成品率与质量下限,去够那 <0.1% 的爆款率。** 节奏/冲突审计、逐镜 Vision 质检与自动重生、角色一致性(DNA + 嵌入余弦)、发布预检 —— 都是在**减少废片**,而废片率才是这门生意的真实杀手。
 2. **能交付进专业剪辑线,支撑平台正在扶持的「真人+AI 协作」。** EDL / FCP7 XML(Premiere、达芬奇可导入)/ **真二进制 AAF**(MS-CFB,面向 Avid,尚未在 Avid 实机验证)导出 —— AI 出的素材可以进人类剪辑师的工程,而不是只能整片直出。**Seedance/即梦、可灵、TapNow、OiiOii 都没有结构化时间线导出**(2026-09-25 核查;即梦的「去剪映编辑」送的是散素材,不是时间线)。但这不是「全部竞品的空白」:Descript 早有,开源的 [openframe](https://github.com/murongg/openframe) 也已能导出 FCPXML/EDL。
-3. **自托管 + 开源 + BYO key,服务 B 端代工与品牌定制。** 行业正从 C 端投流转向文旅/品牌定制 B 单(客单价数十万至百万级),这类客户对**数据不出私域**与**成本可控**有硬要求 —— 闭源 SaaS 天然做不到。
+3. **自托管 + 源码可查 + BYO key,服务 B 端代工与品牌定制。** 行业正从 C 端投流转向文旅/品牌定制 B 单(客单价数十万至百万级),这类客户对**数据不出私域**与**成本可控**有硬要求 —— 闭源 SaaS 天然做不到。
 
 ### 🚨 合规:2026-09-01 起的硬门槛(距今不足 1 个月)
 
@@ -420,7 +420,7 @@ Every feature listed above is in `main`, type-checked, unit-tested, and visible 
 - 视频**元数据须嵌入 AI 生成溯源信息**;
 - **三级分类备案** —— 一/二级须播出前取得省级及以上审核许可,无备案不得发行、不得参评。
 
-> **本项目当前状态(诚实披露)**:该办法约束的是**内容播出/发行方**,不是开源工具本身;本项目不运营内容,故不直接适用。工具侧已提供的手段:v12.222 的抖音直发强标 `aigc_info` + 出海打包结构化 AI 声明(未确认即 422)+ 成片角标(`AI_WATERMARK=1` 开启,文本可用 `AI_WATERMARK_TEXT` 覆盖为「AI创作」)。**尚未提供**:视频元数据溯源字段写入。**若你要把成片投放到中国大陆平台,请自行开启角标并按平台要求完成备案与标识** —— 合规责任在运营者一侧。
+> **本项目当前状态(诚实披露)**:该办法约束的是**内容播出/发行方**,不是创作工具本身;本项目不运营内容,故不直接适用。工具侧已提供的手段:v12.222 的抖音直发强标 `aigc_info` + 出海打包结构化 AI 声明(未确认即 422)+ 成片角标(`AI_WATERMARK=1` 开启,文本可用 `AI_WATERMARK_TEXT` 覆盖为「AI创作」)。**尚未提供**:视频元数据溯源字段写入。**若你要把成片投放到中国大陆平台,请自行开启角标并按平台要求完成备案与标识** —— 合规责任在运营者一侧。
 
 ---
 
@@ -719,11 +719,11 @@ See [`CONTRIBUTING.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/
 
 ## 📄 License
 
-MIT. Use it, fork it, build a startup on it. We just ask: if you ship a feature on top, send a PR back.
+Wind Comic is source-available under [MIT + NO CLAUDE (MITNC-1.0)](https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE). Section 2 excludes Anthropic and the other parties it defines. Independent users may choose their own tools for their own non-Anthropic purposes. See [license scope](https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE-SCOPE.md) for prior MIT releases, external contributions and third-party materials.
 
-### ⚠️ Redistribution notice — bundled binaries are not all MIT
+### ⚠️ Redistribution notice for bundled binaries
 
-**Wind Comic's own source is MIT.** But four npm dependencies ship pre-built binaries under copyleft licenses. This does **not** affect the MIT status of this repository, and it does not affect you if you simply run or fork the source. It **does** matter the moment you redistribute a bundle that embeds those binaries (a Docker image, a desktop build, a hosted appliance you hand to a customer):
+Four npm dependencies ship pre-built binaries under separate copyleft licenses. If you distribute a Docker image, desktop build or appliance containing those binaries, check the terms for each component.
 
 | Dependency | License | What you must do when redistributing a bundle |
 |---|---|---|

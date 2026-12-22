@@ -66,7 +66,7 @@
     "claude"
   ],
   "author": "ChrisChen667788 <chenhaorui667788@gmail.com>",
-  "license": "MIT",
+  "license": "SEE LICENSE IN LICENSE",
   "engines": {
     "node": ">=20.0.0"
   },

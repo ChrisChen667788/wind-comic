@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> · <b>简体中文</b> · <a href="docs/MARKETING-zh.md">🔥 营销文案</a> · <a href="docs/llm-providers.md">🔌 接你自己的 LLM</a>
+  <a href="README.md">English</a> · <b>简体中文</b> · <a href="LICENSE">MITNC-1.0</a> · <a href="docs/MARKETING-zh.md">🔥 营销文案</a> · <a href="docs/llm-providers.md">🔌 接你自己的 LLM</a>
 </p>
 <p align="center">
   <sub>国内 AtomGit 托管(自动同步自 GitHub):<a href="https://atomgit.com/ChrisChen667788/wind-comic">atomgit.com/ChrisChen667788/wind-comic</a></sub>
@@ -99,7 +99,7 @@
 
 **3D 模型素材库** *(v13.35)* —— 道具、场景、角色模型按分类和精细度(白模 / 粗模 / 精模)入库,跨项目复用。上传一个 GLB(Blender、Tripo 等工具都能导出)会自动量尺寸、数面数、画缩略图;同一个文件再传一次直接用原来那件,不重复存。打开导演台时,这一镜的描述里提到「沙发」「书架」,库里已有的就排在最前面 —— 先用有的,没有再去做。
 
-**自带 24 件白模** —— 桌椅、沙发、床、书架、门窗、楼梯、路灯、汽车,以及房间、走廊、街巷、天台四个场景,全部由仓库里的 Blender 脚本拼出来,随 MIT 发布,不用生成也不用上传。
+**自带 24 件白模** —— 桌椅、沙发、床、书架、门窗、楼梯、路灯、汽车,以及房间、走廊、街巷、天台四个场景,全部由仓库里的 Blender 脚本拼出来,不用生成也不用上传。授权范围见[许可说明](LICENSE-SCOPE.md)。
 
 **摆进导演台** —— 拖、转、缩放、垫高都行,角色模型可以替换某个人物的人偶。同一份空间关系用在四处:3D 预览、提示词(`Set pieces: rectangular table at frame center next to 陆沉; sofa right of center in the background`)、体检(「柜子挡住了林晚的脸」)、布局草图。草图画的是模型的真实轮廓和前后遮挡,不再只有人形灰块。
 
@@ -323,7 +323,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 > <sub>*本轮怎么核的、推翻了什么:两位读榜的调研 agent 都报 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位。下表有几格原先是错的,已更正:Veo 3.1 支持首尾帧;「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点(「Video Regeneration」是把 768P 升到 2K);ViMax 的论文和 README 都不支持「12-agent」这个数。Kling 4.0 的公开发布日和 API 开放日(10-15、10-28)只见于二手来源,所以只写月份;4K / HDR 是否已上线,Kling 自己的两个页面说法不一,两种都不写。星数取自 GitHub API,不用 agent 报的数;Novella AI 本轮找不到仓库,从名单里去掉。发版当天(12-08)四张榜又读了一遍,上面每个数字都没变。Elo 是竞技场快照,会随投票变动。*</sub>
 > **⭐ BYO 架构再次接住这波**:榜上模型基本都开放 API,填 key 即为本管线可调度引擎 —— 竞品越强,本管线越强。
 > **⚠️ 也要说清劣势**:生成质量不由我们决定(不训模型,上限即所接引擎上限);**上手门槛仍高于零代码平台** —— 一行 Docker 能起(v12.421),但还得自己配 key、看懂流水线;**作曲要自己配一家**(v12.410 起是 ElevenLabs Music → 自托管 ACE-Step / YuE → MiniMax 的回落链,MiniMax 的音乐接口已不对新用户开放);**已接入的特色能力还没用满** —— 可灵的多镜连贯在主流程里仍没有调用点,Veo 的续接只在单镜超过 8 秒时才触发。(这里原先写的「市场同比 +214%」一直找不到出处,本轮删去;「当前无作曲能力」「Scene Extension、口型、局部重绘都还没调用」是 9 月之前的状态,已过时。)
-> 结论不变:**生成层已是红海(且国内模型在领跑),Wind Comic 护城河在「制作/平台层」**——节奏审计、EDL/AAF、实时协作、发布预检、自托管、开源、BYO。
+> 结论不变:**生成层已是红海(且国内模型在领跑),Wind Comic 护城河在「制作/平台层」**——节奏审计、EDL/AAF、实时协作、发布预检、自托管、源码可查、BYO。
 
 | 能力 | Veo 3.1 | Kling 4.0 | Seedance 2.5 | Gemini Omni Flash 1.2 | MiniMax H3 | ViMax (open-source) | **青枫漫剧 Wind Comic** |
 |---|---|---|---|---|---|---|---|
@@ -336,7 +336,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 | 实时协作时间线 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ Yjs CRDT + Y.Map locks + cursors** |
 | 可自部署 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重开放(排除美/欧/英/韩) | ✅ 本地部署(生成环节调云端 API,与我们相同) | **✅ Next.js + SQLite/Postgres** |
 | 接你自己 LLM(OpenAI / Claude / DeepSeek / 本地) | ❌ | ❌ | ❌ | ❌(它自己就是模型) | ❌ | ⚠️ 需改代码 | **✅ 12+ providers via .env** |
-| 开源 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **✅ MIT** |
+| 源码开放情况 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **[源码可查 · MITNC-1.0](LICENSE)** |
 | 单镜改 prompt 重生 | ⚠️ | ✅ | ✅ 区域编辑(选时间点 + 圈画面,2.5) | ✅ 多轮对话式编辑 | ⚠️ 参考引导重生;官方接口文档里没有按指令改片的端点 | ✅ video-edit 端点 | **✅ + reference image upload** |
 | 节奏 / 冲突审计 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ v2 (v12.275): shot score + reversal detection **plus** conflict-curve shape (escalating / flat / front-loaded / no-climax), drag-segment localisation to exact shot ranges, opening-density check, and duration-rhythm analysis — every finding names the shots to fix** · optional hard gate `PACING_GATE=block` (v12.455; default only warns) |
 | 可剪辑时间线导出(EDL / FCP7 XML) | ❌ | ❌ | ⚠️ 即梦可把素材送进剪映,但不是时间线 | ❌ | ❌ | ❌ | **✅ EDL (CMX 3600) + FCP7 XML (Premiere / DaVinci) + built-in multi-track timeline** |
@@ -575,7 +575,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 ## 📄 License
 
-MIT. 用它 / fork 它 / 拿它创业. 唯一请求: 你做了酷功能就提 PR 回来.
+Wind Comic 公开源码，采用 [MIT + NO CLAUDE (MITNC-1.0)](LICENSE)。第 2 条排除了 Anthropic 及该条列明的其他主体。独立用户为自己开展与 Anthropic 无关的工作时，仍可自行选择工具。历史 MIT 版本、外部贡献和第三方素材的授权范围见[许可说明](LICENSE-SCOPE.md)。
 
 ---
 

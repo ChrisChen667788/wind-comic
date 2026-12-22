@@ -86,6 +86,7 @@ RUN fc-cache -f \
 COPY --from=builder --chown=nextjs:nodejs /app/.next ./.next
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/package.json ./package.json
+COPY --chown=nextjs:nodejs LICENSE LICENSE-SCOPE.md ./
 COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 # v12.421:此处原有 `COPY --from=builder /app/drizzle ./drizzle` —— 而**这个项目根本没用 drizzle**:
 # 无 drizzle 依赖、无 drizzle.config.ts、仓库里也没有 drizzle/ 目录;建表在 lib/db.ts 里做。
