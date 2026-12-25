@@ -20,6 +20,7 @@ async function seed(request: APIRequestContext) {
     .run(`${pid}-sb-1`, pid, JSON.stringify({ description: '深夜的客厅,林晚坐在沙发边,身后的书架落满灰尘' }), ts, ts);
   const cleanup = () => {
     db.prepare(`DELETE FROM stage_models WHERE user_id = ? AND name LIKE 'e2e%'`).run(u.id);
+    db.prepare(`DELETE FROM stage_model_jobs WHERE user_id = ? AND prompt LIKE 'e2e%'`).run(u.id);
     db.prepare('DELETE FROM project_assets WHERE project_id = ?').run(pid);
     db.prepare('DELETE FROM projects WHERE id = ?').run(pid);
     db.close();
@@ -186,6 +187,28 @@ test.describe('3D 模型素材库', () => {
       const thumb = card.locator('img');
       await expect.poll(() => thumb.evaluate((i: HTMLImageElement) => i.naturalWidth), { message: '缩略图没加载出来' }).toBeGreaterThan(0);
       await shot('04-library');
+      expect(errors, errors.join('\n')).toEqual([]);
+    } finally { cleanup(); }
+  });
+
+  test('生成(演示模式):先给库里已有的,确认后走完「提交 → 轮询 → 下载 → 入库」', async ({ page, request }, testInfo) => {
+    const { token, user, cleanup } = await seed(request);
+    const errors = watchErrors(page);
+    try {
+      await signIn(page, token, user);
+      await page.goto('/dashboard/assets');
+      await page.getByRole('tab', { name: '3D 模型' }).click();
+      await page.getByRole('searchbox', { name: '搜索模型' }).fill('e2e 复古的汽车');
+      await page.getByRole('button', { name: '生成模型' }).click();
+      const panel = page.locator('[data-model-generator]');
+      await expect(panel.getByLabel('要什么样的模型'), '搜索框里的字带过来').toHaveValue('e2e 复古的汽车');
+      await panel.getByRole('button', { name: /^生成\(/ }).click();
+      await expect(panel.locator('[data-generate-matches] [data-model-card="builtin:car"]')).toBeVisible();
+      await panel.getByRole('button', { name: /^都不合适/ }).click();
+      await expect(page.getByText(/「e2e 复古的汽车」生成好了,已入库/)).toBeVisible({ timeout: 60_000 });
+      const card = page.locator('[data-model-card]:not([data-model-card^="builtin:"])').filter({ hasText: 'e2e 复古的汽车' });
+      await expect(card).toHaveCount(1);
+      await page.screenshot({ path: testInfo.outputPath('05-generated.png') });
       expect(errors, errors.join('\n')).toEqual([]);
     } finally { cleanup(); }
   });

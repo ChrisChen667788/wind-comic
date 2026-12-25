@@ -46,6 +46,7 @@ const PAID_SIGNALS = [
   /\.startProduction\(/,
   /runCreatePipeline|createPipeline\(/,
   /\bregenerateShot\(|\bgenerateStoryboard\(/,
+  /\bstartGeneration\(|\bsubmitTripo\(/,   // v13.36:Tripo 3D 生成,提交一次扣一次积分
 ];
 
 /** 「已经守住了」的特征 */

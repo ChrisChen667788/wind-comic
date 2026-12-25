@@ -400,6 +400,24 @@ CREATE TABLE IF NOT EXISTS shot_vision_audits (
   reasoning TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stage_model_jobs (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  request_key TEXT NOT NULL,                     
+  task_id TEXT NOT NULL DEFAULT '',              
+  status TEXT NOT NULL,                          
+  progress INTEGER NOT NULL DEFAULT 0,
+  category TEXT NOT NULL,
+  grade TEXT NOT NULL,
+  prompt TEXT NOT NULL,
+  credits REAL NOT NULL DEFAULT 0,               
+  billed INTEGER NOT NULL DEFAULT 0,             
+  model_id TEXT,
+  file_url TEXT,                                 
+  error TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS stage_models (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -826,6 +844,21 @@ ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "composition" INTEGER;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "issues" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "reasoning" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "request_key" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "task_id" TEXT DEFAULT '' NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "status" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "progress" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "category" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "grade" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "prompt" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "credits" REAL DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "billed" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "model_id" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "file_url" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "error" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "category" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "grade" TEXT;
@@ -963,6 +996,8 @@ CREATE INDEX IF NOT EXISTS idx_review_status_status ON project_review_status(sta
 CREATE INDEX IF NOT EXISTS idx_scheduled_publishes_due ON scheduled_publishes(status, scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_scheduled_publishes_project ON scheduled_publishes(project_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_shot_audits_project ON shot_vision_audits(project_id, shot_number);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_model_jobs_active ON stage_model_jobs(user_id, request_key) WHERE status IN ('submitting', 'running', 'saving');
+CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
 CREATE INDEX IF NOT EXISTS idx_team_invites_owner ON team_invites(owner_user_id, created_at);

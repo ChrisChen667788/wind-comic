@@ -8,13 +8,14 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CircleNotch, CubeFocus, PencilSimple, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
+import { CircleNotch, CubeFocus, MagicWand, PencilSimple, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
 import { getToken } from '@/lib/auth';
 import { loadList } from '@/lib/load-list';
 import {
   AXIS_CN, BUILTIN_MODELS, GRADE_HINT, measureAxis, MODEL_CATEGORIES, MODEL_FILE_MAX_MB, MODEL_GRADES, MODEL_NAME_MAX, rankModels, suggestForShot,
   type ModelCategory, type ModelGrade, type StageModel,
 } from '@/lib/stage-models';
+import { StageModelGenerator } from './stage-model-generator';
 
 const authInit = (init: RequestInit = {}): RequestInit => {
   const t = getToken();
@@ -42,6 +43,8 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
+  /** 生成面板;带着这段描述打开 */
+  const [generating, setGenerating] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ text: string; bad?: boolean } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -120,9 +123,14 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           {(Object.keys(MODEL_GRADES) as ModelGrade[]).map((g) => <option key={g} value={g}>{MODEL_GRADES[g]}</option>)}
         </select>
         <input type="search" aria-label="搜索模型" placeholder="搜名字、标签" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} min-w-0 flex-1 max-w-56`} />
+        <button type="button" aria-expanded={generating !== null} onClick={() => setGenerating((g) => (g === null ? q.trim() : null))}
+          title="用 Tripo 生成一件;先在库里找,找到就不花钱"
+          className="ml-auto flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px]">
+          <MagicWand size={12} /> 生成模型
+        </button>
         <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}
           title={`上传 GLB 模型(≤ ${MODEL_FILE_MAX_MB}MB),自动入库,以后直接用`}
-          className="ml-auto flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px] disabled:opacity-50">
+          className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px] disabled:opacity-50">
           {uploading ? <CircleNotch size={12} className="animate-spin" /> : <UploadSimple size={12} />} 上传模型
         </button>
         <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden aria-label="选择 GLB 文件"
@@ -136,6 +144,14 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           你自己的模型没读出来({loadError}),下面只有自带的白模。<button type="button" onClick={load} className="underline">重试</button>
         </p>
       )}
+      <StageModelGenerator open={generating !== null} seed={generating ?? ''} request={authInit} category={category === 'all' ? 'prop' : category}
+        renderMatch={(m) => <ModelCard key={m.id} model={m} mode={mode} onPick={onPick} />} onClose={() => setGenerating(null)}
+        onDone={(m, job) => {
+          setMine((list) => [m, ...list.filter((x) => x.id !== m.id)]);
+          setQ(''); setGrade('');
+          setEditing(m.id);
+          setMsg({ text: `「${m.name}」生成好了,已入库${job.credits ? `,实扣 ${job.credits} 积分` : ''} —— 核对一下实际尺寸、朝向和英文名` });
+        }} />
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 
       {suggested.length > 0 && (
@@ -149,7 +165,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       {shown.length ? <div className={grid} data-model-grid>{shown.map(card)}</div> : (
         <div className="py-8 text-center text-[12px] opacity-60">
           <CubeFocus size={28} className="mx-auto mb-2 opacity-50" />
-          {q.trim() ? `没有找到「${q.trim()}」` : category === 'character' ? '还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶' : '这一类还没有模型'}
+          {q.trim() ? <>没有找到「{q.trim()}」<button type="button" onClick={() => setGenerating(q.trim())} className="ml-2 underline">生成一件</button></> : category === 'character' ? '还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶' : '这一类还没有模型'}
         </div>
       )}
     </div>

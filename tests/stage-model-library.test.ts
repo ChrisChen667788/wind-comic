@@ -24,24 +24,14 @@ import { LOCAL_STORAGE_ROOT, contentHashKey, storagePut } from '@/lib/storage';
 import { loadStageMesh } from '@/lib/stage-model-files';
 import { propFootprint } from '@/lib/stage-props';
 import { boxGlb } from './helpers/make-glb';
+import { multipart } from './helpers/multipart';
 
 const PID = `p1335-${Date.now()}`;
 let seq = 0;
 /** 每次都不一样大,免得撞上别的用例已经传过的 */
 const freshGlb = (h = 0.9) => boxGlb(0.5 + ++seq / 1000 + Math.random() / 1e4, h, 0.4);
-/** 手拼 multipart:jsdom 的 FormData 与 Node 的 Request 不互通,直接传会挂住(见 v12-448-ref-video-route) */
-const multipart = (buf: Buffer, fields: Record<string, string>, name: string) => {
-  const b = '----v1335';
-  return {
-    headers: { 'content-type': `multipart/form-data; boundary=${b}` },
-    body: Buffer.concat([
-      ...Object.entries(fields).map(([k, v]) => Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="${k}"\r\n\r\n${v}\r\n`)),
-      Buffer.from(`--${b}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\nContent-Type: model/gltf-binary\r\n\r\n`), buf, Buffer.from(`\r\n--${b}--\r\n`),
-    ]),
-  };
-};
 const upload = async (buf: Buffer, fields: Record<string, string> = {}, name = '木凳.glb') => {
-  const res = await POST(new Request('http://t/api/stage-models', { method: 'POST', ...multipart(buf, fields, name) } as any) as any);
+  const res = await POST(new Request('http://t/api/stage-models', { method: 'POST', ...multipart(fields, { buf, name }) } as any) as any);
   return { status: res.status, body: await res.json() };
 };
 const params = (id: string) => ({ params: Promise.resolve({ id }) });

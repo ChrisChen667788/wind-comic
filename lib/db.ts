@@ -981,6 +981,29 @@ function initSchema(db: Database.Database): void {
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
   CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
+
+  -- v13.36: 用 Tripo 生成模型的任务. 任务号先落库再轮询: 关了页面、重启了服务, 已经付过钱的结果都还领得回来.
+  CREATE TABLE IF NOT EXISTS stage_model_jobs (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    request_key TEXT NOT NULL,                     -- 描述 + 分类 + 精细度 + 参考图 的哈希
+    task_id TEXT NOT NULL DEFAULT '',              -- Tripo 任务号; 提交前为空
+    status TEXT NOT NULL,                          -- submitting | running | saving | done | failed
+    progress INTEGER NOT NULL DEFAULT 0,
+    category TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    prompt TEXT NOT NULL,
+    credits REAL NOT NULL DEFAULT 0,               -- 提交时的预计; 完成后改成实扣
+    billed INTEGER NOT NULL DEFAULT 0,             -- 已记进 cost_log (Tripo 说完成就算花了钱, 与入没入库无关)
+    model_id TEXT,
+    file_url TEXT,                                 -- 成品入不了库时的原文件
+    error TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  -- 同一个请求同时只能有一个在跑: 连点两下、开两个标签页都不会付两次钱
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_model_jobs_active ON stage_model_jobs(user_id, request_key) WHERE status IN ('submitting', 'running', 'saving');
+  CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
   `);
 }
 

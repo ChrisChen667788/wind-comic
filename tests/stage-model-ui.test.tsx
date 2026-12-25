@@ -49,7 +49,7 @@ describe('素材库', () => {
     await waitFor(() => expect(card('mine1')).toBeTruthy());
     fireEvent.change(screen.getByLabelText('选择 GLB 文件'), { target: { files: [new File(['x'], '椅子.fbx')] } });
     expect(await screen.findByRole('alert')).toHaveTextContent(/只收 \.glb/);
-    expect(calls).toHaveLength(1);
+    expect(calls.some((c) => c.init?.method === 'POST')).toBe(false);
   });
 
   it('上传被拒(比如 Draco 压缩):把服务端说的原因显示出来', async () => {
@@ -79,6 +79,86 @@ describe('素材库', () => {
     fireEvent.click(screen.getByRole('button', { name: '保存' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('英文名只能用英文');
     expect(document.querySelector('[data-model-editor]')).toBeTruthy();
+  });
+});
+
+describe('生成模型', () => {
+  const info = (over: object = {}) => ({ available: true, mock: false, cnyPerCredit: 0.07, jobs: [], ...over });
+  const job = (over: object = {}) => ({ id: 'j1', status: 'running', progress: 30, prompt: '潜水头盔', category: 'prop', grade: 'white', credits: 10, createdAt: '', ...over });
+  const open = async () => { render(<StageModelLibrary />); fireEvent.click(await screen.findByRole('button', { name: '生成模型' })); };
+  const posts = () => calls.filter((c) => c.init?.method === 'POST').map((c) => Object.fromEntries((c.init!.body as FormData).entries()));
+
+  it('价格写在按钮上;选贴图、加参考图价格跟着变', async () => {
+    serve((url) => ({ body: url.includes('generate') ? info() : { models: [] } }));
+    await open();
+    expect(await screen.findByRole('button', { name: '生成(10 积分,约 ¥0.70)' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('要什么样的模型'), { target: { value: '潜水头盔' } });
+    fireEvent.change(screen.getByLabelText('生成的精细度'), { target: { value: 'rough' } });
+    expect(screen.getByRole('button', { name: '生成(20 积分,约 ¥1.40)' })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('参考图'), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    expect(screen.getByRole('button', { name: '生成(30 积分,约 ¥2.10)' })).toBeEnabled();
+  });
+
+  it('**库里已有的先列出来;点了「都不合适」才带着确认再提交**;改了描述就要重新查', async () => {
+    serve((url, init) => {
+      if (init?.method === 'POST') return (init.body as FormData).get('confirmed') ? { status: 202, body: { job: job() } } : { body: { matches: [mine({ id: 'old', name: '旧沙发', category: 'prop' })], credits: 10 } };
+      return { body: url.includes('generate') ? info() : { models: [] } };
+    });
+    await open();
+    fireEvent.change(await screen.findByLabelText('要什么样的模型'), { target: { value: '红沙发' } });
+    fireEvent.click(screen.getByRole('button', { name: /^生成\(/ }));
+    expect(await screen.findByText('库里已经有这些,直接用不花钱:')).toBeInTheDocument();
+    expect(card('old')).toBeTruthy();
+    expect(posts()).toEqual([expect.not.objectContaining({ confirmed: '1' })]);
+    fireEvent.change(screen.getByLabelText('要什么样的模型'), { target: { value: '蓝沙发' } });
+    expect(screen.queryByRole('button', { name: /^都不合适/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^生成\(/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^都不合适,生成新的\(10 积分/ }));
+    expect(await screen.findByText(/生成中 30%/)).toBeInTheDocument();
+    expect(posts().at(-1)).toMatchObject({ prompt: '蓝沙发', confirmed: '1' });
+  });
+
+  it('没接入 Tripo:说清楚怎么配,不给生成按钮', async () => {
+    serve((url) => ({ body: url.includes('generate') ? info({ available: false }) : { models: [] } }));
+    await open();
+    expect(await screen.findByText(/还没接入 Tripo/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^生成\(/ })).toBeNull();
+  });
+
+  it('查库还没回来时锁住表单:按精模查到的结果不会盖在白模的选择上', async () => {
+    let reply!: (r: Response) => void;
+    vi.stubGlobal('fetch', vi.fn((url: string, init?: RequestInit) => (init?.method === 'POST' ? new Promise<Response>((res) => { reply = res; }) : Promise.resolve(new Response(JSON.stringify(url.includes('generate') ? info() : { models: [] }))))));
+    await open();
+    fireEvent.change(await screen.findByLabelText('要什么样的模型'), { target: { value: '红沙发' } });
+    fireEvent.click(screen.getByRole('button', { name: /^生成\(/ }));
+    expect(screen.getByLabelText('生成的精细度')).toBeDisabled();
+    reply(new Response(JSON.stringify({ matches: [mine({ id: 'old' })], credits: 10 })));
+    await waitFor(() => expect(screen.getByLabelText('生成的精细度')).toBeEnabled());
+  });
+
+  it('重开页面:没做完的接着等,做完自动进库并打开编辑', async () => {
+    const made = mine({ id: 'new', name: '潜水头盔', category: 'prop' });
+    serve((url) => (url.endsWith('/generate') ? { body: info({ jobs: [job()] }) } : url.includes('/generate/j1') ? { body: { job: job({ status: 'done', progress: 100, credits: 10, model: made }) } } : { body: { models: [] } }));
+    render(<StageModelLibrary />);      // 不点「生成模型」也看得到:付过钱的东西不能藏在面板里
+    expect(await screen.findByText(/生成中 30%/)).toBeInTheDocument();
+    await waitFor(() => expect(document.querySelector('[data-model-editor="new"]')).toBeTruthy(), { timeout: 6000 });
+    expect(screen.getByText(/生成好了,已入库,实扣 10 积分/)).toBeInTheDocument();
+    expect(document.querySelector('[data-generate-job]')).toBeNull();
+  });
+
+  it('做好了却入不了库:原因和原文件下载都在', async () => {
+    serve((url, init) => (init?.method === 'POST' ? { status: 202, body: { job: job({ status: 'failed', error: '模型做好了,但入不了库:面数超过 50 万', fileUrl: '/api/serve-file?key=abc' }) } } : { body: url.includes('generate') ? info() : { models: [] } }));
+    await open();
+    fireEvent.change(await screen.findByLabelText('要什么样的模型'), { target: { value: '潜水头盔' } });
+    fireEvent.click(screen.getByRole('button', { name: /^生成\(/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('入不了库');
+    expect(screen.getByRole('link', { name: '下载原文件' })).toHaveAttribute('href', '/api/serve-file?key=abc');
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    fireEvent.click(screen.getByRole('button', { name: '不要了' }));
+    expect(ask).toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: '下载原文件' })).toBeInTheDocument();
+    expect(calls.some((c) => c.init?.method === 'DELETE')).toBe(false);
+    ask.mockRestore();
   });
 });
 

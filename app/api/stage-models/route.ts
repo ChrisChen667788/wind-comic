@@ -7,13 +7,11 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
-import { contentHashKey, storagePut } from '@/lib/storage';
 import { readBodyCapped } from '@/lib/asset-storage';
-import { readGlb } from '@/lib/glb';
-import { ModelTooHeavy, renderModelThumb, solidFill, SOLID_MIN_FILL } from '@/lib/stage-model-render';
-import { isCategory, isGrade, guessGrade, guessRealSize, measureAxis, rankModels, scaleSize, MODEL_FILE_MAX_MB } from '@/lib/stage-models';
-import { checkModelFields, MODELS_PER_USER } from '@/lib/stage-model-input';
-import { countStageModels, createStageModel, findStageModelByFile, listStageModels } from '@/lib/repos/stage-model-repo';
+import { isCategory, isGrade, rankModels, MODEL_FILE_MAX_MB } from '@/lib/stage-models';
+import { checkModelFields } from '@/lib/stage-model-input';
+import { ingestStageModel } from '@/lib/stage-model-ingest';
+import { listStageModels } from '@/lib/repos/stage-model-repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -56,33 +54,8 @@ export async function POST(request: NextRequest) {
     measureM: form.get('measureM') || undefined, yawOffsetDeg: form.get('yawOffsetDeg') || undefined,
   });
   if (!fields.ok) return bad(fields.error);
-  const v = fields.value;
 
-  const buf = Buffer.from(await file.arrayBuffer());
-  const key = contentHashKey(buf);
-  const existing = await findStageModelByFile(g.userId, key);
-  if (existing) return NextResponse.json({ model: existing, reused: true });
-  if (await countStageModels(g.userId) >= MODELS_PER_USER) return bad(`素材库已有 ${MODELS_PER_USER} 件模型,先删掉不用的`, 409);
-
-  const parsed = readGlb(buf);
-  if (!parsed.ok) return bad(parsed.error);
-  const { mesh } = parsed;
-  const category = v.category!;
-  let size = guessRealSize({ w: mesh.max[0] - mesh.min[0], h: mesh.max[1] - mesh.min[1], d: mesh.max[2] - mesh.min[2] }, category);
-  if (v.measureM) size = scaleSize(size, v.measureM / size[measureAxis(size)]);
-  const yawOffsetDeg = v.yawOffsetDeg ?? 0;
-
-  let thumbPng: Buffer;
-  try { thumbPng = renderModelThumb(mesh, category, 320, yawOffsetDeg); } catch (e) {
-    if (e instanceof ModelTooHeavy) return bad(e.message);
-    throw e;
-  }
-  const put = await storagePut(buf, 'model/gltf-binary', '.glb');
-  const thumb = await storagePut(thumbPng, 'image/png', '.png');
-  const { model, reused } = await createStageModel({
-    userId: g.userId, category, grade: v.grade ?? guessGrade(mesh), name: v.name!, promptEn: v.promptEn ?? '', tags: v.tags ?? [],
-    fileKey: put.key, thumbnail: thumb.url, sizeBytes: buf.length, triangles: mesh.triangles, textures: mesh.textures,
-    size, yawOffsetDeg, solid: solidFill(mesh) >= SOLID_MIN_FILL,
-  });
-  return NextResponse.json({ model, reused }, { status: reused ? 200 : 201 });
+  const r = await ingestStageModel(g.userId, Buffer.from(await file.arrayBuffer()), { ...fields.value, category: fields.value.category!, name: fields.value.name! });
+  if (!r.ok) return bad(r.error, r.status);
+  return NextResponse.json({ model: r.model, reused: r.reused }, { status: r.reused ? 200 : 201 });
 }
