@@ -70,6 +70,9 @@ async function verify() {
         await migrate(ddl);
       }
       await main();
+      if (process.argv.includes('--production')) {
+        await require('./test-production-pg.cjs').testProduction(db);
+      }
     } finally {
       await admin.query('DROP SCHEMA ' + schema + ' CASCADE');
     }
