@@ -142,7 +142,7 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/three": "0.186.0",
     "@types/ws": "^8.18.2",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.35",
     "puppeteer": "^25.19.0",
