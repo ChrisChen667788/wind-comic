@@ -65,8 +65,7 @@ import { buildSrt, buildSrtWithStarts, findCjkFont, stripNonDialogueBrackets } f
 import { planForFrame, type CuesOf } from '@/lib/text-fit';
 import { impactSfxNode } from '@/lib/impact-sfx'; // v12.13.1 打击音效程序化合成
 import os from 'os';
-import https from 'https';
-import http from 'http';
+import { downloadComposerMedia } from '@/lib/composer-download';
 import { exec as _execCb } from 'child_process';
 import { promisify } from 'util';
 
@@ -394,40 +393,7 @@ function downloadFile(url: string, destPath: string): Promise<void> {
       return reject(new Error(`Invalid URL: ${url}`));
     }
 
-    const protocol = url.startsWith('https') ? https : http;
-    const file = fs.createWriteStream(destPath);
-
-    const request = protocol.get(url, { timeout: 30000 }, (response) => {
-      // 跟随重定向
-      if (response.statusCode && response.statusCode >= 300 && response.statusCode < 400 && response.headers.location) {
-        file.close();
-        fs.unlinkSync(destPath);
-        return downloadFile(response.headers.location, destPath).then(resolve).catch(reject);
-      }
-
-      if (response.statusCode && response.statusCode >= 400) {
-        file.close();
-        fs.unlinkSync(destPath);
-        return reject(new Error(`HTTP ${response.statusCode} downloading ${url.slice(0, 80)}`));
-      }
-
-      response.pipe(file);
-      file.on('finish', () => { file.close(); resolve(); });
-      file.on('error', (e) => { fs.unlinkSync(destPath); reject(e); });
-    });
-
-    request.on('error', (e) => {
-      file.close();
-      try { fs.unlinkSync(destPath); } catch {}
-      reject(e);
-    });
-
-    request.on('timeout', () => {
-      request.destroy();
-      file.close();
-      try { fs.unlinkSync(destPath); } catch {}
-      reject(new Error(`Download timeout: ${url.slice(0, 80)}`));
-    });
+    downloadComposerMedia(url, destPath).then(resolve, reject);
   });
 }
 

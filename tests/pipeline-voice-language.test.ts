@@ -14,6 +14,13 @@ const h = vi.hoisted(() => ({
   lipsyncOn: false,
   lipsync: [] as Array<{ audio: string; language?: string }>,
 }));
+// 编辑器捕获进度回调的中止信号后仍可能尝试简化合成及拼接。配音测试不能访问示例 CDN。
+vi.mock('@/services/video-composer', async (original) => ({
+  ...await original<typeof import('@/services/video-composer')>(),
+  composeVideo: async () => { throw new Error('composition disabled for speech tests'); },
+  concatVideosSimple: async () => { throw new Error('concat disabled for speech tests'); },
+}));
+
 vi.mock('@/services/lipsync.service', () => ({
   getLipSyncService: () => ({
     isAvailable: () => h.lipsyncOn,
