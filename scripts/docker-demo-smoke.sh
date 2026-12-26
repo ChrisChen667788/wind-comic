@@ -29,22 +29,27 @@ for i in $(seq 1 60); do
   sleep 2
 done
 
-echo "② 登录 $EMAIL"
-LOGIN_BODY="$(python3 -c 'import json,sys; print(json.dumps({"email":sys.argv[1],"password":sys.argv[2]}))' "$EMAIL" "$DEMO_PASSWORD")"
-curl -s -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' -d "$LOGIN_BODY" > "$WORK/login.json"
-TOKEN="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("token",""))' "$WORK/login.json" 2>/dev/null || true)"
-[ -n "$TOKEN" ] || fail "登录失败:$(head -c 300 "$WORK/login.json")"
+echo "② 登录演示账号"
+python3 -c 'import json,os,sys; print(json.dumps({"email":sys.argv[1],"password":os.environ["DEMO_PASSWORD"]}))' "$EMAIL" |
+  curl -fsS -X POST "$BASE/api/auth/login" -H 'Content-Type: application/json' --data-binary @- > "$WORK/login.json" || fail "登录失败"
+python3 - "$WORK/login.json" > "$WORK/auth.header" <<'PYAUTH' || fail "登录没有返回有效令牌"
+import json, re, sys
+token = json.load(open(sys.argv[1])).get("token", "")
+if not re.fullmatch(r"[A-Za-z0-9._-]+", token):
+    sys.exit(1)
+print("Authorization: Bearer " + token)
+PYAUTH
 echo "   ✅ 拿到令牌"
 
 echo "③ 提交创意并等流水线跑完(SSE,上限 300 秒)"
 IDEA='都市悬疑:雨夜的上海弄堂里,落魄侦探林默接到一通匿名电话,失踪三年的妹妹留下的怀表突然开始倒走,他必须在天亮前找到真相'
 CREATE_BODY="$(python3 -c 'import json,sys; print(json.dumps({"idea":sys.argv[1],"aspect":"16:9","duration":30}))' "$IDEA")"
 curl -sN --max-time 300 -X POST "$BASE/api/create-stream" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$CREATE_BODY" > "$WORK/sse.log" || true
+  -H "@$WORK/auth.header" -H 'Content-Type: application/json' -d "$CREATE_BODY" > "$WORK/sse.log" || true
 grep -q '"type":"complete"' "$WORK/sse.log" || fail "流水线没有跑到 complete:$(head -c 400 "$WORK/sse.log")"
 
-python3 - "$WORK/sse.log" > "$WORK/final.env" <<'PY'
-import json, sys
+python3 - "$WORK/sse.log" "$WORK" <<'PY'
+import json, sys, pathlib
 done = None
 for line in open(sys.argv[1], encoding='utf-8'):
     if line.startswith('data: ') and '"type":"complete"' in line:
@@ -52,14 +57,23 @@ for line in open(sys.argv[1], encoding='utf-8'):
 er = (done or {}).get('editResult') or {}
 url = er.get('finalVideoUrl') or ''
 warns = ' / '.join(er.get('audioWarnings') or [])
-print(f"FINAL_URL='{url}'")
-print(f"TOTAL_DURATION='{er.get('totalDuration') or 0}'")
-print(f"WARNINGS='{warns.replace(chr(39), '')}'")
+work = pathlib.Path(sys.argv[2])
+(work / "url").write_text(url)
+(work / "duration").write_text(str(er.get("totalDuration") or 0))
+(work / "warnings").write_text(warns)
 PY
-# shellcheck disable=SC1091
-source "$WORK/final.env"
+FINAL_URL="$(cat "$WORK/url")"
+TOTAL_DURATION="$(cat "$WORK/duration")"
+WARNINGS="$(cat "$WORK/warnings")"
 [ -n "$FINAL_URL" ] || fail "完成事件里没有 finalVideoUrl"
-echo "   成片:$FINAL_URL"
+# 只向本次测试的同一实例发送登录头。拒绝外部地址和重定向。
+film_url() {
+  case "$1" in
+    "$BASE"/*) printf '%s' "$1" ;;
+    /*) printf '%s%s' "$BASE" "$1" ;;
+    *) return 1 ;;
+  esac
+}
 case "$FINAL_URL" in
   *concat-*) fail "成片是 concat 兜底(转场/字幕/响度归一全丢)—— 完整合成失败了。提示:$WARNINGS" ;;
 esac
@@ -68,8 +82,8 @@ case "$WARNINGS" in
 esac
 
 echo "④ 下载成片并用镜像里的 ffprobe 量"
-case "$FINAL_URL" in http*) URL="$FINAL_URL" ;; *) URL="$BASE$FINAL_URL" ;; esac
-curl -sf -H "Authorization: Bearer $TOKEN" -o "$WORK/final.mp4" "$URL" || fail "下载成片失败:$URL"
+URL="$(film_url "$FINAL_URL")" || fail "成片地址不属于当前实例"
+curl -sf -H "@$WORK/auth.header" -o "$WORK/final.mp4" "$URL" || fail "下载成片失败"
 SIZE="$(wc -c < "$WORK/final.mp4" | tr -d ' ')"
 [ "$SIZE" -gt 10000 ] || fail "成片只有 ${SIZE} 字节"
 docker exec -i "$CONTAINER" ffprobe -v error -show_entries format=duration -show_entries stream=codec_type,width,height \
@@ -121,7 +135,7 @@ SCRIPT='第1场 旧书店 夜
 林默：它已经倒着走了三天，每天夜里十二点整，都会停在同一个位置。'
 CREATE_BODY="$(python3 -c 'import json,sys; print(json.dumps({"idea":sys.argv[1],"aspect":"9:16","duration":30}))' "$SCRIPT")"
 curl -sN --max-time 300 -X POST "$BASE/api/create-stream" \
-  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$CREATE_BODY" > "$WORK/sse2.log" || true
+  -H "@$WORK/auth.header" -H 'Content-Type: application/json' -d "$CREATE_BODY" > "$WORK/sse2.log" || true
 URL="$(python3 - "$WORK/sse2.log" <<'PY'
 import json, sys
 done = None
@@ -136,8 +150,8 @@ if grep -qF '找不到可用 CJK 字体' "$WORK/container.log"; then
   fail "代码找不到中文字体,成片没有字幕:$(grep -m1 -F '找不到可用 CJK 字体' "$WORK/container.log")"
 fi
 [ -n "$URL" ] || fail "带台词的剧本没有出片:$(head -c 400 "$WORK/sse2.log")"
-case "$URL" in http*) ;; *) URL="$BASE$URL" ;; esac
-curl -sf -H "Authorization: Bearer $TOKEN" -o "$WORK/film2.mp4" "$URL" || fail "下载成片失败:$URL"
+URL="$(film_url "$URL")" || fail "成片地址不属于当前实例"
+curl -sf -H "@$WORK/auth.header" -o "$WORK/film2.mp4" "$URL" || fail "下载成片失败"
 docker exec -i "$CONTAINER" sh -c 'cat > /tmp/smoke-film2.mp4 && "$FFMPEG_PATH" -v error -ss 1.5 -i /tmp/smoke-film2.mp4 -frames:v 1 -vf scale=720:1280 -f rawvideo -pix_fmt gray - ; rm -f /tmp/smoke-film2.mp4' \
   < "$WORK/film2.mp4" > "$WORK/frame.gray" || fail "取不出成片画面"
 python3 - "$WORK/frame.gray" <<'PY' || fail "字幕不对(见上一行)"

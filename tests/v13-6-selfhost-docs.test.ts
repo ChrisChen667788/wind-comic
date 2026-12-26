@@ -52,21 +52,25 @@ describe('v13.6 · 没有读者的设置不进文档', () => {
 });
 
 describe('v13.6 · 零 key 试用:打开就能登录', () => {
-  it('两份 README 的 docker run 都挂数据卷、给固定演示密码,并写明登录账号', () => {
+  it('两份 README 的 docker run 都挂数据卷、只透传私有配置,并写明登录账号', () => {
     for (const [name, src] of [['README.md', README_EN], ['README.zh-CN.md', README_ZH]] as const) {
-      const block = src.slice(src.indexOf('docker run -p 3100:3100'), src.indexOf('ghcr.io/chrischen667788/wind-comic:latest', src.indexOf('docker run -p 3100:3100')));
+      const block = src.slice(src.indexOf('docker run -p 127.0.0.1:3100:3100'), src.indexOf('ghcr.io/chrischen667788/wind-comic:latest', src.indexOf('docker run -p 127.0.0.1:3100:3100')));
       expect(block.length, `${name} 窗口自证:找不到 docker run 那一段`).toBeGreaterThan(40);
       expect(block, `${name} 没挂 /app/data`).toMatch(/-v \S+:\/app\/data/);
-      expect(block, `${name} 没给 DEMO_PASSWORD`).toMatch(/-e DEMO_PASSWORD=(\S+)/);
-      const pw = block.match(/-e DEMO_PASSWORD=(\S+)/)![1];
+      expect(block).toContain('-e JWT_SECRET -e DEMO_PASSWORD');
+      expect(block).not.toMatch(/-e (?:JWT_SECRET|DEMO_PASSWORD)=/);
+      expect(src).toContain('openssl rand -hex 32');
+      expect(src).toContain('IFS= read -rs');
       expect(src, `${name} 没告诉读者用什么登录`).toContain('demo@qfmanju.ai');
-      expect(src).toContain(pw);
     }
   });
 
-  it('demo compose:固定演示密码、健康检查探 /api/health', () => {
+  it('demo compose:必填私有配置、健康检查探 /api/health', () => {
     const svc = YAML.parse(DEMO).services['wind-comic-demo'];
-    expect(String(svc.environment.DEMO_PASSWORD)).toMatch(/wind-comic-demo/);
+    expect(svc.ports).toEqual(['127.0.0.1:3100:3100']);
+    for (const key of ['JWT_SECRET', 'DEMO_PASSWORD']) {
+      expect(String(svc.environment[key])).toMatch(new RegExp('^\\$\\{' + key + ':\\?.+\\}$'));
+    }
     expect(svc.healthcheck.test.join(' ')).toContain('/api/health');
     expect(svc.healthcheck.test.join(' ')).not.toMatch(/localhost:3100\/ /);
   });
@@ -152,10 +156,16 @@ describe('v13.6 · 健康检查探的是能不能登录,不是首页', () => {
     expect(i, '找不到冒烟步骤').toBeGreaterThan(0);
     const smoke = WORKFLOW.slice(i);
     expect(smoke).toContain('scripts/docker-demo-smoke.sh');
-    expect(smoke).toContain('DEMO_PASSWORD=');
+    expect(smoke).toContain('export JWT_SECRET DEMO_PASSWORD');
+    expect(smoke).toContain('-e JWT_SECRET -e DEMO_PASSWORD');
+    expect(smoke).toContain('::add-mask::');
     const script = read('scripts/docker-demo-smoke.sh');
     // 镜像装了字体 ≠ 代码找得到:要看成片真的烧了字幕(13.27.0 及之前的镜像一直没烧,冒烟一直绿)
     expect(script).toContain('找不到可用 CJK 字体');
+    expect(script).toContain('--data-binary @-');
+    expect(script).toContain('-H "@$WORK/auth.header"');
+    expect(script).not.toContain('source "$WORK/');
+    expect(script).not.toContain('Bearer $TOKEN');
     expect(script).toContain('"aspect":"9:16"');
     expect(script, '看画面,不只看日志').toMatch(/rawvideo -pix_fmt gray/);
     expect(script).toContain('/api/health');

@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.46</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.47</sup></sub></h1>
 
 <p align="center">
   <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
@@ -309,7 +309,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **7965 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **7966 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -453,19 +453,31 @@ KPI 卡: 平均冲突分 / 反转数 / 通过状态. 每镜柱状图 + 反转 ar
 
 ## 🏁 快速开始
 
-### 零 key 试用(一条命令,**不需要任何 API key**)
+### 本机零 key 试用
+
+无需付费 API。请在 Bash 中生成私有签名密钥并设置独立的演示密码，输入时不回显。
 
 ```bash
-docker run -p 3100:3100 -v wind-comic-demo:/app/data \
-  -e MOCK_ENGINES=1 -e JWT_SECRET=demo-only-not-for-production -e DEMO_PASSWORD=wind-comic-demo \
+JWT_SECRET="$(openssl rand -hex 32)"
+IFS= read -rs -p 'Demo password: ' DEMO_PASSWORD
+echo
+export JWT_SECRET DEMO_PASSWORD
+```
+
+在同一个终端启动预构建镜像。
+
+```bash
+: "${JWT_SECRET:?Missing signing key}" "${DEMO_PASSWORD:?Missing demo password}" && \
+docker run -p 127.0.0.1:3100:3100 -v wind-comic-demo:/app/data \
+  -e MOCK_ENGINES=1 -e JWT_SECRET -e DEMO_PASSWORD \
   ghcr.io/chrischen667788/wind-comic:latest
 ```
 
-然后打开 <http://localhost:3100>,用 **`demo@qfmanju.ai`** / **`wind-comic-demo`** 登录。**不需要 clone、不需要 npm install、不需要本地构建。**
-如需使用演示账号，请先设置 `DEMO_PASSWORD`。若已启动，请补设后重新创建容器。账号初始化时不会打印密码。注册默认需要邀请码。
+打开 <http://localhost:3100>，用 **`demo@qfmanju.ai`** 和刚设置的密码登录。请私下保存两项配置，重建容器时复用。用过旧版公开默认值的用户请更换两项配置，保留原数据卷并重建容器。更换签名密钥会使已有登录失效。
+
 想直接看一个现成的示例工程,在「我的项目」页点 **「导入演示工程《雨夜信号》」**。
 
-想用 compose 跑(效果一样,登录方式一样):
+已有源码时，设置好上面两个变量后，也可在同一个终端直接用 Compose 启动。
 
 ```bash
 docker compose -f docker-compose.demo.yml up
@@ -557,7 +569,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 7965/7965 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 7966/7966 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

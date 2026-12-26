@@ -72,6 +72,7 @@ curl http://localhost:3100/api/health
 
 ### 首次登录与首次创作
 
+- 本机试用的 `docker-compose.demo.yml` 只监听回环地址。按 [快速开始](../README.zh-CN.md#-快速开始) 导出 `JWT_SECRET` 和 `DEMO_PASSWORD`，缺任一项会在 Compose 解析阶段停止。仍使用旧版公开配置时，请更换两项值并重建容器。旧模板的签名值会触发 `jwt_secret_weak`。更换签名密钥会清除登录态。NAS 远程访问请使用上面的自托管配置。
 - **演示账号**为 `demo@qfmanju.ai`。请在部署前设置 `DEMO_PASSWORD`。SQLite 未设置时会生成随机密码，日志不显示密码。PostgreSQL 只在启用演示账号、显式设置密码且用户表为空时初始化。若漏设，请在环境文件中补设，再用原来的 Compose 文件执行 `docker compose up -d --force-recreate`。保留原数据卷。生产环境的演示账号只有普通成员权限。
 - **注册默认要邀请码**。设 `BETA_INVITE_REQUIRED=false` 可开放注册 —— 只在纯内网、信任每一个能打开这个地址的人时这么做。
 - **免费档月预算 ¥5**:新账号的月度花费上限是 ¥5,而一部真引擎成片的预检估价是 ¥11.6–18.8(默认 8 镜 × 6 秒,按视频引擎单价),第一次点「开机」就会被拦:「本次预估 ¥… 将越过硬上限 ¥5」。到 `/dashboard/usage` 把「月预算 ¥」调高即可(输入框失焦即保存)。零 key 演示(`MOCK_ENGINES=1` 且没配任何真引擎)从 v13.6 起按 ¥0 估价,不会被拦。

@@ -1,49 +1,23 @@
-# docker-compose.demo.yml — 零 key 试用(v12.414)
-#
-# 为什么要有它:竞品复核连着两轮把「上手门槛」判为**最大战略劣势**,而且这一轮
-# 逐条核过 —— Dockerfile 有,但没有预构建镜像、没有 demo 工程,Quick Start 仍是
-# 「git clone → npm install → 手工编辑 .env.local 填至少 3 个付费 API key → npm run dev」。
-# 零代码平台那边是浏览器打开就能出片。差距不在功能,在**第一分钟**。
-#
-# 这个 compose 把第一分钟压到一条命令,且 v12.421 起**直接拉预构建镜像、不必本地 build**:
-#     docker compose -f docker-compose.demo.yml up
-# 然后打开 http://localhost:3100 —— **不需要任何 API key**。
-#
-# 诚实声明(重要):demo 模式跑的是 MOCK_ENGINES=1 的确定性假引擎
-#(SVG 分镜 / ffmpeg 纯色短片 / 正弦 WAV),用来展示**流水线与产品形态**,
-# 不是真实生成质量。产物上都带 mock 标识 —— 拿占位片冒充成片,
-# 正是这个项目一直在消灭的那种事。要看真实质量,配一个 key 即可切真引擎。
+# 本机试用，请先按 README 快速开始设置 JWT_SECRET 和 DEMO_PASSWORD。
+# docker compose -f docker-compose.demo.yml up
+# 打开 http://localhost:3100，用演示账号和自己的密码登录。
+# 模拟引擎的 SVG 分镜、纯色短片和音频不代表真实生成质量，无需付费 API。
 services:
   wind-comic-demo:
-    # v12.421:**默认拉预构建镜像**,不再要求本地 build。
-    # v12.414 把上手压到了一条命令,但那条命令要 npm ci + next build,几分钟起步、
-    # 还得本机有构建环境 —— 竞品复核里 C8 的证伪条件写得很明白:
-    # 「可直接 docker pull 并 docker run 一行拉起的预构建镜像(**无需本地 build**)」。
-    #
-    # `build:` 保留着,是**兜底不是主路**:改了本地代码想试,或镜像还没发出来时,
-    # `docker compose -f docker-compose.demo.yml up --build` 仍然可用。
     image: ghcr.io/chrischen667788/wind-comic:latest
     pull_policy: missing
     build:
       context: .
       dockerfile: Dockerfile
     ports:
-      - "3100:3100"
+      - "127.0.0.1:3100:3100"
     environment:
-      # 零 key 试用的全部开关就这两行
       MOCK_ENGINES: "1"
       APP_URL: "http://localhost:3100"
-      # 演示用固定密钥(仅本地 demo;真部署必须换掉)
-      JWT_SECRET: "demo-only-not-for-production"
+      JWT_SECRET: "${JWT_SECRET:?Set a private JWT_SECRET for this demo}"
+      DEMO_PASSWORD: "${DEMO_PASSWORD:?Choose your own DEMO_PASSWORD}"
       PORT: "3100"
       NODE_ENV: "production"
-      # v13.6:首个能登录的账号 = demo@qfmanju.ai,密码就是这一行。
-      # 本地演示使用下面的公开默认值。对外提供服务前请通过环境变量覆盖。
-      DEMO_PASSWORD: "${DEMO_PASSWORD:-wind-comic-demo}"
-      # v13.6 删掉两行没有读者的设置:
-      #   NEXTAUTH_SECRET —— 代码里一处都不读(项目不用 NextAuth,会话密钥只有 JWT_SECRET);
-      #   SEED_DEMO_PROJECT —— 只有 scripts/seed-demo.mjs 读,而镜像启动命令是 `next start`,从不执行它。
-      #   示例工程请在「我的项目」页点「导入演示工程」(POST /api/demo-project,每人一份)。
     healthcheck:
       # v13.6:探 /api/health(数据库可读写 + JWT 可用),首页 200 不代表能登录
       test: ["CMD-SHELL", "wget -qO- http://localhost:3100/api/health >/dev/null 2>&1 || exit 1"]

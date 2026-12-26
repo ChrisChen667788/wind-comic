@@ -47,6 +47,12 @@ describe('v12.219 JWT_SECRET 弱默认生产拒启', () => {
     expect(() => signToken({ id: 'u1', role: 'user' })).toThrow();
   });
 
+  it('生产拒绝全空白的 JWT 配置', () => {
+    setEnv('NODE_ENV', 'production');
+    setEnv('JWT_SECRET', '    ');
+    expect(() => signToken({ id: 'u1', role: 'user' })).toThrow(/JWT_SECRET/);
+  });
+
   it('生产 + 未设 JWT_SECRET → signToken 抛错', () => {
     setEnv('NODE_ENV', 'production');
     setEnv('JWT_SECRET', undefined);

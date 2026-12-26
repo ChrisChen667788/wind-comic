@@ -175,7 +175,7 @@ describe('v12.421 · 预构建镜像', () => {
   it('两份 README 都给出不需要 clone 的一行命令', () => {
     for (const f of ['README.md', 'README.zh-CN.md']) {
       const src = fs.readFileSync(f, 'utf-8');
-      expect(src, `${f} 没给 docker run 一行`).toContain('docker run -p 3100:3100');
+      expect(src, `${f} 没给 docker run 一行`).toContain('docker run -p 127.0.0.1:3100:3100');
       expect(src).toContain('ghcr.io/chrischen667788/wind-comic');
     }
   });

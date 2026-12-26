@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — One line of text. One finished short drama." width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.46</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.47</sup></sub></h1>
 
 <p align="center">
   <b>One sentence in. A finished short-form drama out — script, cast, storyboards, voiceover, timeline, mp4.</b><br/>
@@ -17,7 +17,7 @@
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-7965%2F7965-2ea44f"  alt="7965 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-7966%2F7966-2ea44f"  alt="7966 tests passing" />
   <img src="https://img.shields.io/badge/Node-20%2B-339933?logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16" />
 </p>
@@ -325,7 +325,7 @@ Every finding points at the shots to change. All pure functions over existing fi
 ### 9. **Bring Your Own LLM** (v3.1.3)
 Every text-LLM call (Director / Writer / Vision / Audit) goes through one OpenAI-compatible `chat/completions` endpoint. Want to swap to DeepSeek / OpenAI / Claude (via OpenRouter) / Qwen / local Ollama? **Edit 3 lines in `.env`. Zero code change.** See [`docs/llm-providers.md`](docs/llm-providers.md) for the full matrix.
 
-### 10. **7965 tests, TypeScript strict, no fake "coming soon"s**
+### 10. **7966 tests, TypeScript strict, no fake "coming soon"s**
 Every feature listed above is in `main`, type-checked, unit-tested, and visible at `/projects/[id]` if you `npm install && npm run dev` right now.
 
 ---
@@ -592,19 +592,31 @@ Every model call is provider-pluggable (priority chain + automatic fallback). Cr
 
 ## 🏁 Quick start
 
-### Zero-key trial (one command, **no API key needed**)
+### Local trial without a provider API key
+
+In Bash, create a private signing key and choose a unique demo password. The password prompt hides your input.
 
 ```bash
-docker run -p 3100:3100 -v wind-comic-demo:/app/data \
-  -e MOCK_ENGINES=1 -e JWT_SECRET=demo-only-not-for-production -e DEMO_PASSWORD=wind-comic-demo \
+JWT_SECRET="$(openssl rand -hex 32)"
+IFS= read -rs -p 'Demo password: ' DEMO_PASSWORD
+echo
+export JWT_SECRET DEMO_PASSWORD
+```
+
+Run the prebuilt image in the same shell.
+
+```bash
+: "${JWT_SECRET:?Missing signing key}" "${DEMO_PASSWORD:?Missing demo password}" && \
+docker run -p 127.0.0.1:3100:3100 -v wind-comic-demo:/app/data \
+  -e MOCK_ENGINES=1 -e JWT_SECRET -e DEMO_PASSWORD \
   ghcr.io/chrischen667788/wind-comic:latest
 ```
 
-Then open <http://localhost:3100> and sign in as **`demo@qfmanju.ai`** / **`wind-comic-demo`**. **No clone, no npm install, no local build.**
-Set `DEMO_PASSWORD` before starting the container to use the demo account. If you skipped this step, set it and recreate the container. Passwords are never printed by the account initializer. Registration requires an invite code by default.
+Open <http://localhost:3100> and sign in as **`demo@qfmanju.ai`** with your chosen password. Keep both values in a private secret store for container recreation. If you used the old public defaults, replace both values and recreate the container with the existing data volume. Changing the signing key invalidates sessions.
+
 For a ready-made sample project, click **「导入演示工程《雨夜信号》」** on the Projects page.
 
-Prefer compose (same thing, same demo login):
+If you have the source code, you can use Compose in the same shell in place of `docker run`.
 
 ```bash
 docker compose -f docker-compose.demo.yml up
@@ -699,7 +711,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 We're open to PRs. Two things matter most:
 1. **Don't break the multi-agent contracts.** Each agent has explicit input/output shapes — see `types/agents.ts`.
-2. **Tests gate everything.** Vitest 7965/7965 must stay green. Add tests for new lib/service files.
+2. **Tests gate everything.** Vitest 7966/7966 must stay green. Add tests for new lib/service files.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the repo's contribution guide.
 

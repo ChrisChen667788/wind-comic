@@ -33,7 +33,11 @@ const WEAK_JWT_SECRETS = new Set(
 );
 
 function isWeakSecret(s: string): boolean {
-  return WEAK_JWT_SECRETS.has(s.trim().toLowerCase());
+  const normalized = s.trim().toLowerCase();
+  if (!normalized || WEAK_JWT_SECRETS.has(normalized)) return true;
+  // 旧版公开演示模板。只保留指纹，避免把可照抄的值重新引入源码。
+  return crypto.createHash('sha256').update(normalized).digest('hex') ===
+    '826a91406b078ca06a4eb54ddd64c3bb0c327f7ed5d03b796aa24b2c6126cac9';
 }
 
 /**

@@ -131,10 +131,13 @@ jobs:
           set -euo pipefail
           IMAGE="${{ steps.img.outputs.name }}@${{ steps.build.outputs.digest }}"
           echo "拉起 $IMAGE (${{ matrix.platform }})"
-          docker run -d --name smoke -p 3100:3100 \
-            -e MOCK_ENGINES=1 \
-            -e JWT_SECRET=ci-smoke-not-for-prod \
-            -e DEMO_PASSWORD=ci-smoke-demo-pass \
+          JWT_SECRET="$(openssl rand -hex 32)"
+          DEMO_PASSWORD="$(openssl rand -hex 24)"
+          export JWT_SECRET DEMO_PASSWORD
+          echo "::add-mask::$JWT_SECRET"
+          echo "::add-mask::$DEMO_PASSWORD"
+          docker run -d --name smoke -p 127.0.0.1:3100:3100 \
+            -e MOCK_ENGINES=1 -e JWT_SECRET -e DEMO_PASSWORD \
             "$IMAGE"
           for i in $(seq 1 40); do
             if curl -sf -o /dev/null http://localhost:3100/; then
@@ -150,7 +153,7 @@ jobs:
                 || { echo "❌ 合成用的 ffmpeg 没有 drawtext"; exit 1; }
               # v13.6:首页能开 ≠ 能登录、能出片。v13.1 就是首页绿、容器 healthy,零 key 演示每次合成失败。
               # 这一步像新用户一样走一遍:健康检查 → 登录 → 创作 → 拿成片 → ffprobe 量。
-              DEMO_PASSWORD=ci-smoke-demo-pass bash scripts/docker-demo-smoke.sh smoke http://localhost:3100
+              bash scripts/docker-demo-smoke.sh smoke http://localhost:3100
               docker rm -f smoke >/dev/null
               exit 0
             fi
