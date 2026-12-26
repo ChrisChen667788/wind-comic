@@ -265,6 +265,10 @@ export interface Translations {
     eyebrow: string;
     headline: string;
     budgetLabel: string;
+    budgetSaveError: string;
+    hardBudgetLabel: string;
+    hardBudgetHint: string;
+    budgetConflict: string;
     reservedEstimate: string;
     spendableNow: string;
     ownUsageView: string;
@@ -698,6 +702,10 @@ const zhCN: Translations = {
       eyebrow: "用量与成本",
       headline: "成本可观测",
       budgetLabel: "月预算 ¥",
+      budgetSaveError: "预算未保存，请检查金额后重试",
+      hardBudgetLabel: "硬上限 ¥",
+      hardBudgetHint: "留空时以月预算为上限",
+      budgetConflict: "硬上限不能低于月预算",
       reservedEstimate: "进行中预留（未入账）",
       spendableNow: "当前可用",
       ownUsageView: "我的用量",
@@ -1146,6 +1154,10 @@ const en: Translations = {
       eyebrow: "Usage & Cost",
       headline: "Cost Observability",
       budgetLabel: "Monthly Budget ¥",
+      budgetSaveError: "Budget not saved. Check the amounts and retry.",
+      hardBudgetLabel: "Hard limit ¥",
+      hardBudgetHint: "Defaults to the monthly budget",
+      budgetConflict: "Hard limit must cover the monthly budget",
       reservedEstimate: "Reserved, not yet billed",
       spendableNow: "Available now",
       ownUsageView: "My usage",
@@ -1568,6 +1580,10 @@ const zhTW: Translations = {
       eyebrow: "用量與成本",
       headline: "成本可觀測",
       budgetLabel: "月預算 ¥",
+      budgetSaveError: "預算未儲存，請檢查金額後重試",
+      hardBudgetLabel: "硬上限 ¥",
+      hardBudgetHint: "留空時以月預算為上限",
+      budgetConflict: "硬上限不能低於月預算",
       reservedEstimate: "進行中預留（未入帳）",
       spendableNow: "目前可用",
       ownUsageView: "我的用量",
@@ -1990,6 +2006,10 @@ const ja: Translations = {
       eyebrow: "使用量とコスト",
       headline: "コスト可観測性",
       budgetLabel: "月次予算 ¥",
+      budgetSaveError: "金額を確認して再度保存してください",
+      hardBudgetLabel: "上限額 ¥",
+      hardBudgetHint: "空欄では月次予算を適用",
+      budgetConflict: "上限額は月次予算以上に設定してください",
       reservedEstimate: "処理中の仮押さえ（未計上）",
       spendableNow: "現在利用可能",
       ownUsageView: "自分の使用量",
@@ -2493,6 +2513,10 @@ const ko: Translations = {
     "eyebrow": "사용량 및 비용",
     "headline": "비용 가시성",
     "budgetLabel": "월 예산 ¥",
+    "budgetSaveError": "예산 저장 실패. 금액을 확인한 뒤 다시 시도하세요.",
+    "hardBudgetLabel": "지출 한도 ¥",
+    "hardBudgetHint": "비워 두면 월 예산 적용",
+    "budgetConflict": "지출 한도는 월 예산 이상이어야 합니다",
     "reservedEstimate": "진행 중 예약액 (미청구)",
     "spendableNow": "현재 사용 가능",
     "ownUsageView": "내 사용량",
@@ -2993,6 +3017,10 @@ const ru: Translations = {
     "eyebrow": "Использование и стоимость",
     "headline": "Наблюдаемость затрат",
     "budgetLabel": "Месячный бюджет ¥",
+    "budgetSaveError": "Бюджет не сохранён. Проверьте суммы и повторите попытку.",
+    "hardBudgetLabel": "Жёсткий лимит ¥",
+    "hardBudgetHint": "По умолчанию равен бюджету",
+    "budgetConflict": "Лимит не может быть ниже бюджета",
     "reservedEstimate": "Зарезервировано, ещё не списано",
     "spendableNow": "Сейчас доступно",
     "ownUsageView": "Мои расходы",

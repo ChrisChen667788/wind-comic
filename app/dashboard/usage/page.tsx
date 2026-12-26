@@ -67,6 +67,10 @@ export default function UsagePage() {
   const [personal, setPersonal] = useState(false);
   const latest = useRef(0);
   const [cap, setCap] = useState('');
+  const [hardCap, setHardCap] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [savedBudget, setSavedBudget] = useState<{ cap: string; hard: string } | null>(null);
+  const [budgetError, setBudgetError] = useState<'budgetSaveError' | 'budgetConflict' | 'loadFailed' | null>(null);
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState('');
@@ -101,23 +105,47 @@ export default function UsagePage() {
     }
   }, [personal]);
 
-  // v9.3.4: 月预算改存服务端 — 初次拉已存值
-  useEffect(() => {
-    fetch('/api/usage/budget').then((r) => (r.ok ? r.json() : null)).then((b) => {
-      if (b && b.capCny != null) setCap(String(b.capCny));
-    }).catch(() => {});
+  const showBudget = useCallback((b: { capCny: number | null; hardCapCny: number | null }) => {
+    const next = { cap: String(b.capCny ?? ''), hard: String(b.hardCapCny ?? '') };
+    setCap(next.cap);
+    setHardCap(next.hard);
+    setSavedBudget(next);
+    setBudgetError(null);
   }, []);
 
-  // 失焦保存预算 → 重算 guard
-  const saveCap = useCallback(async () => {
+  useEffect(() => {
+    const ctl = new AbortController();
+    fetch('/api/usage/budget', { signal: ctl.signal }).then(async response => {
+      if (!response.ok) throw Error();
+      const current = await response.json();
+      if (!ctl.signal.aborted) showBudget(current);
+    }).catch(() => { if (!ctl.signal.aborted) setBudgetError('loadFailed'); });
+    return () => ctl.abort();
+  }, [showBudget]);
+
+  const unchanged = !savedBudget || (savedBudget.cap === cap && savedBudget.hard === hardCap);
+  async function saveBudget() {
+    if (unchanged || saving || !savedBudget) return;
+    setSaving(true);
     try {
-      await fetch('/api/usage/budget', {
+      const response = await fetch('/api/usage/budget', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ capCny: cap && Number(cap) > 0 ? Number(cap) : null }),
+        body: JSON.stringify({
+          ...(savedBudget.cap === cap ? {} : { capCny: cap || null }),
+          ...(savedBudget.hard === hardCap ? {} : { hardCapCny: hardCap || null }),
+        }),
       });
-    } catch { /* ignore */ }
-    load(days);
-  }, [cap, days, load]);
+      const result = await response.json();
+      if (!response.ok) {
+        setBudgetError(result.code === 'budget_conflict' ? 'budgetConflict' : 'budgetSaveError');
+        return;
+      }
+      showBudget(result);
+      await load(days);
+    } catch {
+      setBudgetError('budgetSaveError');
+    } finally { setSaving(false); }
+  }
 
   useEffect(() => { load(days); }, [days, load]);
 
@@ -144,17 +172,27 @@ export default function UsagePage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {data?.canViewAll && (
-            <button type="button" className="cinema-btn-ghost !text-[11px]" onClick={() => setPersonal(v => !v)}>
+            <button type="button" className="cinema-btn-ghost !text-[11px]" disabled={saving} onClick={() => setPersonal(v => !v)}>
               {personal ? t.usagePage.allUsageView : t.usagePage.ownUsageView}
             </button>
           )}
-          {data?.scope === 'self' && <label className="flex items-center gap-1 cinema-mono text-[10px] opacity-70">
-            {t.usagePage.budgetLabel}
-            <input type="number" min={0} value={cap} onChange={(e) => setCap(e.target.value)} onBlur={saveCap} placeholder={t.usagePage.budgetPlaceholder}
-              className="w-20 bg-[var(--surface)] border border-[var(--border)] rounded px-1.5 py-0.5 text-[11px] outline-none focus:border-[var(--primary)]" />
-          </label>}
+          {data?.scope === 'self' && (
+            <form className="flex flex-wrap items-center gap-2 text-xs" onSubmit={e => { e.preventDefault(); void saveBudget(); }}>
+              {([['budgetLabel', cap, setCap], ['hardBudgetLabel', hardCap, setHardCap]] as const).map(([label, value, set]) => (
+                <label key={label} className="flex items-center gap-1">
+                  {t.usagePage[label]}
+                  <input type="number" min={0} step="0.01" value={value} disabled={saving || !savedBudget}
+                    title={label === 'hardBudgetLabel' ? t.usagePage.hardBudgetHint : t.usagePage.budgetPlaceholder}
+                    onChange={e => { set(e.target.value); setBudgetError(null); }}
+                    className="w-24 bg-[var(--surface)] border border-[var(--border)] rounded px-1.5 py-1" />
+                </label>
+              ))}
+              <button className="cinema-btn cinema-btn-primary !text-xs" disabled={saving || unchanged}>{t.common.save}</button>
+              {budgetError && <span role="alert" className="text-rose-300">{t.usagePage[budgetError]}</span>}
+            </form>
+          )}
           {[7, 30, 90].map((d) => (
-            <button key={d} onClick={() => setDays(d)}
+            <button key={d} disabled={saving} onClick={() => setDays(d)}
               className={`cinema-btn !text-[11px] !py-1 ${days === d ? 'cinema-btn-primary' : 'cinema-btn-ghost'}`}>{t.usagePage.nearDays} {d} {t.usagePage.daySuffix}</button>
           ))}
           <button onClick={() => load(days)} className="cinema-btn-ghost !p-1.5" title={t.usagePage.refreshTitle}><RefreshCw size={14} /></button>

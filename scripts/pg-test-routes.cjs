@@ -118,6 +118,18 @@ async function main() {
   assert.equal(rollup.totals.count, 3);
   assert.equal(rollup.byEngine.length, 3);
   console.log('OK usage');
+  const edit = requireLocal('./app/api/usage/budget/route.ts');
+  const report = requireLocal('./app/api/usage/summary/route.ts');
+  assert.equal((await edit.POST(req('POST', { capCny: 6, hardCapCny: 12 }))).status, 200);
+  const edits = await Promise.all([edit.POST(req('POST', { capCny: 7 })), edit.POST(req('POST', { hardCapCny: 11 }))]);
+  assert.deepEqual(edits.map(r => r.status), [200, 200]);
+  assert.deepEqual(await (await edit.GET(req())).json(), { capCny: 7, hardCapCny: 11 });
+  assert.equal((await edit.POST(req('POST', { capCny: 13 }))).status, 400);
+  const accountReport = await (await report.GET(req())).json();
+  assert.equal(accountReport.scope, 'self');
+  assert.equal(accountReport.cost.totals.count, 3);
+  assert.equal(accountReport.availableCny, 11);
+  console.log('OK monthly summary, concurrent soft and hard cap edits');
   const { setUserBudget, assertBudget } = requireLocal('./lib/budget-enforce.ts');
   const { withBudgetHold } = requireLocal('./lib/budget-hold.ts');
   await setUserBudget(u.id, { capCny: 1 });
