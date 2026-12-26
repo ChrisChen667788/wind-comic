@@ -54,14 +54,20 @@ async function verify() {
       });
       const db = requireLocal('./lib/db-driver.ts').getDbDriver();
       assert.equal((await db.get('SELECT current_schema() AS name')).name, schema);
-      const ddl = requireLocal('./lib/db-schema-export.ts').buildPgMigrationDdl();
-      for (let pass = 0; pass < 2; pass++) {
+      const migrate = async ddl => {
         for (const statement of ddl
           .split(';')
           .map((s) => s.replace(/--[^\n]*/g, '').trim())
           .filter(Boolean)) {
           await db.run(statement);
         }
+      };
+      if (process.argv.includes('--upgrade')) {
+        await require('./test-db-upgrade.cjs').pgUpgrade(db, migrate);
+      } else {
+        const ddl = requireLocal('./lib/db-schema-export.ts').buildPgMigrationDdl();
+        await migrate(ddl);
+        await migrate(ddl);
       }
       await main();
     } finally {
