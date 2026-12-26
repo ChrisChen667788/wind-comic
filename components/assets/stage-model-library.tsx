@@ -12,7 +12,7 @@ import { CircleNotch, CubeFocus, MagicWand, PencilSimple, Plus, Trash, UploadSim
 import { getToken } from '@/lib/auth';
 import { loadList } from '@/lib/load-list';
 import {
-  AXIS_CN, BUILTIN_MODELS, GRADE_HINT, measureAxis, MODEL_CATEGORIES, MODEL_FILE_MAX_MB, MODEL_GRADES, MODEL_NAME_MAX, rankModels, suggestForShot,
+  AXIS_CN, BUILTIN_MODELS, GRADE_HINT, measureAxis, scaleSize, MODEL_CATEGORIES, MODEL_FILE_MAX_MB, MODEL_GRADES, MODEL_NAME_MAX, rankModels, suggestForShot,
   type ModelCategory, type ModelGrade, type StageModel,
 } from '@/lib/stage-models';
 import { StageModelGenerator } from './stage-model-generator';
@@ -213,7 +213,10 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
   const [grade, setGrade] = useState(m.grade);
   const [promptEn, setPromptEn] = useState(m.promptEn);
   const [tags, setTags] = useState(m.tags.join('、'));
-  const [measure, setMeasure] = useState(String(Number(m.size[axis].toFixed(2))));
+  const [measure, setMeasure] = useState(String(m.size[axis]));
+  const measureM = Number(measure);
+  const preview = Number.isFinite(measureM) && measureM >= 0.01 && measureM <= 300 && m.size[axis] > 0
+    ? scaleSize(m.size, measureM / m.size[axis]) : null;
   const [yaw, setYaw] = useState(m.yawOffsetDeg);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -221,11 +224,11 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true); setError('');
-    const measureM = Number(measure);
+    if (!preview) { setError("尺寸需在 0.01 到 300 米之间"); setSaving(false); return; }
     const err = await onSave({
       name, category, grade, promptEn, tags,
-      // 没动过的尺寸不送:界面只显示两位小数,原样送回去会把 0.4567 改成 0.46
-      ...(measureM !== Number(m.size[axis].toFixed(2)) ? { measureM } : {}),
+      // 未改动时保留原始尺寸，避免不必要的二次缩放。
+      ...(measureM !== m.size[axis] ? { measureM } : {}),
       yawOffsetDeg: yaw,
     });
     setSaving(false);
@@ -250,6 +253,9 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
         <label className="flex items-center gap-1" title="3D 软件导出的单位常常不准,按实物填">
           实际{AXIS_CN[axis]}<input type="number" min={0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />米
         </label>
+        <output aria-label="校准尺寸" className="text-[11px] text-[var(--muted)]">
+          {preview ? `宽 ${preview.w} × 高 ${preview.h} × 深 ${preview.d} 米` : '请输入 0.01 到 300 米之间的尺寸'}
+        </output>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setYaw((yaw + 90) % 360)} title="缩略图里看到的不是正面时,转到正面朝前再保存" className={pill(false)}>正面转 90°</button>
           <span className="opacity-60">{yaw ? `已转 ${yaw}°` : '未转'}</span>

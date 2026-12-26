@@ -131,6 +131,8 @@ test.describe('3D 模型素材库', () => {
       const editor = page.locator('[data-model-editor]');
       await expect(editor).toBeVisible({ timeout: 60_000 });
       await editor.getByRole('textbox', { name: '名字' }).fill('e2e 女主');
+      await editor.getByRole('spinbutton', { name: /实际高/ }).fill('1.675');
+      await expect(editor.getByLabel('校准尺寸')).toContainText('高 1.675');
       await editor.getByRole('button', { name: '保存', exact: true }).click();
       await expect(editor).toHaveCount(0);
       await expect(library.getByRole('button', { name: '把e2e 女主摆上台' })).toBeVisible();
@@ -186,6 +188,9 @@ test.describe('3D 模型素材库', () => {
       await expect(card).toContainText('用过 1 镜', { timeout: 60_000 });
       const thumb = card.locator('img');
       await expect.poll(() => thumb.evaluate((i: HTMLImageElement) => i.naturalWidth), { message: '缩略图没加载出来' }).toBeGreaterThan(0);
+      await card.getByRole('button', { name: '编辑e2e 女主' }).click();
+      await expect(page.getByRole('spinbutton', { name: /实际高/ })).toHaveValue('1.675');
+      await page.locator('[data-model-editor]').getByRole('button', { name: '取消' }).click();
       await shot('04-library');
       expect(errors, errors.join('\n')).toEqual([]);
     } finally { cleanup(); }

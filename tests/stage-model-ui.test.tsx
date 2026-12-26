@@ -59,7 +59,7 @@ describe('素材库', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(/Draco/);
   });
 
-  it('只改名字:不送尺寸(界面只显示两位小数,送回去会把 1.6789 改成 1.68)', async () => {
+  it('只改名字时保留原始精度，不发送尺寸', async () => {
     serve((url, init) => (init?.method === 'PATCH' ? { body: { model: mine({ name: '新名字' }) } } : { body: { models: [mine()] } }));
     render(<StageModelLibrary />);
     fireEvent.click(await screen.findByRole('button', { name: '编辑女主' }));
@@ -227,4 +227,18 @@ describe('台上的模型', () => {
     fireEvent.click(screen.getAllByRole('button', { name: '把沙发摆上台' })[0]);
     expect(state().props).toHaveLength(16);
   });
+});
+
+it('keeps millimetre values visible, previews all axes and saves only the measured axis', async () => {
+  const model = mine({ size: { w: 0.5, h: 1.6789, d: 0.3 } });
+  serve((_, init) => init?.method === 'PATCH' ? { body: { model } } : { body: { models: [model] } });
+  render(<StageModelLibrary />);
+  fireEvent.click(await screen.findByLabelText('编辑女主'));
+  const field = screen.getByRole('spinbutton', { name: /实际高/ });
+  expect(field).toHaveValue(1.6789);
+  fireEvent.change(field, { target: { value: '3.3578' } });
+  expect(screen.getByLabelText('校准尺寸')).toHaveTextContent('宽 1 × 高 3.3578 × 深 0.6 米');
+  fireEvent.click(screen.getByRole('button', { name: '保存' }));
+  await waitFor(() => expect(calls.some(c => c.init?.method === 'PATCH')).toBe(true));
+  expect(JSON.parse(String(calls.find(c => c.init?.method === 'PATCH')?.init?.body))).toMatchObject({ measureM: 3.3578 });
 });
