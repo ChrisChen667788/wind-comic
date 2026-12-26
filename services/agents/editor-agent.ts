@@ -621,11 +621,9 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
               if (lsDecision.langCode === 'any') {
                 console.log(`[Lipsync] ${lsDecision.reason}`);
               }
-              // langCode 'any' 表示走语种无关引擎;它不看 language 字段,
-              // 传 'en' 只是满足类型,不会影响对齐结果。
-              const r = await lipsync.syncMouthToAudio(videoUrl, v.audioUrl, {
-                language: lsDecision.langCode === 'any' ? 'en' : lsDecision.langCode,
-              });
+              // 无音素表时强制使用波形引擎，不能被默认引擎或用户偏好重新选回英文。
+              const r = await lipsync.syncMouthToAudio(videoUrl, v.audioUrl,
+                lsDecision.langCode === 'any' ? { requireWaveform: true } : { language: lsDecision.langCode });
               if (r.applied && r.videoUrl && r.videoUrl.startsWith('http')) {
                 videoEntry.videoUrl = r.videoUrl;
                 appliedCount++;

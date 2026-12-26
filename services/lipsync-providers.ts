@@ -317,7 +317,8 @@ const PROVIDERS = {
  * 选 provider — 按 LIPSYNC_PROVIDER env 优先, 没设走 auto (按 kling > syncso > hailuo).
  * 返 null 表示没任何可用 provider.
  */
-export function selectProvider(): LipSyncProvider | null {
+export function selectProvider(requireWaveform = false): LipSyncProvider | null {
+  if (requireWaveform) return PROVIDERS.syncso.isAvailable() ? PROVIDERS.syncso : null;
   const preferred = (process.env.LIPSYNC_PROVIDER || 'auto').toLowerCase() as LipSyncProviderName | 'auto';
   if (preferred !== 'auto' && preferred in PROVIDERS) {
     const p = PROVIDERS[preferred as LipSyncProviderName];

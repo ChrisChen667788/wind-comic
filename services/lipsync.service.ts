@@ -28,6 +28,7 @@ import { mockEnginesEnabled } from '@/lib/mock-providers';
 export interface LipSyncOptions {
   /** 嘴型对齐的语言 — Kling 支持 zh / en, 默认 zh */
   language?: 'zh' | 'en';
+  requireWaveform?: boolean;
   /** 进度回调 */
   onProgress?: (progress: number, status: string) => void;
 }
@@ -90,20 +91,20 @@ export class LipSyncService {
     }
 
     // v2.24 G: 走 provider router
-    const provider = selectProvider();
+    const provider = selectProvider(options?.requireWaveform);
     if (!provider) {
       return {
         videoUrl, applied: false,
-        warning: '无 lip-sync provider 可用 (设 KELING_API_KEY / SYNCSO_API_KEY / MINIMAX_API_KEY 任一)',
+        warning: options?.requireWaveform ? '此语种需要 Sync.so，已保留原片' : '无 lip-sync provider 可用 (设 KELING_API_KEY / SYNCSO_API_KEY / MINIMAX_API_KEY 任一)',
       };
     }
 
-    console.log(`[LipSync] 启动 (${provider.name}) — video:`, videoUrl.slice(0, 60), ' audio:', audioUrl.slice(0, 60));
+    console.log(`[LipSync] 启动 (${provider.name})`);
     const result = await provider.syncMouthToAudio(videoUrl, audioUrl, options);
     if (result.applied) {
-      console.log(`[LipSync] ✅ ${provider.name} 成功:`, result.videoUrl.slice(0, 80));
+      console.log(`[LipSync] ✅ ${provider.name} 成功`);
     } else {
-      console.warn(`[LipSync] ${provider.name} 失败:`, result.warning);
+      console.warn(`[LipSync] ${provider.name} 失败`);
     }
     return result;
   }

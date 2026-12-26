@@ -108,3 +108,20 @@ describe('v2.24 G · provider sync (smoke)', () => {
     expect(selectProvider()).toBeNull();
   });
 });
+
+it.each(['auto', 'kling', 'hailuo'])('waveform-only audio bypasses %s and never uses English phonemes', async preference => {
+  MOCK_KELING_KEY = 'example';
+  MOCK_MINIMAX_KEY = 'example';
+  process.env.SYNCSO_API_KEY = 'example';
+  process.env.LIPSYNC_PROVIDER = preference;
+  const { selectProvider } = await freshLib();
+  expect(selectProvider(true)?.name).toBe('syncso');
+  expect(selectProvider()?.name).toBe(preference === 'hailuo' ? 'hailuo' : 'kling');
+});
+
+it('skips waveform-only audio when only Kling is configured', async () => {
+  MOCK_KELING_KEY = 'example';
+  const { selectProvider } = await freshLib();
+  expect(selectProvider(true)).toBeNull();
+  expect(selectProvider()?.name).toBe('kling');
+});
