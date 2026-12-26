@@ -5,11 +5,15 @@
 import { nanoid } from 'nanoid';
 import { recordCostLog } from './cost-log-repo';
 import { getDbDriver } from '../db-driver';
-import type { GenerateJob, GenerateStatus } from '../stage-model-generate';
+import type { DesktopMode, GenerateJob, GenerateStatus } from '../stage-model-generate';
 import type { ModelCategory, ModelGrade } from '../stage-models';
 import { getStageModel } from './stage-model-repo';
 
 export interface JobRow {
+  desktop_mode?: DesktopMode | '';
+  credit_channel?: 'api' | 'studio' | 'pending';
+  estimated?: number;
+  studio_quote?: number;
   id: string; user_id: string; request_key: string; task_id: string; status: GenerateStatus; progress: number; category: ModelCategory; grade: ModelGrade;
   prompt: string; credits: number; billed: number; model_id: string | null; file_url: string | null; error: string | null; created_at: string; updated_at: string;
 }
@@ -50,17 +54,18 @@ export const dismissJob = async (id: string, userId: string): Promise<boolean> =
 export const modelHoldId = (id: string) => 'stage-model:' + id;
 
 /** Marking billed, writing the ledger, and releasing the estimate are one commit. */
-export async function settleModelJob(row: JobRow, credits: number, costCny: number) {
+export async function settleModelJob(row: JobRow, credits: number, costCny: number, channel: 'api' | 'studio' = 'api', estimated = false, reused = false) {
   await getDbDriver().transaction(async tx => {
     const result = await tx.run(
-      "UPDATE stage_model_jobs SET billed = 1, credits = ? WHERE id = ? AND user_id = ? AND status = 'running' AND billed = 0",
-      [credits, row.id, row.user_id],
+      "UPDATE stage_model_jobs SET billed = 1, credits = ?, credit_channel = ?, estimated = ? WHERE id = ? AND user_id = ? AND status = 'running' AND billed = 0",
+      [credits, channel, Number(estimated), row.id, row.user_id],
     );
     if (!result.changes) return;
-    if (credits > 0) {
+    if (!reused && (credits > 0 || channel === 'studio')) {
       const ok = await recordCostLog({
-        userId: row.user_id, engine: 'tripo-3d', costCny,
-        metadata: { credits, grade: row.grade, jobId: row.id },
+        userId: row.user_id, engine: channel === 'studio' ? 'tripo-studio-3d' : 'tripo-3d',
+        costCny: channel === 'studio' ? 0 : costCny,
+        metadata: { credits, grade: row.grade, jobId: row.id, ...(row.desktop_mode ? { channel, estimated } : {}) },
       }, tx);
       if (!ok) throw new Error('模型用量写入失败，请重新查询原任务');
     }
@@ -68,7 +73,7 @@ export async function settleModelJob(row: JobRow, credits: number, costCny: numb
   });
 }
 
-type Patch = Partial<Pick<JobRow, 'task_id' | 'progress' | 'credits' | 'model_id' | 'file_url' | 'error'>>;
+type Patch = Partial<Pick<JobRow, 'task_id' | 'progress' | 'credits' | 'desktop_mode' | 'credit_channel' | 'studio_quote' | 'estimated' | 'model_id' | 'file_url' | 'error'>>;
 
 /** 从 `from` 变到 `to`;已经不在 `from`(或 `before` 之后动过)就不动,返回 false */
 export async function moveJob(id: string, from: GenerateStatus, to: GenerateStatus, patch: Patch = {}, before?: string): Promise<boolean> {
@@ -90,6 +95,7 @@ export async function toJob(r: JobRow): Promise<GenerateJob> {
   const model = r.model_id ? await getStageModel(r.model_id, r.user_id) : null;
   return {
     id: r.id, status: r.status, progress: Number(r.progress), prompt: r.prompt, category: r.category, grade: r.grade, credits: Number(r.credits), createdAt: r.created_at,
+    ...(r.desktop_mode ? { channel: r.credit_channel, estimated: !!Number(r.estimated) } : {}),
     ...(r.error ? { error: r.error } : {}), ...(r.file_url ? { fileUrl: r.file_url } : {}), ...(model ? { model } : {}),
   };
 }

@@ -12,9 +12,22 @@ const CREDITS: Record<'text' | 'image', Record<ModelGrade, number>> = {
 };
 export const generationCredits = (grade: ModelGrade, fromImage: boolean): number => CREDITS[fromImage ? 'image' : 'text'][grade];
 
-/** 中国站账户实测 612 积分 = ¥42.84(2026-12-19);国际站 1 积分 = $0.01。可用 TRIPO_CNY_PER_CREDIT 改 */
+/** 人民币折算仅作预算参考。可用 TRIPO_CNY_PER_CREDIT 改 */
 export const DEFAULT_CNY_PER_CREDIT = 0.07;
 export const creditsToCny = (credits: number, perCredit = DEFAULT_CNY_PER_CREDIT): number => Math.round(credits * perCredit * 100) / 100;
+
+/** HD 3.1 Studio 参考上限。提交前仍由本机路由按实际参数核价。 */
+export const studioEstimate = (grade: ModelGrade, fromImage: boolean) =>
+  (fromImage ? 15 : 20) + ({ white: 0, rough: 10, fine: 25 })[grade];
+
+export const DESKTOP_MODES = ['auto', 'studio', 'fallback', 'api', 'expiring', 'quality'] as const;
+export type DesktopMode = typeof DESKTOP_MODES[number];
+export const isDesktopMode = (v: unknown): v is DesktopMode => DESKTOP_MODES.some(m => m === v);
+export const isDualMode = (v?: string) => v === 'auto' || v === 'expiring' || v === 'quality';
+export type DesktopLimits = { per_job: number; per_day: number; per_project: number };
+export type DesktopInfo = {
+  api: boolean; studio: boolean; apiLimits?: DesktopLimits; studioLimits?: DesktopLimits;
+};
 
 export const GENERATE_PROMPT_MAX = 500;
 export const GENERATE_IMAGE_MAX_MB = 20;
@@ -57,6 +70,8 @@ export interface GenerateJob {
   grade: ModelGrade;
   /** 预计 / 实际扣的积分 */
   credits: number;
+  channel?: 'api' | 'studio' | 'pending';
+  estimated?: boolean;
   error?: string;
   /** 生成成功但入不了库时,原文件在这里,钱不白花 */
   fileUrl?: string;
@@ -64,4 +79,4 @@ export interface GenerateJob {
   createdAt: string;
 }
 
-export interface GeneratorInfo { available: boolean; mock: boolean; cnyPerCredit: number; jobs: GenerateJob[] }
+export interface GeneratorInfo { desktop?: DesktopInfo; nativeApi?: boolean; available: boolean; mock: boolean; cnyPerCredit: number; jobs: GenerateJob[] }

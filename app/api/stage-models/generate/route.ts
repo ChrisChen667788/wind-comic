@@ -10,7 +10,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
 import { readBodyCapped } from '@/lib/asset-storage';
 import { checkModelFields } from '@/lib/stage-model-input';
-import { GENERATE_IMAGE_MAX_MB, GENERATE_PROMPT_MAX, type GeneratorInfo } from '@/lib/stage-model-generate';
+import { generationCredits, isDesktopMode, studioEstimate, GENERATE_IMAGE_MAX_MB, GENERATE_PROMPT_MAX, type GeneratorInfo } from '@/lib/stage-model-generate';
+import { desktopInfo, desktopOwner } from '@/services/tripo-desktop.service';
 import { startGeneration } from '@/lib/stage-model-jobs';
 import { openJobs, toJob } from '@/lib/repos/stage-model-job-repo';
 import { mockEnginesEnabled } from '@/lib/mock-providers';
@@ -18,7 +19,7 @@ import { cnyPerCredit, hasTripo, type TripoImage } from '@/services/tripo.servic
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
-export const maxDuration = 130;
+export const maxDuration = 300;
 
 const bad = (error: string, status = 400) => NextResponse.json({ error }, { status });
 
@@ -26,7 +27,12 @@ export async function GET(request: NextRequest) {
   const g = await requireUser(request);
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
   const mock = mockEnginesEnabled();
-  const info: GeneratorInfo = { available: mock || hasTripo(), mock, cnyPerCredit: cnyPerCredit(), jobs: await Promise.all((await openJobs(g.userId)).map(toJob)) };
+  const desktop = await desktopInfo(g.userId);
+  const info: GeneratorInfo = {
+    available: mock || hasTripo() || !!desktop?.studio || !!desktop?.api, mock, cnyPerCredit: cnyPerCredit(),
+    jobs: await Promise.all((await openJobs(g.userId)).map(toJob)),
+    ...(desktop ? { desktop, nativeApi: hasTripo() } : {}),
+  };
   return NextResponse.json(info);
 }
 
@@ -41,7 +47,7 @@ function sniffImage(b: Buffer): TripoImage['contentType'] | null {
 export async function POST(request: NextRequest) {
   const g = await requireUser(request);
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
-  if (!mockEnginesEnabled() && !hasTripo()) return bad('没有配置 TRIPO_API_KEY,不能生成 —— 可以上传 GLB,或用自带的白模', 422);
+  if (!mockEnginesEnabled() && !hasTripo() && !await desktopOwner(g.userId)) return bad('没有配置 TRIPO_API_KEY,不能生成 —— 可以上传 GLB,或用自带的白模', 422);
 
   const body = await readBodyCapped(new Response(request.body, { headers: request.headers }), (GENERATE_IMAGE_MAX_MB * 1024 + 64) * 1024);
   if (!body) return bad(`图片超过 ${GENERATE_IMAGE_MAX_MB}MB`, 413);
@@ -65,7 +71,18 @@ export async function POST(request: NextRequest) {
     image = { data, contentType };
   }
 
-  const r = await startGeneration(g.userId, { prompt, category: fields.value.category!, grade: fields.value.grade!, image, confirmed: form.get('confirmed') === '1' });
+  const desktop = form.get('desktop') ?? undefined;
+  const grade = fields.value.grade!;
+  if (desktop !== undefined) {
+    if (!isDesktopMode(desktop)) return bad('建模渠道无效');
+    if (!await desktopOwner(g.userId)) return bad('本机路由未绑定', 403);
+    if ((desktop !== 'api' && form.get('studioCap') !== String(studioEstimate(grade, !!image))) ||
+      (desktop !== 'studio' && form.get('apiCap') !== String(generationCredits(grade, !!image)))) {
+      return bad('积分报价已变，请刷新页面核对后再提交', 409);
+    }
+  }
+  if ((!desktop || desktop === 'fallback') && !mockEnginesEnabled() && !hasTripo()) return bad('未配置服务端 API，请选择可用的本机渠道', 422);
+  const r = await startGeneration(g.userId, { prompt, category: fields.value.category!, grade, image, desktop, confirmed: form.get('confirmed') === '1' });
   if (r.kind === 'matches') return NextResponse.json({ matches: r.matches, credits: r.credits });
   if (r.kind === 'budget') return NextResponse.json({ error: r.message, code: 'budget_exceeded', guard: r.guard }, { status: 402 });
   return NextResponse.json({ job: r.job }, { status: 202 });

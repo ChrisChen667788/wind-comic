@@ -155,6 +155,10 @@ async function main() {
     assert.equal((await assertBudget({ userId: u.id, pendingCostCny: 0.7, hold })).allow, true);
     await hold.transfer(jobs.modelHoldId(row.id), new Date(Date.now() + 60000));
   });
+  assert.equal(row.desktop_mode, '');
+  assert.equal(row.credit_channel, 'api');
+  assert.equal(Number(row.studio_quote), 0);
+  assert.equal(Number(row.estimated), 0);
   await jobs.moveJob(row.id, 'submitting', 'running', { task_id: 'fixture' });
   assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM budget_holds')).n), 1);
   await Promise.all(Array.from({ length: 6 }, () => jobs.settleModelJob(row, 12, 0.84)));

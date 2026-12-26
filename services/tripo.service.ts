@@ -75,6 +75,10 @@ async function call(path: string, init: RequestInit, timeoutMs: number): Promise
   try { body = JSON.parse(text); } catch { /* 网关错误页之类 */ }
   if (res.ok && body && (body.code === 0 || body.code === undefined) && body.data) return body.data;
   const code = Number.isSafeInteger(body?.code) ? Number(body.code) : undefined;
+  // 仅 403 + 2010 且没有任务号才是明确的积分不足。网关、限流或已有任务号时决不能跨渠道重发。
+  if (code === 2010 && (res.status !== 403 || body.task_id || body.data?.task_id || body.id || body.data?.id)) {
+    throw new TripoError('Tripo 的受理状态待核实', 'unknown', code);
+  }
   // 5xx / 读不懂的 200:不能断定对方没收下
   throw new TripoError(explain(code, res.status), res.status >= 500 || (res.ok && !code) ? 'unknown' : false, code);
 }

@@ -88,6 +88,22 @@ describe('生成模型', () => {
   const open = async () => { render(<StageModelLibrary />); fireEvent.click(await screen.findByRole('button', { name: '生成模型' })); };
   const posts = () => calls.filter((c) => c.init?.method === 'POST').map((c) => Object.fromEntries((c.init!.body as FormData).entries()));
 
+  it('只有显式选择网页积分才提交两份积分上限，会员账单不折算 API 人民币', async () => {
+    const limits = { per_job: 50, per_day: 200, per_project: 350 };
+    serve((url,init) => ({ body: init?.method === 'POST' ? {job: job()} : url.includes('generate') ? info({
+      nativeApi: false, desktop: { api: true, studio: true, apiLimits: limits, studioLimits: limits },
+    }) : { models: [] } }));
+    await open();
+    fireEvent.change(await screen.findByLabelText('要什么样的模型'), { target: { value: '潜水头盔' } });
+    expect(screen.getByRole('button', { name: '生成(10 积分,约 ¥0.70)' })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText('建模渠道'), { target: { value: 'studio' } });
+    fireEvent.change(screen.getByLabelText('生成的精细度'), { target: { value: 'fine' } });
+    expect(screen.getByRole('button', { name: '生成(网页预计 45 分)' })).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('建模渠道'), { target: { value: 'auto' } });
+    fireEvent.click(screen.getByRole('button', { name: '生成(开发者 30 分，余额不足时改用网页预计 45 分)' }));
+    await waitFor(() => expect(posts()[0]).toMatchObject({ desktop:'auto', studioCap:'45', apiCap:'30' }));
+  });
+
   it('价格写在按钮上;选贴图、加参考图价格跟着变', async () => {
     serve((url) => ({ body: url.includes('generate') ? info() : { models: [] } }));
     await open();

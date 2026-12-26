@@ -422,7 +422,11 @@ CREATE TABLE IF NOT EXISTS stage_model_jobs (
   file_url TEXT,                                 
   error TEXT,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  desktop_mode TEXT NOT NULL DEFAULT '',
+  credit_channel TEXT NOT NULL DEFAULT 'api',
+  studio_quote INTEGER NOT NULL DEFAULT 0,
+  estimated INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS stage_models (
   id TEXT PRIMARY KEY,
@@ -868,6 +872,10 @@ ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "file_url" TEXT;
 ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "error" TEXT;
 ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "desktop_mode" TEXT DEFAULT '' NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "credit_channel" TEXT DEFAULT 'api' NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "studio_quote" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "estimated" INTEGER DEFAULT 0 NOT NULL;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "category" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "grade" TEXT;

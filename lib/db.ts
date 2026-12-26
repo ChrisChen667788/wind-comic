@@ -1014,6 +1014,10 @@ function initSchema(db: Database.Database): void {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_model_jobs_active ON stage_model_jobs(user_id, request_key) WHERE status IN ('submitting', 'running', 'saving');
   CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
   `);
+  addColumnIfMissing('stage_model_jobs', 'desktop_mode', "TEXT NOT NULL DEFAULT ''");
+  addColumnIfMissing('stage_model_jobs', 'credit_channel', "TEXT NOT NULL DEFAULT 'api'");
+  addColumnIfMissing('stage_model_jobs', 'studio_quote', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('stage_model_jobs', 'estimated', 'INTEGER NOT NULL DEFAULT 0');
 }
 
 export const now = () => new Date().toISOString();

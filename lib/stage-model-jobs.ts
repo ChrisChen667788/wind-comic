@@ -1,11 +1,12 @@
 /**
  * lib/stage-model-jobs — Tripo 生成从提交到入库(v13.36)。服务端用。
  *
- * 没有后台进程:前端轮询到哪,任务就推进到哪。任务号在提交那一刻就落库,所以关掉页面、重启服务都不丢 ——
- * 下次打开素材库接着等,Tripo 那边结果保留 7 天。
+ * 原生 API 由前端轮询取回。本机路由独立归档，素材库重新打开后按原任务导入。
  */
+import { readFile } from 'node:fs/promises';
+import { archiveNative, brokerChannel, brokerId, pollDesktop, prepareDesktop } from '@/services/tripo-desktop.service';
 import { contentHashKey, storagePut } from './storage';
-import { creditsToCny, findReusable, generationCredits, tagsFromPrompt, type GenerateJob } from './stage-model-generate';
+import { creditsToCny, findReusable, generationCredits, isDualMode, tagsFromPrompt, type DesktopMode, type GenerateJob } from './stage-model-generate';
 import { BUILTIN_MODELS, MODEL_NAME_MAX, type ModelCategory, type ModelGrade, type StageModel } from './stage-models';
 import { ingestStageModel } from './stage-model-ingest';
 import { getJob, lastDone, modelHoldId, settleModelJob, moveJob, openJob, toJob, type JobRow } from './repos/stage-model-job-repo';
@@ -13,7 +14,7 @@ import { getStageModel, listStageModels } from './repos/stage-model-repo';
 import { cnyPerCredit, downloadTripoModel, queryTripo, submitTripo, TripoError, type TripoImage } from '@/services/tripo.service';
 import { mockEnginesEnabled } from './mock-providers';
 
-export interface GenerateInput { prompt: string; category: ModelCategory; grade: ModelGrade; image?: TripoImage; confirmed: boolean }
+export interface GenerateInput { prompt: string; category: ModelCategory; grade: ModelGrade; image?: TripoImage; confirmed: boolean; desktop?: DesktopMode }
 export type StartResult =
   | { kind: 'matches'; matches: StageModel[]; credits: number }
   | { kind: 'budget'; message: string; guard: unknown }
@@ -21,6 +22,27 @@ export type StartResult =
 
 const RETRY_MIN = 0.5;
 const minutesAgo = (m: number) => new Date(Date.now() - m * 60_000).toISOString();
+
+async function startDesktop(row: JobRow, mode: DesktopMode, image?: TripoImage) {
+  const prepared = await prepareDesktop(row, mode, image).catch(() => null);
+  if (!prepared) {
+    await moveJob(row.id, 'submitting', 'failed', { error: '本机路由未提交，请核对授权、参数、报价和积分限额。' });
+    return;
+  }
+  // Preserve the request identity before launch. A crash at any later point is read-only recovery.
+  if (!await moveJob(row.id, 'submitting', 'submitting', {
+    desktop_mode: mode, credit_channel: isDualMode(mode) ? 'pending' : mode === 'api' ? 'api' : 'studio', estimated: 1, credits: prepared.estimate, studio_quote: prepared.studioQuote,
+  })) return;
+  const result = await prepared.submit().catch(() => null);
+  if ((result?.state === 'blocked' && !result.task_id && !result.asset_id) || result?.state === 'failed') {
+    await moveJob(row.id, 'submitting', 'failed', { error: '本机路由未完成，请检查授权和积分台账。', task_id: brokerId(result) });
+    return;
+  }
+  await moveJob(row.id, 'submitting', 'running', {
+    task_id: result ? brokerId(result) : '', credit_channel: result ? brokerChannel(result) : undefined,
+    error: result && ['running', 'done'].includes(String(result.state)) ? null : '受理待核实，只查询原任务，不会重发。',
+  });
+}
 
 export async function startGeneration(userId: string, input: GenerateInput): Promise<StartResult> {
   const { prompt, category, grade, image } = input;
@@ -61,12 +83,22 @@ export async function startGeneration(userId: string, input: GenerateInput): Pro
   }
 
   try {
-    const taskId = await submitTripo(grade, prompt, image);
-    if (!(await moveJob(row.id, 'submitting', 'running', { task_id: taskId }))) console.error('[stage-models] 已提交给 Tripo，但任务号保存失败');
+    if (input.desktop && input.desktop !== 'fallback') {
+      await startDesktop(row, input.desktop, image);
+    } else {
+      const taskId = await submitTripo(grade, prompt, image);
+      if (!(await moveJob(row.id, 'submitting', 'running', { task_id: taskId }))) console.error('[stage-models] 已提交给 Tripo，但任务号保存失败');
+    }
   } catch (e) {
-    const unsure = !(e instanceof TripoError) || e.submitted === 'unknown';
-    const why = e instanceof TripoError ? e.message : '提交未完成';
-    await moveJob(row.id, 'submitting', 'failed', { error: unsure ? `${why}。不确定 Tripo 收没收到,没有自动重试(免得扣两次)—— 先到 Tripo 后台看一眼任务记录` : why });
+    if (input.desktop === 'fallback' && e instanceof TripoError && e.code === 2010 && e.submitted === false) {
+      await startDesktop(row, 'fallback', image);
+    } else {
+      // Broker receipt persistence failures must stay recoverable. Never reset the job or send again.
+      if (input.desktop && input.desktop !== 'fallback') throw e;
+      const unsure = !(e instanceof TripoError) || e.submitted === 'unknown';
+      const why = e instanceof TripoError ? e.message : '提交未完成';
+      await moveJob(row.id, 'submitting', 'failed', { error: unsure ? `${why}。不确定 Tripo 收没收到,没有自动重试(免得扣两次)—— 先到 Tripo 后台看一眼任务记录` : why });
+    }
   }
   return { kind: 'job', job: await toJob((await getJob(row.id, userId))!) };
 }
@@ -75,6 +107,10 @@ export async function startGeneration(userId: string, input: GenerateInput): Pro
 export async function advanceJob(row: JobRow): Promise<GenerateJob> {
   const reload = async () => toJob((await getJob(row.id, row.user_id))!);
   if (row.status === 'submitting') {
+    if (row.desktop_mode) {
+      await moveJob(row.id, 'submitting', 'running', { error: '本机路由提交中断，只找回原任务。' }, minutesAgo(3));
+      return reload();
+    }
     // 提交到一半服务停了:不知道 Tripo 收没收到,不能替用户再提交一次
     await moveJob(row.id, 'submitting', 'failed', { error: '提交时服务中断,不确定 Tripo 收没收到 —— 先到 Tripo 后台看一眼任务记录' }, minutesAgo(3));
     return reload();
@@ -88,8 +124,13 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
   // 已经花了钱、上次没取回来:隔一会儿再取,别每 3 秒重下一遍几十 MB
   if (Number(row.billed) && row.error && row.updated_at > minutesAgo(RETRY_MIN)) return toJob(row);
 
+  // A temporary failure of the independent archive must never invalidate an already downloaded API file.
+  const saved = !row.desktop_mode && Number(row.billed) && row.file_url?.match(/^\/api\/serve-file\?key=([a-f0-9]{32})$/)?.[1];
   let task;
-  try { task = await queryTripo(row.task_id); } catch (e) {
+  try {
+    task = saved ? { status: 'local' as const, key: saved, credits: Number(row.credits) }
+      : row.desktop_mode ? await pollDesktop(row) : await queryTripo(row.task_id);
+  } catch (e) {
     // 2001 = 没有这个任务:换过账户或区域、或早过了 7 天保留期 —— 再查一万次也不会有
     if (e instanceof TripoError && e.code === 2001) {
       await moveJob(row.id, 'running', 'failed', { error: 'Tripo 那边查不到这个任务(换过密钥或站点,或已过 7 天保留期)' });
@@ -97,13 +138,26 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
     }
     return { ...(await toJob(row)), error: '这次没查到进度,会接着查' };
   }
-  if (task.status === 'running') { await moveJob(row.id, 'running', 'running', { progress: task.progress }); return reload(); }
+  if (task.status === 'running' || task.status === 'syncing') {
+    await moveJob(row.id, 'running', 'running', {
+      progress: task.progress,
+      ...(task.status === 'syncing' ? {
+        task_id: task.taskId || undefined,
+        credit_channel: task.channel,
+        error: task.unknown ? '本机任务受理待核实，只查原单，不会重发。' : null,
+      } : {}),
+    });
+    return reload();
+  }
   if (task.status === 'failed') { await moveJob(row.id, 'running', 'failed', { error: task.error }); return reload(); }
 
   // Tripo 说完成 = 钱已经花了。这里就记账(只记一次),后面下载、入库成不成都不影响它
-  const credits = task.credits ?? Number(row.credits);
+  const channel = task.status === 'archived' ? task.channel : 'api';
+  const credits = task.credits ?? (task.status === 'archived' ? task.estimate : undefined)
+    ?? (channel === 'studio' && row.studio_quote ? Number(row.studio_quote) : Number(row.credits));
   try {
-    await settleModelJob(row, credits, creditsToCny(credits, cnyPerCredit()));
+    await settleModelJob(row, credits, channel === 'studio' ? 0 : creditsToCny(credits, cnyPerCredit()),
+      channel, task.credits === undefined, task.status === 'archived' && task.reused);
   } catch {
     return { ...(await toJob(row)), error: '模型已生成，未能记账。会重新查询原任务，无需重新生成。' };
   }
@@ -114,9 +168,32 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
   }
   if (!(await moveJob(row.id, 'running', 'saving', { progress: 99 }))) return reload();   // 另一个请求抢先了
   try {
-    const buf = await downloadTripoModel(task.modelUrl, row.prompt);
+    let buf: Buffer;
+    if (task.status === 'archived') {
+      buf = await task.read();
+    } else {
+      if (task.status === 'local') {
+        const { resolveByKeyOrFetch } = await import('./asset-storage');
+        const f = await resolveByKeyOrFetch(task.key);
+        if (!f) throw Error('找不到已下载的原件');
+        buf = await readFile(f.absPath);
+        if (contentHashKey(buf) !== task.key) throw Error('原件校验失败');
+      } else {
+        buf = await downloadTripoModel(task.modelUrl, row.prompt);
+      }
+      try {
+        await archiveNative(row, buf);
+      } catch {
+        const raw = await storagePut(buf, 'model/gltf-binary', '.glb');
+        await moveJob(row.id, 'saving', 'running', {
+          error: '原文件已保留，本机归档暂未完成。将从原件重试，不重新生成。',
+          file_url: `/api/serve-file?key=${raw.key}`,
+        });
+        return reload();
+      }
+    }
     const r = await ingestStageModel(row.user_id, buf, { category: row.category, grade: row.grade, name: row.prompt.slice(0, MODEL_NAME_MAX), tags: tagsFromPrompt(row.prompt) });
-    if (r.ok) await moveJob(row.id, 'saving', 'done', { model_id: r.model.id, progress: 100, error: null });
+    if (r.ok) await moveJob(row.id, 'saving', 'done', { model_id: r.model.id, progress: 100, file_url: null, error: null });
     else {
       // 入不了库也把原文件留下,让用户拿去处理后再传
       const raw = await storagePut(buf, 'model/gltf-binary', '.glb');

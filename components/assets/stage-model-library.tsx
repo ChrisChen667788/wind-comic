@@ -164,7 +164,11 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           setMine((list) => [m, ...list.filter((x) => x.id !== m.id)]);
           setQ(''); setGrade(''); setTagText('');
           setEditing(m.id);
-          setMsg({ text: `「${m.name}」生成好了,已入库${job.credits ? `,实扣 ${job.credits} 积分` : ''} —— 核对一下实际尺寸、朝向和英文名` });
+          const account = job.channel === 'studio' ? '网页' : job.channel === 'api' ? '开发者' : '';
+          const charge = job.estimated
+            ? `，${account}${job.credits ? `预计 ${job.credits} 分，` : ''}实扣待核对`
+            : job.credits ? `,${account}实扣 ${job.credits} 积分` : '';
+          setMsg({ text: `「${m.name}」生成好了,已入库${charge}。请核对实际尺寸、朝向和英文名。` });
         }} />
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 

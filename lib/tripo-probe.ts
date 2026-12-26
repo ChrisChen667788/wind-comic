@@ -25,6 +25,6 @@ export async function probeTripo(fetchFn: ProbeFetch, env: Record<string, string
   const cls = classifyHttp(r);
   if (cls.status === 'auth_error' && baseUrl !== TRIPO_CN_BASE) return { ...base, ...cls, latencyMs, detail: `${cls.detail};中国站的密钥要把 TRIPO_BASE_URL 配成 ${TRIPO_CN_BASE}` };
   // 200 却没有余额:读不懂,不判绿
-  if (cls.status === 'ok') return { ...base, status: 'down', latencyMs, detail: `回复读不懂,不能确认可用:${(r.body || '').slice(0, 120)}` };
+  if (cls.status === 'ok') return { ...base, status: 'down', latencyMs, detail: '余额响应格式异常，不能确认可用' };
   return { ...base, ...cls, latencyMs };
 }
