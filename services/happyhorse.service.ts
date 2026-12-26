@@ -10,9 +10,18 @@
  *      「模型 happyhorse-1.1-t2v 属于 阿里百炼(happyhorse/wan) 专属接口,禁止通过通用视频接口调用」。
  *   2. 专属端点为百炼原生异步格式:
  *        POST {base}{前缀}/api/v1/services/aigc/video-generation/video-synthesis
- *        body: { model, input: { prompt, img_url? }, parameters? }
+ *        body: { model, input: { prompt, media?: [{ type: 'first_frame', url }] }, parameters? }
  *        → 200 { request_id, output: { task_id, task_status: 'PENDING' } }
- *      **不需要** X-DashScope-Async 头(实测不带也返回 task_id)。
+ *      网关实测不带 X-DashScope-Async 头也返回 task_id;但百炼直连官方写的是必填(缺了报
+ *      「current user api does not support synchronous calls」),所以现在总是带上。
+ *
+ *   ⚠️ 2026-12-17 对官方 I2V 文档(happyhorse-image-to-video-api-reference)复核:
+ *      首帧在 `input.media[]` 里,`{ type: 'first_frame', url }`,`media` 必填;url 收公网地址或
+ *      `data:{MIME_type};base64,{base64_data}`(JPEG / JPG / PNG / WEBP,≤20MB)。官方没有 `img_url`。
+ *      v12.272 起图生视频一直发的是 `input.img_url` —— 首帧从没按官方字段送到过。官方 media 必填,
+ *      所以这类请求要么被上游拒掉、要么被当成没带首帧(上游对不认识的字段一向静默忽略,见 v12.295 的 size);
+ *      是哪一种没真调核过。
+ *      图生视频也没有 `ratio` 参数:画幅「approximately consistent with that of the input first frame」。
  *   3. 轮询:GET {base}{前缀}/api/v1/tasks/{task_id}
  *        → { output: { task_status: PENDING|RUNNING|SUCCEEDED|FAILED, video_url? , results? } }
  *
@@ -37,11 +46,15 @@ import { classifyPollStatus, terminalPollMessage } from '@/lib/poll-policy';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
 import { normalizeBaseURL } from '@/lib/base-url';
 import { isPlaceholder } from '@/lib/provider-health';
+import { engineFrame } from '@/lib/engine-frame';
+
+/** 官方 I2V 首帧格式:JPEG、JPG、PNG、WEBP */
+const HAPPYHORSE_FRAME_FORMATS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
 
 export type HappyHorseAspect = '16:9' | '9:16' | '1:1' | '4:3' | '3:4';
 
 export interface HappyHorseGenerateOptions {
-  /** 首帧图(有则走 i2v 模型,无则 t2v) */
+  /** 首帧图(公网地址或内嵌图;有则走 i2v 模型,无则 t2v) */
   imageUrl?: string;
   aspectRatio?: HappyHorseAspect;
   /** 3~15s(1.1 规格);越界自动夹取 */
@@ -259,18 +272,21 @@ export class HappyHorseService {
 
   async submitTask(prompt: string, options?: HappyHorseGenerateOptions): Promise<{ taskId: string }> {
     if (!this.apiKey) throw new Error('HappyHorse 未配置(需 HAPPYHORSE_API_KEY 或 VECTORENGINE_API_KEY)');
-    const hasImage = !!(options?.imageUrl && options.imageUrl.startsWith('http'));
+    const frame = engineFrame(options?.imageUrl, 'HappyHorse', HAPPYHORSE_FRAME_FORMATS);
+    const hasImage = !!frame;
     const input: Record<string, any> = { prompt };
-    if (hasImage) input.img_url = options!.imageUrl;
+    if (frame) input.media = [{ type: 'first_frame', url: frame }];
 
+    const visual = happyHorseVisualParams(options?.aspectRatio);
+    if (hasImage) delete visual.ratio; // 图生视频没有 ratio,画幅跟首帧走
     const parameters: Record<string, any> = {
       duration: clampHappyHorseDuration(options?.duration),
-      ...happyHorseVisualParams(options?.aspectRatio),
+      ...visual,
     };
     // v12.304:建任务加超时(此前裸 fetch,网关半死时无限等待)
     const res = await fetchWithTimeout(`${this.baseURL}${this.pathPrefix}${BAILIAN_CREATE}`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json' },
+      headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'X-DashScope-Async': 'enable' },
       body: JSON.stringify({ model: happyHorseModelFor(hasImage), input, parameters }),
     });
     const text = await res.text();

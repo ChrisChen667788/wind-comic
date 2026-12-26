@@ -6,10 +6,16 @@
  *
  * API 契约(docs.x.ai,2026-06 核实):
  *   - 起任务: POST https://api.x.ai/v1/videos/generations
- *       body: { model, prompt, image?, reference_images?[], duration(1-15), aspect_ratio, resolution }
+ *       body: { model, prompt, image?: {url}, reference_images?: [{url}], duration(1-15), aspect_ratio, resolution }
  *       → { request_id }
  *   - 轮询:   GET  https://api.x.ai/v1/videos/{request_id}
  *       → { status: pending|done|expired|failed, video:{url,duration}, error?:{code,message} }
+ *
+ * 2026-12-17 对 REST 参考(docs.grok.com/developers/rest-api-reference/inference/videos)复核:
+ *   - `image` 是**对象** `{ url }`,url 收公网地址或 base64 data URL(JPEG / PNG / WebP);此前发的是裸字符串
+ *   - `reference_images` 是 `[{ url }]` 对象数组;此前发字符串数组
+ *   - 请求体里没有 `generate_audio`(成片本来就带原生音频);此前 nativeAudio 时会多发这个字段
+ *   - 默认型号 `grok-imagine-video` 官方价目表里仍在($0.050/s);1.5 是 `grok-imagine-video-1.5`($0.080/s),用 GROK_VIDEO_MODEL 切
  *
  * Key:GROK_API_KEY(兼容 XAI_API_KEY)。无 key → hasGrokImagine()=false → 调度链跳过(零回归)。
  * 诚实说明:本环境无 key,未做真网络验证 —— 纯函数(请求体构造 / 轮询解析)有单测覆盖,
@@ -19,7 +25,11 @@
  * 原生音画一体的取用留给 P1(`docs` 路线 P1)。
  */
 
+import { engineFrame } from '@/lib/engine-frame';
+
 const GROK_ASPECTS = new Set(['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3']);
+/** 官方:image / reference_images 的 url「Public URL or base64-encoded data URL of the image (JPEG, PNG, or WebP)」 */
+const GROK_IMAGE_FORMATS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
 
 function grokKey(): string {
   return process.env.GROK_API_KEY || process.env.XAI_API_KEY || '';
@@ -57,15 +67,19 @@ export function buildGrokRequestBody(
   model = process.env.GROK_VIDEO_MODEL || 'grok-imagine-video',
 ): Record<string, unknown> {
   const body: Record<string, unknown> = { model, prompt };
-  const isHttp = (u?: string) => !!u && /^https?:\/\//.test(u);
-  if (isHttp(imageUrl)) body.image = imageUrl;
-  const refs = (opts.referenceImages || []).filter(isHttp).slice(0, 4);
-  if (refs.length) body.reference_images = refs;
+  const frame = engineFrame(imageUrl, 'Grok Imagine', GROK_IMAGE_FORMATS);
+  if (frame) body.image = { url: frame };
+  // 参考图格式不收的那张跳过就好(首帧才要求一定送到)
+  const refs = (opts.referenceImages || [])
+    .map((u) => { try { return engineFrame(u, 'Grok Imagine', GROK_IMAGE_FORMATS); } catch { return undefined; } })
+    .filter((u): u is string => !!u)
+    .slice(0, 4);
+  if (refs.length) body.reference_images = refs.map((url) => ({ url }));
   const dur = Math.max(1, Math.min(15, Math.round(opts.duration ?? 5)));
   body.duration = dur;
   if (opts.aspectRatio && GROK_ASPECTS.has(opts.aspectRatio)) body.aspect_ratio = opts.aspectRatio;
   body.resolution = opts.resolution || '720p';
-  if (opts.nativeAudio) body.generate_audio = true; // v12.29.0(P1)原生音画
+  // nativeAudio 不用发字段:官方请求体没有 generate_audio,成片本来就带原生音频(取用见 P1)
   return body;
 }
 

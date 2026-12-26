@@ -30,11 +30,13 @@
  *   POST {base}/api/v1/services/aigc/video-generation/video-synthesis
  *     header: Authorization: Bearer sk-… · X-DashScope-Async: enable
  *     { model, input: { prompt, media: [{type,url}] }, parameters: { duration, resolution, ratio, audio } }
+ *     media[].url 收公网地址或 data:{MIME_type};base64,{base64_data}(2026-12-17 核)
  *     → { output: { task_id, task_status } }
  *   GET {base}/api/v1/tasks/{task_id} → { output: { task_status, video_url } }
  *   task_status: PENDING → RUNNING → SUCCEEDED | FAILED | CANCELED | UNKNOWN
  */
 import { safeFetch } from '@/lib/ssrf-guard';
+import { engineFrame } from '@/lib/engine-frame';
 
 /** 官方 model id。prime 是高级档,更贵。 */
 export const WAN_MODELS = ['wan3.0-video', 'wan3.0-video-prime'] as const;
@@ -43,6 +45,8 @@ export const WAN_DURATION_MIN = 2;
 export const WAN_DURATION_MAX = 30;
 const WAN_RESOLUTIONS = ['480P', '720P', '1080P'] as const;
 const WAN_RATIOS = ['adaptive', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
+/** 官方首帧格式:JPEG、JPG、PNG(不支持透明通道)、BMP、WEBP,单张不超过 20MB */
+const WAN_FRAME_FORMATS = ['image/jpeg', 'image/jpg', 'image/png', 'image/bmp', 'image/webp'] as const;
 
 export function hasWan(): boolean {
   const k = process.env.WAN_API_KEY || '';
@@ -102,10 +106,11 @@ export class WanService {
     const model = wanModel();
     this.lastModel = model;
 
+    // 首帧:官方 media[].url「Image URL or Base64 encoded data」,内嵌图写成 data:{MIME_type};base64,{base64_data}
+    //(2026-12-17 核 wan3-video-generation-api-reference)。此前只认 http,本机存储的首帧被丢、退成文生视频。
     const media: Array<{ type: string; url: string }> = [];
-    if (options?.imageUrl && /^https?:/.test(options.imageUrl)) {
-      media.push({ type: 'first_frame', url: options.imageUrl });
-    }
+    const frame = engineFrame(options?.imageUrl, 'Wan', WAN_FRAME_FORMATS);
+    if (frame) media.push({ type: 'first_frame', url: frame });
 
     const body = {
       model,

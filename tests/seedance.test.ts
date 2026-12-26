@@ -44,17 +44,12 @@ describe('SeedanceService.buildPayload', () => {
     expect(body.prompt).toBe('a cat on the moon');
   });
 
-  it('带参考图时切换为 i2v req_key 并设置首帧', () => {
-    const { reqKey, body } = svc.buildPayload({
-      prompt: 'x',
-      referenceImages: ['https://example.com/a.jpg', 'https://example.com/b.jpg'],
-    });
+  it('带首帧时切换为 i2v req_key;官方只收 1 张图,首帧放 image_urls,没有 first_frame_image 字段', () => {
+    const { reqKey, body } = svc.buildPayload({ prompt: 'x', firstFrame: 'https://example.com/a.jpg' });
     expect(reqKey).toBe(SEEDANCE_REQ_KEYS.i2v);
-    expect(body.image_urls).toEqual([
-      'https://example.com/a.jpg',
-      'https://example.com/b.jpg',
-    ]);
-    expect(body.first_frame_image).toBe('https://example.com/a.jpg');
+    expect(body.image_urls).toEqual(['https://example.com/a.jpg']);
+    expect(body.first_frame_image).toBeUndefined();
+    expect(body.binary_data_base64).toBeUndefined();
   });
 
   it('nativeAudio=true 切换为 av req_key', () => {
@@ -66,7 +61,7 @@ describe('SeedanceService.buildPayload', () => {
   it('editMode 优先级最高，切换为 edit req_key', () => {
     const { reqKey, body } = svc.buildPayload({
       prompt: 'x',
-      referenceImages: ['https://example.com/a.jpg'], // 不该被 i2v 抢占
+      firstFrame: 'https://example.com/a.jpg', // 不该被 i2v 抢占
       nativeAudio: true, // 也不该被 av 抢占
       editMode: {
         type: 'replace_character',
@@ -134,14 +129,6 @@ describe('SeedanceService.buildPayload', () => {
     );
   });
 
-  it('referenceImages 超过 9 张抛错', () => {
-    expect(() =>
-      svc.buildPayload({
-        prompt: 'x',
-        referenceImages: Array.from({ length: 10 }, (_, i) => `https://ex.com/${i}.jpg`),
-      }),
-    ).toThrow(/max 9/);
-  });
 
   it('referenceVideos 超过 3 段抛错', () => {
     expect(() =>

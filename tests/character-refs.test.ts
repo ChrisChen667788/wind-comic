@@ -331,11 +331,13 @@ describe('没送到就说出来', () => {
     expect(crefMissNotice('kontext', LIN, { KONTEXT_GATEWAY_IMAGE_INPUT: '1' })).toBeNull();
     expect(crefMissNotice('kontext', INLINE, { KONTEXT_GATEWAY_IMAGE_INPUT: '1' })).toMatch(/只收文字|没有送到/);
   });
-  it('视频:Veo / HappyHorse 遇到本机分镜图要说;公网图、没有图、别的引擎不说', () => {
+  it('视频:Veo 遇到本机分镜图要说;公网图、没有图、收内嵌图的引擎(含 HappyHorse)不说', () => {
     expect(textOnlyNotice('veo', '/api/serve-file?key=a', 3)).toMatch(/第 3 镜:Veo/);
-    expect(textOnlyNotice('happyhorse', INLINE, 3)).toMatch(/HappyHorse/);
     const said = new Set<string>();
-    expect([textOnlyNotice('veo', INLINE, 1, said), textOnlyNotice('veo', INLINE, 2, said), textOnlyNotice('happyhorse', INLINE, 2, said)].map((x) => !!x), '整片只说一次,每家各说各的').toEqual([true, false, true]);
-    for (const [e, f] of [['veo', LIN], ['veo', ''], ['veo', undefined], ['minimax', INLINE], ['kling', INLINE]] as const) expect(textOnlyNotice(e, f, 3)).toBeNull();
+    expect([textOnlyNotice('veo', INLINE, 1, said), textOnlyNotice('veo', INLINE, 2, said)].map((x) => !!x), '整片只说一次').toEqual([true, false]);
+    // HappyHorse 官方 media[].url 收内嵌图(2026-12-17 核),服务层照发 —— 不该再说它「只收公网」
+    for (const [e, f] of [['veo', LIN], ['veo', ''], ['veo', undefined], ['minimax', INLINE], ['kling', INLINE], ['happyhorse', INLINE], ['happyhorse', LIN]] as const) expect(textOnlyNotice(e, f, 3)).toBeNull();
+    // 但分镜图存在本机、没转成内嵌图(文件不在了)时它照样拿不到,要说
+    expect(textOnlyNotice('happyhorse', '/api/serve-file?key=gone', 4)).toMatch(/第 4 镜:分镜图存在本机、读不出来.*HappyHorse 拿不到/);
   });
 });

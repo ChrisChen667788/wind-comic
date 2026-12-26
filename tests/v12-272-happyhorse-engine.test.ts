@@ -71,7 +71,7 @@ describe('v12.272 · 请求形态(锁实测出来的契约)', () => {
   beforeEach(() => { vi.resetModules(); });
   afterEach(() => { globalThis.fetch = origFetch; vi.restoreAllMocks(); });
 
-  it('行为:打百炼专属端点,body 为 {model,input:{prompt,img_url?},parameters}', async () => {
+  it('行为:打百炼专属端点,body 为 {model,input:{prompt,media?:[{type:first_frame,url}]},parameters}', async () => {
     process.env.VECTORENGINE_API_KEY = 'sk-test';
     delete process.env.HAPPYHORSE_SIZE;
     const calls: any[] = [];
@@ -87,7 +87,9 @@ describe('v12.272 · 请求形态(锁实测出来的契约)', () => {
     expect(calls[0].url).toContain('/alibailian/api/v1/services/aigc/video-generation/video-synthesis');
     expect(calls[0].body.model).toBe('happyhorse-1.1-i2v'); // 有首帧 → i2v
     expect(calls[0].body.input.prompt).toBe('夜色霓虹');
-    expect(calls[0].body.input.img_url).toBe('https://x/first.png');
+    // 2026-12-17 核官方 I2V 文档:首帧在 input.media[],没有 img_url(此前一直发 img_url)
+    expect(calls[0].body.input.media).toEqual([{ type: 'first_frame', url: 'https://x/first.png' }]);
+    expect(calls[0].body.input.img_url).toBeUndefined();
     expect(calls[0].body.parameters.duration).toBe(7);
   });
 

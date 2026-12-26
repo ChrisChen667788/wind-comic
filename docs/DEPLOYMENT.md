@@ -372,7 +372,7 @@ S3_PUBLIC_BASE_URL=https://cdn.example.com  # 可选；未设则返回 endpoint/
 - SigV4 手写（零新依赖），支持 path-style（兼容 MinIO/R2/Cloudflare R2）
 - PUT 超时 30 s（`AbortSignal.timeout(30_000)`）
 
-**角色参考图与存储方式：** 用 `local` 时，上传的角色图只有本站打得开。出图前会转成内嵌图，fal FLUX Kontext / MiniMax / Seedream / Gemini 收得到；视频首帧同样会转，MiniMax、可灵、Vidu 官方接口收得到；视频里的角色图也会转给 MiniMax 主体参考（官方文档没写它收不收内嵌图，2026-12-16 真调确认收）。可灵的多图参考（`KLING_ELEMENTS=1`）已随可灵下线 multi-image2video 接口和 kling-v1-6 失效。自己接的视频引擎要声明 `acceptsInlineImages` 才会收到本机的分镜图，自托管端点设 `SELFHOST_VIDEO_INLINE_IMAGES=1`（见 [`video-providers.md`](video-providers.md)）。**Midjourney、Veo、HappyHorse 只收公网地址**：用 `local` 时它们拿不到角色图，页面会提示；需要用它们锁角色，请配 S3 并让 `S3_PUBLIC_BASE_URL` 公网可访问。逐引擎说明见 [`image-providers.md`](image-providers.md)。
+**角色参考图与存储方式：** 用 `local` 时，上传的角色图只有本站打得开。出图前会转成内嵌图，fal FLUX Kontext / MiniMax / Seedream / Gemini 收得到；视频首帧同样会转，MiniMax、可灵、Vidu 官方接口、万相 Wan 3.0、LTX（fal）、Grok Imagine、HappyHorse 收得到（各家官方文档写明收 base64，2026-12-17 核）；方舟 Seedance（`seedance-ark`）也会发送内嵌首帧，兼容网关的实际支持情况可能不同。旧版即梦视觉服务（`seedance`）和经青云网关的 Vidu 未声明内嵌图能力，链上排在后面，轮到它们时这一镜不带分镜图并提示；视频里的角色图也会转给 MiniMax 主体参考（官方文档没写它收不收内嵌图，2026-12-16 真调确认收）。可灵的多图参考（`KLING_ELEMENTS=1`）已随可灵下线 multi-image2video 接口和 kling-v1-6 失效。自己接的视频引擎要声明 `acceptsInlineImages` 才会收到本机的分镜图，自托管端点设 `SELFHOST_VIDEO_INLINE_IMAGES=1`（见 [`video-providers.md`](video-providers.md)）。**Midjourney、Veo 只收公网地址**：用 `local` 时它们拿不到角色图和分镜图，页面会提示；需要用它们锁角色，请配 S3 并让 `S3_PUBLIC_BASE_URL` 公网可访问。逐引擎说明见 [`image-providers.md`](image-providers.md)。
 
 **多实例下的含义：** 配 S3 后，所有副本写同一对象存储（通过内容 hash key，同内容只存一份）；读侧 `serve-file`/`resolveByKey` 不动，旧 URL 不迁移，新产物走 storage adapter。
 

@@ -11,11 +11,23 @@
  * 本期支持：
  * - 文生视频 / 图生视频 / 首尾帧生成
  * - 分辨率 360P / 480P / 720P（v2.0 上限 720P）
- * - 多模态参考：最多 9 图 + 3 视频 + 3 音频
+ * - 多模态参考：参考视频 / 参考音频(这两个字段官方字段表里没有;图片官方只收 1 张首帧,见下方 2026-12-17 复核)
  * - 原生音画同生（native audio-video）
  * - 新编辑模式：换角色 / 增减内容 / 续写 / 拼接
  *
  * 注意：req_key 会因即梦模型升级而变化，已在 `REQ_KEY_MAP` 中集中管理。
+ *
+ * ⚠️ 2026-12-17 对火山官方文档复核(即梦AI-视频生成 3.0 / 3.0 Pro / 3.0 720P 图生视频-首帧,
+ *    docs.volcengine.com/docs/85621/1785204 等;这几版目前都标着「下线中」):
+ *   - 图片只有两个字段,都「仅支持输入1张图片」,图生视频只收首帧:
+ *       image_urls          图片 URL 数组
+ *       binary_data_base64  图片 base64 数组(纯 base64,无 data: 前缀;仅 JPEG、PNG;最大 4.7MB)
+ *     官方没有 `first_frame_image`;此前把角色图、首帧、参考图最多 9 张塞进 image_urls,角色图排最前
+ *     —— 照官方规则那张会被当成首帧。现在只发首帧这一张,角色图不再发(也就不再声明多主体参考)。
+ *   - **本文件的 req_key(jimeng_vgfm_*)在官方文档里找不到**;官方现列的是 jimeng_ti2v_v30_pro、
+ *     jimeng_i2v_first_v30 等。duration / resolution / width / height / native_audio / 编辑模式等字段
+ *     也不在官方字段表里(官方时长走 frames=121|241)。这些没有改 —— 要么换成官方 req_key 和字段、
+ *     要么迁到方舟的 Seedance 2.0 接口,是选型问题,留给 owner 定。因此注册表**不**为它声明收内嵌图。
  * 如果接口失败（例如账户未开通 CV 服务），会抛出明确错误由上层降级到 Vidu/Kling。
  *
  * 环境变量：
@@ -27,6 +39,10 @@
 
 import { signRequest, getJimengCredentials, hasJimengCredentials } from './jimeng-signer';
 import type { VideoGenerateInput } from '@/lib/video-providers/types';
+import { engineFrame, inlineImageBase64, isPublicUrl } from '@/lib/engine-frame';
+
+/** 官方 binary_data_base64「仅支持JPEG、PNG格式」 */
+const SEEDANCE_FRAME_FORMATS = ['image/jpeg', 'image/jpg', 'image/png'] as const;
 
 // ──────────────────────────────────────────────────────────
 // 类型定义
@@ -60,8 +76,11 @@ export interface SeedanceGenerateOptions {
   duration?: SeedanceDuration;
   resolution?: SeedanceResolution;
   aspectRatio?: SeedanceAspectRatio;
-  /** 最多 9 张参考图（URL） */
-  referenceImages?: string[];
+  /**
+   * 首帧(唯一一张图):公网地址 → image_urls;JPEG / PNG 内嵌图 → binary_data_base64(去掉前缀)。
+   * 官方「仅支持输入1张图片」「图生视频仅支持传入首帧」。
+   */
+  firstFrame?: string;
   /** 最多 3 段参考视频（URL） */
   referenceVideos?: string[];
   /** 最多 3 段参考音频（URL） */
@@ -180,9 +199,7 @@ export class SeedanceService {
     if (!options.prompt || options.prompt.trim().length === 0) {
       throw new Error('[Seedance] prompt is required');
     }
-    if (options.referenceImages && options.referenceImages.length > 9) {
-      throw new Error(`[Seedance] referenceImages max 9, got ${options.referenceImages.length}`);
-    }
+    const frame = engineFrame(options.firstFrame, 'Seedance(即梦)', SEEDANCE_FRAME_FORMATS);
     if (options.referenceVideos && options.referenceVideos.length > 3) {
       throw new Error(`[Seedance] referenceVideos max 3, got ${options.referenceVideos.length}`);
     }
@@ -196,7 +213,7 @@ export class SeedanceService {
       reqKey = REQ_KEY_MAP.edit;
     } else if (options.nativeAudio) {
       reqKey = REQ_KEY_MAP.av;
-    } else if (options.referenceImages && options.referenceImages.length > 0) {
+    } else if (frame) {
       reqKey = REQ_KEY_MAP.i2v;
     } else {
       reqKey = REQ_KEY_MAP.t2v;
@@ -223,10 +240,9 @@ export class SeedanceService {
     if (options.cameraMotion) body.camera_motion = options.cameraMotion;
     if (options.nativeAudio) body.native_audio = true;
 
-    if (options.referenceImages && options.referenceImages.length > 0) {
-      body.image_urls = options.referenceImages;
-      // 兼容老字段：首张作为 first-frame
-      body.first_frame_image = options.referenceImages[0];
+    if (frame) {
+      if (isPublicUrl(frame)) body.image_urls = [frame];
+      else body.binary_data_base64 = [inlineImageBase64(frame)]; // 官方要纯 base64,不带 data: 前缀
     }
     if (options.referenceVideos && options.referenceVideos.length > 0) {
       body.reference_video_urls = options.referenceVideos;
@@ -512,16 +528,10 @@ export function nearestSeedanceDuration(sec?: number): SeedanceDuration {
 
 /**
  * 把统一 `VideoGenerateInput` 映射成 `SeedanceGenerateOptions`。
- * 参考图优先级(对齐 stage25 槽位约定):角色(subjectReferences frontal)→ 首帧 → 通用参考(场景/风格);
- * 去重、限 9 张。`nativeAudio` 暂不开(主管线仍 TTS+对唇形,避免双音轨;原生音画取用见 P1)。
+ * 官方只收 1 张图、图生视频只收首帧(见文件头 2026-12-17 复核):只交首帧;角色图、场景参考图不发
+ * (此前角色图排最前,照官方规则会被当成首帧)。`nativeAudio` 暂不开(主管线仍 TTS+对唇形,避免双音轨;原生音画取用见 P1)。
  */
 export function buildSeedanceOptionsFromInput(input: VideoGenerateInput): SeedanceGenerateOptions {
-  const isHttp = (u?: string) => !!u && /^https?:\/\//.test(u);
-  const ordered: string[] = (input.subjectReferences || []).map((s) => s.imageUrl).filter(isHttp);
-  if (isHttp(input.firstFrameUrl)) ordered.push(input.firstFrameUrl!);
-  for (const u of input.referenceImages || []) if (isHttp(u)) ordered.push(u);
-  const refs = [...new Set(ordered)].slice(0, 9);
-
   // v12.29.0(P1):原生音画 —— 开 nativeAudio 走 av req_key,并把要念的台词拼进 prompt
   //（spokenDialogue 只到原生引擎,不进主 visualPrompt → 非原生引擎不会渲染 CJK)。
   let prompt = input.prompt;
@@ -537,7 +547,7 @@ export function buildSeedanceOptionsFromInput(input: VideoGenerateInput): Seedan
   if (input.aspectRatio && (SEEDANCE_ALLOWED_ASPECTS as string[]).includes(input.aspectRatio)) {
     opts.aspectRatio = input.aspectRatio as SeedanceAspectRatio;
   }
-  if (refs.length) opts.referenceImages = refs;
+  if (input.firstFrameUrl) opts.firstFrame = input.firstFrameUrl; // 公网地址 / 内嵌图之外的(站内地址)buildPayload 会丢
   if (input.nativeAudio) opts.nativeAudio = true;
   return opts;
 }

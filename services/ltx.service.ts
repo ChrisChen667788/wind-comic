@@ -14,12 +14,25 @@
  *   GET  {status_url}    → { status: IN_QUEUE|IN_PROGRESS|COMPLETED }
  *   GET  {response_url}  → { video: { url } }
  *
+ * 字段对照 fal 的 OpenAPI 定义(2026-12-17 核 /api/openapi/queue/openapi.json?endpoint_id=fal-ai/ltx-2.3/…):
+ *   - image_url:公网地址或 base64 data URI(fal 文档「you can pass your own URL or a Base64 data URI」)
+ *   - duration:Pro 只收 6 / 8 / 10,/fast 收 6–20 的偶数;此前默认发 5、夹 [1,20],不在枚举里
+ *   - aspect_ratio:只收 16:9 / 9:16(图生视频另有 auto = 跟首帧);此前还会发 1:1 / 4:3 / 3:4。
+ *     现在图生视频遇到别的画幅就不发(= auto),文生视频遇到就报错换下一家
+ *   - 没有 enhance_prompt 这个字段(此前一直在发)
+ *
  * 无 key → hasLtx()=false → 调度链跳过(零回归)。诚实:本环境无 key 未做真网络验证 ——
  * 请求体构造 / 结果解析为纯函数有单测;调用失败由 registry 自动 fallback。
  * 成片自带原生音频(取用留给 P1)。
  */
 
-const LTX_ALLOWED_ASPECTS = new Set(['16:9', '9:16', '1:1', '4:3', '3:4']);
+import { engineFrame } from '@/lib/engine-frame';
+
+const LTX_ALLOWED_ASPECTS = new Set(['16:9', '9:16']);
+/** fal LTX-2.3 首帧收的格式(/fast 版 image_url 说明:PNG, JPEG, WebP, AVIF, HEIF) */
+const LTX_FRAME_FORMATS = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/heif'] as const;
+const LTX_DURATIONS_PRO = [6, 8, 10];
+const LTX_DURATIONS_FAST = [6, 8, 10, 12, 14, 16, 18, 20];
 
 function ltxKey(): string {
   return process.env.LTX_API_KEY || process.env.FAL_KEY || '';
@@ -29,12 +42,18 @@ export function hasLtx(): boolean {
   return !!ltxKey();
 }
 
-/** I2V / T2V 走不同 fal 模型路径(可 env 覆盖)。 */
+/** I2V / T2V 走不同 fal 模型路径(可 env 覆盖)。首帧是公网地址或内嵌图都算图生视频。 */
 export function ltxModelFor(imageUrl?: string): string {
-  const isHttp = (u?: string) => !!u && /^https?:\/\//.test(u);
   const t2v = process.env.LTX_MODEL || 'fal-ai/ltx-2.3/text-to-video';
   const i2v = process.env.LTX_MODEL_I2V || 'fal-ai/ltx-2.3/image-to-video';
-  return isHttp(imageUrl) ? i2v : t2v;
+  return engineFrame(imageUrl, 'LTX', LTX_FRAME_FORMATS) ? i2v : t2v;
+}
+
+/** 时长落到这个端点收的档位上:取不短于要求的最小一档,都不够就取最长一档 */
+export function ltxDurationFor(model: string, sec?: number): number {
+  const allowed = /\/fast$/.test(model) ? LTX_DURATIONS_FAST : LTX_DURATIONS_PRO;
+  const want = Number.isFinite(Number(sec)) ? Number(sec) : 0;
+  return allowed.find((d) => d >= want) ?? allowed[allowed.length - 1];
 }
 
 function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 30_000): Promise<Response> {
@@ -51,18 +70,21 @@ export interface LtxGenerateOptions {
   onProgress?: (pct: number, msg?: string) => void;
 }
 
-/** 纯函数:构造 LTX(fal)请求体。I2V 带 image_url;duration 夹 [1,20];aspect 仅取支持枚举。 */
+/** 纯函数:构造 LTX(fal)请求体。I2V 带 image_url(公网或内嵌图);duration / aspect 只发端点收的取值。 */
 export function buildLtxRequestBody(
   imageUrl: string | undefined,
   prompt: string,
   opts: LtxGenerateOptions = {},
 ): Record<string, unknown> {
-  const isHttp = (u?: string) => !!u && /^https?:\/\//.test(u);
-  const body: Record<string, unknown> = { prompt, enhance_prompt: true };
-  if (isHttp(imageUrl)) body.image_url = imageUrl;
+  const body: Record<string, unknown> = { prompt };
+  const frame = engineFrame(imageUrl, 'LTX', LTX_FRAME_FORMATS);
+  if (frame) body.image_url = frame;
+  // 画幅只收 16:9 / 9:16。图生视频不发 = auto(跟首帧,首帧本来就是项目画幅);
+  // 文生视频不发会默认出 16:9 —— 方屏 / 4:3 项目就报错让注册表换下一家,别悄悄出一条画幅不对的片
   if (opts.aspectRatio && LTX_ALLOWED_ASPECTS.has(opts.aspectRatio)) body.aspect_ratio = opts.aspectRatio;
+  else if (opts.aspectRatio && !frame) throw new Error(`LTX 文生视频只出 16:9 / 9:16,项目画幅 ${opts.aspectRatio} 出不了`);
   body.resolution = opts.resolution || '1080p';
-  body.duration = Math.max(1, Math.min(20, Math.round(opts.duration ?? 5)));
+  body.duration = ltxDurationFor(ltxModelFor(imageUrl), opts.duration);
   if (opts.nativeAudio) body.generate_audio = true; // v12.29.0(P1)音画一体
   return body;
 }

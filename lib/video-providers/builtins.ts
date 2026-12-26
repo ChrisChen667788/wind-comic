@@ -191,6 +191,7 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: false,
   supportsSubjectReference: false,
+  // 不声明收内嵌图:Vidu 官方收,但这个网关没有读得到的接口文档(2026-12-17 查过),原样转发与否没法核
   maxDurationSec: 8,
   available: () => {
     try {
@@ -304,6 +305,8 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: false,
   supportsSubjectReference: false,
+  // 首帧收内嵌图:官方 media[].url「Image URL or Base64 encoded data」,data:{MIME_type};base64,…(2026-12-17 核)
+  acceptsInlineImages: true,
   supportsNativeAudio: true, // 官方 parameters.audio 默认 true
   maxDurationSec: 30,
   available: () => {
@@ -366,6 +369,8 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: false,
   supportsSubjectReference: false,
+  // 首帧 / 参考图收内嵌图:官方 image.url「Public URL or base64-encoded data URL」(2026-12-17 核),服务层发 { url }
+  acceptsInlineImages: true,
   maxDurationSec: 15,
   supportsNativeAudio: true, // v12.29.0(P1):Grok 成片自带原生音频
   available: () => {
@@ -394,17 +399,19 @@ registerVideoProvider({
 });
 
 // ─── Provider 6: ByteDance Seedance 2.0 (火山引擎 CV) ─────────────────────
-// 优先级 58 — 2026-06 文生视频盲投第三、原生多镜 + 音画一体;多图参考(角色图最前)即主体锁定。
+// 优先级 58 — 2026-06 文生视频盲投第三、原生多镜 + 音画一体。
+// 2026-12-17 复核官方文档:visual 接口图片「仅支持输入1张图片」、图生视频只收首帧,所以不再算多主体参考;
+// 我们发的 req_key 在官方文档里找不到(见 seedance.service 文件头),整条请求没核实,故也不声明收内嵌图。
 // BYO:JIMENG_AK/JIMENG_SK 配了才 available();失败由 registry 跳下一引擎。
 // 诚实:nativeAudio 暂不开(主管线仍 TTS+对唇形,避免双音轨;原生音画取用留 P1)。
 registerVideoProvider({
   id: 'seedance',
-  name: 'ByteDance Seedance 2.0 (multi-ref + native A/V)',
+  name: 'ByteDance Seedance 2.0 (native A/V)',
   priority: 58,
   supportsImage2Video: true,
   supportsText2Video: true,
   supportsLastFrame: false,
-  supportsSubjectReference: true,   // 多图参考(角色图最前)= 主体锁定
+  supportsSubjectReference: false,  // 官方只收 1 张首帧,角色图发不过去(此前 true,角色图会被当成首帧)
   maxDurationSec: 15,
   supportsNativeAudio: true, // v12.29.0(P1):Seedance 2.0 原生音画一体(av 模式)
   available: () => {
@@ -470,6 +477,8 @@ registerVideoProvider({
   supportsText2Video: true,
   supportsLastFrame: false,
   supportsSubjectReference: false,
+  // 首帧收内嵌图:fal 文档「you can pass your own URL or a Base64 data URI」(2026-12-17 核)
+  acceptsInlineImages: true,
   // v12.422:**此前写 20,而我们钉的端点做不到 20**。
   // `LTX_MODEL` 默认 `fal-ai/ltx-2.3/text-to-video` 是 **Pro 变体**,
   // duration 枚举只有 6/8/10 —— 单次上限 **10s**。20s 属于我们没钉的 `/fast` 变体

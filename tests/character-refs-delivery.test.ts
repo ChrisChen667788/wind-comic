@@ -8,7 +8,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { nanoid } from 'nanoid';
 
 const h = vi.hoisted(() => ({
-  on: { fal: true, mj: false, minimax: false, kling: false, veo: false },
+  on: { fal: true, mj: false, minimax: false, kling: false, veo: false, hh: false },
   calls: [] as Array<{ engine: string; prompt: string; opts: any; frame?: string }>,
   fail: new Set<string>(),
 }));
@@ -58,7 +58,10 @@ vi.mock('@/services/kling.service', () => ({
   },
 }));
 vi.mock('@/services/veo.service', () => ({ hasVeo: () => h.on.veo, VeoService: class { generateVideo = recVideo('veo'); } }));
-vi.mock('@/services/happyhorse.service', () => ({ getHappyHorseService: () => null, happyHorseAspectSupported: () => true }));
+vi.mock('@/services/happyhorse.service', () => ({
+  getHappyHorseService: () => (h.on.hh ? { generateVideo: async (prompt: string, opts: any) => recVideo('happyhorse')(opts?.imageUrl, prompt, opts) } : null),
+  happyHorseAspectSupported: () => true,
+}));
 
 import { db, now } from '@/lib/db';
 import { createAsset } from '@/lib/repos/asset-repo';
@@ -81,7 +84,7 @@ const saved: Record<string, string | undefined> = {};
 beforeEach(() => {
   for (const k of ENV) { saved[k] = process.env[k]; delete process.env[k]; }
   h.calls.length = 0; h.fail.clear();
-  Object.assign(h.on, { fal: true, mj: false, minimax: false, kling: false, veo: false });
+  Object.assign(h.on, { fal: true, mj: false, minimax: false, kling: false, veo: false, hh: false });
 });
 afterEach(() => { for (const k of ENV) if (saved[k] === undefined) delete process.env[k]; else process.env[k] = saved[k]; });
 
@@ -396,6 +399,13 @@ describe('单镜重生', () => {
     await regen(2, 'kling');
     await regen(2, 'kling', pid, { tailFrameUrl: FRAME });
     expect(h.calls.map((c) => c.engine)).toEqual(['kling', 'kling', 'kling-tail']);
+  }, 60_000);
+  it('**HappyHorse 拿得到本机分镜图(内嵌图)**,不再说它只收公网(官方 media[].url 收 base64,2026-12-17 核)', async () => {
+    Object.assign(h.on, { fal: false, hh: true });
+    const m = await regen(2, 'happyhorse');
+    expect(h.calls.map((c) => c.engine)).toEqual(['happyhorse']);
+    expect(h.calls[0].frame).toBe(FRAME_IN);
+    expect(m.status().join()).not.toMatch(/HappyHorse 只收公网/);
   }, 60_000);
   it('Veo 收不到本机分镜图:说出来', async () => {
     Object.assign(h.on, { fal: false, veo: true });

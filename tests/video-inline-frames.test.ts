@@ -166,9 +166,11 @@ describe('自托管视频端点', () => {
     expect(p.acceptsInlineImages).toBe(false);
     process.env.SELFHOST_VIDEO_INLINE_IMAGES = '1';
     expect(p.acceptsInlineImages).toBe(true);
-    // 官方文档写明收、服务层也原样(或去前缀)发出去的:MiniMax、可灵、Vidu 官方接口。其余的服务层会把内嵌图丢掉,不能声明
+    // 官方文档写明收、服务层也原样(或去前缀)发出去的:MiniMax、可灵、Vidu 官方接口,以及 2026-12-17 核过的
+    // 万相、LTX(fal)、Grok Imagine。Seedance(req_key 不在官方文档里)、青云网关 Vidu(网关文档读不到)不声明
     const declared = [...builtin.values()].filter((x) => x.acceptsInlineImages).map((x) => x.id).sort();
-    expect(declared).toEqual(['kling', 'minimax-video', 'mock-video', 'seedance-ark', 'selfhost', 'vidu']);
+    // 方舟和旧版视觉服务分别声明，后者仍要求公网首帧。
+    expect(declared).toEqual(['grok-imagine', 'kling', 'ltx', 'minimax-video', 'mock-video', 'seedance-ark', 'selfhost', 'vidu', 'wan']);
   });
 });
 

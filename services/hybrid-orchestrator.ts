@@ -3397,7 +3397,7 @@ ${shots.map((s, i) => {
               // v12.272:百炼专属异步端点(建任务→轮询),单次联合生成视频+音频。
               // 首帧存在走 i2v,否则 t2v;时长按镜头 3~15s 夹取。
               return await this.happyhorseService.generateVideo(enhancedPrompt, {
-                imageUrl: firstFrameUrl && firstFrameUrl.startsWith('http') ? firstFrameUrl : undefined,
+                imageUrl: firstFrameUrl || undefined, // 公网地址或内嵌图都收(官方 media[].url),站内地址服务层会丢
                 aspectRatio: this.videoAspect() as any,
                 duration: shot?.duration,
                 onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
@@ -4310,7 +4310,7 @@ ${characterBibleBlock}${producerContext}
       },
       // v12.348:与主管线同参 —— 有首帧走 i2v,否则 t2v。
       happyhorse: () => this.happyhorseService!.generateVideo(videoPrompt, {
-        imageUrl: engineFrame && engineFrame.startsWith('http') ? engineFrame : undefined,
+        imageUrl: engineFrame || undefined, // 内嵌图也收(官方 media[].url),见 happyhorse.service
         aspectRatio: this.videoAspect() as any,
         duration,
       }),

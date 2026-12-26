@@ -113,6 +113,10 @@ interface VideoGenerateResult {
 - 没声明的:首帧 / 角色图是内嵌图时,它**不会被选来带图出片**;带图的都没出成,才会让它不带图按文字出一次,
   结果标 `framesIgnored`,页面上会告诉用户这一镜没带上分镜图。(v13.30 前首帧一存在本机,整条链都按文字出片。)
 - 附带的内嵌参考图(`referenceImages`、角度图)交给没声明的 provider 前会被去掉。
+- 内置引擎里声明了的:MiniMax、可灵、Vidu 官方接口、万相 Wan 3.0、LTX(fal)、Grok Imagine(都对过官方文档);
+  方舟 Seedance（`seedance-ark`）也已声明。自托管端点看 `SELFHOST_VIDEO_INLINE_IMAGES`。旧版即梦视觉服务（`seedance`）及经青云网关的 Vidu 未声明。
+- 收内嵌图时,只发官方收的图片格式;格式对不上就**抛错**让注册表换下一家,别悄悄丢掉首帧按文字出片
+  (内置引擎用的是 `lib/engine-frame` 的 `engineFrame(url, 引擎名, 格式白名单)`)。
 
 返回的 `videoUrl` 必须以 `http` 或 `data:video` 开头. 任何其他形态都会被 registry 判失败, 跳到下一 provider.
 

@@ -107,12 +107,17 @@ export function crefMissNotice(engine: ImageEngine, cref: string | undefined, en
 }
 
 /**
- * Veo / HappyHorse 这两条网关只收公网图片地址:分镜图存在本机时,它们一张图都拿不到,人物全凭文字 —— 说出来。
+ * Veo 这条网关只收公网图片地址:分镜图存在本机时,它一张图都拿不到,人物全凭文字 —— 说出来。
+ * HappyHorse 收内嵌图(官方 media[].url 收 data:{MIME};base64,…,2026-12-17 核;此前服务层只认 http),
+ * 只有分镜图存在本机、又没转成内嵌图(文件不在了、太大)时拿不到 —— 这种也说。
  * MiniMax / 可灵收内嵌图,不受影响。said:说过的引擎(整片每一镜都一样,说一次就够)。
  */
 export function textOnlyNotice(engine: string, frame: string | null | undefined, shotNumber?: number, said?: Set<string>): string | null {
   const label = engine === 'veo' ? 'Veo' : engine === 'happyhorse' ? 'HappyHorse' : '';
   if (!label || !frame || /^https?:\/\//i.test(frame) || said?.has(engine)) return null;
+  if (engine === 'happyhorse' && isInlineImage(frame)) return null;
   said?.add(engine);
-  return `⚠️ 第 ${shotNumber ?? '?'} 镜:${label} 只收公网图片地址,而分镜图存在本机 —— 只按文字生成,没有画面和角色参考(配 S3 存储后可用)`;
+  return engine === 'veo'
+    ? `⚠️ 第 ${shotNumber ?? '?'} 镜:${label} 只收公网图片地址,而分镜图存在本机 —— 只按文字生成,没有画面和角色参考(配 S3 存储后可用)`
+    : `⚠️ 第 ${shotNumber ?? '?'} 镜:分镜图存在本机、读不出来(文件不在了或太大),${label} 拿不到 —— 只按文字生成,没有画面参考`;
 }

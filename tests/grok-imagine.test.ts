@@ -10,16 +10,17 @@ import {
 } from '@/services/grok-imagine.service';
 
 describe('buildGrokRequestBody', () => {
-  it('I2V: http 首帧 → image 字段', () => {
+  it('I2V: http 首帧 → image 是对象 { url }(官方 REST 参考;此前发裸字符串)', () => {
     const b = buildGrokRequestBody('https://x/y.jpg', 'a cat', {}, 'grok-imagine-video');
-    expect(b.image).toBe('https://x/y.jpg');
+    expect(b.image).toEqual({ url: 'https://x/y.jpg' });
     expect(b.model).toBe('grok-imagine-video');
     expect(b.prompt).toBe('a cat');
   });
 
-  it('T2V: 无首帧(或非 http)→ 不带 image', () => {
+  it('T2V: 无首帧(或站内地址)→ 不带 image;内嵌图官方收,照发', () => {
     expect(buildGrokRequestBody(undefined, 'p').image).toBeUndefined();
-    expect(buildGrokRequestBody('data:image/png;base64,xx', 'p').image).toBeUndefined();
+    expect(buildGrokRequestBody('/api/serve-file?key=a', 'p').image).toBeUndefined();
+    expect(buildGrokRequestBody('data:image/png;base64,xx', 'p').image).toEqual({ url: 'data:image/png;base64,xx' });
   });
 
   it('duration 夹到 [1,15] 并取整', () => {
@@ -34,10 +35,10 @@ describe('buildGrokRequestBody', () => {
     expect(buildGrokRequestBody(undefined, 'p', { aspectRatio: '21:9' }).aspect_ratio).toBeUndefined();
   });
 
-  it('reference_images 过滤非 http + 限 4 张', () => {
-    const refs = ['https://a', 'data:bad', 'https://b', 'https://c', 'https://d', 'https://e'];
+  it('reference_images 是 [{ url }];过滤发不出去的(非图 data / 官方不收的格式)+ 限 4 张', () => {
+    const refs = ['https://a', 'data:bad', 'data:image/gif;base64,R0', 'https://b', 'data:image/webp;base64,UklG', 'https://c', 'https://e'];
     const b = buildGrokRequestBody(undefined, 'p', { referenceImages: refs });
-    expect(b.reference_images).toEqual(['https://a', 'https://b', 'https://c', 'https://d']);
+    expect(b.reference_images).toEqual([{ url: 'https://a' }, { url: 'https://b' }, { url: 'data:image/webp;base64,UklG' }, { url: 'https://c' }]);
   });
 
   it('resolution 默认 720p,可覆盖', () => {

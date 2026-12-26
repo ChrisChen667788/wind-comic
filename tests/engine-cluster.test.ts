@@ -25,21 +25,23 @@ describe('nearestSeedanceDuration', () => {
 });
 
 describe('buildSeedanceOptionsFromInput', () => {
-  it('参考图优先级:角色 → 首帧 → 通用,去重限 9', () => {
+  it('只交首帧:官方「仅支持输入1张图片」、图生视频只收首帧;角色图和场景参考图不发(此前角色图排最前会被当成首帧)', () => {
     const o = buildSeedanceOptionsFromInput({
       prompt: 'p',
       firstFrameUrl: 'https://ff',
       subjectReferences: [{ imageUrl: 'https://char1' }, { imageUrl: 'https://char1' }, { imageUrl: 'data:bad' } as any],
       referenceImages: ['https://scene', 'https://ff'],
     });
-    expect(o.referenceImages).toEqual(['https://char1', 'https://ff', 'https://scene']);
+    expect(o.firstFrame).toBe('https://ff');
+    expect(JSON.stringify(o)).not.toContain('char1');
+    expect(JSON.stringify(o)).not.toContain('scene');
     expect(o.prompt).toBe('p');
     expect(o.resolution).toBe('720p');
   });
 
-  it('纯 T2V:无任何参考图 → 不带 referenceImages', () => {
-    const o = buildSeedanceOptionsFromInput({ prompt: 'p' });
-    expect(o.referenceImages).toBeUndefined();
+  it('纯 T2V:没有首帧 → 不带 firstFrame(只有角色图也一样)', () => {
+    expect(buildSeedanceOptionsFromInput({ prompt: 'p' }).firstFrame).toBeUndefined();
+    expect(buildSeedanceOptionsFromInput({ prompt: 'p', subjectReferences: [{ imageUrl: 'https://char1' }] as any }).firstFrame).toBeUndefined();
   });
 
   it('aspectRatio 仅取 Seedance 支持枚举', () => {
@@ -53,24 +55,29 @@ describe('buildSeedanceOptionsFromInput', () => {
 });
 
 describe('ltxModelFor', () => {
-  it('有 http 首帧 → i2v 模型,否则 t2v', () => {
+  it('有 http 首帧或内嵌图 → i2v 模型,否则 t2v', () => {
     expect(ltxModelFor('https://x.jpg')).toMatch(/image-to-video/);
+    expect(ltxModelFor('data:image/png;base64,AA')).toMatch(/image-to-video/);
     expect(ltxModelFor(undefined)).toMatch(/text-to-video/);
     expect(ltxModelFor('data:bad')).toMatch(/text-to-video/);
   });
 });
 
 describe('buildLtxRequestBody', () => {
-  it('I2V 带 image_url;duration 夹 [1,20];aspect 校验;默认 1080p + enhance', () => {
+  it('I2V 带 image_url;duration 落到 Pro 端点的 6/8/10;默认 1080p;不发官方没有的 enhance_prompt', () => {
     const b = buildLtxRequestBody('https://x.jpg', 'p', { duration: 99, aspectRatio: '9:16' });
     expect(b.image_url).toBe('https://x.jpg');
-    expect(b.duration).toBe(20);
+    expect(b.duration).toBe(10);
     expect(b.aspect_ratio).toBe('9:16');
     expect(b.resolution).toBe('1080p');
-    expect(b.enhance_prompt).toBe(true);
+    expect(b).not.toHaveProperty('enhance_prompt');
   });
-  it('T2V 无 image_url;非法 aspect 省略', () => {
-    const b = buildLtxRequestBody(undefined, 'p', { aspectRatio: '7:1' });
+  it('官方只收 16:9 / 9:16:I2V 遇到别的画幅不发(= auto 跟首帧);T2V 遇到就报错换下一家(不发会默认出 16:9)', () => {
+    for (const a of ['1:1', '4:3', '3:4']) {
+      expect(buildLtxRequestBody('https://x.jpg', 'p', { aspectRatio: a }).aspect_ratio, a).toBeUndefined();
+      expect(() => buildLtxRequestBody(undefined, 'p', { aspectRatio: a }), a).toThrow(/只出 16:9 \/ 9:16/);
+    }
+    const b = buildLtxRequestBody(undefined, 'p', {});
     expect(b.image_url).toBeUndefined();
     expect(b.aspect_ratio).toBeUndefined();
   });
