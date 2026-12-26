@@ -122,6 +122,10 @@ export async function GET(request: NextRequest) {
   // v12.218(安全止血):此端点暴露所有 provider 的 baseUrl(含内部网关域名)/余额/密钥状态,不该匿名。
   const _g = requireUser(request);
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
+  // 在缓存读取之前拦截，避免演示部署显示生产余额或发出计费探针。
+  if (process.env.MOCK_ENGINES === '1') {
+    return NextResponse.json({ overall: 'demo', providers: [], checkedAt: new Date().toISOString(), cached: false });
+  }
   const fresh = request.nextUrl.searchParams.get('fresh') === '1';
   if (!fresh && cache && Date.now() - cache.at < CACHE_TTL) {
     return NextResponse.json({ ...cache.payload, cached: true });

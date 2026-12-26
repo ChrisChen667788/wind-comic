@@ -17,7 +17,12 @@ import { applyModelOverride, rollbackModelOverride, listModelOverrides } from '@
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function demoDisabled() {
+  return NextResponse.json({ message: '演示模式不探测或切换真实模型' }, { status: 403 });
+}
+
 export async function GET() {
+  if (process.env.MOCK_ENGINES === '1') return demoDisabled();
   const report = await scanLatestModels();
   const overrides = await listModelOverrides();
   return NextResponse.json({ ...report, overrides });
@@ -26,6 +31,7 @@ export async function GET() {
 export async function POST(request: NextRequest) {
   const payload = getUserFromRequest(request);
   if (!payload) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  if (process.env.MOCK_ENGINES === '1') return demoDisabled();
   const body = await request.json().catch(() => ({}));
 
   // 回滚一条

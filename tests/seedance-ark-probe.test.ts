@@ -41,7 +41,7 @@ describe('方舟 Seedance 健康探针', () => {
     expect(f.calls).toEqual([]);
   });
   it('**健康页真接上了它**(真调接口):配了就探、结果在列表里、进整体判定;没配只列为未接入、不拖整体', async () => {
-    const keys = ['SEEDANCE_ARK_API_KEY', 'SEEDANCE_ARK_BASE_URL'] as const;
+    const keys = ['SEEDANCE_ARK_API_KEY', 'SEEDANCE_ARK_BASE_URL', 'MOCK_ENGINES'] as const;
     const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
     const seen: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string) => {
@@ -56,6 +56,7 @@ describe('方舟 Seedance 健康探针', () => {
       return res.json() as Promise<{ overall: string; providers: Array<{ id: string; status: string }> }>;
     };
     try {
+      process.env.MOCK_ENGINES = '0';
       process.env.SEEDANCE_ARK_API_KEY = 'k-test'; process.env.SEEDANCE_ARK_BASE_URL = 'https://gw.example/api/v3';
       const ok = await call();
       expect(ok.providers.find((p) => p.id === 'seedance-ark')?.status).toBe('ok');

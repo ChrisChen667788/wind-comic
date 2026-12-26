@@ -36,7 +36,7 @@ const STATUS_ICON: Record<HealthStatus, typeof CheckCircle2> = {
 };
 
 export default function HealthPage() {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
 
   const KIND_LABEL: Record<string, string> = {
     llm: t.healthPage.kindLlm,
@@ -131,6 +131,14 @@ export default function HealthPage() {
 
   useEffect(() => { load(false); }, [load]);
 
+  if (data?.overall === 'demo') return (
+    <section className="max-w-5xl mx-auto">
+      <h2 className="text-2xl font-bold">{t.healthPage.title}</h2>
+      <p className="mt-4" role="status">{locale.startsWith('zh')
+        ? '演示模式已关闭外部服务探测和模型切换，不会产生探测费用。'
+        : 'Provider checks and model changes are disabled in demo mode. No probe requests are sent.'}</p>
+    </section>
+  );
   const ov = data ? OVERALL[data.overall] : null;
 
   return (
