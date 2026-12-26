@@ -41,6 +41,7 @@ import { DecisionLogPanel } from '@/components/project/decision-log-panel';
 import { SaveTemplateButton } from '@/components/project/save-template-button';
 import { InviteProjectButton } from '@/components/project/invite-project-button';
 import { ShotCinematographyModal } from '@/components/project/shot-cinematography-modal';
+import { cameraDraftKey, validStageSnapshot } from '@/lib/stage-camera-draft';
 import { DirectorStageModal } from '@/components/project/director-stage-modal';
 import { FrameInspectModal } from '@/components/project/frame-inspect-modal';
 import { stagedShotsFromAssets, type StageScene, type StageSketchInfo } from '@/lib/stage-blocking';
@@ -171,7 +172,12 @@ export default function ProjectDetailPage() {
   const [inspectShot, setInspectShot] = useState<InspectShot | null>(null);
   const [specOverrides, setSpecOverrides] = useState<Record<number, ShotSpec>>({});
   // v12.318 导演台:当前打开的镜 + 已摆过位的镜号(chip 高亮用,省一次全量刷新)
-  const [stageShot, setStageShot] = useState<{ shotNumber: number; title?: string; text?: string; scene?: StageScene | null; characters?: string[]; sketch?: StageSketchInfo | null } | null>(null);
+  const stageRequest = useRef(0);
+  useEffect(() => {
+    setStageShot(null);
+    return () => { stageRequest.current++; };
+  }, [id, user?.id]);
+  const [stageShot, setStageShot] = useState<{ account?: string; projectId: string; assetId: string; readFailed: boolean; shotNumber: number; title?: string; text?: string; scene?: StageScene | null; characters?: string[]; sketch?: StageSketchInfo | null } | null>(null);
   // v12.330:逐帧检视 —— v12.315 的片段重拍与 v12.328 的逐帧检视此前都只有 API、没有入口
   const [frameShot, setFrameShot] = useState<{ shotNumber: number; title?: string } | null>(null);
   const [stagedShots, setStagedShots] = useState<Record<number, true>>({});
@@ -897,18 +903,20 @@ export default function ProjectDetailPage() {
                         {/* v12.318 导演台 — 摆位/机位/构图体检 */}
                         <button
                           onClick={async () => {
-                            let scene: StageScene | null = null;
-                            let sketch: StageSketchInfo | null = null;
+                            const request = ++stageRequest.current;
+                            let snapshot;
                             try {
-                              const r = await fetch(`/api/projects/${id}/stage?shot=${sb.shotNumber}`);
-                              if (r.ok) { const b = await r.json(); scene = b?.scene ?? null; sketch = b?.sketch ?? null; }
-                            } catch { /* 读不到就当没摆过,不拦开台 */ }
+                              const r = await fetch(`/api/projects/${id}/stage?shot=${sb.shotNumber}`, {cache:'no-store'});
+                              if (r.ok) snapshot = validStageSnapshot(await r.json(), sb.shotNumber);
+                            } catch { /* keep a read-only preview */ }
+                            if (request !== stageRequest.current) return;
                             setStageShot({
+                              projectId: id, account: user?.id, assetId: sb.id, readFailed: !snapshot,
                               shotNumber: sb.shotNumber,
                               title: sbText.slice(0, 60) || undefined,
                               text: sbText || undefined,
-                              scene,
-                              sketch,
+                              scene: snapshot?.scene,
+                              sketch: snapshot?.sketch,
                               characters: scriptShot?.characters,
                             });
                           }}
@@ -1374,8 +1382,12 @@ export default function ProjectDetailPage() {
       )}
 
       {/* v12.318 导演台弹窗 */}
-      {stageShot && (
+      {stageShot && stageShot.projectId === id && stageShot.account === user?.id &&
+        storyboards.some(sb => sb.id === stageShot.assetId && sb.shotNumber === stageShot.shotNumber) && (
         <DirectorStageModal
+          key={JSON.stringify([stageShot.account, id, stageShot.assetId, stageShot.shotNumber])}
+          readFailed={stageShot.readFailed}
+          draftKey={cameraDraftKey(user?.id ?? '', id, stageShot.shotNumber, stageShot.assetId)}
           projectId={id}
           shotNumber={stageShot.shotNumber}
           shotTitle={stageShot.title}

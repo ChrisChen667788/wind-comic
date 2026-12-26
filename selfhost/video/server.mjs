@@ -47,7 +47,9 @@ import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
 
-const PORT = Number(process.env.PORT) || 8188;
+// An explicit zero requests an isolated loopback port for a local child process.
+const ephemeral = process.env.PORT === '0';
+let PORT = ephemeral ? 0 : Number(process.env.PORT) || 8188;
 const VIDEO_CMD = process.env.VIDEO_CMD || '';
 const OUT_DIR = process.env.OUT_DIR || path.join(os.tmpdir(), 'wind-comic-selfhost');
 /** 单个任务最长跑多久 —— 超了杀掉,免得挂死占住显存 */
@@ -229,7 +231,9 @@ const server = http.createServer((req, res) => {
   json(res, 404, { error: 'not found' });
 });
 
-server.listen(PORT, () => {
+server.listen(PORT, ephemeral ? '127.0.0.1' : undefined, () => {
+  PORT = server.address().port;
+  if (ephemeral && process.send) process.send({ type: 'listening', port: PORT });
   console.log(`[selfhost] 视频适配器已启动:http://localhost:${PORT}`);
   console.log(`[selfhost] VIDEO_CMD ${VIDEO_CMD ? '已配置' : '**未配置** —— /generate 会返回 503 并说明原因'}`);
   console.log(`[selfhost] 产物目录 ${OUT_DIR} · 并发上限 ${MAX_CONCURRENT} · 单任务超时 ${Math.round(TASK_TIMEOUT_MS / 60000)} 分钟`);

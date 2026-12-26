@@ -185,11 +185,36 @@ const [image, out] = process.argv.slice(2);
 const isFile = !!image && fs.existsSync(image);
 fs.writeFileSync(out + '.json', JSON.stringify({ image, isFile, bytes: isFile ? fs.readFileSync(image).toString('base64') : null }));
 fs.writeFileSync(out, 'fake-mp4');`);
-    port = 20000 + Math.floor(Math.random() * 20000);
-    child = spawn(process.execPath, ['selfhost/video/server.mjs'], { env: { ...process.env, PORT: String(port), OUT_DIR: dir, VIDEO_CMD: `${process.execPath} ${cmd} {image} {out}` }, stdio: 'ignore' });
-    for (let i = 0; i < 50; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/health`)).ok) break; } catch { /* 还没起来 */ } await new Promise((r) => setTimeout(r, 100)); }
+    child = spawn(process.execPath, ['selfhost/video/server.mjs'], {
+      env: { ...process.env, PORT: '0', OUT_DIR: dir, VIDEO_CMD: `${process.execPath} ${cmd} {image} {out}` },
+      stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
+    });
+    port = await new Promise<number>((resolve, reject) => {
+      const timeout = setTimeout(() => reject(new Error('selfhost did not start within 10s')), 10_000);
+      child.once('error', error => { clearTimeout(timeout); reject(error); });
+      child.once('exit', code => {
+        clearTimeout(timeout);
+        reject(new Error(`selfhost exited before it was ready (code ${code})`));
+      });
+      child.once('message', (message: {type?:string;port?:number}) => {
+        clearTimeout(timeout);
+        if (message?.type === 'listening' && message.port && Number.isInteger(message.port)) resolve(message.port);
+        else reject(new Error('selfhost did not report a listening port'));
+      });
+    });
+    const ready = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(3000) });
+    expect(ready.ok).toBe(true);
+    await ready.text();
+  }, 15_000);
+  afterAll(async () => {
+    if (child?.pid && child.exitCode == null && child.signalCode == null) {
+      await new Promise<void>(resolve => {
+        child.once('exit', () => resolve());
+        child.kill();
+      });
+    }
+    if (dir) fs.rmSync(dir, { recursive: true, force: true });
   });
-  afterAll(() => { child?.kill(); fs.rmSync(dir, { recursive: true, force: true }); });
 
   const run = async (image_url: string | undefined) => {
     const { task_id } = await (await fetch(`http://127.0.0.1:${port}/generate`, { method: 'POST', body: JSON.stringify({ prompt: 'p', image_url }) })).json();

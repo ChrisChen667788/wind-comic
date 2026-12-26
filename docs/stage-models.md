@@ -62,3 +62,9 @@ TRIPO_BASE_URL=https://openapi.tripo3d.com/v3
 blender --background --factory-startup --python scripts/stage-models/build_whitebox.py -- public/stage-models
 npx tsx scripts/stage-models/build-catalog.ts
 ```
+
+## 关闭导演台后继续调整机位
+
+在项目分镜卡片打开导演台，修改机位或布光。在浏览器允许会话存储时，当前标签页会暂存这些参数。重新打开同一镜头可以选「恢复机位与布光」或「丢弃草稿」。恢复只更新预览，点「保存站位」或「渲布局草图」才会写回项目。人物、道具、提示词和图片不会进入此草稿，关闭前请单独保存站位。
+
+草稿按登录账号、项目、镜号和分镜素材区分。它最多保留 24 小时，关闭标签页后可能提前消失。已存机位或布光发生变化时，旧草稿会失效。读取站位失败时可以预览，保存和渲图会暂停，关闭并重开该镜头可重试。

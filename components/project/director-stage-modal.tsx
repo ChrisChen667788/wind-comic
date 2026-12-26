@@ -32,6 +32,7 @@ import {
 } from '@/lib/stage-blocking';
 import type { LensId } from '@/lib/cinematography';
 import { projectProps, propFootprint, type StageProp } from '@/lib/stage-props';
+import { clearCameraDraft, readCameraDraft, saveCameraDraft, setupSignature } from '@/lib/stage-camera-draft';
 import { PosePhotoButton } from './pose-photo-button';
 import { StagePropsPanel, standInPatch } from './stage-props-panel';
 
@@ -117,9 +118,11 @@ const SKETCH_SOURCE: Record<string, string> = {
 };
 
 export function DirectorStageModal({
-  projectId, shotNumber, shotTitle, shotText, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
+  projectId, shotNumber, shotTitle, shotText, draftKey, readFailed, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
 }: {
   projectId: string;
+  draftKey?: string;
+  readFailed?: boolean;
   shotNumber: number;
   shotTitle?: string;
   /** 这一镜的画面描述(全文);素材库据此推荐用得上的模型(v13.35) */
@@ -144,6 +147,42 @@ export function DirectorStageModal({
           })),
         },
   );
+  const [baseline, setBaseline] = useState(scene);
+  const [pending, setPending] = useState<ReturnType<typeof readCameraDraft>>(() =>
+    draftKey && !readFailed && typeof window !== 'undefined' ? readCameraDraft(draftKey, scene) : null
+  );
+  const [draftState, setDraftState] = useState<'saved' | 'blocked' | null>(null);
+  const changed = setupSignature(baseline) !== setupSignature(scene);
+
+  // Debounce pointer moves, but flush the final position on close or navigation.
+  useEffect(() => {
+    if (!draftKey || readFailed || pending) return;
+    if (!changed) {
+      clearCameraDraft(draftKey);
+      setDraftState(null);
+      return;
+    }
+    const store = () => saveCameraDraft(draftKey, baseline, scene);
+    const timer = setTimeout(() => setDraftState(store() ? 'saved' : 'blocked'), 200);
+    const flush = () => { store(); };
+    window.addEventListener('pagehide', flush);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('pagehide', flush);
+    };
+  }, [draftKey, readFailed, scene, baseline, changed, pending]);
+
+  function closeStage() {
+    if (draftKey && !readFailed && changed && !pending) saveCameraDraft(draftKey, baseline, scene);
+    onClose();
+  }
+  function accepted(saved: StageScene) {
+    if (draftKey) clearCameraDraft(draftKey);
+    setBaseline(saved);
+    setDraftState(null);
+    setPending(null);
+    onSaved?.(saved);
+  }
   const [saving, setSaving] = useState(false);
   const [sketching, setSketching] = useState(false);
   const [msg, setMsg] = useState('');
@@ -297,6 +336,7 @@ export function DirectorStageModal({
   useEffect(() => { latestScene.current = scene; }, [scene]);
 
   async function save() {
+    if (pending || readFailed || saving || sketching) return;
     setSaving(true); setMsg('');
     try {
       const r = await fetch(`/api/projects/${projectId}/stage`, {
@@ -306,7 +346,7 @@ export function DirectorStageModal({
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b?.message || b?.error || `HTTP ${r.status}`);
       setMsg(`已保存 —— 该镜后续出片会带上这份站位${savedNote(b)}`);
-      onSaved?.(scene);
+      accepted(scene);
     } catch (e) {
       setMsg(`保存失败:${e instanceof Error ? e.message : String(e)}`);
     } finally { setSaving(false); }
@@ -326,6 +366,7 @@ export function DirectorStageModal({
   }
 
   async function renderSketch() {
+    if (pending || readFailed || saving || sketching) return;
     setSketching(true); setMsg('');
     try {
       // 先存再渲 —— 服务端按**库里的**舞台渲图,不存就渲的是上一次的位置
@@ -335,7 +376,7 @@ export function DirectorStageModal({
       });
       const sb = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sb?.error || `保存舞台失败 HTTP ${s.status}`);
-      onSaved?.(scene);   // 渲草图也存了站位 —— 分镜卡的「已摆位」要跟着亮
+      accepted(scene);   // 渲草图也存了站位 —— 分镜卡的「已摆位」要跟着亮
       const note = savedNote({ ...sb, sketchRerendered: false });
       // 当前草图已是导演台渲的:保存那一步已经按新站位重渲过了,不必再渲一遍
       if (!(sb?.sketchRerendered && sb?.sketch?.mode === 'stage')) {
@@ -400,12 +441,32 @@ export function DirectorStageModal({
   );
 
   return (
-    <Dialog open onOpenChange={(o) => { if (!o) onClose(); }}>
+    <Dialog open onOpenChange={(o) => { if (!o) closeStage(); }}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
           <DialogTitle>{`导演台 · 第 ${shotNumber} 镜${shotTitle ? ` — ${shotTitle}` : ''}`}</DialogTitle>
           {/* 关闭按钮由 DialogContent 自带 —— v12.318 这里又画了一个,两个 ✕ 叠在右上角(v12.439 实测) */}
         </DialogHeader>
+        {readFailed ? (
+          <p role="alert" className="text-xs text-amber-300">没有读到此镜头的已存站位。当前仅供预览，关闭后重新打开再保存。</p>
+        ) : pending ? (
+          <div className="flex flex-wrap gap-2 items-center text-xs">
+            <span>本标签页有未保存的机位与布光。恢复后请核对构图，保存后才会用于出片。</span>
+            <button type="button" className="rounded border px-2 py-1" onClick={() => {
+              setScene(s => ({ ...s, ...pending }));
+              setPending(null);
+            }}>恢复机位与布光</button>
+            <button type="button" className="rounded border px-2 py-1" onClick={() => {
+              if (draftKey) clearCameraDraft(draftKey);
+              setPending(null);
+            }}>丢弃草稿</button>
+          </div>
+        ) : changed && draftKey && (
+          <p role="status" className="text-xs text-amber-300">
+            {draftState === 'blocked' ? '浏览器无法暂存，请在关闭前保存站位。'
+              : draftState === 'saved' ? '本标签页已暂存机位与布光，人物和道具需另存站位。' : '正在暂存机位与布光…'}
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3 text-xs">
           <label>布光
             <select aria-label="布光" className="ml-2 rounded border bg-transparent p-1"
@@ -673,11 +734,11 @@ export function DirectorStageModal({
         )}
 
         <div className="mt-3 flex items-center gap-2">
-          <button onClick={save} disabled={saving}
+          <button onClick={save} disabled={saving || sketching || readFailed || !!pending}
             className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[12px] disabled:opacity-50">
             {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} 保存站位
           </button>
-          <button onClick={renderSketch} disabled={sketching}
+          <button onClick={renderSketch} disabled={saving || sketching || readFailed || !!pending}
             className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[12px] disabled:opacity-50"
             title="按当前舞台渲一张布局草图(不调引擎、不花钱)">
             {sketching ? <Loader2 size={13} className="animate-spin" /> : <ImageIcon size={13} />} 渲布局草图
