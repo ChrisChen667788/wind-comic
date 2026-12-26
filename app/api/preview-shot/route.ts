@@ -25,7 +25,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import { MinimaxService } from '@/services/minimax.service';
 import { API_CONFIG } from '@/lib/config';
@@ -77,7 +76,7 @@ export async function POST(request: NextRequest) {
 
   // v2.18 P2.1: rate-limit — 按 tier × day 算配额
   // 用 checkPlan 借现成 user→tier 映射 (即便用户当前层不需 plan-gate, 这里只读 tier)
-  const tierProbe = checkPlan(request, 'free');
+  const tierProbe = await checkPlan(request, 'free');
   const userTier: Tier = (tierProbe.current as Tier) || 'free';
   const quota = await getQuotaState(userId, userTier);
   if (quota.blocked) {

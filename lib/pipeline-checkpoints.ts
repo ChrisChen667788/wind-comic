@@ -20,7 +20,7 @@ import { isPlaceholderAsset } from './placeholder-provenance';
  * 仅服务端;轻依赖(asset-repo + db),可单测不拖 orchestrator。
  */
 import { listAssetsByType, listLatestStoryboards, type AssetRow } from './repos/asset-repo';
-import { db } from './db';
+import { getDbDriver } from './db-driver';
 import { storyboardText } from './storyboard-text';
 import { isPrimaryScript } from './script-asset';
 
@@ -148,7 +148,7 @@ export async function loadCheckpoints(projectId: string): Promise<PipelineCheckp
   if (timelineRows.length) cp.editResult = parseData(timelineRows[timelineRows.length - 1]);
 
   try {
-    const row = db.prepare('SELECT director_notes FROM projects WHERE id = ?').get(projectId) as { director_notes?: string } | undefined;
+    const row = await getDbDriver().get('SELECT director_notes FROM projects WHERE id = ?', [projectId]) as { director_notes?: string } | undefined;
     if (row?.director_notes) cp.review = JSON.parse(row.director_notes);
   } catch { /* ignore */ }
 

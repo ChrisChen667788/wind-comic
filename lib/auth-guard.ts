@@ -13,7 +13,7 @@
 import { getUserFromRequest } from '@/app/api/auth/lib';
 import { getUserProjectRole } from '@/lib/project-share';
 
-export type AccessLevel = 'view' | 'edit';
+export type AccessLevel = 'view' | 'comment' | 'edit';
 
 export type GuardResult =
   | { ok: true; userId: string }
@@ -35,6 +35,7 @@ export async function requireProjectAccess(request: Request, projectId: string, 
   if (!payload?.sub) return { ok: false, status: 401, message: 'Unauthorized' };
   const role = await getUserProjectRole(projectId, payload.sub);
   if (!role) return { ok: false, status: 403, message: 'Forbidden' };
+  if (level === 'comment' && role === 'viewer') return { ok: false, status: 403, message: '需要评论权限' };
   if (level === 'edit' && role !== 'editor') return { ok: false, status: 403, message: 'Forbidden (editor required)' };
   return { ok: true, userId: payload.sub };
 }

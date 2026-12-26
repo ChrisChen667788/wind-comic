@@ -20,6 +20,16 @@ export function sqliteParamsToPg(sql: string): string {
   let inDouble = false;
   while (i < sql.length) {
     const c = sql[i];
+    // 注释中的 URL、引号和问号都不参与参数编号。
+    if (!inSingle && !inDouble && (sql.startsWith('--', i) || sql.startsWith('/*', i))) {
+      const line = c === '-';
+      const end = sql.indexOf(line ? '\n' : '*/', i + 2);
+      if (end < 0) return out + sql.slice(i);
+      const next = end + (line ? 1 : 2);
+      out += sql.slice(i, next);
+      i = next;
+      continue;
+    }
     if (c === "'" && !inDouble) {
       // 处理转义 '' (SQL 里连续两个单引号是字面量引号)
       if (inSingle && sql[i + 1] === "'") { out += "''"; i += 2; continue; }

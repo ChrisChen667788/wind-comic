@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 import { parseProfile } from '@/lib/character-studio';
 import type { MentionableAsset } from '@/lib/prompt-ide';
@@ -24,9 +24,10 @@ export async function GET(request: NextRequest) {
 
   // 1) 角色库 — 身份块优先 (v6.0 档案), 退而用 appearance/description
   try {
-    const rows = db.prepare(
+    const rows = await getDbDriver().query(
       'SELECT id, name, appearance, description, profile FROM character_library WHERE user_id = ? ORDER BY usage_count DESC, created_at DESC',
-    ).all(userId) as any[];
+      [userId],
+    ) as any[];
     for (const r of rows) {
       const key = (r.name || '').toLowerCase();
       if (!r.name || seen.has(key)) continue;
@@ -42,9 +43,10 @@ export async function GET(request: NextRequest) {
 
   // 2) 全局资产 — character/scene/style/prop; 视觉锚优先, 退而用 description
   try {
-    const rows = db.prepare(
+    const rows = await getDbDriver().query(
       'SELECT id, type, name, description, visual_anchors FROM global_assets WHERE user_id = ? ORDER BY updated_at DESC',
-    ).all(userId) as any[];
+      [userId],
+    ) as any[];
     for (const r of rows) {
       const key = (r.name || '').toLowerCase();
       if (!r.name || seen.has(key)) continue;

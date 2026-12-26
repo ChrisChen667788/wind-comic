@@ -11,7 +11,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import {
   createGlobalAsset,

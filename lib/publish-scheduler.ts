@@ -34,7 +34,7 @@ export async function runDuePublishes(nowIso: string, deps: SchedulerDeps = {}):
 
   for (const job of claimed) {
     try {
-      const assembled = assemble(job.projectId, job.platform);
+      const assembled = await assemble(job.projectId, job.platform);
       if (!assembled) {
         await markScheduled(job.id, { status: 'failed', lastError: '平台非法或取件失败' });
         results.push({ id: job.id, platform: job.platform, status: 'failed', error: 'assemble failed' });

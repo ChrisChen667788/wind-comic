@@ -1,3 +1,4 @@
+import { pipelineUserId } from './helpers/pipeline-user';
 import { randomUUID } from 'node:crypto';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deliveryRequirements, hasStoryboardImage, readCreationRequirements, scriptRequirements } from '@/lib/creation-requirements';
@@ -61,7 +62,7 @@ describe('native pipeline, resumed from saved stages', () => {
     const edit = vi.spyOn(HybridOrchestrator.prototype, 'runEditor');
     const projectId = randomUUID();
     const events = vi.fn();
-    await runCreatePipeline({ projectId, idea, requirements }, events, { resume: true });
+    await runCreatePipeline({ actorId: await pipelineUserId(), projectId, idea, requirements }, events, { resume: true });
     expect(events).toHaveBeenCalledWith('error', expect.objectContaining({ code: 'CREATION_REQUIREMENTS_UNMET', stage }));
     expect(events.mock.calls.some(([name]) => name === 'complete')).toBe(false);
     expect((await getProject(projectId))?.status).toBe('failed');
@@ -96,7 +97,7 @@ it.each([true, false])('uses the repaired master and the second review (passed=%
   const review = vi.spyOn(HybridOrchestrator.prototype, 'runDirectorReview').mockResolvedValue(secondReview);
   const events = vi.fn();
   const projectId = randomUUID();
-  await runCreatePipeline({ projectId, idea: '以小团为主角的原创动画短片' }, events, { resume: true });
+  await runCreatePipeline({ actorId: await pipelineUserId(), projectId, idea: '以小团为主角的原创动画短片' }, events, { resume: true });
   expect(edit).toHaveBeenCalledTimes(1);
   expect(review).toHaveBeenCalledWith(cp.script, [{ shotNumber: 1, videoUrl: newUrl }], expect.objectContaining({ finalVideoUrl: newUrl }));
   expect((await getProject(projectId))?.status).toBe(passed ? 'completed' : 'failed');

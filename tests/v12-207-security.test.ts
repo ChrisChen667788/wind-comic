@@ -13,7 +13,7 @@ describe('v12.207 · 安全可靠性', () => {
   it('pipeline-worker create 任务前拦预算(续跑不重复计费)', () => {
     const w = fs.readFileSync('lib/pipeline-worker.ts', 'utf-8');
     expect(w).toContain('assertBudget');
-    expect(w).toContain('job.attempts <= 1'); // 仅首次尝试查,续跑跳过
+    expect(w).toContain('job.attempts <= 1'); // 首次估整片，续跑仍检查已入账金额
     expect(w).toContain('预算超限,任务拦截');
   });
   it('已下线的视频型号不再靠写死的日期判断:走下线清单(行为由 v12-452 真跑)', () => {

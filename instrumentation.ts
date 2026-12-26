@@ -27,6 +27,13 @@ export async function register() {
       if (getDbDriver().dialect === 'sqlite') {
         const { dbUnavailable } = await import('@/lib/db');
         dbReady = !dbUnavailable();
+      } else if (process.env.DEMO_PASSWORD && process.env.SEED_DEMO_USER !== '0') {
+        try {
+          const { seedPgDemo } = await import('@/lib/pg-demo');
+          await seedPgDemo();
+        } catch {
+          console.warn('[seed] PostgreSQL 演示账号初始化失败，请检查迁移和写入权限');
+        }
       }
     } catch (e) {
       dbReady = false;

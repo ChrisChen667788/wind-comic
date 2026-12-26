@@ -8,7 +8,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { pickScriptAsset } from '@/lib/script-asset';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { listAssetsByType, getAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { getOwnedProject } from '@/lib/repos/project-repo';
 import { getUserFromRequest } from '../../../../auth/lib';
@@ -34,7 +34,7 @@ async function loadFactorySheet(projectId: string): Promise<PullSheet> {
   const scriptRows = await listAssetsByType(projectId, 'script');
   let script: any = parseJson(pickScriptAsset(scriptRows).row?.data);
   if (!Array.isArray(script?.shots)) {
-    const r = db.prepare('SELECT title, script_data FROM projects WHERE id = ?').get(projectId) as
+    const r = await getDbDriver().get('SELECT title, script_data FROM projects WHERE id = ?', [projectId]) as
       | { title?: string; script_data?: string } | undefined;
     script = parseJson(r?.script_data) || {};
     if (!script.title && r?.title) script.title = r.title;
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   if (!sheet?.shots?.length) return NextResponse.json({ message: '拉片表为空,无法存模板' }, { status: 400 });
 
-  const proj = db.prepare('SELECT style_id FROM projects WHERE id = ?').get(id) as { style_id?: string } | undefined;
+  const proj = await getDbDriver().get('SELECT style_id FROM projects WHERE id = ?', [id]) as { style_id?: string } | undefined;
   const distinctChars = new Set(sheet.shots.flatMap((s) => s.characters));
   const distinctScenes = new Set(sheet.shots.map((s) => s.scene).filter(Boolean));
   const elements: TemplateElementSummary[] = [];

@@ -21,7 +21,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { updateAssetBySelector, getLatestStoryboard } from '@/lib/repos/asset-repo';
 import { KlingService } from '@/services/kling.service';
 import { API_CONFIG } from '@/lib/config';
@@ -63,9 +63,9 @@ async function getStoryboardForShot(
 }
 
 /** v12.467:项目画幅 → 视频引擎三档(读不到按 16:9,与编排器默认一致) */
-function projectVideoAspect(projectId: string): '16:9' | '9:16' | '1:1' {
+async function projectVideoAspect(projectId: string): Promise<'16:9' | '9:16' | '1:1'> {
   try {
-    const row = db.prepare('SELECT aspect FROM projects WHERE id = ?').get(projectId) as { aspect?: string | null } | undefined;
+    const row = await getDbDriver().get('SELECT aspect FROM projects WHERE id = ?', [projectId]) as { aspect?: string | null } | undefined;
     return normalizeVideoAspect(parseProjectAspect(row?.aspect));
   } catch {
     return '16:9';
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
 
   // Plan-gate 必须 pro+ — 4K 重渲是高价位功能
-  const gate = checkPlan(request, 'pro');
+  const gate = await checkPlan(request, 'pro');
   if (!gate.ok) {
     console.warn(`[regen-4k] plan-gate blocked: user=${gate.userId} tier=${gate.current}`);
     return planRejection(gate.current, gate.required);
@@ -164,7 +164,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           const { people, lost } = await shotPeopleFor4k(projectId, shotNumber);
           send('status', { message: seedance4kNotice(shotNumber, duration, people, lost) });
           const r = await new SeedanceArkService().generateVideo(videoPrompt, {
-            firstFrame: engineFrame, subjects: people, aspectRatio: projectVideoAspect(projectId), durationSec: duration,
+            firstFrame: engineFrame, subjects: people, aspectRatio: await projectVideoAspect(projectId), durationSec: duration,
             // 轮询总时长要短于这条路由的 maxDuration(900 秒),否则路由先断、片子出来了也存不进库(实测 2.5 的 4K 约 5.5 分钟)
             resolution: '4k', model: ark4k.model, maxPolls: Math.floor((maxDuration - 60) / 5), onProgress,
           });
@@ -179,7 +179,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           });
           videoUrl = await new KlingService().regenerateShotAt4K(engineFrame, videoPrompt, {
             duration,
-            aspectRatio: projectVideoAspect(projectId), // v12.467:9:16 项目 4K 重渲也要竖屏
+            aspectRatio: await projectVideoAspect(projectId), // v12.467:9:16 项目 4K 重渲也要竖屏
             onProgress,
           });
           engineLabel = 'kling-v3-4k';

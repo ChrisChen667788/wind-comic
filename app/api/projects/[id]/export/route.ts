@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
@@ -46,7 +46,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   const type = request.nextUrl.searchParams.get('type') || 'mp4';
 
-  const project = db.prepare('SELECT id, title FROM projects WHERE id = ?').get(projectId) as any;
+  const project = await getDbDriver().get('SELECT id, title FROM projects WHERE id = ?', [projectId]) as any;
   if (!project) return NextResponse.json({ error: 'project not found' }, { status: 404 });
 
   if (type === 'mp4') {
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (wantTranscode && isValidResolution(resolutionParam)) {
       const requiredTier = requiredTierForResolution(resolutionParam);
       if (requiredTier !== 'free') {
-        const gate = checkPlan(request, requiredTier);
+        const gate = await checkPlan(request, requiredTier);
         if (!gate.ok) {
           console.warn(`[export] plan-gate blocked: user=${gate.userId} tier=${gate.current} req=${requiredTier} resolution=${resolutionParam}`);
           return planRejection(gate.current, gate.required);
@@ -76,11 +76,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
     // 查 final_video 资产;若无则回退到 video 资产拼接的第一条
     // v2.9: 优先取 persistent_url —— 外链 24h 过期,持久化副本稳
-    const row = db.prepare(
+    const row = await getDbDriver().get(
       `SELECT media_urls, persistent_url FROM project_assets
        WHERE project_id = ? AND type IN ('final_video','timeline')
-       ORDER BY updated_at DESC LIMIT 1`
-    ).get(projectId) as { media_urls: string; persistent_url: string | null } | undefined;
+       ORDER BY updated_at DESC LIMIT 1`,
+      [projectId],
+    ) as { media_urls: string; persistent_url: string | null } | undefined;
 
     const urls: string[] = row ? JSON.parse(row.media_urls || '[]') : [];
     const finalUrl = row?.persistent_url || urls[0] || '';
@@ -138,9 +139,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
               if (cp && fs.existsSync(cp)) coverImagePath = cp;
             }
             // 角色 roster
-            const chRows = db.prepare(
-              `SELECT name, data FROM project_assets WHERE project_id = ? AND type = 'character'`
-            ).all(projectId) as Array<{ name: string; data: string }>;
+            const chRows = await getDbDriver().query(
+              `SELECT name, data FROM project_assets WHERE project_id = ? AND type = 'character'`,
+              [projectId],
+            ) as Array<{ name: string; data: string }>;
             const characters = chRows.map((r) => {
               let d: any = {}; try { d = JSON.parse(r.data || '{}'); } catch { /* empty */ }
               return { name: r.name, role: d.role || d.identity || undefined };
@@ -196,9 +198,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   if (type === 'script') {
     // 取主稿(有多条时取最近改过的);原来取最近改过的一条,出过多语版之后导出的是翻译稿
-    const sa = pickScriptAsset(db.prepare(
-      `SELECT name, data FROM project_assets WHERE project_id = ? AND type = 'script' ORDER BY updated_at DESC`
-    ).all(projectId) as Array<{ name: string; data: string }>).row;
+    const sa = pickScriptAsset(await getDbDriver().query(
+      `SELECT name, data FROM project_assets WHERE project_id = ? AND type = 'script' ORDER BY updated_at DESC`,
+      [projectId],
+    ) as Array<{ name: string; data: string }>).row;
     if (!sa) return NextResponse.json({ error: '剧本尚未生成' }, { status: 404 });
 
     let script: any = {};
@@ -229,9 +232,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   }
 
   if (type === 'characters') {
-    const rows = db.prepare(
-      `SELECT name, data, media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'character'`
-    ).all(projectId) as Array<{ name: string; data: string; media_urls: string; persistent_url: string | null }>;
+    const rows = await getDbDriver().query(
+      `SELECT name, data, media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'character'`,
+      [projectId],
+    ) as Array<{ name: string; data: string; media_urls: string; persistent_url: string | null }>;
 
     const characters = rows.map(r => {
       let data: any = {};

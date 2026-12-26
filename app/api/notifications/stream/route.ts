@@ -6,7 +6,6 @@
  * 此前文档写的「demo 兜底取最早用户」早在 v12.233 已删,注释一并更正)。25s keepalive;客户端断开 → 清理订阅。
  * 帧内只带 {type, commentId, projectId, at},不含内容;前端收到后走原有 GET 取数。
  */
-import { db } from '@/lib/db';
 import { createSSEResponse } from '@/lib/sse';
 import { subscribe, notifChannel } from '@/lib/event-bus';
 import { requireUser } from '@/lib/auth-guard';

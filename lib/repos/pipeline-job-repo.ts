@@ -84,18 +84,31 @@ export async function getLatestJobByProject(projectId: string): Promise<Pipeline
  */
 export async function claimNextJob(): Promise<PipelineJobRow | null> {
   const drv = getDbDriver();
-  const cand = await drv.get<any>(
-    `SELECT id FROM pipeline_jobs WHERE state = 'queued' ORDER BY created_at ASC LIMIT 1`,
+  // 同一账号的创作任务串行，避免两个 worker 同时按同一笔剩余额度放行。
+  // 先跳过忙碌账号，其他用户和非创作任务仍可执行。
+  const eligible = `(j.type <> 'create' OR j.user_id IS NULL OR NOT EXISTS (
+    SELECT 1 FROM pipeline_jobs busy WHERE busy.user_id = j.user_id
+      AND busy.type = 'create' AND busy.state = 'running'
+  ))`;
+  const cand = await drv.get<{ id: string; user_id: string | null; type: string }>(
+    `SELECT j.id, j.user_id, j.type FROM pipeline_jobs j
+     WHERE j.state = 'queued' AND ${eligible} ORDER BY j.created_at, j.id LIMIT 1`,
   );
   if (!cand) return null;
-  const t = nowIso();
-  const r = await drv.run(
-    `UPDATE pipeline_jobs SET state = 'running', attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
-     WHERE id = ? AND state = 'queued'`,
-    [t, t, cand.id],
-  );
-  if (!r.changes) return null; // 被并发拿走(理论上单 worker 不会)
-  return getPipelineJob(cand.id);
+  const claimed = await drv.transaction(async tx => {
+    // PG 以账号为粒度互斥，锁只持有到认领事务提交。SQLite 单写者在 UPDATE 时复核。
+    if (drv.dialect === 'postgres' && cand.type === 'create' && cand.user_id) {
+      await tx.get('SELECT pg_advisory_xact_lock(7824, hashtext(?))', [cand.user_id]);
+    }
+    const t = nowIso();
+    const result = await tx.run(
+      `UPDATE pipeline_jobs AS j SET state = 'running', attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
+       WHERE j.id = ? AND j.state = 'queued' AND ${eligible}`,
+      [t, t, cand.id],
+    );
+    return result.changes > 0;
+  });
+  return claimed ? getPipelineJob(cand.id) : null;
 }
 
 export async function heartbeatJob(id: string): Promise<void> {

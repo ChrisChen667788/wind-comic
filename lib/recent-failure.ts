@@ -11,7 +11,7 @@
  * 但这些原因**早就写进 `api_usage_events` 了** —— 只是没人把它交回给用户。
  * 这与 v12.348(巡检读运行时告警表)是同一手法:系统知道,就别让用户猜。
  */
-import { db } from './db';
+import { getDbDriver } from './db-driver';
 
 /** 图像链上的 provider —— 只看它们,免得把 LLM/TTS 的失败混进来。 */
 const IMAGE_PROVIDERS = ['midjourney', 'minimax', 'fal', 'comfyui', 'openai', 'qingyuntop'];
@@ -48,16 +48,15 @@ export function adviseFromError(msg: string): string | null {
  * @param withinMs 只看这段时间内的(默认 5 分钟)—— 太旧的记录与本次失败无关,
  *                 拿它当原因反而会误导。
  */
-export function recentImageFailure(withinMs = 5 * 60 * 1000): FailureHint | null {
+export async function recentImageFailure(withinMs = 5 * 60 * 1000): Promise<FailureHint | null> {
   try {
     const since = new Date(Date.now() - withinMs).toISOString();
     const ph = IMAGE_PROVIDERS.map(() => '?').join(',');
-    const row = db.prepare(
+    const row = await getDbDriver().get(
       `SELECT provider, error_message FROM api_usage_events
         WHERE success = 0 AND error_message IS NOT NULL
           AND provider IN (${ph}) AND created_at >= ?
-        ORDER BY created_at DESC LIMIT 1`,
-    ).get(...IMAGE_PROVIDERS, since) as { provider: string; error_message: string } | undefined;
+        ORDER BY created_at DESC LIMIT 1`, [...IMAGE_PROVIDERS, since]) as { provider: string; error_message: string } | undefined;
     if (!row?.error_message) return null;
     return {
       raw: String(row.error_message).slice(0, 160),

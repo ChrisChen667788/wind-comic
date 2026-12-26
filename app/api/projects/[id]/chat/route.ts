@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
 import { isDemoMode } from '@/services/demo-orchestrator';
 import { AgentRole } from '@/types/agents';
-import { now } from '@/lib/db';
 import { getDbDriver } from '@/lib/db-driver';
 import { nanoid } from 'nanoid';
 import { requireProjectAccess } from '@/lib/auth-guard';
@@ -33,7 +32,7 @@ async function saveChatMessage(projectId: string, agentRole: string, role: 'user
   try {
     await getDbDriver().run(
       `INSERT INTO chat_messages (id, project_id, agent_role, role, content, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
-      [nanoid(), projectId, agentRole, role, content, now()],
+      [nanoid(), projectId, agentRole, role, content, new Date().toISOString()],
     );
   } catch (e) {
     console.warn('[chat] saveChatMessage failed:', e);

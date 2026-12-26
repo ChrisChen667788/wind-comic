@@ -9,7 +9,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../../auth/lib';
 import { getQuotaState, listForUser, deletePreview, type Tier } from '@/lib/preview-history';
 import { checkPlan } from '@/lib/plan-gate';
@@ -30,7 +29,7 @@ export async function GET(request: NextRequest) {
   const userId = resolveUserId(request);
   const limit = Number(request.nextUrl.searchParams.get('limit') || 30);
 
-  const tierProbe = checkPlan(request, 'free');
+  const tierProbe = await checkPlan(request, 'free');
   const tier: Tier = (tierProbe.current as Tier) || 'free';
 
   const entries = await listForUser(userId, limit);

@@ -35,9 +35,9 @@ function orchestratorPatch(projectId: string, videoProvider?: string): GenerateP
     const { HybridOrchestrator } = await import('@/services/hybrid-orchestrator');
     const orchestrator = new HybridOrchestrator();
     try {
-      const { db } = await import('@/lib/db');
+      const { getDbDriver } = await import('@/lib/db-driver');
       const { parseProjectContext, applyProjectContext, PROJECT_CONTEXT_COLUMNS } = await import('@/lib/orchestrator-project-context');
-      const row = db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any;
+      const row = await getDbDriver().get(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]) as any;
       applyProjectContext(orchestrator, parseProjectContext(row));
     } catch (e) {
       console.warn('[segment-retake] 项目上下文加载失败,补丁不带画风/角色参考:', e instanceof Error ? e.message : e);

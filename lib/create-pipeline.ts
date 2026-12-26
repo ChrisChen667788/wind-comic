@@ -11,13 +11,13 @@
  */
 import { HybridOrchestrator } from '@/services/hybrid-orchestrator';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { updateAssetBySelector, listAssetsByType, upsertAsset } from '@/lib/repos/asset-repo';
 import { getProject, getProjectLanguage, insertProjectFull, recordProjectLanguage, updateProjectById, upsertLockedCharacters } from '@/lib/repos/project-repo';
 import { resolveProductionLanguage } from '@/lib/project-language';
 import { sanitizeLockedCharacters } from '@/lib/locked-characters';
 import { nameKey } from '@/lib/name-key';
-import { createUser } from '@/lib/repos/user-repo';
+
 import { storyTemplates } from '@/lib/story-templates';
 import { toSsePayload } from '@/lib/pipeline-error';
 import { persistAsset } from '@/lib/asset-storage';
@@ -41,6 +41,8 @@ export interface CreatePipelineInput {
   requirements?: CreationRequirements;
   /** 调用方预先确定(队列路径 enqueue 时就要把 id 告诉客户端) */
   projectId: string;
+  /** 由已鉴权的服务端入口赋值。旧队列任务可从项目行恢复。 */
+  actorId?: string;
   videoProvider?: string;
   style?: string;
   aspect?: string;
@@ -146,7 +148,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
                 filledCount: entry.filledCount,
                 totalCount: entry.totalCount,
                 missing: entry.missing,
-                extractedAt: now(),
+                extractedAt: new Date().toISOString(),
               };
               await updateAssetBySelector(projectId, { type: 'character', name: entry.name }, { data: mergedData });
             }
@@ -311,7 +313,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     }
     if (!effectiveCameoRef) {
       try {
-        const row = db.prepare('SELECT primary_character_ref FROM projects WHERE id = ?').get(projectId) as { primary_character_ref?: string } | undefined;
+        const row = await getDbDriver().get<{ primary_character_ref?: string }>('SELECT primary_character_ref FROM projects WHERE id = ?', [projectId]);
         if (row?.primary_character_ref) effectiveCameoRef = row.primary_character_ref;
       } catch {}
     }
@@ -353,24 +355,15 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     // 让 runWriter 能查历史评分、runEditor 完成后能写回评分。
     orchestrator.setProjectId(projectId);
 
-    // 获取第一个可用用户ID（如果没有用户则创建一个）—— 提到 try 外, 后续阶段也要用
-    // v12.233 复核保留:这里**不是 HTTP 入口**,而是管线内部为资产落库找归属。
-    // 调用方(create-stream / pipeline-worker)已在入口做过鉴权(v12.232 起匿名 401),
-    // 走到这里时身份已确定;此处只是「DB 里一个用户都没有」的冷启动兜底。
-    let userId = 'WM-U2zcG9DmjuJ06NS9D9'; // 默认使用已存在的用户
+    // 新项目按请求人建档，重跑保留项目原属主。没有身份就停止，不能记到其他用户。
+    const existing = await getProject(projectId);
+    const userId = input.actorId || existing?.user_id;
+    if (!userId) {
+      send('error', { message: '缺少创作账号，请重新登录并发起创作', code: 'missing_actor' });
+      return;
+    }
     try {
-      const user = db.prepare('SELECT id FROM users ORDER BY created_at ASC LIMIT 1').get() as { id: string } | undefined;
-      if (user) {
-        userId = user.id;
-      } else {
-        // 如果没有用户，创建一个默认用户 (v9.0.2: 走 user-repo, 双驱动; 仅 users 全空时兜底)
-        const demo = await createUser({ email: 'demo@qfmanju.ai', passwordHash: 'dummy', name: '演示用户', role: 'user' });
-        userId = demo.id;
-        console.log(`[DB] Created default user: ${userId}`);
-      }
-      orchestrator.setUserId(userId); // v12.4.0: 注入计费用户,主管线视频/图像成本得以落库
-
-      const existing = await getProject(projectId);
+      orchestrator.setUserId(userId);
       // v2.12 Phase 1: 把 lockedCharacters[] 持久化到 projects.locked_characters
       // (单一角色仍同步进 primary_character_ref,见上方 effectiveCameoRef 逻辑)
       // v2.12 Sprint A.3: 同步 upsert 到 global_assets,跨项目复用 Character Bible
@@ -1221,7 +1214,7 @@ async function persistFirstValid(urls?: string[]): Promise<string | null> {
 async function saveAsset(projectId: string, type: string, name: string, data: any, mediaUrls?: string[], shotNumber?: number): Promise<void> {
   try {
     // 先检查项目是否存在 (projects 表读 — v9.0.2 再迁, 此处保持 raw)
-    const projectExists = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId);
+    const projectExists = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [projectId]);
     if (!projectExists) {
       console.error(`[DB] Cannot save asset: project ${projectId} does not exist`);
       return;

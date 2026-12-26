@@ -111,6 +111,7 @@ export async function POST(request: NextRequest) {
 
   const projectId = clientProjectId || nanoid();
   const input: CreatePipelineInput = {
+    actorId: ownerUserId,
     requirements: readCreationRequirements(rawIdea, duration),
     idea, projectId, videoProvider, style, aspect, enableGates, templateId,
     primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references,

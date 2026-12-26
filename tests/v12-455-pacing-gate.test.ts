@@ -1,3 +1,4 @@
+import { pipelineUserId } from './helpers/pipeline-user';
 /**
  * v12.455 —— 节奏审计的真拦截。
  *
@@ -220,7 +221,7 @@ async function run(opts: { script: any; env?: string; input?: Record<string, unk
   const events: Array<{ type: string; data: any }> = [];
   const projectId = `pg455-${Math.random().toString(36).slice(2, 10)}`;
   await runCreatePipeline(
-    { idea: '一个关于背叛与复仇的都市短剧,女主当众揭穿未婚夫的阴谋', projectId, ...(opts.input ?? {}) } as any,
+    { actorId: await pipelineUserId(), idea: '一个关于背叛与复仇的都市短剧,女主当众揭穿未婚夫的阴谋', projectId, ...(opts.input ?? {}) } as any,
     (type, data) => { events.push({ type, data }); },
     opts.resume ? { resume: true } : undefined,
   );

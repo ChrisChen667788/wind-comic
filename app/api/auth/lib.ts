@@ -1,6 +1,6 @@
 import jwt from 'jsonwebtoken';
 import crypto from 'crypto';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { JwtSecretError } from '@/lib/server-misconfig';
 
 // 进程级随机开发密钥(惰性生成;仓库里**没有任何可用密钥串**)。
@@ -267,12 +267,14 @@ export function getUserFromRequest(request: Request): JWTPayload | null {
   return null;
 }
 
-export function getUserById(id: string) {
-  const user = db
-    .prepare(
-      'SELECT id, email, name, role, avatar_url, locale, subscription_tier, subscription_status FROM users WHERE id = ?',
-    )
-    .get(id) as any;
+export async function getUserById(id: string) {
+  const user = await getDbDriver().get<{
+    id: string; email: string; name: string; role: string; avatar_url: string | null;
+    locale: string | null; subscription_tier: string; subscription_status: string | null;
+  }>(
+    'SELECT id, email, name, role, avatar_url, locale, subscription_tier, subscription_status FROM users WHERE id = ?',
+    [id],
+  );
   if (!user) return null;
   return {
     id: user.id,

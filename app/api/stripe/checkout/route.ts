@@ -14,7 +14,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 import {
   createCheckoutSession,
@@ -45,9 +45,7 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  const user = db
-    .prepare('SELECT id, email, stripe_customer_id FROM users WHERE id = ?')
-    .get(userId) as { id: string; email: string; stripe_customer_id?: string } | undefined;
+  const user = await getDbDriver().get('SELECT id, email, stripe_customer_id FROM users WHERE id = ?', [userId]) as { id: string; email: string; stripe_customer_id?: string } | undefined;
   if (!user) return NextResponse.json({ error: '用户不存在' }, { status: 404 });
 
   try {

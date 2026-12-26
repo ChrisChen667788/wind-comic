@@ -12,7 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import {
   getTemplateAssetForToken,
   incrementViewCount,
@@ -21,9 +21,9 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function resolveOwnerName(userId: string): string | null {
+async function resolveOwnerName(userId: string): Promise<string | null> {
   try {
-    const row = db.prepare('SELECT name FROM users WHERE id = ?').get(userId) as
+    const row = await getDbDriver().get('SELECT name FROM users WHERE id = ?', [userId]) as
       | { name: string }
       | undefined;
     return row?.name || null;
@@ -40,7 +40,7 @@ export async function GET(_request: NextRequest, { params }: { params: Promise<{
   }
   // 公开读取 +view_count (失败容忍)
   await incrementViewCount(token);
-  const ownerName = resolveOwnerName(found.token.ownerUserId);
+  const ownerName = await resolveOwnerName(found.token.ownerUserId);
   return NextResponse.json({
     token,
     template: {

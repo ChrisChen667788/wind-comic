@@ -14,7 +14,7 @@ import { NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { getUserFromRequest } from '../../../../auth/lib';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { normalizeAssetRow } from '@/lib/asset-storage';
 import { storyboardText } from '@/lib/storyboard-text';
 import { listLatestStoryboards } from '@/lib/repos/asset-repo';
@@ -55,9 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   // timeline asset — 可能含 per-shot 台词/情绪
-  const timelineRow = db
-    .prepare(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'timeline' LIMIT 1`)
-    .get(id) as any;
+  const timelineRow = await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'timeline' LIMIT 1`, [id]) as any;
   const timelineByShot = new Map<number, { dialogue?: string; emotion?: string }>();
   if (timelineRow?.data) {
     try {

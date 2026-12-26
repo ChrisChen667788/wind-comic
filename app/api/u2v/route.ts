@@ -20,7 +20,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import { MinimaxService } from '@/services/minimax.service';
 import { KlingService } from '@/services/kling.service';
@@ -152,7 +151,7 @@ export async function POST(request: NextRequest) {
   // 5/6s → free / 10s → creator / 15s → pro (Vidu ¥0.3/秒, 100 次烧 ¥2700+)。
   const requiredTier = requiredTierForVideoDuration(duration);
   if (requiredTier !== 'free') {
-    const gate = checkPlan(request, requiredTier);
+    const gate = await checkPlan(request, requiredTier);
     if (!gate.ok) {
       console.warn(`[u2v] plan-gate blocked: user=${gate.userId} tier=${gate.current} req=${requiredTier} duration=${duration}`);
       return planRejection(gate.current, gate.required);

@@ -108,15 +108,18 @@ async function runJob(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>
       await runPullSheetJob(job.payload as any, emit);
     } else {
       // v12.207:预算护栏 —— 队列消费 create 任务前拦(此前 worker 完全绕过 assertBudget,
-      // 批量入队反复重生可无上限烧钱)。attempt>1 续跑不重复计费,故仅首次尝试检查。
-      if (job.userId && job.attempts <= 1) {
+      // 批量入队反复重生可无上限烧钱)。续跑复核已入账金额，不重复预估整片。
+      if (job.userId) {
         const { assertBudget } = await import('./budget-enforce');
         const { pipelineCostForBudget } = await import('./mock-cost'); // v13.6:与 create-stream 同一判据
-        const b = await assertBudget({ userId: job.userId, pendingCostCny: pipelineCostForBudget({}) });
-        if (!b.allow) throw new Error(`预算超限,任务拦截:${b.guard.message}`);
+        const b = await assertBudget({ userId: job.userId, pendingCostCny: job.attempts <= 1 || !job.step ? pipelineCostForBudget({ videoProvider: job.payload?.videoProvider }) : 0 });
+        if (!b.allow) {
+          fatalTerminal = true;
+          throw new Error(`预算超限,任务拦截:${b.guard.message}`);
+        }
       }
       // v10.4.2: attempt>1 = 续跑 —— 断点装载,已有产物阶段跳过(不重复生成/计费)
-      await runCreatePipeline(job.payload as CreatePipelineInput, emit, { resume: job.attempts > 1 });
+      await runCreatePipeline({ ...(job.payload as CreatePipelineInput), actorId: job.userId || undefined }, emit, { resume: job.attempts > 1 });
     }
     await appendChain; // 进度全部落库后再标完成
     if (fatalError) {
@@ -129,7 +132,7 @@ async function runJob(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const state = await failJob(job.id, msg);
+    const state = await failJob(job.id, msg, { terminal: fatalTerminal });
     await markProjectFailedIfTerminal(job, state);
     emitPipeline(job.id, 'error', { message: `流水线执行失败:${msg.slice(0, 200)}`, retrying: state === 'queued' });
     console.error(`[PipelineWorker] ${state === 'queued' ? 'retrying' : 'FAILED'} ${job.id}:`, msg);

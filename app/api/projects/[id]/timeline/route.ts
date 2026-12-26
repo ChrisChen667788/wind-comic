@@ -11,7 +11,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import type { Script, ScriptShot } from '@/types/agents';
 import { computeTracks, applyTrackEdits, resetTrackEdit, type SegmentOverride } from '@/lib/timeline-tracks';
 import { updateAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
@@ -21,14 +21,14 @@ import { pickScriptAsset } from '@/lib/script-asset';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function loadScript(projectId: string): { row: any; script: Script | null } {
+async function loadScript(projectId: string): Promise<{ row: any; script: Script | null }> {
   // 取主稿(有多条时取最近改过的)。原来直接取最近改过的一条:出过多语版之后,拿到的是翻译稿 ——
   // 时间线上显示外语台词,调顺序、改时长也写进了翻译稿,主稿一字未动。
-  const rows = db.prepare(
+  const rows = await getDbDriver().query(
     `SELECT id, name, data FROM project_assets
      WHERE project_id = ? AND type = 'script'
      ORDER BY updated_at DESC`,
-  ).all(projectId) as Array<{ id: string; name: string; data: string }>;
+    [projectId]) as Array<{ id: string; name: string; data: string }>;
   const row = pickScriptAsset(rows).row;
   if (!row) return { row: null, script: null };
   try {
@@ -45,11 +45,11 @@ async function loadShotMedia(projectId: string): Promise<Map<number, { thumbnail
     // v13.10:缩略图取每镜当前那行分镜(选行口径见 lib/storyboard-latest)。原来和视频一起按 updated_at DESC
     // 取第一张有图的 —— 当前那行没图时会退到旧稿,param-sync 刷过旧行的 updated_at 也会让旧稿排到前面。
     const boards = await listLatestStoryboards(projectId);
-    const videos = db.prepare(
+    const videos = await getDbDriver().query(
       `SELECT type, shot_number, media_urls FROM project_assets
        WHERE project_id = ? AND shot_number IS NOT NULL AND type = 'video'
        ORDER BY updated_at DESC`,
-    ).all(projectId) as Array<{ type: string; shot_number: number; media_urls: string }>;
+      [projectId]) as Array<{ type: string; shot_number: number; media_urls: string }>;
     for (const r of [...boards, ...videos]) {
       if (!r.shot_number) continue;
       const existing = out.get(r.shot_number) || {};
@@ -76,7 +76,7 @@ export async function GET(request: NextRequest,
   const _g = await requireProjectAccess(request, projectId, 'view');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const { script } = loadScript(projectId);
+  const { script } = await loadScript(projectId);
   if (!script || !Array.isArray(script.shots)) {
     return NextResponse.json({ shots: [], tracks: { bgm: [], subtitle: [] }, totalDuration: 0 });
   }
@@ -113,7 +113,7 @@ export async function POST(
   let body: any = {};
   try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
 
-  const { row, script } = loadScript(projectId);
+  const { row, script } = await loadScript(projectId);
   if (!script || !Array.isArray(script.shots) || !row) {
     return NextResponse.json({ error: '项目剧本不存在' }, { status: 404 });
   }

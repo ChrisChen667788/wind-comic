@@ -15,7 +15,7 @@
  *   · 不做 status 检查 — past_due / incomplete 也允许使用, status 由账户页面提示用户去 Stripe Portal 处理
  */
 
-import { db } from './db';
+import { getDbDriver } from './db-driver';
 import { getUserFromRequest } from '@/app/api/auth/lib';
 import type { AnyTier } from './stripe';
 
@@ -40,14 +40,14 @@ export interface PlanCheck {
  * 给定一个请求,返回该用户当前 tier 能不能消费 minTier 及以上的功能.
  * 没登录 → current=free, ok 由 minTier 判断 (free 路由仍然 ok)
  */
-export function checkPlan(request: Request, minTier: AnyTier): PlanCheck {
+export async function checkPlan(request: Request, minTier: AnyTier): Promise<PlanCheck> {
   const payload = getUserFromRequest(request);
   const userId = payload?.sub || null;
   let current: AnyTier = 'free';
   if (userId) {
-    const row = db
-      .prepare('SELECT subscription_tier FROM users WHERE id = ?')
-      .get(userId) as { subscription_tier?: string } | undefined;
+    const row = await getDbDriver().get<{subscription_tier?: string}>(
+      'SELECT subscription_tier FROM users WHERE id = ?', [userId],
+    );
     current = (row?.subscription_tier as AnyTier) || 'free';
   }
   // 总开关:PLAN_GATE_DISABLED=1 → 所有计费 gate 放行(上线前/本地测试用)。

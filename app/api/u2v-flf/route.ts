@@ -17,7 +17,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import { KlingService } from '@/services/kling.service';
 import { MinimaxService } from '@/services/minimax.service';
@@ -73,7 +72,7 @@ export async function POST(request: NextRequest) {
   // v2.16 P0.1: 计费 gate — FLF 默认 5s 免费; 用户挑 10s FLF (走 Kling 重) 走 creator+
   const requiredTier = requiredTierForVideoDuration(duration);
   if (requiredTier !== 'free') {
-    const gate = checkPlan(request, requiredTier);
+    const gate = await checkPlan(request, requiredTier);
     if (!gate.ok) {
       console.warn(`[u2v-flf] plan-gate blocked: user=${gate.userId} tier=${gate.current} req=${requiredTier} duration=${duration}`);
       return planRejection(gate.current, gate.required);

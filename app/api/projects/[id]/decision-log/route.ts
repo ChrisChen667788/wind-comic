@@ -7,7 +7,7 @@
  * 200 → { ok, projectId, shots[], totals{totalCostCny,shotCount,byEngine[]}, nonShotCosts[], quality }
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
 import { listCostLogByProject } from '@/lib/repos/cost-log-repo';
 import { listProjectAssets } from '@/lib/repos/asset-repo';
@@ -23,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   try {
-    const p = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(id) as { user_id?: string } | undefined;
+    const p = await getDbDriver().get('SELECT user_id FROM projects WHERE id = ?', [id]) as { user_id?: string } | undefined;
     if (p?.user_id && p.user_id !== payload.sub) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   } catch { /* demo / 无 user_id → 放行 */ }
 

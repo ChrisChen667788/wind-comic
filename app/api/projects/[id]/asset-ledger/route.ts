@@ -10,7 +10,7 @@
  * 读免鉴权(与项目 assets GET 一致按 projectId 作用域);写需登录。
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
 import { listAssetsByType, upsertAsset, setAssetsStaleByShots } from '@/lib/repos/asset-repo';
 import {
@@ -40,8 +40,8 @@ async function persist(projectId: string, ledger: AssetLedger): Promise<void> {
   await upsertAsset({ projectId, type: LEDGER_TYPE, name: LEDGER_NAME, data: ledger });
 }
 
-function loadShots(projectId: string): ShotLike[] {
-  const row = db.prepare('SELECT script_data FROM projects WHERE id = ?').get(projectId) as { script_data?: string } | undefined;
+async function loadShots(projectId: string): Promise<ShotLike[]> {
+  const row = await getDbDriver().get('SELECT script_data FROM projects WHERE id = ?', [projectId]) as { script_data?: string } | undefined;
   const shots = parseData(row?.script_data)?.shots;
   return Array.isArray(shots) ? shots : [];
 }
@@ -52,7 +52,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const _g = await requireProjectAccess(request, id, 'view');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const shots = loadShots(id);
+  const shots = await loadShots(id);
   const characters = (await listAssetsByType(id, 'character')).map((r) => {
     const d = parseData(r.data);
     return { name: r.name, appearance: d.appearance, costume: d.costume, description: d.description };
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!name.trim()) return NextResponse.json({ message: '缺 name' }, { status: 400 });
 
   const ledger = (await loadPersisted(id)) ?? { entries: [] };
-  const next = addManualEntry(ledger, { kind, name, description: body?.description }, loadShots(id));
+  const next = addManualEntry(ledger, { kind, name, description: body?.description }, await loadShots(id));
   if (next === ledger) return NextResponse.json({ message: '同名条目已存在' }, { status: 409 });
   await persist(id, next);
   return NextResponse.json(next, { status: 201 });

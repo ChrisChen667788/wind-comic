@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { nanoid } from 'nanoid';
 import { normalizeAssetRow } from '@/lib/asset-storage';
 import { createAsset } from '@/lib/repos/asset-repo';
@@ -17,9 +17,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 
   try {
-    const assets = db.prepare(
-      'SELECT * FROM project_assets WHERE project_id = ? ORDER BY type, shot_number'
-    ).all(projectId);
+    const assets = await getDbDriver().query(
+      'SELECT * FROM project_assets WHERE project_id = ? ORDER BY type, shot_number',
+      [projectId]);
 
     const parsed = (assets as any[]).map(a => {
       const { mediaUrls, persistentUrl } = normalizeAssetRow(a);
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   try {
     const id = nanoid();
-    const timestamp = now();
+    const timestamp = new Date().toISOString();
 
     await createAsset({
       id, projectId, type: body.type, name: body.name,

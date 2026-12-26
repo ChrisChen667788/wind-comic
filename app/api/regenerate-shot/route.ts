@@ -1,6 +1,6 @@
 import { NextRequest } from 'next/server';
 import { HybridOrchestrator } from '@/services/hybrid-orchestrator';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { updateAssetBySelector, getLatestStoryboard, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { isPlaceholderVideo } from '@/lib/placeholder-provenance';
 import { storyboardText } from '@/lib/storyboard-text';
@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
         // locked_characters)。此前只读 style_id → 单镜重生的视频拿不到主体参考、丢角色 DNA。
         try {
           const { parseProjectContext, applyProjectContext, PROJECT_CONTEXT_COLUMNS } = await import('@/lib/orchestrator-project-context');
-          const row = db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any;
+          const row = await getDbDriver().get(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]) as any;
           const applied = applyProjectContext(orchestrator, parseProjectContext(row));
           console.log(`[Regenerate] v12.132 项目上下文贯通: style=${applied.style} ref=${applied.primaryRef} locked=${applied.locked} aspect=${applied.aspect ?? '默认 16:9'}`);
         } catch (e) {
@@ -113,9 +113,10 @@ export async function POST(request: NextRequest) {
           // 用户重生 / 选定的分镜图被忽略,首帧和文字都用旧的。选行口径统一由 lib/storyboard-latest 判定。
           const sbAsset = await getLatestStoryboard(projectId, shotNumber) as any;
 
-          const sceneAsset = db.prepare(
-            'SELECT * FROM project_assets WHERE project_id = ? AND type = ? LIMIT 1'
-          ).get(projectId, 'scene') as any;
+          const sceneAsset = await getDbDriver().get(
+            'SELECT * FROM project_assets WHERE project_id = ? AND type = ? LIMIT 1',
+            [projectId, 'scene'],
+          ) as any;
 
           // v12.154:引擎首帧统一走 pickEngineImageUrl(http CDN 优先;站内由 toEngineImage 转 base64);
           // 分镜图优先于场景图(该镜构图 > 通用场景)。
@@ -140,7 +141,7 @@ export async function POST(request: NextRequest) {
             let tailFrameUrl: string | undefined = typeof bodyTailFrameUrl === 'string' && bodyTailFrameUrl.trim() ? bodyTailFrameUrl.trim() : undefined;
             if (!tailFrameUrl) {
               try {
-                const sd = JSON.parse((db.prepare('SELECT script_data FROM projects WHERE id = ?').get(projectId) as any)?.script_data || '{}');
+                const sd = JSON.parse((await getDbDriver().get('SELECT script_data FROM projects WHERE id = ?', [projectId]) as any)?.script_data || '{}');
                 const sh = (sd?.shots || []).find((x: any) => x?.shotNumber === shotNumber);
                 if (typeof sh?.tailFrameUrl === 'string' && sh.tailFrameUrl.trim()) tailFrameUrl = sh.tailFrameUrl.trim();
               } catch { /* 剧本读不出就不带尾帧 */ }
@@ -256,7 +257,7 @@ export async function POST(request: NextRequest) {
           if (okCount + animaticCount > 0) {
             send('status', { message: `补渲完成:${okCount} 镜真视频${animaticCount ? `、${animaticCount} 镜仍降级(引擎未通)` : ''},自动重新合成成片...` });
             try {
-              const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
+              const project = await getDbDriver().get('SELECT * FROM projects WHERE id = ?', [projectId]) as any;
               const scriptData = project?.script_data ? JSON.parse(project.script_data) : null;
               const freshRows = (await listAssetsByType(projectId, 'video')) as any[];
               const freshVideos = freshRows.sort((a, b) => (a.shot_number ?? 0) - (b.shot_number ?? 0)).map((a: any) => ({
@@ -279,7 +280,7 @@ export async function POST(request: NextRequest) {
           send('redoStageStart', { stage });
 
           // 获取项目数据
-          const project = db.prepare('SELECT * FROM projects WHERE id = ?').get(projectId) as any;
+          const project = await getDbDriver().get('SELECT * FROM projects WHERE id = ?', [projectId]) as any;
           const scriptData = project?.script_data ? JSON.parse(project.script_data) : null;
 
           if (stage === 'video') {
@@ -288,13 +289,15 @@ export async function POST(request: NextRequest) {
             // 每镜只取当前那行(镜头级的 planData 等由入口从旧行沿用)。
             const storyboardAssets = await listLatestStoryboards(projectId) as any[];
 
-            const charAssets = db.prepare(
-              'SELECT * FROM project_assets WHERE project_id = ? AND type = ?'
-            ).all(projectId, 'character') as any[];
+            const charAssets = await getDbDriver().query(
+              'SELECT * FROM project_assets WHERE project_id = ? AND type = ?',
+              [projectId, 'character'],
+            ) as any[];
 
-            const sceneAssets = db.prepare(
-              'SELECT * FROM project_assets WHERE project_id = ? AND type = ?'
-            ).all(projectId, 'scene') as any[];
+            const sceneAssets = await getDbDriver().query(
+              'SELECT * FROM project_assets WHERE project_id = ? AND type = ?',
+              [projectId, 'scene'],
+            ) as any[];
 
             // v2.9: 重做阶段同样优先用持久化 URL —— 几天后再重做,原 CDN 100% 已过期
             const pickUrl = (a: any) => a.persistent_url || JSON.parse(a.media_urls || '[]')[0] || '';
@@ -343,9 +346,10 @@ export async function POST(request: NextRequest) {
 
           if (stage === 'editor') {
             // 重做剪辑
-            const videoAssets = db.prepare(
-              'SELECT * FROM project_assets WHERE project_id = ? AND type = ? ORDER BY shot_number'
-            ).all(projectId, 'video') as any[];
+            const videoAssets = await getDbDriver().query(
+              'SELECT * FROM project_assets WHERE project_id = ? AND type = ? ORDER BY shot_number',
+              [projectId, 'video'],
+            ) as any[];
 
             const videos = videoAssets.map((a: any) => ({
               shotNumber: a.shot_number,

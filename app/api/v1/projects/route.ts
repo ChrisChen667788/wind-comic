@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { requireApiKey } from '@/lib/api-auth';
 
 export const runtime = 'nodejs';
@@ -49,13 +49,14 @@ export async function GET(req: NextRequest) {
     if (status) { conds.push('status = ?'); params.push(status); }
     const whereSql = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
 
-    const rows = db.prepare(
+    const rows = await getDbDriver().query(
       `SELECT id, title, description, status, cover_urls, created_at, updated_at
        FROM projects ${whereSql}
-       ORDER BY updated_at DESC LIMIT ? OFFSET ?`
-    ).all(...params, limit, offset) as any[];
+       ORDER BY updated_at DESC LIMIT ? OFFSET ?`,
+      [...params, limit, offset],
+    ) as any[];
 
-    const total = (db.prepare(`SELECT COUNT(*) AS n FROM projects ${whereSql}`).get(...params) as any)?.n ?? 0;
+    const total = Number((await getDbDriver().get<{ n: number | string }>(`SELECT COUNT(*) AS n FROM projects ${whereSql}`, params))?.n ?? 0);
 
     return NextResponse.json({
       data: rows.map(r => ({

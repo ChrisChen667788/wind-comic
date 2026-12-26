@@ -10,7 +10,7 @@ import { NextResponse } from 'next/server';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
 import path from 'path';
 import { getUserFromRequest } from '../../../../auth/lib';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { canEditProject } from '@/lib/project-share';
 import { listAssetsByType, deleteAssetsByType, createAsset } from '@/lib/repos/asset-repo';
 import { burnCoverTitle } from '@/services/cover-title-service';
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT user_id FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   if (proj.user_id !== payload.sub && !(await canEditProject(id, payload.sub))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

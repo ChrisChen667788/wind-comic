@@ -72,7 +72,7 @@ curl http://localhost:3100/api/health
 
 ### 首次登录与首次创作
 
-- **第一个账号**是 `demo@qfmanju.ai`,密码 = `DEMO_PASSWORD`。没设的话首次启动随机生成,只在 `docker logs` 里打印一次(`[seed] DEMO_PASSWORD 未设置,demo 账号使用一次性随机密码: …`);事后补设 `DEMO_PASSWORD` 再重启,密码会自动改成它。生产环境下 demo 账号一律是普通成员,不是管理员。
+- **演示账号**为 `demo@qfmanju.ai`。请在部署前设置 `DEMO_PASSWORD`。SQLite 未设置时会生成随机密码，日志不显示密码。PostgreSQL 只在启用演示账号、显式设置密码且用户表为空时初始化。若漏设，请在环境文件中补设，再用原来的 Compose 文件执行 `docker compose up -d --force-recreate`。保留原数据卷。生产环境的演示账号只有普通成员权限。
 - **注册默认要邀请码**。设 `BETA_INVITE_REQUIRED=false` 可开放注册 —— 只在纯内网、信任每一个能打开这个地址的人时这么做。
 - **免费档月预算 ¥5**:新账号的月度花费上限是 ¥5,而一部真引擎成片的预检估价是 ¥11.6–18.8(默认 8 镜 × 6 秒,按视频引擎单价),第一次点「开机」就会被拦:「本次预估 ¥… 将越过硬上限 ¥5」。到 `/dashboard/usage` 把「月预算 ¥」调高即可(输入框失焦即保存)。零 key 演示(`MOCK_ENGINES=1` 且没配任何真引擎)从 v13.6 起按 ¥0 估价,不会被拦。
 - **从别的设备访问**:局域网内直接 `http://<NAS 局域网 IP>:3100` 即可登录和创作(v13.5 起 `COOKIE_SECURE` 默认 `auto`,不需要反代);纯 HTTP 下令牌明文传输,只在可信内网这样用,公网访问请放到 HTTPS 后面。细节与反代配置见 [§12 会话 Cookie 与 HTTPS](#12-会话-cookie-与-https)。

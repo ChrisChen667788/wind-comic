@@ -24,7 +24,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { updateAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { withColorSpace } from '@/lib/project-format-store';
@@ -72,16 +72,17 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   // 1. 项目存在性
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId);
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [projectId]);
   if (!project) {
     return NextResponse.json({ error: '项目不存在' }, { status: 404 });
   }
 
   // 2. 取项目的角色资产 — 第一张图作为 cref (与 orchestrator pickConsistencyRefs 的 first-character fallback 对齐)
-  const characters = db.prepare(
+  const characters = await getDbDriver().query(
     `SELECT id, name, media_urls, persistent_url, data FROM project_assets
-     WHERE project_id = ? AND type = 'character' ORDER BY created_at ASC`
-  ).all(projectId) as CharacterRow[];
+     WHERE project_id = ? AND type = 'character' ORDER BY created_at ASC`,
+    [projectId],
+  ) as CharacterRow[];
 
   const firstCharacterRef = (() => {
     for (const c of characters) {
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // 用户传过图的角色以用户的图为准,定妆图只在没传时用(原来反过来:拿 AI 画的定妆图当标准,去「纠正」照着用户的图画的分镜)
   let ctx: ProjectContext = { lockedCharacters: [] };
   try {
-    ctx = parseProjectContext(db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any);
+    ctx = parseProjectContext(await getDbDriver().get(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]) as any);
   } catch { /* 读不到就按没有处理 */ }
   if (!firstCharacterRef && !ctx.primaryRef && ctx.lockedCharacters.length === 0) {
     return NextResponse.json({
@@ -187,7 +188,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         cameoRetried: result.cameoRetried,
         cameoFinalCw: result.finalCw,
         cameoReason: result.reasoning,
-        cameoBatchAt: now(),
+        cameoBatchAt: new Date().toISOString(),
       };
       const shouldUpdateImage = result.cameoRetried && result.finalImageUrl && result.finalImageUrl !== originalImageUrl;
       if (shouldUpdateImage) {

@@ -10,7 +10,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 import {
   getProjectShareToken,
@@ -31,9 +31,8 @@ export async function GET(
     return NextResponse.json({ error: '邀请链接无效或已过期' }, { status: 404 });
   }
   // 取 project + owner 信息
-  const proj = db.prepare(
-    `SELECT id, title, description, cover_urls FROM projects WHERE id = ?`,
-  ).get(t.projectId) as { id: string; title: string; description: string; cover_urls: string } | undefined;
+  const proj = await getDbDriver().get(
+    `SELECT id, title, description, cover_urls FROM projects WHERE id = ?`, [t.projectId]) as { id: string; title: string; description: string; cover_urls: string } | undefined;
   if (!proj) {
     return NextResponse.json({ error: '项目已删除' }, { status: 404 });
   }
@@ -42,7 +41,7 @@ export async function GET(
     const arr = JSON.parse(proj.cover_urls || '[]');
     if (Array.isArray(arr) && arr[0]) coverUrl = arr[0];
   } catch { /* ignore */ }
-  const owner = db.prepare(`SELECT name, avatar_url FROM users WHERE id = ?`).get(t.ownerUserId) as
+  const owner = await getDbDriver().get(`SELECT name, avatar_url FROM users WHERE id = ?`, [t.ownerUserId]) as
     | { name: string; avatar_url: string | null }
     | undefined;
 

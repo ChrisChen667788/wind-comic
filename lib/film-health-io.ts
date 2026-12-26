@@ -2,7 +2,7 @@
  * 成片体检取数层(v12.155.0)—— 从 /api/projects/[id]/health 路由抽出,
  * 单项目与系列聚合(/api/series/[id]/health)共用。判定仍在 film-health(纯函数)。
  */
-import { db } from '@/lib/db';
+import { getDbDriver } from './db-driver';
 import { pickScriptAsset } from './script-asset';
 import { listAssetsByType } from '@/lib/repos/asset-repo';
 import { probeMediaFull, buildFilmHealthReport, type FilmHealthReport } from './film-health';
@@ -32,7 +32,7 @@ export async function buildProjectHealth(projectId: string): Promise<ProjectHeal
   const scriptRows = await listAssetsByType(projectId, 'script');
   let script: any = parseJson(pickScriptAsset(scriptRows).row?.data);
   if (!Array.isArray(script?.shots)) {
-    const r = db.prepare('SELECT script_data FROM projects WHERE id = ?').get(projectId) as any;
+    const r = await getDbDriver().get('SELECT script_data FROM projects WHERE id = ?', [projectId]) as any;
     script = parseJson(r?.script_data) || {};
   }
   const shots: any[] = Array.isArray(script?.shots) ? script.shots : [];
@@ -53,7 +53,7 @@ export async function buildProjectHealth(projectId: string): Promise<ProjectHeal
     persistentUrl: r.persistent_url ?? null,
   })).map((r) => r.shot_number as number).filter((n) => typeof n === 'number').sort((a, b) => a - b);
 
-  const projRow = db.prepare('SELECT aspect FROM projects WHERE id = ?').get(projectId) as { aspect?: string } | undefined;
+  const projRow = await getDbDriver().get('SELECT aspect FROM projects WHERE id = ?', [projectId]) as { aspect?: string } | undefined;
 
   const report = buildFilmHealthReport({
     finalProbe,

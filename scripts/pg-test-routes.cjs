@@ -1,0 +1,252 @@
+// Only a dedicated local test database is accepted. Each run creates its own search path.
+const { Client } = require('pg');
+const { randomUUID } = require('node:crypto');
+const assert = require('node:assert/strict');
+const requireLocal = require('node:module').createRequire(process.cwd() + '/package.json');
+
+// Fork only from inside the isolated schema. Expose no task contents in stdout.
+async function recoverInWorker() {
+  const run = require('node:util').promisify(require('node:child_process').execFile);
+  const code = `
+    const db = require('./lib/db-driver.ts').getDbDriver();
+    (async () => {
+      const row = await db.get('SELECT current_schema() AS name');
+      if (row.name !== process.env.TEST_SCHEMA || !/^wc_test_[a-f0-9]{32}$/.test(row.name)) process.exit(1);
+      const result = await require('./lib/repos/pipeline-job-repo.ts').recoverOrphanJobs();
+      process.stdout.write(String(result.requeued), () => process.exit(0));
+    })().catch(() => process.exit(1));
+  `;
+  const { stdout } = await run(process.execPath, ['--import', 'tsx', '-e', code], {
+    timeout: 30000,
+    env: { PATH: process.env.PATH, DATABASE_URL: process.env.DATABASE_URL, DB_DRIVER: 'pg',
+      TEST_SCHEMA: process.env.TEST_SCHEMA, QFMJ_EPHEMERAL_DB: '1', SEED_DEMO_USER: '0' },
+  });
+  return Number(stdout);
+}
+
+async function verify() {
+  const url = new URL(process.env.PG_TEST_URL);
+  const schema = 'wc_test_' + randomUUID().replaceAll('-', '');
+  if (
+    !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) ||
+    !/^\/[a-z0-9_]+_test$/.test(url.pathname) ||
+    [...url.searchParams.keys()].some((k) => k !== 'host') ||
+    (url.searchParams.has('host') && !url.searchParams.get('host').startsWith('/'))
+  ) {
+    throw Error('local test database required');
+  }
+  const admin = new Client({ connectionString: url.toString() });
+  await admin.connect();
+  try {
+    assert.equal((await admin.query('select current_database() as db')).rows[0].db, url.pathname.slice(1));
+    await admin.query('CREATE SCHEMA ' + schema);
+    try {
+      url.searchParams.set('options', '-c search_path=' + schema);
+      Object.assign(process.env, {
+        DB_DRIVER: 'pg',
+        TEST_SCHEMA: schema,
+        DATABASE_URL: url.toString(),
+        QFMJ_EPHEMERAL_DB: '1',
+        MOCK_ENGINES: '1',
+        SEED_DEMO_USER: '1',
+        DEMO_PASSWORD: randomUUID(),
+        JWT_SECRET: randomUUID() + randomUUID(),
+      });
+      const db = requireLocal('./lib/db-driver.ts').getDbDriver();
+      assert.equal((await db.get('SELECT current_schema() AS name')).name, schema);
+      const ddl = requireLocal('./lib/db-schema-export.ts').buildPgMigrationDdl();
+      for (let pass = 0; pass < 2; pass++) {
+        for (const statement of ddl
+          .split(';')
+          .map((s) => s.replace(/--[^\n]*/g, '').trim())
+          .filter(Boolean)) {
+          await db.run(statement);
+        }
+      }
+      await main();
+    } finally {
+      await admin.query('DROP SCHEMA ' + schema + ' CASCADE');
+    }
+  } finally {
+    await admin.end();
+  }
+}
+async function main() {
+  const db = requireLocal('./lib/db-driver.ts').getDbDriver();
+  assert.equal(db.dialect, 'postgres');
+  const { seedPgDemo } = requireLocal('./lib/pg-demo.ts');
+  await Promise.all([seedPgDemo(), seedPgDemo()]);
+  const u = await requireLocal('./lib/repos/user-repo.ts').findUserByEmail('demo@qfmanju.ai');
+  assert.equal(u.role, 'member');
+  const token = requireLocal('./app/api/auth/lib.ts').signToken(u);
+  function req(method = 'GET', body) {
+    return new Request('http://localhost/api/projects', {
+      method,
+      headers: { authorization: 'Bearer ' + token },
+      body: JSON.stringify(body),
+    });
+  }
+  const login = await requireLocal('./app/api/auth/login/route.ts').POST(
+    req('POST', { email: u.email, password: process.env.DEMO_PASSWORD }),
+  );
+  assert.equal(login.status, 200);
+  assert.equal((await requireLocal('./app/api/auth/me/route.ts').GET(req())).status, 200);
+  console.log('OK auth');
+  const usage = requireLocal('./app/api/usage/route.ts');
+  const counts = async () => (await (await usage.GET(req())).json()).usage;
+  const baseline = await counts();
+  for (const engine of ['image', 'video-seedance-ark', 'lipsync-video']) {
+    await db.run("INSERT INTO cost_log(id,user_id,engine,resolution,created_at) VALUES(?,?,?,'',?)", [
+      crypto.randomUUID(),
+      u.id,
+      engine,
+      new Date().toISOString(),
+    ]);
+  }
+  const updated = await counts();
+  assert.equal(updated.videoGenerations, baseline.videoGenerations + 1);
+  assert.equal(updated.imageGenerations, baseline.imageGenerations + 1);
+  console.log('OK usage');
+  const api = requireLocal('./app/api/projects/route.ts');
+  const { id } = await (await api.POST(req('POST', { title: 'probe' }))).json();
+  const ctx = { params: Promise.resolve({ id }) };
+  const items = await (await api.GET(req())).json();
+  assert(items.some((x) => x.id === id));
+  console.log('OK projects');
+  const assets = requireLocal('./app/api/projects/[id]/assets/route.ts');
+  const library = requireLocal('./app/api/assets/route.ts');
+  const record = await assets.POST(
+    req('POST', {
+      type: 'video',
+      name: 'pg probe',
+      data: { width: 1920, height: 1080, duration: 2 },
+      mediaUrls: ['/tmp/test.mp4'],
+      shotNumber: 1,
+    }),
+    ctx,
+  );
+  assert.equal(record.status, 200);
+  const item = await record.json();
+  assert((await (await assets.GET(req(), ctx)).json()).some((x) => x.id === item.id));
+  const lookup = req();
+  lookup.nextUrl = new URL('http://localhost/api/assets?type=video');
+  assert((await (await library.GET(lookup)).json()).some((x) => x.id === item.id));
+  const jy = requireLocal('./app/api/projects/[id]/export-jianying/route.ts');
+  const draft = await jy.GET(lookup, ctx);
+  assert.equal(draft.status, 200);
+  assert.equal((await draft.json()).materials.videos[0].width, 1920);
+  console.log('OK assets + Jianying');
+  const summary = await (await requireLocal('./app/api/metrics/route.ts').GET(req())).json();
+  assert.equal(typeof summary.projects, 'number');
+  assert(summary.projects >= 1);
+  assert.equal((await requireLocal('./app/api/cases/route.ts').GET()).status, 200);
+  await db.run('UPDATE projects SET director_notes=? WHERE id=?', [JSON.stringify({ grade: 'test' }), id]);
+  const cp = await requireLocal('./lib/pipeline-checkpoints.ts').loadCheckpoints(id);
+  assert.equal(cp.review.grade, 'test');
+  console.log('OK metrics, cases, checkpoints');
+  const inv = requireLocal('./app/api/projects/[id]/invite/route.ts');
+  const join = requireLocal('./app/api/project-invite/[token]/route.ts');
+  const share = requireLocal('./app/api/projects/[id]/share/route.ts');
+  const other = await requireLocal('./lib/repos/user-repo.ts').createUser({
+    email: crypto.randomUUID() + '@example.invalid',
+    passwordHash: 'disabled',
+    name: 'guest',
+  });
+  const queue = requireLocal('./lib/repos/pipeline-job-repo.ts');
+  const enqueue = (userId) =>
+    queue.enqueuePipelineJob({ type: 'create', userId, projectId: id, payload: {} });
+  await enqueue(u.id);
+  await enqueue(u.id);
+  const claimed = (await Promise.all(Array.from({ length: 6 }, () => queue.claimNextJob()))).filter(Boolean);
+  assert.equal(claimed.length, 1);
+  const another = await enqueue(other.id);
+  assert.equal((await queue.claimNextJob()).id, another.id);
+  await queue.completeJob(another.id);
+  assert.equal(await queue.claimNextJob(), null);
+  await db.run('UPDATE pipeline_jobs SET heartbeat_at = ? WHERE id = ?', [
+    new Date(0).toISOString(),
+    claimed[0].id,
+  ]);
+  const recovered = await Promise.all([recoverInWorker(), recoverInWorker()]);
+  assert.equal(
+    recovered.reduce((s, r) => s + r, 0),
+    1,
+  );
+  const reclaimed = await queue.claimNextJob();
+  assert.equal(reclaimed.id, claimed[0].id);
+  await queue.completeJob(reclaimed.id);
+  await queue.completeJob((await queue.claimNextJob()).id);
+  await db.run('DELETE FROM pipeline_jobs WHERE project_id=?', [id]);
+  console.log('OK six concurrent claims, orphan recovery, second account');
+  const review = requireLocal('./lib/review-status.ts');
+  assert(
+    (await review.transitionReviewStatus({ projectId: id, actorUserId: u.id, toStatus: 'in_review' })).ok,
+  );
+  assert(
+    !(await review.transitionReviewStatus({ projectId: id, actorUserId: u.id, toStatus: 'approved' })).ok,
+  );
+  const reviews = await Promise.all(
+    [0, 1].map(() =>
+      review.transitionReviewStatus({ projectId: id, actorUserId: other.id, toStatus: 'approved' }),
+    ),
+  );
+  assert.equal(reviews.filter((r) => r.ok).length, 1);
+  assert.equal((await review.getReviewStatus(id)).status, 'approved');
+  console.log('OK review + concurrency');
+  const globalAssets = requireLocal('./lib/repos/global-asset-repo.ts');
+  for (const type of ['character', 'scene']) {
+    const a = await globalAssets.createGlobalAsset({ userId: u.id, type, name: 'global probe' });
+    await globalAssets.recordAssetUsage(a.id, u.id, id);
+    await assert.rejects(globalAssets.deleteGlobalAsset(a.id, other.id), /Forbidden/);
+    assert((await globalAssets.listGlobalAssets({ userId: u.id, type })).some((x) => x.id === a.id));
+    assert.equal(await globalAssets.deleteGlobalAsset(a.id, u.id), true);
+  }
+  console.log('OK global assets');
+  const otherToken = requireLocal('./app/api/auth/lib.ts').signToken(other);
+  const guest = (method = 'GET', body) =>
+    new Request('http://localhost/', { method, body: JSON.stringify(body), headers: { authorization: 'Bearer ' + otherToken } });
+  assert.equal((await inv.GET(guest(), ctx)).status, 403);
+  const { token: invite } = await (await inv.POST(req('POST', { role: 'viewer' }), ctx)).json();
+  const ic = { params: Promise.resolve({ token: invite }) };
+  assert.equal((await join.GET(guest(), ic)).status, 200);
+  assert.equal((await join.POST(guest('POST'), ic)).status, 200);
+  assert.equal((await (await inv.GET(req(), ctx)).json()).collaborators[0].userName, 'guest');
+  const comments = requireLocal('./app/api/projects/[id]/comments/route.ts');
+  const postComment = () => comments.POST(guest('POST', { targetType: 'project', targetId: id, content: 'probe' }), ctx);
+  assert.equal((await postComment()).status, 403);
+  assert.equal((await inv.PATCH(req('PATCH', { userId: other.id, role: 'commenter' }), ctx)).status, 200);
+  const posted = await postComment();
+  assert.equal(posted.status, 200);
+  const { comment } = await posted.json();
+  assert.equal(comment.authorUserId, other.id);
+  const remove = guest('DELETE');
+  remove.nextUrl = new URL('http://localhost/?commentId=' + comment.id);
+  assert.equal((await comments.DELETE(remove, ctx)).status, 200);
+  console.log('OK viewer, commenter, author');
+  assert.equal((await share.POST(guest('POST'), ctx)).status, 403);
+  assert.equal((await share.POST(req('POST'), ctx)).status, 200);
+  assert.equal((await (await share.GET(req(), ctx)).json()).enabled, true);
+  assert.equal((await share.DELETE(req('DELETE'), ctx)).status, 200);
+  const del = req('DELETE');
+  del.nextUrl = new URL('http://localhost/?userId=' + other.id);
+  assert.equal((await inv.DELETE(del, ctx)).status, 200);
+  assert.notEqual((await share.GET(guest(), ctx)).status, 200);
+  console.log('OK invite, accept, share, remove');
+  await db.run('DELETE FROM users WHERE id=?', [other.id]);
+  assert.equal((await postComment()).status, 401);
+  const detail = requireLocal('./app/api/projects/[id]/route.ts');
+  assert.equal((await detail.GET(req(), ctx)).status, 200);
+  assert.equal((await detail.PATCH(req('PATCH', { status: 'archived' }), ctx)).status, 200);
+  assert.equal((await db.get('SELECT status FROM projects WHERE id=?', [id])).status, 'archived');
+  console.log('OK archive');
+  await db.run('DELETE FROM projects WHERE id=?', [id]);
+}
+verify()
+  .then(() => process.exit(0))
+  .catch((e) => {
+    console.error(
+      'PG route verification failed. Check PG_TEST_URL, schema permissions and the last completed step.',
+      e?.code || e?.name,
+    );
+    process.exit(1);
+  });

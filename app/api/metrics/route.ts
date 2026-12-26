@@ -1,20 +1,19 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../auth/lib';
 
 export async function GET(request: Request) {
   const payload = getUserFromRequest(request);
-  let userId = payload?.sub;
-
-  // If no auth, fall back to the first user (demo mode)
-  if (!userId) {
-    // v12.218(安全止血):不再回落 DB 首用户,匿名用 sentinel(查空不泄露)
-    userId = '__no_auth__';
-  }
-
-  const projects = (db.prepare('SELECT COUNT(*) as count FROM projects WHERE user_id = ?').get(userId) as any).count;
-  const generations = (db.prepare('SELECT COUNT(*) as count FROM generations WHERE user_id = ?').get(userId) as any).count;
-  const cases = (db.prepare('SELECT COUNT(*) as count FROM cases').get() as any).count;
+  const userId = payload?.sub;
+  const counts = await getDbDriver().get<{ projects: number | string; generations: number | string; cases: number | string }>(
+    `SELECT (SELECT COUNT(*) FROM projects WHERE user_id = ?) AS projects,
+            (SELECT COUNT(*) FROM generations WHERE user_id = ?) AS generations,
+            (SELECT COUNT(*) FROM cases) AS cases`,
+    [userId ?? null, userId ?? null],
+  );
+  const projects = Number(counts?.projects ?? 0);
+  const generations = Number(counts?.generations ?? 0);
+  const cases = Number(counts?.cases ?? 0);
 
   return NextResponse.json({ projects, generations, cases, uptime: Math.floor(process.uptime()) });
 }

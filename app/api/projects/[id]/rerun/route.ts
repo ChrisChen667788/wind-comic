@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { nanoid } from 'nanoid';
-import { db, now } from '@/lib/db';
 import { getDbDriver } from '@/lib/db-driver';
 import {
   PIPELINE_STAGES, buildRerunPlan, derivePipelineStages,
@@ -41,7 +40,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!stage || !VALID_STAGES.has(stage)) {
     return NextResponse.json({ message: `stage 必须是 ${[...VALID_STAGES].join('/')}` }, { status: 400 });
   }
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(id) as { id: string } | undefined;
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [id]) as { id: string } | undefined;
   if (!project) return NextResponse.json({ message: 'Not found' }, { status: 404 });
 
   // v9.0.1b: project_assets 读写统一走 DbDriver (双驱动, 避免 pg 模式下读 sqlite 的脑裂)
@@ -83,7 +82,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
        VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         nanoid(), id, stage, JSON.stringify(plan.invalidates), JSON.stringify(plan.affectedAssetIds),
-        dispatched ? 1 : 0, dispatched ? '已派发活跃 orchestrator' : '无活跃实例, 仅标记失效', now(),
+        dispatched ? 1 : 0, dispatched ? '已派发活跃 orchestrator' : '无活跃实例, 仅标记失效', new Date().toISOString(),
       ],
     );
   });

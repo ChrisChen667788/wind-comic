@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { nanoid } from 'nanoid';
-import { now } from '@/lib/db';
 import { getDbDriver } from '@/lib/db-driver';
 import { signToken, sessionCookieHeader, assertJwtSecretUsable } from '../lib';
 import {
@@ -81,7 +80,7 @@ export const POST = withMisconfigGuard('auth/register', async (request: Request)
       await tx.run(
         `INSERT INTO users (id, email, password_hash, name, role, avatar_url, locale, created_at, invite_code_used)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [userId, email, passwordHash, name, 'member', DEFAULT_AVATAR, 'zh', now(), null],
+        [userId, email, passwordHash, name, 'member', DEFAULT_AVATAR, 'zh', new Date().toISOString(), null],
       );
       if (inviteRequired) {
         const result = await consumeInviteCodeTx(tx, String(inviteCode), userId);

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { updateProjectById } from '@/lib/repos/project-repo';
 import { nanoid } from 'nanoid';
 import { requireProjectAccess } from '@/lib/auth-guard';
@@ -28,11 +28,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
 
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId) as any;
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [projectId]) as any;
   if (!project) return NextResponse.json({ error: 'project not found' }, { status: 404 });
 
   const token = nanoid(18);
-  const createdAt = now();
+  const createdAt = new Date().toISOString();
   await updateProjectById(projectId, { share_token: token, share_created_at: createdAt });
 
   return NextResponse.json({
@@ -60,7 +60,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const _g = await requireProjectAccess(request, projectId, 'view');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const row = db.prepare('SELECT share_token, share_created_at FROM projects WHERE id = ?').get(projectId) as any;
+  const row = await getDbDriver().get('SELECT share_token, share_created_at FROM projects WHERE id = ?', [projectId]) as any;
   if (!row) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   if (!row.share_token) return NextResponse.json({ enabled: false });
   return NextResponse.json({

@@ -8,7 +8,7 @@
  */
 import { NextResponse } from 'next/server';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
 import { canEditProject } from '@/lib/project-share';
 import { upsertAsset } from '@/lib/repos/asset-repo';
@@ -24,7 +24,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT id, user_id, aspect FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT id, user_id, aspect FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   const owns = proj.user_id === payload.sub || (await canEditProject(id, payload.sub));
   if (!owns) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   // 取成片 URL
-  const fv = db.prepare(`SELECT persistent_url, media_urls, data FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const fv = await getDbDriver().get(`SELECT persistent_url, media_urls, data FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const finalUrl: string | undefined = fv?.persistent_url || parse(fv?.media_urls)?.[0] || parse(fv?.data)?.url || undefined;
   if (!finalUrl) return NextResponse.json({ error: '未找到成片,请先合成' }, { status: 404 });
 

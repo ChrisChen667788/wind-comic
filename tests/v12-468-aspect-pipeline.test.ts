@@ -1,3 +1,4 @@
+import { pipelineUserId } from './helpers/pipeline-user';
 /**
  * v12.468 — 创建管线:项目行记的画幅 = 实际出片的画幅。
  *
@@ -64,7 +65,7 @@ async function run(opts: { genre: string; idea: string; aspect?: string; project
   const projectId = opts.projectId ?? `as465-${nanoid(8)}`;
   const statuses: string[] = [];
   await runCreatePipeline(
-    { idea: opts.idea, projectId, ...(opts.aspect !== undefined ? { aspect: opts.aspect } : {}) } as never,
+    { actorId: await pipelineUserId(), idea: opts.idea, projectId, ...(opts.aspect !== undefined ? { aspect: opts.aspect } : {}) } as never,
     (type, data) => { if (type === 'status') statuses.push(String((data as { message?: string })?.message ?? '')); },
     opts.resume ? { resume: true } : undefined,
   );

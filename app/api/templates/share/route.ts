@@ -12,7 +12,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../../auth/lib';
 import { getGlobalAssetById } from '@/lib/repos/global-asset-repo'; // v9.0.3b: async, 双驱动
 import {

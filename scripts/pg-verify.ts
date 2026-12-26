@@ -58,18 +58,24 @@ async function main() {
   console.log('✅ DbDriver.transaction (PG client checkout)');
 
   console.log('\n🎉 全量切换验证通过 — auth/projects 域 async repo 在 Postgres 上工作正常.');
-  process.exit(0);
+
 } catch (e) {
   console.error('❌ verify 失败:', e instanceof Error ? e.message : e);
-  process.exit(1);
+  process.exitCode = 1;
 } finally {
   // 清理自己造的数据
   try {
     if (projectId && userId) await deleteProject(projectId, userId);
     if (userId) await driver.run('DELETE FROM users WHERE id = ?', [userId]);
     console.log('🧹 已清理验证数据');
-  } catch { /* ignore */ }
+  } catch {
+    console.error('清理 PG 验证数据失败');
+    process.exitCode = 1;
+  }
   }
 }
 
-main();
+main().then(() => process.exit(process.exitCode ?? 0)).catch(() => {
+  console.error('PG 验证无法启动');
+  process.exit(1);
+});

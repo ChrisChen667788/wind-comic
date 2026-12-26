@@ -66,6 +66,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return {
     idea: directive ? `${directive}${ownIdea}` : ownIdea,
     seriesRecap: recap || undefined, // 也单独透传,供管线/展示需要时用
+    actorId: userId,
     projectId: ep.id,
     aspect: ep.aspect || '16:9',
     style: ep.style_id || undefined,

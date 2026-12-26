@@ -38,8 +38,7 @@ services:
       PORT: "3100"
       NODE_ENV: "production"
       # v13.6:首个能登录的账号 = demo@qfmanju.ai,密码就是这一行。
-      # 不设的话密码是首启时随机生成、只在容器日志里打一次,而注册默认要邀请码 ——
-      # 「打开就能试」的第一步其实是去翻日志。可用 `DEMO_PASSWORD=xxx docker compose ... up` 覆盖。
+      # 本地演示使用下面的公开默认值。对外提供服务前请通过环境变量覆盖。
       DEMO_PASSWORD: "${DEMO_PASSWORD:-wind-comic-demo}"
       # v13.6 删掉两行没有读者的设置:
       #   NEXTAUTH_SECRET —— 代码里一处都不读(项目不用 NextAuth,会话密钥只有 JWT_SECRET);

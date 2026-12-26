@@ -20,7 +20,7 @@
  */
 
 import { NextRequest } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { createAsset, listAssetsByType } from '@/lib/repos/asset-repo';
 import { persistAsset } from '@/lib/asset-storage';
 import { requireProjectAccess } from '@/lib/auth-guard';
@@ -66,17 +66,16 @@ interface RegenInput {
 }
 
 /** 项目上下文(画风、主角图、锁定角色、画幅)+ Style Bible。和单镜重生、自愈补拍读同一份列,不再自己少读几列。 */
-function getProjectContext(projectId: string): ProjectContext & { styleAnchorUrl: string | null } {
+async function getProjectContext(projectId: string): Promise<ProjectContext & { styleAnchorUrl: string | null }> {
   let ctx: ProjectContext = { lockedCharacters: [] };
   let styleAnchorUrl: string | null = null;
   try {
-    ctx = parseProjectContext(db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any);
+    ctx = parseProjectContext(await getDbDriver().get(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]) as any);
     // 查 Style Bible — saveAsset(projectId, 'styleBible', ...) 把 url 存进 media_urls[0]
-    const bibleRow = db.prepare(
+    const bibleRow = await getDbDriver().get(
       `SELECT media_urls FROM project_assets
        WHERE project_id = ? AND type = 'styleBible'
-       ORDER BY created_at DESC LIMIT 1`,
-    ).get(projectId) as { media_urls?: string } | undefined;
+       ORDER BY created_at DESC LIMIT 1`, [projectId]) as { media_urls?: string } | undefined;
     if (bibleRow?.media_urls) {
       try {
         const arr = JSON.parse(bibleRow.media_urls);
@@ -145,7 +144,7 @@ export async function POST(
     }
   }
 
-  const ctx = getProjectContext(projectId);
+  const ctx = await getProjectContext(projectId);
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -268,7 +267,7 @@ export async function POST(
           // 额度耗尽、prompt 被判敏感、网关分组受限,重试同样的东西都不会成功。
           // 而原因**早就写进 api_usage_events 了**,只是没人交回给用户。
           const { recentImageFailure } = await import('@/lib/recent-failure');
-          const hint = recentImageFailure();
+          const hint = await recentImageFailure();
           send('error', {
             message: hint?.advice
               ? `图像生成失败(${hint.provider}):${hint.advice}`

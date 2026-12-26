@@ -10,7 +10,7 @@ export const GET = withMisconfigGuard('auth/me', async (request: Request) => {
     return NextResponse.json({ message: 'Missing token' }, { status: 401 });
   }
 
-  const user = getUserById(payload.sub);
+  const user = await getUserById(payload.sub);
   if (!user) {
     return NextResponse.json({ message: 'User not found' }, { status: 404 });
   }

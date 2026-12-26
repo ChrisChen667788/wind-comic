@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
   // 免费/creator 用户仍可用 basic(快档)。商业化必做,堵免费用户烧高单价 API。
   if (mode === 'pro') {
     const { checkPlan, planRejection } = await import('@/lib/plan-gate');
-    const gate = checkPlan(request, 'pro');
+    const gate = await checkPlan(request, 'pro');
     if (!gate.ok) {
       console.warn(`[polish-script] plan-gate blocked pro: user=${gate.userId} tier=${gate.current}`);
       return planRejection(gate.current, gate.required);

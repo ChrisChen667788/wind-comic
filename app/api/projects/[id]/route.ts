@@ -1,4 +1,4 @@
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 import { isPlaceholderAsset } from '@/lib/placeholder-provenance';
 import { normalizeAssetRow } from '@/lib/asset-storage';
@@ -18,7 +18,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const g = await requireProjectAccess(request, id, 'view');
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
 
-  const row = db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as any;
+  const row = await getDbDriver().get('SELECT * FROM projects WHERE id = ?', [id]) as any;
   if (!row) return NextResponse.json({ message: 'Not found' }, { status: 404 });
 
   // 加载项目资产 — v4.2.3: 走 async asset-repo (DbDriver), SQLite/PG 双驱动
@@ -81,7 +81,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(id) as any;
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [id]) as any;
   if (!project) return NextResponse.json({ message: 'Not found' }, { status: 404 });
 
   let body: any;

@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pickScriptAsset } from '@/lib/script-asset';
 import { nanoid } from 'nanoid';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { listAssetsByType, getAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { insertProjectFull, getOwnedProject, deleteProject } from '@/lib/repos/project-repo';
 import { getUserFromRequest } from '../../../../auth/lib';
@@ -39,7 +39,7 @@ async function loadFactorySheet(projectId: string): Promise<PullSheet> {
   const scriptRows = await listAssetsByType(projectId, 'script');
   let script: any = parseJson(pickScriptAsset(scriptRows).row?.data);
   if (!Array.isArray(script?.shots)) {
-    const r = db.prepare('SELECT title, script_data FROM projects WHERE id = ?').get(projectId) as
+    const r = await getDbDriver().get('SELECT title, script_data FROM projects WHERE id = ?', [projectId]) as
       | { title?: string; script_data?: string } | undefined;
     script = parseJson(r?.script_data) || {};
     if (!script.title && r?.title) script.title = r.title;
@@ -126,6 +126,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   const pipelineInput = {
+    actorId: payload.sub,
     idea: replicaScript.synopsis, projectId: newProjectId, replicaScript, aspect,
     // 复刻参考图 = 新主体外观,作 character cref;限量挡静默超限丢弃
     references: refImages.slice(0, 6).map((url) => ({ url, elementRole: 'character' })),

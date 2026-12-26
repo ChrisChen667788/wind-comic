@@ -14,7 +14,7 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 import { resolveFFmpegPath } from '@/lib/ffmpeg-bin';
 import { getUserFromRequest } from '../../../../auth/lib';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { canEditProject } from '@/lib/project-share';
 import { deleteAssetsByType, createAsset } from '@/lib/repos/asset-repo';
 import { pickFrameTimes, rankCoverFrames, type CoverFrameScore } from '@/lib/cover-frames';
@@ -36,7 +36,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT user_id FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   if (proj.user_id !== payload.sub && !(await canEditProject(id, payload.sub))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -45,9 +45,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let body: any = {}; try { body = await request.json(); } catch { /* 空 body 允许 */ }
   const n = Number.isInteger(body?.n) ? body.n : 4;
 
-  const finalRow = db.prepare(
+  const finalRow = await getDbDriver().get(
     `SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`,
-  ).get(id) as any;
+    [id],
+  ) as any;
   let videoPath = localPathFromUrl(finalRow?.persistent_url);
   if (!videoPath) {
     try { videoPath = localPathFromUrl(JSON.parse(finalRow?.media_urls || '[]')[0]); } catch { /* ignore */ }

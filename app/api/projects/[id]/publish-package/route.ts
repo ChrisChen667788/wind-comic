@@ -7,7 +7,7 @@
  * 缺件不报错,写进 warnings;附 exportHint(让前端一键导该平台 aspect 成片)。
  * 读免鉴权(与项目其它只读端点一致;真发布动作 v12.3.1 才加 auth+gate)。
  */
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getPlatformSpec, isPlatformId, type PlatformPack } from '@/lib/distribution';
 import { buildPublishPackage, resolveCoverChain } from '@/lib/publish-package';
 import { NextResponse } from 'next/server';
@@ -34,20 +34,20 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const spec = getPlatformSpec(platform)!;
 
   // 分发文案包 → 找该平台的 PlatformPack
-  const distRow = db.prepare(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'distribution' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const distRow = await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'distribution' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const distData = parse(distRow?.data);
   const pack: PlatformPack | null = Array.isArray(distData?.platforms)
     ? (distData.platforms.find((p: any) => p?.platform === platform) ?? null) : null;
 
   // 成片
-  const finalRow = db.prepare(`SELECT media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const finalRow = await getDbDriver().get(`SELECT media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const finalUrls = parse(finalRow?.media_urls) || [];
   const finalVideoUrl = finalRow?.persistent_url || finalUrls[0] || null;
 
   // 封面链(v12.114):定版 chosen-cover > AnyText 中文设计封面 > 候选首张
-  const chosenRow = db.prepare(`SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'chosen-cover' ORDER BY version DESC LIMIT 1`).get(id) as any;
-  const anytextRow = db.prepare(`SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'anytext_cover' ORDER BY version DESC LIMIT 1`).get(id) as any;
-  const covRow = db.prepare(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'cover-candidates' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const chosenRow = await getDbDriver().get(`SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'chosen-cover' ORDER BY version DESC LIMIT 1`, [id]) as any;
+  const anytextRow = await getDbDriver().get(`SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'anytext_cover' ORDER BY version DESC LIMIT 1`, [id]) as any;
+  const covRow = await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'cover-candidates' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const cands = parse(covRow?.data)?.candidates;
   const coverChain = resolveCoverChain({
     chosen: chosenRow?.persistent_url || (parse(chosenRow?.media_urls) || [])[0] || null,
@@ -60,13 +60,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   // ═══ v12.90.0 广告工厂产物并包 ═══
   // 散落的新件一站取齐:发布文案(v12.84)/发布预检+质检健康分(v12.85/66)/A-B 变体与选胜(v12.69/88)。
-  const copyRow = db.prepare(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'publish_copy' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const copyRow = await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'publish_copy' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const publishCopy = parse(copyRow?.data) || null;
-  const qrRow = db.prepare(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'quality_report' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const qrRow = await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'quality_report' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const qualityReport = parse(qrRow?.data) || null;
   const preflight = qualityReport?.preflight?.find?.((p: any) => p.platform === platform) || null;
-  const varRows = db.prepare(`SELECT shot_number, name, persistent_url, media_urls, data FROM project_assets WHERE project_id = ? AND type = 'ab_variant' ORDER BY shot_number ASC`).all(id) as any[];
-  const finalData = parse((db.prepare(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`).get(id) as any)?.data);
+  const varRows = await getDbDriver().query(`SELECT shot_number, name, persistent_url, media_urls, data FROM project_assets WHERE project_id = ? AND type = 'ab_variant' ORDER BY shot_number ASC`, [id]) as any[];
+  const finalData = parse((await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any)?.data);
   const abVariants = varRows.map((v) => ({
     variant: v.shot_number,
     hookTitle: parse(v.data)?.hookTitle || v.name,

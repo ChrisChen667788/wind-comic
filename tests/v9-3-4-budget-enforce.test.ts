@@ -136,3 +136,16 @@ describe('v9.3.4 · budget-enforce', () => {
     expect(r.guard.projectedAfterCny).toBe(110);
   });
 });
+
+it('跨年首尾采用同一个自然月，次月首笔不提前占用额度', async () => {
+  const { getMonthlyCostCny } = await import('@/lib/usage-quota');
+  const start = new Date(2026, 11, 1);
+  const end = new Date(2027, 0, 1);
+  seedCost(1, start.toISOString());
+  seedCost(2, new Date(end.getTime() - 1).toISOString());
+  seedCost(9, end.toISOString());
+  expect(await monthSpentCny(U, start)).toBe(3);
+  expect(await getMonthlyCostCny(U, start)).toBe(3);
+  expect((await assertBudget({ userId: U, pendingCostCny: 1 }, start)).allow).toBe(true);
+  expect(await monthSpentCny(U, end)).toBe(9);
+});

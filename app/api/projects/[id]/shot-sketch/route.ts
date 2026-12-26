@@ -12,7 +12,7 @@
  */
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/app/api/auth/lib';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { canEditProject } from '@/lib/project-share';
 import { buildSketchGenPrompt } from '@/lib/storyboard-sketch';
 import { parseProjectAspect } from '@/lib/orchestrator-project-context';
@@ -25,7 +25,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT user_id, style_id, aspect FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT user_id, style_id, aspect FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   if (proj.user_id !== payload.sub && !(await canEditProject(id, payload.sub))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });

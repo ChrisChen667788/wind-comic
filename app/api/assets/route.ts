@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { normalizeAssetRow } from '@/lib/asset-storage';
 import { getUserFromRequest } from '../auth/lib';
 import { requireProjectAccess } from '@/lib/auth-guard';
@@ -36,7 +36,7 @@ export async function GET(request: NextRequest) {
     if (confirmed === 'true') q += ' AND confirmed = 1';
     if (type) { q += ' AND type = ?'; params.push(type); }
     q += ' ORDER BY created_at DESC';
-    const rows = db.prepare(q).all(...(params as any[])) as any[];
+    const rows = await getDbDriver().query(q, params) as any[];
     return NextResponse.json(rows.map((a) => {
       const { mediaUrls, persistentUrl } = normalizeAssetRow(a);
       return {
@@ -70,7 +70,7 @@ export async function GET(request: NextRequest) {
 
     query += ' ORDER BY created_at DESC';
 
-    const assets = db.prepare(query).all(...params) as any[];
+    const assets = await getDbDriver().query(query, params) as any[];
 
     return NextResponse.json(
       assets.map(a => {

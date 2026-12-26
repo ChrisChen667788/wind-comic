@@ -15,7 +15,7 @@
  * 并发复用 v12.32 的 GEN_CONCURRENCY_STORYBOARD(默认 2)。
  */
 import { NextRequest } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { createAsset } from '@/lib/repos/asset-repo';
 import { getUserFromRequest } from '../../../auth/lib';
 import { assertBudget } from '@/lib/budget-enforce';
@@ -31,17 +31,18 @@ export const maxDuration = 300;
 const EST_COST_PER_IMG_CNY = 0.3;
 
 /** 项目上下文(画风、主角图、锁定角色、画幅)+ Style Bible;列与单镜重生、重画分镜同一份。 */
-function getProjectContext(projectId: string): ProjectContext & { userId: string | null; styleAnchorUrl: string | null } {
+async function getProjectContext(projectId: string): Promise<ProjectContext & { userId: string | null; styleAnchorUrl: string | null }> {
   let ctx: ProjectContext = { lockedCharacters: [] };
   let userId: string | null = null;
   let styleAnchorUrl: string | null = null;
   try {
-    const row = db.prepare(`SELECT user_id, ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any;
+    const row = await getDbDriver().get(`SELECT user_id, ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]) as any;
     userId = row?.user_id || null;
     ctx = parseProjectContext(row);
-    const bibleRow = db.prepare(
+    const bibleRow = await getDbDriver().get(
       `SELECT media_urls FROM project_assets WHERE project_id = ? AND type = 'styleBible' ORDER BY created_at DESC LIMIT 1`,
-    ).get(projectId) as { media_urls?: string } | undefined;
+      [projectId],
+    ) as { media_urls?: string } | undefined;
     if (bibleRow?.media_urls) {
       try { const arr = JSON.parse(bibleRow.media_urls); if (Array.isArray(arr) && arr[0]) styleAnchorUrl = arr[0]; } catch { /* ignore */ }
     }
@@ -63,7 +64,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!basePrompt || typeof basePrompt !== 'string' || basePrompt.trim().length < 5) return new Response('basePrompt too short (min 5)', { status: 400 });
   if (basePrompt.length > 2000) return new Response('basePrompt too long (max 2000)', { status: 400 });
 
-  const ctx = getProjectContext(projectId);
+  const ctx = await getProjectContext(projectId);
   if (ctx.userId && ctx.userId !== payload.sub) return new Response('Forbidden', { status: 403 });
 
   const n = clampCandidateCount(count);

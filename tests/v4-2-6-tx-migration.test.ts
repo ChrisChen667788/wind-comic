@@ -106,6 +106,7 @@ describe('v4.2.6 · createCommentAsync', () => {
     const c = await createCommentAsync({ projectId: pid, targetType: 'project', targetId: pid, authorUserId: a.id, authorName: a.name, content: '待删' });
     expect((await listCommentsAsync({ projectId: pid })).some((x) => x.id === c.comment.id)).toBe(true);
     expect(await deleteCommentAsync(c.comment.id, 'not-author')).toBe(false);
+    expect(await deleteCommentAsync(c.comment.id, a.id, 'unrelated-project')).toBe(false);
     expect(await deleteCommentAsync(c.comment.id, a.id)).toBe(true);
   });
 

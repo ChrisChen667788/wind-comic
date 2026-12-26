@@ -14,7 +14,7 @@
  * 安全:发布是 outward-facing —— 强制登录 + 属主守卫;真上传需 confirmUpload=true,绝不擅自外发。
  */
 import { NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
 import { updateProjectById } from '@/lib/repos/project-repo';
 import { canEditProject } from '@/lib/project-share';
@@ -50,7 +50,7 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT id, user_id FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT id, user_id FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   const owns = proj.user_id === payload.sub || (await canEditProject(id, payload.sub));
   if (!owns) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -69,7 +69,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
   // 2. 属主 / 可编辑守卫
-  const proj = db.prepare('SELECT id, user_id, share_token FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT id, user_id, share_token FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   const owns = proj.user_id === payload.sub || (await canEditProject(id, payload.sub));
   if (!owns) return NextResponse.json({ error: 'Forbidden: 非项目所有者/可编辑者' }, { status: 403 });
@@ -79,7 +79,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!isPlatformId(platform)) return NextResponse.json({ error: 'platform 非法' }, { status: 400 });
 
   // 3. 计费 gate —— 发布锁 creator+
-  const planGate = checkPlan(request, 'creator');
+  const planGate = await checkPlan(request, 'creator');
   if (!planGate.ok) return planRejection(planGate.current, planGate.required);
 
   // 4. 质量门禁硬拦(block → 422,不再只是 advisory 徽章)
@@ -98,19 +98,19 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (Number.isNaN(when)) return NextResponse.json({ error: 'scheduledAt 不是合法时间' }, { status: 400 });
     if (when <= Date.now()) return NextResponse.json({ error: 'scheduledAt 必须是未来时间' }, { status: 400 });
     const sched = await schedulePublish({ projectId: id, platform, scheduledAt, createdBy: payload.sub });
-    const assembled = assembleProjectPackage(id, platform);
+    const assembled = await assembleProjectPackage(id, platform);
     const record = await recordPublish({ projectId: id, platform, status: 'scheduled', title: assembled?.bundle.title ?? '' });
     return NextResponse.json({ ok: true, status: 'scheduled', scheduled: sched, record, qualityGate: { level: qgate.level, ready: qgate.ready } });
   }
 
   // 5b. 即时:组装可直发包
-  const assembled = assembleProjectPackage(id, platform);
+  const assembled = await assembleProjectPackage(id, platform);
   if (!assembled) return NextResponse.json({ error: 'platform 非法' }, { status: 400 });
   const bundle = assembled.bundle;
 
   // 生成/复用 share token
   let token: string | null = proj.share_token || null;
-  if (!token) { token = nanoid(18); await updateProjectById(id, { share_token: token, share_created_at: now() }); }
+  if (!token) { token = nanoid(18); await updateProjectById(id, { share_token: token, share_created_at: new Date().toISOString() }); }
   const shareUrl = `/share/${token}`;
 
   // 真上传(可选,默认关):经适配器。youtube 已配 token + confirmUpload → 真传;否则诚实降级。
@@ -129,7 +129,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 落发布记录
   const record = await recordPublish({
     projectId: id, platform, status: recordStatus, shareUrl, title: bundle.title,
-    externalUrl, publishedAt: recordStatus === 'published' ? now() : null,
+    externalUrl, publishedAt: recordStatus === 'published' ? new Date().toISOString() : null,
   });
 
   return NextResponse.json({

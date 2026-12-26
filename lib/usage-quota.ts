@@ -30,11 +30,17 @@ export function monthStartISO(testNow?: Date): string {
 
 /** 累计某用户本自然月已花真实成本(¥,来自 cost_log)。 */
 export async function getMonthlyCostCny(userId: string, testNow?: Date): Promise<number> {
-  const row = await getDbDriver().get<{ s: number }>(
-    `SELECT COALESCE(SUM(cost_cny), 0) AS s FROM cost_log WHERE user_id = ? AND created_at >= ?`,
-    [userId, monthStartISO(testNow)],
+  return Math.round((await monthlyLedgerTotal(userId, testNow)) * 100) / 100;
+}
+
+/** 预算与用量共用同一半开区间，保留账本精度，展示时才舍入。 */
+export async function monthlyLedgerTotal(userId: string, now = new Date()): Promise<number> {
+  const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
+  const row = await getDbDriver().get<{ s: number | string }>(
+    `SELECT COALESCE(SUM(cost_cny), 0) AS s FROM cost_log WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
+    [userId, monthStartISO(now), end],
   );
-  return Math.round((Number(row?.s) || 0) * 100) / 100;
+  return Number(row?.s ?? 0);
 }
 
 export interface QuotaStatus {

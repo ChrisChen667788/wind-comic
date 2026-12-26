@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isDemoMode } from '@/services/demo-orchestrator';
 import { AgentRole } from '@/types/agents';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { storyboardText } from '@/lib/storyboard-text';
 import { latestStoryboardByShot } from '@/lib/storyboard-latest';
@@ -14,21 +14,22 @@ export const dynamic = 'force-dynamic';
  * 从数据库加载项目资产,构造导演审核所需的上下文快照。
  * 只抽取关键字段,避免把 base64 / media_urls 灌进 prompt。
  */
-function loadProjectContext(projectId: string): {
+async function loadProjectContext(projectId: string): Promise<{
   title: string;
   script: any;
   characters: any[];
   scenes: any[];
   storyboards: any[];
   videoCount: number;
-} | null {
+} | null> {
   try {
-    const project = db.prepare('SELECT id, title FROM projects WHERE id = ?').get(projectId) as any;
+    const project = await getDbDriver().get('SELECT id, title FROM projects WHERE id = ?', [projectId]) as any;
     if (!project) return null;
 
-    const rows = db.prepare(
-      `SELECT id, type, name, data, shot_number, created_at, updated_at FROM project_assets WHERE project_id = ? ORDER BY type, shot_number`
-    ).all(projectId) as Array<{ id: string; type: string; name: string; data: string; shot_number: number | null; created_at: string; updated_at: string }>;
+    const rows = await getDbDriver().query(
+      `SELECT id, type, name, data, shot_number, created_at, updated_at FROM project_assets WHERE project_id = ? ORDER BY type, shot_number`,
+      [projectId],
+    ) as Array<{ id: string; type: string; name: string; data: string; shot_number: number | null; created_at: string; updated_at: string }>;
 
     const script = pickScriptAsset(rows.filter(r => r.type === 'script')).row; // 取主稿:第一条可能是翻译稿
     const characters = rows.filter(r => r.type === 'character');
@@ -110,7 +111,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           send('review', review);
         } else {
           // 真实模式：从数据库加载项目完整数据，调用导演 Agent 审核
-          const projectContext = loadProjectContext(projectId);
+          const projectContext = await loadProjectContext(projectId);
           if (!projectContext) {
             send('error', { message: '项目不存在或数据不完整' });
             controller.close();

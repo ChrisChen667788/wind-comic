@@ -17,7 +17,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import { generateScriptDrafts } from '@/lib/script-drafts';
 import { matchLanguage, detectLanguage } from '@/lib/language-detect';

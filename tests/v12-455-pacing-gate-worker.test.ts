@@ -23,7 +23,7 @@ vi.mock('@/lib/create-pipeline', () => ({
 }));
 
 vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => ({ sub: 'u-pg455' }) }));
-vi.mock('@/lib/budget-enforce', () => ({ assertBudget: async () => ({ allow: true, guard: {} }) }));
+vi.mock('@/lib/budget-enforce', () => ({ assertBudget: async ({ userId }: { userId: string }) => ({ allow: userId !== 'over-budget', guard: { message: 'budget' } }) }));
 
 import { enqueuePipelineJob, getPipelineJob, failJob } from '@/lib/repos/pipeline-job-repo';
 import { POST as createStream } from '@/app/api/create-stream/route';
@@ -107,3 +107,11 @@ describe('v12.455 · 创作接口把门禁字段透传给流水线', () => {
     expect(input.pacingOverride).toBe(false);
   });
 });
+
+it('预算拒绝后直接终止，不能靠重试绕过', async () => {
+  const job = await enqueuePipelineJob({ type: 'create', projectId: 'budget-denied', userId: 'over-budget', payload: { projectId: 'budget-denied' } });
+  ensurePipelineWorker();
+  const done = await waitFor(() => getPipelineJob(job.id), j => j?.state === 'failed');
+  expect(done?.attempts).toBe(1);
+  expect(done?.lastError).toContain('预算超限');
+}, 20000);

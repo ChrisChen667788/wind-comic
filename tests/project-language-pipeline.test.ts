@@ -1,3 +1,4 @@
+import { pipelineUserId } from './helpers/pipeline-user';
 /**
  * 创建管线:定下这次出片的语言、告诉编排器、写进项目行(issue #2)。
  *
@@ -85,7 +86,7 @@ async function run(opts: { idea: string; language?: unknown; projectId?: string;
   const statuses: string[] = [];
   const scripts: Array<{ shots: Array<{ dialogue?: string }> }> = [];
   await runCreatePipeline(
-    {
+    { actorId: await pipelineUserId(),
       idea: opts.idea, projectId,
       ...(opts.language !== undefined ? { language: opts.language } : {}),
       ...(opts.replicaScript ? { replicaScript: opts.replicaScript } : {}),
@@ -303,4 +304,18 @@ describe('创建管线定语言并写进项目行', { timeout: 60_000 }, () => {
     expect(r.used).toBe('en');
     expect(r.stored).toBe('en');
   });
+});
+
+it('新建项目绑定本次创作者，编排器记账与归属一致', async () => {
+  const first = await pipelineUserId();
+  const { projectId } = await run({ idea: '雨夜，两个陌生人在火车站相遇。' });
+  const project = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(projectId) as {user_id:string};
+  expect(project.user_id).not.toBe(first);
+  expect(h.instances[0].userId).toBe(project.user_id);
+});
+
+it('无项目也没有请求身份时停止，不使用数据库中的第一人', async () => {
+  const events = vi.fn();
+  await runCreatePipeline({idea:'雨夜的车站',projectId:nanoid()}, events);
+  expect(events).toHaveBeenCalledWith('error',expect.objectContaining({code:'missing_actor'}));
 });

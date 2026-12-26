@@ -12,7 +12,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { pickScriptAsset } from '@/lib/script-asset';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { listAssetsByType, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { buildPullSheetFromScript, toPullSheetCsv } from '@/lib/pull-sheet';
 import { getUserFromRequest } from '../../../auth/lib';
@@ -55,7 +55,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const scriptRows = await listAssetsByType(id, 'script');
   let script: any = parseJson(pickScriptAsset(scriptRows).row?.data);
   if (!Array.isArray(script?.shots)) {
-    const r = db.prepare('SELECT title, script_data FROM projects WHERE id = ?').get(id) as
+    const r = await getDbDriver().get('SELECT title, script_data FROM projects WHERE id = ?', [id]) as
       | { title?: string; script_data?: string } | undefined;
     script = parseJson(r?.script_data) || {};
     if (!script.title && r?.title) script.title = r.title;

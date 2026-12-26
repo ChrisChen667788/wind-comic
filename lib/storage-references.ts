@@ -49,7 +49,7 @@ const PAGE = 200;
  * 旧库里还留着一部分引用,「一个都没被引用就停手」那道自检拦不住,新文件会被当成没人要的删掉。
  */
 export async function collectStorageReferences(): Promise<StorageReferences> {
-  if ((process.env.DB_DRIVER || 'sqlite').toLowerCase() === 'pg') {
+  if (['pg', 'postgres'].includes((process.env.DB_DRIVER || 'sqlite').toLowerCase())) {
     throw new Error('DB_DRIVER=pg 时不支持按引用清理:引用在 PostgreSQL 里,这里只读得到本机 SQLite');
   }
   const { db } = await import('./db');

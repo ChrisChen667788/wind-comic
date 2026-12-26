@@ -95,3 +95,7 @@ DB_DRIVER=pg DATABASE_URL=postgres://postgres:pw@localhost:5434/wind npm run pg:
 实测: 清库后 `pg:migrate` 应用 **74 条 DDL → 33 张表**, 再跑一次仍 OK (幂等);
 `pg:verify` 三组断言全绿。剩下的仅是**生产 PG 实例 + 数据搬迁** (按上面"搬数据"一节),
 代码侧已就绪。
+
+### 临时库路由回归
+
+`npm run pg:test-routes` 只使用 `PG_TEST_URL` 指定的本机测试库，库名须以 `_test` 结尾。请使用单独的测试账号和空测试库，允许该账号创建 schema。脚本在随机 schema 中连续迁移两次，验证账号、用量、项目、资产、导出、队列认领、审核、邀请和撤权。结束时删除本次创建的 schema。进程被强制中断后请核对测试库内是否留有 `wc_test_` 前缀的 schema。不要将生产连接或凭据写入仓库。

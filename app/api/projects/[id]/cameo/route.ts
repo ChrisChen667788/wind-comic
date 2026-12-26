@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { updateProjectById } from '@/lib/repos/project-repo';
 import { persistAsset } from '@/lib/asset-storage';
 import { requireProjectAccess } from '@/lib/auth-guard';
@@ -30,7 +30,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
 
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId);
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [projectId]);
   if (!project) {
     return NextResponse.json({ error: 'project not found' }, { status: 404 });
   }
@@ -105,7 +105,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const _g = await requireProjectAccess(request, projectId, 'view');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const row = db.prepare('SELECT primary_character_ref FROM projects WHERE id = ?').get(projectId) as
+  const row = await getDbDriver().get('SELECT primary_character_ref FROM projects WHERE id = ?', [projectId]) as
     | { primary_character_ref: string | null }
     | undefined;
   if (!row) return NextResponse.json({ error: 'project not found' }, { status: 404 });
@@ -119,7 +119,7 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   const _g = await requireProjectAccess(request, projectId, 'edit');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(projectId);
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [projectId]);
   if (!project) return NextResponse.json({ error: 'project not found' }, { status: 404 });
 
   await updateProjectById(projectId, { primary_character_ref: null });

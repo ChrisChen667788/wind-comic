@@ -12,7 +12,7 @@
  *   - 只有项目所有者 + admin 能 review (即审批不能自己审自己)
  */
 
-import { db, now } from '@/lib/db';
+import { getDbDriver } from './db-driver';
 
 export type ReviewStatus = 'draft' | 'in_review' | 'approved' | 'changes_requested';
 
@@ -61,10 +61,9 @@ const ALLOWED_TRANSITIONS: Record<ReviewStatus, ReviewStatus[]> = {
 /**
  * 获取项目当前审批状态. 没记录 → 返默认 (draft).
  */
-export function getReviewStatus(projectId: string): ProjectReviewStatus {
-  const row = db.prepare(
-    'SELECT * FROM project_review_status WHERE project_id = ?',
-  ).get(projectId) as ReviewDbRow | undefined;
+export async function getReviewStatus(projectId: string): Promise<ProjectReviewStatus> {
+  const row = await getDbDriver().get(
+    'SELECT * FROM project_review_status WHERE project_id = ?', [projectId]) as ReviewDbRow | undefined;
   if (row) return rowToStatus(row);
   // 默认: 没记录 = draft
   return {
@@ -75,7 +74,7 @@ export function getReviewStatus(projectId: string): ProjectReviewStatus {
     reviewedByUserId: null,
     reviewedAt: null,
     reviewNote: null,
-    updatedAt: now(),
+    updatedAt: new Date().toISOString(),
   };
 }
 
@@ -98,8 +97,8 @@ export interface TransitionResult {
  *   - approve/request changes 时, actor != 提交者 (防自审)
  *   - 转 in_review 必须有 actor (提交者)
  */
-export function transitionReviewStatus(input: TransitionInput): TransitionResult {
-  const current = getReviewStatus(input.projectId);
+export async function transitionReviewStatus(input: TransitionInput): Promise<TransitionResult> {
+  const current = await getReviewStatus(input.projectId);
   const allowed = ALLOWED_TRANSITIONS[current.status] || [];
   if (!allowed.includes(input.toStatus)) {
     return {
@@ -122,7 +121,7 @@ export function transitionReviewStatus(input: TransitionInput): TransitionResult
     return { ok: false, error: 'request_changes 时必须填留言, 告诉提交者改哪里' };
   }
 
-  const ts = now();
+  const ts = new Date().toISOString();
   let submittedByUserId = current.submittedByUserId;
   let submittedAt = current.submittedAt;
   let reviewedByUserId = current.reviewedByUserId;
@@ -147,7 +146,7 @@ export function transitionReviewStatus(input: TransitionInput): TransitionResult
   }
 
   // UPSERT
-  db.prepare(`
+  const result = await getDbDriver().run(`
     INSERT INTO project_review_status
       (project_id, status, submitted_by_user_id, submitted_at, reviewed_by_user_id, reviewed_at, review_note, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -159,10 +158,12 @@ export function transitionReviewStatus(input: TransitionInput): TransitionResult
       reviewed_at = excluded.reviewed_at,
       review_note = excluded.review_note,
       updated_at = excluded.updated_at
-  `).run(
+    WHERE project_review_status.status = ? AND project_review_status.updated_at = ?
+  `, [
     input.projectId, input.toStatus, submittedByUserId, submittedAt,
-    reviewedByUserId, reviewedAt, reviewNote, ts,
-  );
+    reviewedByUserId, reviewedAt, reviewNote, ts, current.status, current.updatedAt,
+  ]);
+  if (!result.changes) return { ok: false, error: '审核状态已变化，请刷新后再试' };
 
-  return { ok: true, status: getReviewStatus(input.projectId) };
+  return { ok: true, status: await getReviewStatus(input.projectId) };
 }

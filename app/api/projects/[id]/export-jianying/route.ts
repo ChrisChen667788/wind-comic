@@ -11,11 +11,12 @@
  * 诚实:剪映 ≤5.9(6+ 加密);path 需本地可达;schema 社区逆向,导入前请在真剪映验证(见 lib/jianying-export 注释)。
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
 import { buildJianYingDraft, buildJianYingMeta, type JyClip, type JyAudio, type JySubtitle } from '@/lib/jianying-export';
 import { auditAssetsForExport, exportAuditNote } from '@/lib/export-audit';
 import { projectFilmFps } from '@/lib/project-format-store';
+import { probeStoredSize, sourceSize } from '@/lib/jianying-size';
 import { buildCanvasFit } from '@/lib/video-reframe';
 
 export const runtime = 'nodejs';
@@ -28,10 +29,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   let aspect: string | null | undefined;
   try {
-    const p = db.prepare('SELECT user_id, aspect FROM projects WHERE id = ?').get(id) as { user_id?: string; aspect?: string | null } | undefined;
+    const p = await getDbDriver().get('SELECT user_id, aspect FROM projects WHERE id = ?', [id]) as { user_id?: string; aspect?: string | null } | undefined;
     if (p?.user_id && p.user_id !== payload.sub) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
     aspect = p?.aspect;
-  } catch { /* demo → 放行 */ }
+  } catch { return NextResponse.json({ error: '无法核对项目权限' }, { status: 503 }); }
 
   let body: {
     name?: string; width?: number; height?: number; fps?: number;
@@ -97,7 +98,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT user_id, title, aspect FROM projects WHERE id = ?').get(id) as
+  const proj = await getDbDriver().get('SELECT user_id, title, aspect FROM projects WHERE id = ?', [id]) as
     { user_id?: string; title?: string; aspect?: string | null } | undefined;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   if (proj.user_id && proj.user_id !== payload.sub) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -115,10 +116,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     return String(u).startsWith('/') && !String(u).startsWith('/api/') ? String(u) : null;
   };
 
-  const rows = db.prepare(
+  const rows = await getDbDriver().query(
     `SELECT type, name, shot_number, data, persistent_url, media_urls FROM project_assets
       WHERE project_id = ? AND type IN ('video', 'shot-audio', 'music')
-      ORDER BY shot_number`).all(id) as Array<{
+      ORDER BY shot_number`, [id]) as Array<{
         type: string; name: string; shot_number: number | null;
         data: string; persistent_url: string | null; media_urls: string;
       }>;
@@ -131,13 +132,19 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   let bgm: { path: string; durationSec?: number } | undefined;
   const skipped: string[] = [];
   let cursor = 0;
+  let inferredSizes = 0;
+  const sizes = new Map<string, Awaited<ReturnType<typeof probeStoredSize>>>();
 
   for (const r of rows) {
     const local = toLocalPath(firstUrl(r));
     const dur = Number(j(r.data)?.duration) || 5;
     if (!local) { skipped.push(`${r.type}${r.shot_number != null ? ` #${r.shot_number}` : ''}`); continue; }
     if (r.type === 'video') {
-      clips.push({ name: r.name || `Shot ${r.shot_number ?? clips.length + 1}`, path: local, durationSec: dur });
+      const stored = /[?&]key=[a-f0-9]{16,64}(?:&|$)/i.test(firstUrl(r) || '');
+      if (stored && !sizes.has(local)) sizes.set(local, await probeStoredSize(local));
+      const size = sizes.get(local) ?? sourceSize(j(r.data));
+      if (!size) inferredSizes++;
+      clips.push({ ...size, name: r.name || `Shot ${r.shot_number ?? clips.length + 1}`, path: local, durationSec: dur });
       cursor += dur;
     } else if (r.type === 'shot-audio') {
       voiceovers.push({ name: r.name, path: local, startSec: 0, durationSec: dur });
@@ -173,6 +180,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       // 诚实:把限制随文件一起交出去,而不是只写在代码注释里
       'X-JianYing-Notes': encodeURIComponent(
         `剪映 ≤5.9 可用(6+ 草稿加密);共 ${clips.length} 镜、配音 ${voiceovers.length} 条${bgm ? '、含 BGM' : ''}` +
+        (inferredSizes ? `;有 ${inferredSizes} 镜缺少源尺寸，按画布尺寸填写` : '') +
         (skipped.length ? `;已跳过缺本地文件的 ${skipped.length} 项` : '') +
         ';schema 为社区逆向,导入前请在真剪映验证',
       ),

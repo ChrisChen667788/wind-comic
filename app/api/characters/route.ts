@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../auth/lib';
 import { listCharactersByUser, createCharacter } from '@/lib/repos/character-repo'; // v9.0.3c: async, 双驱动
 

@@ -48,37 +48,37 @@ describe('tierRank', () => {
 });
 
 describe('checkPlan', () => {
-  it('unauthenticated user → current=free, ok only for free routes', () => {
+  it('unauthenticated user → current=free, ok only for free routes', async () => {
     mockGetUser.mockReturnValue(null);
-    const free = checkPlan(mkReq(), 'free');
+    const free = await checkPlan(mkReq(), 'free');
     expect(free).toEqual({ ok: true, current: 'free', required: 'free', userId: null });
-    const pro = checkPlan(mkReq(), 'pro');
+    const pro = await checkPlan(mkReq(), 'pro');
     expect(pro.ok).toBe(false);
     expect(pro.userId).toBeNull();
   });
 
-  it('user without subscription_tier in DB → defaults to free', () => {
+  it('user without subscription_tier in DB → defaults to free', async () => {
     mockGetUser.mockReturnValue({ sub: 'user-X' });
     mockDbPrepare.mockReturnValue({ get: () => undefined } as any);
-    const r = checkPlan(mkReq(), 'pro');
+    const r = await checkPlan(mkReq(), 'pro');
     expect(r.current).toBe('free');
     expect(r.ok).toBe(false);
   });
 
-  it('pro user → can use pro features and below', () => {
+  it('pro user → can use pro features and below', async () => {
     mockGetUser.mockReturnValue({ sub: 'user-pro' });
     mockDbPrepare.mockReturnValue({ get: () => ({ subscription_tier: 'pro' }) } as any);
-    expect(checkPlan(mkReq(), 'free').ok).toBe(true);
-    expect(checkPlan(mkReq(), 'creator').ok).toBe(true);
-    expect(checkPlan(mkReq(), 'pro').ok).toBe(true);
-    expect(checkPlan(mkReq(), 'enterprise').ok).toBe(false);
+    expect((await checkPlan(mkReq(), 'free')).ok).toBe(true);
+    expect((await checkPlan(mkReq(), 'creator')).ok).toBe(true);
+    expect((await checkPlan(mkReq(), 'pro')).ok).toBe(true);
+    expect((await checkPlan(mkReq(), 'enterprise')).ok).toBe(false);
   });
 
-  it('enterprise user → can use everything', () => {
+  it('enterprise user → can use everything', async () => {
     mockGetUser.mockReturnValue({ sub: 'user-ent' });
     mockDbPrepare.mockReturnValue({ get: () => ({ subscription_tier: 'enterprise' }) } as any);
     for (const t of ['free', 'creator', 'pro', 'enterprise'] as const) {
-      expect(checkPlan(mkReq(), t).ok).toBe(true);
+      expect((await checkPlan(mkReq(), t)).ok).toBe(true);
     }
   });
 });
@@ -97,12 +97,12 @@ describe('planRejection', () => {
 });
 
 describe('PLAN_GATE_DISABLED 总开关(上线前/本地测试放行所有 gate)', () => {
-  it('=1 → free 用户也通过 enterprise gate(ok=true,current 仍如实)', () => {
+  it('=1 → free 用户也通过 enterprise gate(ok=true,current 仍如实)', async () => {
     const prev = process.env.PLAN_GATE_DISABLED;
     process.env.PLAN_GATE_DISABLED = '1';
     try {
       mockGetUser.mockReturnValue(null); // 未登录 = free
-      const r = checkPlan(mkReq(), 'enterprise');
+      const r = await checkPlan(mkReq(), 'enterprise');
       expect(r.ok).toBe(true);          // 放行
       expect(r.current).toBe('free');   // 不撒谎,如实报当前档
       expect(r.required).toBe('enterprise');
@@ -111,9 +111,9 @@ describe('PLAN_GATE_DISABLED 总开关(上线前/本地测试放行所有 gate)'
     }
   });
 
-  it('未设(默认)→ 照常拦截(free < pro)', () => {
+  it('未设(默认)→ 照常拦截(free < pro)', async () => {
     delete process.env.PLAN_GATE_DISABLED;
     mockGetUser.mockReturnValue(null);
-    expect(checkPlan(mkReq(), 'pro').ok).toBe(false);
+    expect((await checkPlan(mkReq(), 'pro')).ok).toBe(false);
   });
 });

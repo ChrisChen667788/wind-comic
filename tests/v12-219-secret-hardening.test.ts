@@ -96,25 +96,25 @@ describe('v12.219 PLAN_GATE_DISABLED 生产强制忽略', () => {
   // 匿名请求(无 token)→ current=free;要 pro 档。
   const req = () => new Request('http://localhost/api/x');
 
-  it('生产 + PLAN_GATE_DISABLED=1 → 仍 gate(免费用户 pro 功能被拦)', () => {
+  it('生产 + PLAN_GATE_DISABLED=1 → 仍 gate(免费用户 pro 功能被拦)', async () => {
     setEnv('NODE_ENV', 'production');
     setEnv('PLAN_GATE_DISABLED', '1');
-    const r = checkPlan(req(), 'pro');
+    const r = await checkPlan(req(), 'pro');
     expect(r.ok).toBe(false);
     expect(r.current).toBe('free');
   });
 
-  it('开发 + PLAN_GATE_DISABLED=1 → 放行(开关仅 dev 生效)', () => {
+  it('开发 + PLAN_GATE_DISABLED=1 → 放行(开关仅 dev 生效)', async () => {
     setEnv('NODE_ENV', 'development');
     setEnv('PLAN_GATE_DISABLED', '1');
-    const r = checkPlan(req(), 'pro');
+    const r = await checkPlan(req(), 'pro');
     expect(r.ok).toBe(true);
   });
 
-  it('开发 + 未设开关 → 免费用户 pro 功能被 gate', () => {
+  it('开发 + 未设开关 → 免费用户 pro 功能被 gate', async () => {
     setEnv('NODE_ENV', 'development');
     setEnv('PLAN_GATE_DISABLED', undefined);
-    const r = checkPlan(req(), 'pro');
+    const r = await checkPlan(req(), 'pro');
     expect(r.ok).toBe(false);
   });
 });

@@ -466,11 +466,11 @@ export async function listCommentsAsync(opts: ListCommentsOptions): Promise<Comm
 }
 
 /** async 版软删 (作者本人, 幂等). */
-export async function deleteCommentAsync(id: string, requesterUserId: string): Promise<boolean> {
+export async function deleteCommentAsync(id: string, requesterUserId: string, projectId?: string): Promise<boolean> {
   const { getDbDriver } = await import('@/lib/db-driver');
-  const row = await getDbDriver().get<{ author_user_id: string; deleted_at: string | null }>(
-    'SELECT author_user_id, deleted_at FROM comments WHERE id = ?', [id]);
-  if (!row) return false;
+  const row = await getDbDriver().get<{ project_id: string; author_user_id: string; deleted_at: string | null }>(
+    'SELECT project_id, author_user_id, deleted_at FROM comments WHERE id = ?', [id]);
+  if (!row || (projectId !== undefined && row.project_id !== projectId)) return false;
   if (row.author_user_id !== requesterUserId) return false;
   if (row.deleted_at) return true;
   await getDbDriver().run('UPDATE comments SET deleted_at = ? WHERE id = ?', [now(), id]);

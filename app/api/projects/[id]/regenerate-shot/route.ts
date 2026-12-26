@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isDemoMode } from '@/services/demo-orchestrator';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { storyboardText } from '@/lib/storyboard-text';
 import { getLatestStoryboard } from '@/lib/repos/asset-repo';
@@ -104,7 +104,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           // v2.9 + v12.132(issue #2 Bug B):贯通画风 + 角色参考(此前只读 style_id,漏角色参考)
           try {
             const { parseProjectContext, applyProjectContext, PROJECT_CONTEXT_COLUMNS } = await import('@/lib/orchestrator-project-context');
-            const row = db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(projectId) as any;
+            const row = await getDbDriver().get(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [projectId]) as any;
             applyProjectContext(orchestrator, parseProjectContext(row));
           } catch {}
 

@@ -15,7 +15,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import {
   createProjectShareToken,
   listShareTokensForProject,
@@ -29,8 +29,8 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function isOwner(projectId: string, userId: string): boolean {
-  const row = db.prepare(`SELECT user_id FROM projects WHERE id = ?`).get(projectId) as { user_id: string } | undefined;
+async function isOwner(projectId: string, userId: string): Promise<boolean> {
+  const row = await getDbDriver().get(`SELECT user_id FROM projects WHERE id = ?`, [projectId]) as { user_id: string } | undefined;
   return !!row && row.user_id === userId;
 }
 
@@ -53,7 +53,7 @@ export async function POST(
   const _g = await requireUser(request);
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
-  if (!isOwner(projectId, userId)) {
+  if (!await isOwner(projectId, userId)) {
     return NextResponse.json({ error: '仅项目所有者可创建邀请' }, { status: 403 });
   }
 
@@ -90,17 +90,16 @@ export async function GET(
   const _g = await requireUser(request);
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
-  if (!isOwner(projectId, userId)) {
+  if (!await isOwner(projectId, userId)) {
     return NextResponse.json({ error: '仅项目所有者可查看邀请列表' }, { status: 403 });
   }
   const tokens = await listShareTokensForProject(projectId);
   const collaborators = await listCollaborators(projectId);
   // 拼上 user info (name + avatar) 给 UI 渲染
-  const collabsWithUser = collaborators.map((c) => {
+  const collabsWithUser = await Promise.all(collaborators.map(async (c) => {
     try {
-      const u = db.prepare(
-        `SELECT id, name, avatar_url FROM users WHERE id = ?`,
-      ).get(c.userId) as { id: string; name: string; avatar_url: string | null } | undefined;
+      const u = await getDbDriver().get(
+        `SELECT id, name, avatar_url FROM users WHERE id = ?`, [c.userId]) as { id: string; name: string; avatar_url: string | null } | undefined;
       return {
         ...c,
         userName: u?.name || '(未知用户)',
@@ -109,7 +108,7 @@ export async function GET(
     } catch {
       return { ...c, userName: '(未知用户)', userAvatarUrl: null };
     }
-  });
+  }));
   return NextResponse.json({
     tokens: tokens.map((t) => ({ ...t, url: buildInviteUrl(request, t.token) })),
     collaborators: collabsWithUser,

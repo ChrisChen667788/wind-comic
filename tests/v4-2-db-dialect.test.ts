@@ -116,3 +116,8 @@ describe('v4.2 · schema export (live SQLite)', () => {
     expect(tables).not.toContain('sqlite_sequence');
   });
 });
+
+it('ignores comment placeholders without treating a quoted URL as a comment', () => {
+  expect(sqliteParamsToPg("SELECT '--?', ? -- serve-file?key='\n WHERE id = ? /* ? */ AND x = ?"))
+    .toBe("SELECT '--?', $1 -- serve-file?key='\n WHERE id = $2 /* ? */ AND x = $3");
+});

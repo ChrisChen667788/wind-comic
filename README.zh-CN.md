@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.39</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.40</sup></sub></h1>
 
 <p align="center">
   <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
@@ -309,7 +309,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **7909 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **7927 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -462,7 +462,7 @@ docker run -p 3100:3100 -v wind-comic-demo:/app/data \
 ```
 
 然后打开 <http://localhost:3100>,用 **`demo@qfmanju.ai`** / **`wind-comic-demo`** 登录。**不需要 clone、不需要 npm install、不需要本地构建。**
-(不设 `DEMO_PASSWORD` 的话,demo 账号的密码是首启时随机生成、只在 `docker logs` 里打印**一次**;注册默认要邀请码。)
+如需使用演示账号，请先设置 `DEMO_PASSWORD`。若已启动，请补设后重新创建容器。账号初始化时不会打印密码。注册默认需要邀请码。
 想直接看一个现成的示例工程,在「我的项目」页点 **「导入演示工程《雨夜信号》」**。
 
 想用 compose 跑(效果一样,登录方式一样):
@@ -557,7 +557,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 7909/7909 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 7927/7927 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

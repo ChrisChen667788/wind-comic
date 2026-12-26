@@ -11,7 +11,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db, now } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { extractCharacterDna } from '@/lib/character-dna';
 import { updateAsset } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
@@ -38,11 +38,12 @@ export async function POST(
   }
 
   // 查 character asset
-  const row = db.prepare(
+  const row = await getDbDriver().get(
     `SELECT id, media_urls, data FROM project_assets
      WHERE project_id = ? AND type = 'character' AND name = ?
      ORDER BY updated_at DESC LIMIT 1`,
-  ).get(projectId, characterName) as { id: string; media_urls: string; data: string } | undefined;
+    [projectId, characterName],
+  ) as { id: string; media_urls: string; data: string } | undefined;
   if (!row) {
     return NextResponse.json({ error: '角色不存在' }, { status: 404 });
   }
@@ -76,7 +77,7 @@ export async function POST(
     filledCount: filled.length,
     totalCount: dims.length,
     missing,
-    extractedAt: now(),
+    extractedAt: new Date().toISOString(),
   };
   await updateAsset(row.id, { data: mergedData });
 

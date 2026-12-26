@@ -11,7 +11,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 
 export const runtime = 'nodejs';
@@ -30,9 +30,7 @@ export async function GET(request: NextRequest) {
   if (!q) return NextResponse.json({ users: [] });
 
   // LIKE 'q%' — 前缀匹配 (更贴 @ 补全用法). 大小写不敏感.
-  const rows = db
-    .prepare(`SELECT id, name, avatar_url FROM users WHERE LOWER(name) LIKE LOWER(?) ORDER BY name LIMIT 10`)
-    .all(`${q}%`) as Array<{ id: string; name: string; avatar_url: string | null }>;
+  const rows = await getDbDriver().query(`SELECT id, name, avatar_url FROM users WHERE LOWER(name) LIKE LOWER(?) ORDER BY name LIMIT 10`, [`${q}%`]) as Array<{ id: string; name: string; avatar_url: string | null }>;
 
   return NextResponse.json({
     users: rows.map((r) => ({ id: r.id, name: r.name, avatarUrl: r.avatar_url })),

@@ -11,7 +11,7 @@
 import { NextResponse } from 'next/server';
 import { persistAsset } from '@/lib/asset-storage';
 import { getUserFromRequest } from '@/app/api/auth/lib';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { canEditProject } from '@/lib/project-share';
 import { listAssetsByType, updateAssetBySelector, createAsset, getLatestStoryboard, listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { identifyHealableShots } from '@/lib/heal-shots';
@@ -38,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT user_id, style_id FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT user_id, style_id FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   if (proj.user_id !== payload.sub && !(await canEditProject(id, payload.sub))) {
     return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -50,9 +50,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const videoProvider: string | undefined = typeof body?.videoProvider === 'string' ? body.videoProvider : undefined;
 
   // 读最新质检报告
-  const qrRow = db.prepare(
+  const qrRow = await getDbDriver().get(
     `SELECT data FROM project_assets WHERE project_id = ? AND type = 'quality_report' ORDER BY version DESC LIMIT 1`,
-  ).get(id) as any;
+    [id],
+  ) as any;
   const report = parse(qrRow?.data);
   if (!report) return NextResponse.json({ error: '没有质检报告(先合成成片)', healable: [] }, { status: 400 });
 
@@ -91,7 +92,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   let projectAspect: string | undefined;
   try {
     const { parseProjectContext, applyProjectContext, PROJECT_CONTEXT_COLUMNS } = await import('@/lib/orchestrator-project-context');
-    const row = db.prepare(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`).get(id) as any;
+    const row = await getDbDriver().get(`SELECT ${PROJECT_CONTEXT_COLUMNS} FROM projects WHERE id = ?`, [id]) as any;
     projectAspect = applyProjectContext(orchestrator, parseProjectContext(row)).aspect || undefined;
   } catch { /* ignore */ }
 

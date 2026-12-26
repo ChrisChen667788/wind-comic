@@ -1028,12 +1028,11 @@ export function seed() {
       if (c.count > 0) return; // 已有库:demo 密码轮换走 ensureDemoPasswordRotated(双驱动 repo,login 同源)
 
       // v12.171(安全):demo 账号可用 SEED_DEMO_USER=0 整体关闭(公网部署建议关);
-      // 密码从 DEMO_PASSWORD env 读 —— 仓库零明文凭据;未设时生成随机密码打印一次到日志。
+      // 密码从 DEMO_PASSWORD env 读 —— 仓库零明文凭据;未设置时生成随机密码，日志只提示设置方式。
       if (process.env.SEED_DEMO_USER === '0') return;
       const demoPassword = process.env.DEMO_PASSWORD || (() => {
-        const rnd = 'Qf-' + Math.random().toString(36).slice(2, 12);
-        console.warn(`[seed] DEMO_PASSWORD 未设置,demo 账号使用一次性随机密码: ${rnd}(设 DEMO_PASSWORD 固定它)`);
-        return rnd;
+        if (!isTestEnv && !isBuildPhase) console.warn('[seed] 未设置 DEMO_PASSWORD，需配置后重启才能使用演示账号');
+        return nanoid(32);
       })();
       const passwordHash = bcrypt.hashSync(demoPassword, 10);
       const demoUserId = nanoid();
@@ -1088,7 +1087,8 @@ export function seed() {
   }
 }
 
-seed();
+const usingPg = ['pg', 'postgres'].includes((process.env.DB_DRIVER || '').toLowerCase());
+if (!usingPg) seed();
 
 // v12.171:demo 密码与 DEMO_PASSWORD 幂等同步 —— 必须走 user-repo(DbDriver 双驱动,
 // 与 login 的 findUserByEmail 同源);此前写 better-sqlite3 直连,登录读另一驱动轮换不生效。
@@ -1103,7 +1103,7 @@ export async function ensureDemoPasswordRotated(): Promise<void> {
     }
   } catch (e) { console.warn('[seed] demo 密码轮换失败:', e instanceof Error ? e.message.slice(0, 60) : e); }
 }
-void ensureDemoPasswordRotated();
+if (!usingPg) void ensureDemoPasswordRotated();
 
 // dbPath 导出供 e2e 测试把"本进程实际使用的库文件"路径透传给 ws-server 子进程
 // (QFMJ_DB_PATH), 让子进程与测试进程读写同一个库. 生产环境即 data/qfmj.db.

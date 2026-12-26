@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../auth/lib';
 import { createProject } from '@/lib/repos/project-repo';
 import { safeJsonParse } from '@/lib/safe-json';
@@ -17,13 +17,17 @@ export async function GET(request: Request) {
   // 这样列表页就能拿到 latestPolish 渲染就绪度徽章, 而不必每张卡再发一次请求。
   // v12.426:封面改「读时解析」——冻结的 cover_urls 只是候选之一。
   // 顺带把「用户定版封面」和「本项目仍活着的一张分镜」一起带出来,免得每张卡再发请求。
-  const rows = db.prepare(`
+  const db = getDbDriver();
+  const pg = db.dialect === 'postgres';
+  const mediaList = pg ? 'string_agg(u, chr(10))' : 'group_concat(u, char(10))';
+  const originalOnly = pg ? "!~ '^script-[a-zA-Z]{2}$'" : "NOT GLOB 'script-[a-zA-Z][a-zA-Z]'";
+  const rows = await db.query(`
     SELECT p.*, (
       -- 只看主稿:翻译稿(script-en)和备份(script-original)口径见 lib/script-asset 的 isPrimaryScript。
       -- 列表页一次 SQL 取全部项目,不逐个载入剧本行,所以这里是 SQL 写的同一口径
       SELECT data FROM project_assets
       WHERE project_id = p.id AND type = 'script'
-        AND COALESCE(name, '') <> 'script-original' AND COALESCE(name, '') NOT GLOB 'script-[a-zA-Z][a-zA-Z]'
+        AND COALESCE(name, '') <> 'script-original' AND COALESCE(name, '') ${originalOnly}
       ORDER BY updated_at DESC LIMIT 1
     ) AS script_asset_data, (
       SELECT media_urls FROM project_assets
@@ -41,7 +45,7 @@ export async function GET(request: Request) {
       --    本机库 17 个有封面的项目上,改前(updated_at DESC)改后首选同一张。
       -- 取值优先 persistent_url:那是 /api/serve-file?key=… 的永久形态,
       -- 而 media_urls 里可能是会过期的引擎签名链(实测 6 个项目的封面就是这么死的)。
-      SELECT group_concat(u, char(10)) FROM (
+      SELECT ${mediaList} FROM (
         SELECT COALESCE(NULLIF(persistent_url, ''), media_urls) AS u
         FROM project_assets
         WHERE project_id = p.id AND type = 'storyboard'
@@ -50,9 +54,9 @@ export async function GET(request: Request) {
             OR (media_urls IS NOT NULL AND media_urls NOT IN ('', '[]'))
           )
         ORDER BY shot_number ASC, created_at DESC, updated_at DESC, id DESC LIMIT 4
-      )
+      ) AS frames
     ) AS storyboard_media, (
-      SELECT group_concat(u, char(10)) FROM (
+      SELECT ${mediaList} FROM (
         SELECT COALESCE(NULLIF(persistent_url, ''), media_urls) AS u
         FROM project_assets
         WHERE project_id = p.id AND type IN ('final_video', 'video')
@@ -61,31 +65,31 @@ export async function GET(request: Request) {
             OR (media_urls IS NOT NULL AND media_urls NOT IN ('', '[]'))
           )
         ORDER BY shot_number ASC, updated_at DESC LIMIT 3
-      )
+      ) AS clips
     ) AS video_media
     FROM projects p
     WHERE p.user_id = ?
     ORDER BY p.created_at DESC
-  `).all(userId) as any[];
+  `, [userId]) as any[];
   // v12.431:列表页也要看得出「这个项目还有几处不是真出图的」。
   // 做法是**两次查询**而不是每个项目查一次(N+1):SQL 只负责把行数收窄
   // (本机 1052 条资产收到 75 条),真正的判断仍在 isPlaceholderAsset —— 判据只能有一处。
   // 预筛必须是判据的**超集**,漏一种形态就等于漏报;两者放在同一个模块里,由测试绑住。
-  const phRows = db.prepare(`
+  const phRows = await db.query(`
     SELECT a.id, a.project_id, a.type, a.data, a.media_urls, a.persistent_url
     FROM project_assets a
     JOIN projects p ON p.id = a.project_id
-    WHERE p.user_id = ? AND ${placeholderPrefilterSql('a')}
-  `).all(userId) as Array<{ id: string; project_id: string; type?: string; data?: string; media_urls?: string; persistent_url?: string }>;
+    WHERE p.user_id = ? AND ${pg ? placeholderPrefilterSql('a').replaceAll(' LIKE ', ' ILIKE ') : placeholderPrefilterSql('a')}
+  `, [userId]) as Array<{ id: string; project_id: string; type?: string; data?: string; media_urls?: string; persistent_url?: string }>;
   // v13.10:已被重生 / 选定替换掉的分镜行不在片子里,不算「不是真出图的」。
   // 要知道一行是否被替换,得看这一镜**所有**分镜行(新行多半是真图,不在上面的预筛结果里),
   // 所以单取一次分镜行的选行字段,按 latestStoryboardByShot 的口径算出被替换的那些。
-  const sbKeys = db.prepare(`
+  const sbKeys = await db.query(`
     SELECT a.id, a.project_id, a.type, a.shot_number, a.created_at, a.updated_at
     FROM project_assets a
     JOIN projects p ON p.id = a.project_id
     WHERE p.user_id = ? AND a.type = 'storyboard'
-  `).all(userId) as Array<StoryboardRowLike & { id: string }>;
+  `, [userId]) as Array<StoryboardRowLike & { id: string }>;
   const currentBoards = new Set(latestStoryboardByShot(sbKeys).map((r) => r.id));
   const supersededBoards = new Set(sbKeys.filter((r) => !currentBoards.has(r.id)).map((r) => r.id));
 

@@ -9,7 +9,7 @@
  * 400 非法 id / 404 无候选集 / 401 未登录 / 403 非属主
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { listAssetsByType, createAsset } from '@/lib/repos/asset-repo';
 import { getUserFromRequest } from '../../../../auth/lib';
 import { validatePick } from '@/lib/candidate-grid';
@@ -39,7 +39,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   // 属主守卫
   try {
-    const proj = db.prepare('SELECT user_id FROM projects WHERE id = ?').get(projectId) as { user_id?: string } | undefined;
+    const proj = await getDbDriver().get('SELECT user_id FROM projects WHERE id = ?', [projectId]) as { user_id?: string } | undefined;
     if (proj?.user_id && proj.user_id !== payload.sub) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
   } catch { /* demo / 无 user_id → 放行 */ }
 

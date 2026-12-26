@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { deleteAssetsByType, createAsset } from '@/lib/repos/asset-repo';
 import { buildNarrationTrack } from '@/lib/narration-track';
 import { synthesizeNarrationTrack } from '@/lib/narration-synth';
@@ -19,9 +19,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const _g = await requireProjectAccess(request, id, 'view');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const row = db.prepare(
+  const row = await getDbDriver().get(
     `SELECT data FROM project_assets WHERE project_id = ? AND type = 'narration' ORDER BY updated_at DESC LIMIT 1`,
-  ).get(id) as { data: string } | undefined;
+    [id],
+  ) as { data: string } | undefined;
   if (!row?.data) return NextResponse.json({ narration: null });
   try {
     const data = JSON.parse(row.data);
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const _g = await requireProjectAccess(request, id, 'edit');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const project = db.prepare('SELECT id FROM projects WHERE id = ?').get(id) as { id: string } | undefined;
+  const project = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [id]) as { id: string } | undefined;
   if (!project) return NextResponse.json({ message: 'Not found' }, { status: 404 });
 
   const body = await request.json().catch(() => ({} as any));

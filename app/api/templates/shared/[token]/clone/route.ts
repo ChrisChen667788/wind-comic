@@ -7,7 +7,6 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser, requireProjectAccess } from '@/lib/auth-guard';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../../../../auth/lib';
 import { createGlobalAsset } from '@/lib/repos/global-asset-repo'; // v9.0.3b: async, 双驱动
 import {

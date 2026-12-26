@@ -8,7 +8,7 @@
  * 安全:登录 + 属主/可编辑守卫。计费护栏:走主图生成,粗估 ¥0.3。
  */
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
 import { canEditProject } from '@/lib/project-share';
 import { upsertAsset } from '@/lib/repos/asset-repo';
@@ -27,7 +27,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  const proj = db.prepare('SELECT id, user_id, aspect FROM projects WHERE id = ?').get(id) as any;
+  const proj = await getDbDriver().get('SELECT id, user_id, aspect FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
   const owns = proj.user_id === payload.sub || (await canEditProject(id, payload.sub));
   if (!owns) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
@@ -43,12 +43,12 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const b = await assertBudget({ userId: payload.sub, pendingCostCny: 0.3 });
   if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
 
-  const row = db.prepare(`SELECT id, data FROM project_assets WHERE project_id = ? AND type = ? AND name = ? ORDER BY version DESC LIMIT 1`).get(id, type, name) as any;
+  const row = await getDbDriver().get(`SELECT id, data FROM project_assets WHERE project_id = ? AND type = ? AND name = ? ORDER BY version DESC LIMIT 1`, [id, type, name]) as any;
   if (!row) return NextResponse.json({ error: `未找到${type === 'character' ? '角色' : '场景'}「${name}」` }, { status: 404 });
   const adata = parse(row.data);
 
   // styleBible 参考图 → sref 锁全片风格
-  const sbRow = db.prepare(`SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'styleBible' ORDER BY version DESC LIMIT 1`).get(id) as any;
+  const sbRow = await getDbDriver().get(`SELECT persistent_url, media_urls FROM project_assets WHERE project_id = ? AND type = 'styleBible' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const styleRef: string | undefined = sbRow?.persistent_url || parse(sbRow?.media_urls)?.[0] || (parse(sbRow?.data)?.url) || undefined;
 
   let prompt: string;

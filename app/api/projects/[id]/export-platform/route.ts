@@ -14,7 +14,7 @@ import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
 import fs from 'fs';
 import { getUserFromRequest } from '../../../auth/lib';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { exportForPlatform } from '@/services/video-export-service';
 import { pickRemoteVideoUrl, downloadToTempFile } from '@/lib/remote-media';
 import type { ExportAspect, FitMode } from '@/lib/video-export';
@@ -49,10 +49,8 @@ function extractLocalPath(mediaUrls: string[]): string | null {
 }
 
 /** v12.3.0: 取项目 narration 的 SRT 本地路径(persistent_url=srtUrl),供平台成片烧字幕. */
-function resolveProjectSrtPath(projectId: string): string | null {
-  const row = db
-    .prepare(`SELECT persistent_url, data FROM project_assets WHERE project_id = ? AND type = 'narration' ORDER BY version DESC LIMIT 1`)
-    .get(projectId) as any;
+async function resolveProjectSrtPath(projectId: string): Promise<string | null> {
+  const row = await getDbDriver().get(`SELECT persistent_url, data FROM project_assets WHERE project_id = ? AND type = 'narration' ORDER BY version DESC LIMIT 1`, [projectId]) as any;
   if (!row) return null;
   let srtUrl: string | null = row.persistent_url || null;
   if (!srtUrl) { try { srtUrl = JSON.parse(row.data || '{}')?.srtUrl || null; } catch { /* ignore */ } }
@@ -78,9 +76,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     ? (body.subtitlePlatform as SubtitlePlatform) : undefined;
 
   // 找 final_video 资产
-  const finalRow = db
-    .prepare(`SELECT data, media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`)
-    .get(id) as any;
+  const finalRow = await getDbDriver().get(`SELECT data, media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any;
   if (!finalRow) {
     return NextResponse.json({ error: '该项目还没有成片, 无法导出' }, { status: 400 });
   }
@@ -108,7 +104,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   // v12.3.0: 自动接入 SRT —— 指定了平台字幕样式就从 narration 资产取 SRT 路径烧入(此前从不传 → 字幕从未真烧)
-  const subtitlePath = subtitlePlatform ? (resolveProjectSrtPath(id) ?? undefined) : undefined;
+  const subtitlePath = subtitlePlatform ? (await resolveProjectSrtPath(id) ?? undefined) : undefined;
 
   try {
     const result = await exportForPlatform({ inputPath, aspect, fit, subtitlePlatform, subtitlePath });

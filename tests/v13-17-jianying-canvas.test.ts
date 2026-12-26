@@ -84,3 +84,17 @@ describe('v13.17 · 剪映草稿的画布 = 项目成片画布', () => {
     expect((await r2.json()).draftContent.canvas_config).toMatchObject({ width: 1080, height: 1920 });
   });
 });
+
+it('横屏素材导出到竖屏画布时保留原始宽高，未知尺寸提示回退', async () => {
+  const id = project('9:16');
+  for (const shot of [1, 2]) {
+    await createAsset({ projectId: id, type: 'video', name: 'clip', shotNumber: shot,
+      data: { duration: 2, width: 1920, height: shot === 1 ? 1080 : -1 }, persistentUrl: `/tmp/${id}-${shot}.mp4` });
+  }
+  const res = await jianyingGET(new NextRequest('http://localhost/export'), params(id));
+  expect(decodeURIComponent(res.headers.get('X-JianYing-Notes') || '')).toContain('1 镜缺少源尺寸');
+  const draft = await res.json();
+  expect(draft.canvas_config).toMatchObject({ width: 720, height: 1280 });
+  expect(draft.materials.videos[0]).toMatchObject({ width: 1920, height: 1080 });
+  expect(draft.materials.videos[1]).toMatchObject({ width: 720, height: 1280 });
+});

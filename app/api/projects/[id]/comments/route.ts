@@ -19,7 +19,6 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest, getUserById } from '../../../auth/lib';
 import {
   createCommentAsync,
@@ -35,10 +34,10 @@ export const dynamic = 'force-dynamic';
 
 const ALLOWED_TARGETS: CommentTargetType[] = ['project', 'shot', 'scene', 'character', 'storyboard'];
 
-function resolveUserId(request: Request): { id: string; name: string; avatarUrl: string | null } | null {
+async function resolveUserId(request: Request) {
   const payload = getUserFromRequest(request);
   if (payload?.sub) {
-    const user = getUserById(payload.sub);
+    const user = await getUserById(payload.sub);
     if (user) return { id: user.id, name: user.name, avatarUrl: user.avatarUrl };
   }
   // v12.233(对抗复检收尾):删「未登录用第一个用户兜底」——
@@ -80,13 +79,13 @@ export async function POST(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id: projectId } = await params;
-  const user = resolveUserId(request);
+  const user = await resolveUserId(request);
   if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
   // v12.312:**只查登录态 ≠ 查成员**。此前任意登录用户都能往他人项目写评论(还会触发 @提及通知),
   // 完全绕开项目共享控制 —— 而 comments 表本身就有 `commenter` 角色,专为「可评论不可编辑」而设。
   // 讽刺的是本文件**早就 import 了 requireProjectAccess**,只是 POST 没调它(守卫就在手边没用)。
-  // 用 'view' 档:viewer / commenter / editor 都算项目成员,可评论;非成员一律 403。
-  const _g = await requireProjectAccess(request, projectId, 'view');
+  // 只读成员可看评论，只有评论者和编辑者可写入。
+  const _g = await requireProjectAccess(request, projectId, 'comment');
   if (!_g.ok) return NextResponse.json({ error: _g.message }, { status: _g.status });
 
   let body: any = {};
@@ -140,13 +139,15 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id: projectId } = await params;
-  const user = resolveUserId(request);
+  const user = await resolveUserId(request);
   if (!user) return NextResponse.json({ error: '未登录' }, { status: 401 });
 
   const commentId = request.nextUrl.searchParams.get('commentId');
   if (!commentId) return NextResponse.json({ error: '缺 commentId' }, { status: 400 });
 
-  const ok = await deleteCommentAsync(commentId, user.id);
+  const access = await requireProjectAccess(request, projectId, 'comment');
+  if (!access.ok) return NextResponse.json({ error: access.message }, { status: access.status });
+  const ok = await deleteCommentAsync(commentId, user.id, projectId);
   if (!ok) return NextResponse.json({ error: '不存在或无权删除' }, { status: 403 });
   // v3.0 P0.2: 广播软删, 在线 client 把 row 上的 deletedAt 标位置
   void broadcastDeleteComment(projectId, commentId, new Date().toISOString());

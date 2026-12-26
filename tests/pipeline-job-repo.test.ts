@@ -201,3 +201,16 @@ describe('v11.0.1 · 孤儿回收(心跳判定,取代开机全清)', () => {
     expect(r2.expired).toBe(0);
   });
 });
+
+it('同账号创作串行，其他用户不被阻塞', async () => {
+  const enqueue = (userId: string, projectId: string) =>
+    enqueuePipelineJob({ type: 'create', projectId, userId, payload: {} });
+  const first = await enqueue('owner', 'first');
+  expect((await claimNextJob())?.id).toEqual(first.id);
+  const waiting = await enqueue('owner', 'waiting');
+  const other = await enqueue('other', 'other');
+  expect((await claimNextJob())?.id).toEqual(other.id);
+  expect(await claimNextJob()).toBeNull();
+  await completeJob(first.id);
+  expect((await claimNextJob())?.id).toEqual(waiting.id);
+});

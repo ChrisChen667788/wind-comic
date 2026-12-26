@@ -9,7 +9,6 @@
  * 用于建角色时 surface「你库里已有相似角色」→ 一键复用(防重复建 + 跨集漂移)。
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
 import { getUserFromRequest } from '../../auth/lib';
 import { findSimilarGlobalAssets, findSimilarGlobalAssetsByText } from '@/lib/repos/global-asset-repo';
 import { embedText } from '@/lib/asset-embedding';

@@ -17,7 +17,7 @@
  * 整集覆盖重合成(deleteAssetsByType 'shot-audio')不删 take 历史 —— 版本留痕。
  */
 import { nanoid } from 'nanoid';
-import { db } from './db';
+import { getDbDriver } from './db-driver';
 import {
   listAssetsByType, createAsset, getAsset, updateAsset, updateAssetBySelector, setAssetsStaleByShots,
 } from './repos/asset-repo';
@@ -67,7 +67,7 @@ export async function loadDialogueShots(projectId: string): Promise<DialogueShot
   const rows = await listAssetsByType(projectId, 'script');
   let shots: any[] = parseJson(pickScriptAsset(rows).row?.data)?.shots; // 取主稿:第一条可能是翻译稿
   if (!Array.isArray(shots)) {
-    const r = db.prepare('SELECT script_data FROM projects WHERE id = ?').get(projectId) as { script_data?: string } | undefined;
+    const r = await getDbDriver().get('SELECT script_data FROM projects WHERE id = ?', [projectId]) as { script_data?: string } | undefined;
     shots = parseJson(r?.script_data)?.shots ?? [];
   }
   return shots

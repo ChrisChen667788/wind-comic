@@ -1,4 +1,4 @@
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
 import { notFound } from 'next/navigation';
 import { toShareShots, shareShotsLabel } from '@/lib/share-shots';
 
@@ -15,9 +15,8 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
   let project: any;
   try {
-    project = db.prepare(
-      'SELECT id, title, description, cover_urls, script_data, director_notes FROM projects WHERE share_token = ?'
-    ).get(token);
+    project = await getDbDriver().get(
+      'SELECT id, title, description, cover_urls, script_data, director_notes FROM projects WHERE share_token = ?', [token]);
   } catch {
     project = null;
   }
@@ -29,15 +28,13 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
   // 获取成片
   // v2.9: 分享页是用户把链接发给朋友的场景,CDN 过期最致命 —— 优先用持久化副本
-  const finalRow = db.prepare(
-    `SELECT media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type IN ('final_video','timeline') ORDER BY updated_at DESC LIMIT 1`
-  ).get(project.id) as { media_urls: string; persistent_url: string | null } | undefined;
+  const finalRow = await getDbDriver().get(
+    `SELECT media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type IN ('final_video','timeline') ORDER BY updated_at DESC LIMIT 1`, [project.id]) as { media_urls: string; persistent_url: string | null } | undefined;
   const finalUrl = finalRow ? (finalRow.persistent_url || safeJson<string[]>(finalRow.media_urls, [])[0] || '') : '';
 
   // 获取所有视频片段
-  const videoRows = db.prepare(
-    `SELECT shot_number, media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'video' ORDER BY shot_number`
-  ).all(project.id) as Array<{ shot_number: number; media_urls: string; persistent_url: string | null }>;
+  const videoRows = await getDbDriver().query(
+    `SELECT shot_number, media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'video' ORDER BY shot_number`, [project.id]) as Array<{ shot_number: number; media_urls: string; persistent_url: string | null }>;
 
   /**
    * v12.432:标题以前写 `分镜 ({videoRows.length})`,用的是 DB 里的**行数**;

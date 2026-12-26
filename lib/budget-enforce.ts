@@ -71,12 +71,8 @@ export async function setUserBudget(
 
 /** 当月该用户 cost_log 花费 (CNY)。 */
 export async function monthSpentCny(userId: string, now: Date = new Date()): Promise<number> {
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-  const row = (await getDbDriver().get(
-    'SELECT COALESCE(SUM(cost_cny), 0) AS spent FROM cost_log WHERE user_id = ? AND created_at >= ?',
-    [userId, monthStart],
-  )) as { spent: number | string } | undefined;
-  return Number(row?.spent ?? 0);
+  const { monthlyLedgerTotal } = await import('./usage-quota');
+  return monthlyLedgerTotal(userId, now);
 }
 
 /**
