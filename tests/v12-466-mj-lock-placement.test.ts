@@ -45,7 +45,7 @@ describe('v12.466 · MJ 提交的提示词里锁在参数前', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { MidjourneyService } = await import('@/services/midjourney.service');
     const svc = new MidjourneyService('test-key');
-    await expect(svc.generateImage(`a rainy street --no text, watermark${LOCK}`, { aspectRatio: '9:16', skipUpscale: true })).rejects.toThrow('stop-after-submit');
+    await expect(svc.generateImage(`a rainy street --no text, watermark${LOCK}`, { aspectRatio: '9:16', skipUpscale: true })).rejects.toThrow('MJ 请求失败，请检查网关状态或切换图像引擎');
     const p: string = bodies[0].prompt;
     expect(p.indexOf('[STORYBOARD LOCK]')).toBeGreaterThan(0);
     expect(p.indexOf('[STORYBOARD LOCK]'), '锁在负面词参数之前').toBeLessThan(p.indexOf('--no'));

@@ -17,6 +17,7 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 30_000): P
 type MJProgressCallback = (progress: string, status: string) => void;
 
 // v2.17 P0.2: API 用量追踪
+import { mjFailure } from '@/lib/mj-failure';
 import { assembleMjPrompt } from '@/lib/midjourney-params';
 import { lockBeforeParams } from '@/lib/image-router';
 import { recordApiCall as _trackApiCall } from '@/lib/api-usage-tracker';
@@ -35,6 +36,10 @@ function _trackMjError(error: unknown, method: string): void {
     statusCode,
     errorMessage: msg,
   });
+}
+
+class MjRequestError extends Error {
+  constructor(reason: unknown, status?: number) { super(mjFailure(reason, status).message); }
 }
 
 export class MidjourneyService {
@@ -68,10 +73,12 @@ export class MidjourneyService {
     skipUpscale?: boolean; // 跳过 upscale（仅在不需要单图时使用）
   }): Promise<string> {
     try {
+      if (!this.apiKey || this.apiKey.startsWith('your_')) throw new MjRequestError('missing configuration');
       return await this._generateImage(prompt, options);
     } catch (error) {
-      _trackMjError(error, 'generateImage');
-      throw error;
+      const failure = error instanceof MjRequestError ? error : mjFailure(error);
+      _trackMjError(failure, 'generateImage');
+      throw failure;
     }
   }
 
@@ -109,7 +116,6 @@ export class MidjourneyService {
       ow: options?.ow,
     });
 
-    console.log(`[MJ] Submit imagine${base64Array.length ? ` (+${base64Array.length} 张垫图)` : ''}: ${fullPrompt.slice(0, 120)}...`);
 
     // ── Step 1: 提交 imagine 任务 → 获取四宫格 ──
     const response = await fetchWithTimeout(`${MJ_BASE_URL}/mj/submit/imagine`, {
@@ -121,13 +127,12 @@ export class MidjourneyService {
       body: JSON.stringify({ prompt: fullPrompt, ...(base64Array.length ? { base64Array } : {}) }),
     }, 30_000);
 
-    const data = await response.json();
-    if (data.code !== 1 || !data.result) {
-      throw new Error(`MJ submit failed: ${data.description || JSON.stringify(data)}`);
+    const data = await response.json().catch(() => null);
+    if (!response.ok || data?.code !== 1 || !data?.result) {
+      throw new MjRequestError(JSON.stringify(data), response.ok ? undefined : response.status);
     }
 
     const imagineTaskId = data.result;
-    console.log(`[MJ] Imagine task: ${imagineTaskId}`);
 
     // 等待四宫格生成完成
     const imagineResult = await this.pollResult(imagineTaskId);
@@ -140,13 +145,12 @@ export class MidjourneyService {
     // ── Step 2: 提交 U1 upscale → 获取单张图片 ──
     // 如果 upscale 失败（503 等），优雅降级返回原始四宫格而非抛出异常
     const upscaleIndex = options?.upscaleIndex || 1;
-    console.log(`[MJ] Upscale U${upscaleIndex} from task ${imagineTaskId}`);
 
     try {
       const upscaleUrl = await this.upscale(imagineTaskId, upscaleIndex);
       return upscaleUrl;
     } catch (e) {
-      console.warn(`[MJ] Upscale failed, returning original grid image as fallback:`, e instanceof Error ? e.message : e);
+      console.warn('[MJ] 放大失败，返回原图');
       return imagineResult.imageUrl;
     }
   }
@@ -157,7 +161,6 @@ export class MidjourneyService {
    */
   async upscale(imagineTaskId: string, index: 1 | 2 | 3 | 4 = 1): Promise<string> {
     const content = `${imagineTaskId} U${index}`;
-    console.log(`[MJ] Simple-change: ${content}`);
 
     const response = await fetchWithTimeout(`${MJ_BASE_URL}/mj/submit/simple-change`, {
       method: 'POST',
@@ -171,12 +174,11 @@ export class MidjourneyService {
     const data = await response.json();
     if (data.code !== 1 || !data.result) {
       // 如果 simple-change 不支持，尝试 action 端点
-      console.warn(`[MJ] simple-change failed: ${data.description}, trying action endpoint...`);
+      console.warn('[MJ] simple-change 失败，尝试 action');
       return await this.upscaleViaAction(imagineTaskId, index);
     }
 
     const upscaleTaskId = data.result;
-    console.log(`[MJ] Upscale task: ${upscaleTaskId}`);
 
     const result = await this.pollResult(upscaleTaskId);
     return result.imageUrl;
@@ -206,7 +208,6 @@ export class MidjourneyService {
       return taskData.imageUrl || '';
     }
 
-    console.log(`[MJ] Action upscale: customId=${upscaleButton.customId.slice(0, 50)}...`);
 
     const actionRes = await fetchWithTimeout(`${MJ_BASE_URL}/mj/submit/action`, {
       method: 'POST',
@@ -242,7 +243,7 @@ export class MidjourneyService {
         headers: { 'Authorization': `Bearer ${this.apiKey}` },
       }, 15_000);
 
-      if (!response.ok) throw new Error(`MJ fetch error: ${response.status}`);
+      if (!response.ok) throw new MjRequestError('', response.status);
 
       const data = await response.json();
       const status = data.status;
@@ -252,12 +253,11 @@ export class MidjourneyService {
       this.onProgress?.(progress, status);
 
       if (status === 'SUCCESS' && data.imageUrl) {
-        console.log(`[MJ] Done: ${data.imageUrl.slice(0, 80)}`);
         return { imageUrl: data.imageUrl, buttons: data.buttons };
       }
 
       if (status === 'FAILURE') {
-        throw new Error(`MJ failed: ${data.failReason || 'unknown'}`);
+        throw new MjRequestError(data.failReason);
       }
     }
 
@@ -276,7 +276,7 @@ export class MidjourneyService {
         const url = await this.generateImage(prompt, options);
         results.push(url);
       } catch (error) {
-        console.error(`[MJ] Failed: ${prompt.slice(0, 50)}`, error);
+        console.error('[MJ] 批量生成中的一张图片失败');
         results.push('');
       }
     }

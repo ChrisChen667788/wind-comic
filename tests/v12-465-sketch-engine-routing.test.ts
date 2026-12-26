@@ -132,7 +132,7 @@ describe('v12.465 · MJ 垫图(midjourney-proxy base64Array)', () => {
     vi.spyOn(console, 'log').mockImplementation(() => {});
     const { MidjourneyService } = await import('@/services/midjourney.service');
     const svc = new MidjourneyService('test-key');
-    await expect(svc.generateImage('a rainy street', { aspectRatio: '9:16', imagePrompts, skipUpscale: true })).rejects.toThrow('stop-after-submit');
+    await expect(svc.generateImage('a rainy street', { aspectRatio: '9:16', imagePrompts, skipUpscale: true })).rejects.toThrow('MJ 请求失败，请检查网关状态或切换图像引擎');
     expect(bodies).toHaveLength(1);
     return bodies[0];
   }
