@@ -4,12 +4,13 @@
  * 从 cost_log (双驱动) 取生成成本 → lib/cost-rollup 归集 →
  *   { cost: {totals, byEngine, byDay, byProject}, budget(当月), activeAlerts, failuresByProvider }
  *
- * scope: admin → 全量 (或 ?userId=); 创作者 → 限本人。demo 无登录回退首个用户 (与 /api/usage 一致)。
+ * scope: admin → 全量 (或 ?userId=); 创作者 → 限本人。未登录返回 401。
  * 过滤: ?days=(默认 30, 1..365) · ?projectId= · ?capCny=(预算上限, 缺省无上限)。
  * 预算用「当前自然月」算 (线性预测月末才有意义), 与展示窗口分离。
  */
 import { NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
+import { operatorAccess } from '@/lib/operator-access';
 import { getUserFromRequest } from '../../auth/lib';
 import { buildCostSummary, computeBudget, totalCostCny, type CostLogRow } from '@/lib/cost-rollup';
 import { evaluateBudgetGuard } from '@/lib/budget-guard';
@@ -23,11 +24,13 @@ export const dynamic = 'force-dynamic';
 export async function GET(request: Request) {
   const payload = getUserFromRequest(request);
   const isAdmin = payload?.role === 'admin';
-  const driver = getDbDriver();
-
-  let userId = payload?.sub;
+  if (isAdmin && (await operatorAccess(request)) !== 200) {
+    return NextResponse.json({ message: 'Admin session expired' }, { status: 403 });
+  }
+  const userId = payload?.sub;
   if (!userId) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 }); // v12.218:删回落首用户
 
+  const driver = getDbDriver();
   const url = new URL(request.url);
   const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
   const since = new Date(Date.now() - days * 86_400_000).toISOString();

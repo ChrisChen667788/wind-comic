@@ -4,6 +4,9 @@
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
+vi.mock('@/lib/repos/user-repo', () => ({
+  findUserById: async (id: string) => id === 'admin1' ? {role: 'admin'} : null,
+}));
 let MOCK_USER: { sub: string; role?: string } | null = null;
 
 vi.mock('@/lib/db', async () => {

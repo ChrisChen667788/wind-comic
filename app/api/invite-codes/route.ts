@@ -4,27 +4,18 @@
  * GET  查询码列表（可筛选 status / source）
  * POST 批量生成码
  *
- * Auth: JWT role = 'admin'
+ * Auth: admin session + current account grant
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '../auth/lib';
+import { requireAdmin } from '@/lib/operator-access';
 // v9.0.3: 走 invite-repo (async, 双驱动)
 import { generateInviteCodes, listInviteCodes } from '@/lib/repos/invite-repo';
 import type { InviteCode } from '@/types/agents';
 
 export const runtime = 'nodejs';
 
-function requireAdmin(request: Request): { userId: string } | NextResponse {
-  const payload = getUserFromRequest(request);
-  if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (payload.role !== 'admin') {
-    return NextResponse.json({ error: 'Admin only' }, { status: 403 });
-  }
-  return { userId: payload.sub };
-}
-
 export async function GET(request: NextRequest) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 
   const status = request.nextUrl.searchParams.get('status') || undefined;
@@ -40,7 +31,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: Request) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 
   const body = (await request.json().catch(() => ({}))) as {

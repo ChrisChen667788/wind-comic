@@ -5,7 +5,7 @@
  * GET   管理员：列表 ?status=pending
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '../auth/lib';
+import { requireAdmin } from '@/lib/operator-access';
 import {
   createWaitlistEntry,
   listWaitlistEntries,
@@ -59,12 +59,8 @@ export async function POST(request: Request) {
 }
 
 export async function GET(request: NextRequest) {
-  const payload = getUserFromRequest(request);
-  if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (payload.role !== 'admin') {
-    return NextResponse.json({ error: 'Admin only' }, { status: 403 });
-  }
-
+  const auth = await requireAdmin(request);
+  if (auth instanceof NextResponse) return auth;
   const status = request.nextUrl.searchParams.get('status') || undefined;
   const entries = await listWaitlistEntries({
     status: status as WaitlistEntry['status'] | undefined,

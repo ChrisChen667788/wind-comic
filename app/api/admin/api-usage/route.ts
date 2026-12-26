@@ -4,10 +4,10 @@
  * GET   返回活跃配额告警 + 最近失败统计 (默认 1 小时窗口)
  * POST  ack 告警 (body: { id })
  *
- * Auth: JWT role = 'admin'
+ * Auth: admin session + current account grant
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '../../auth/lib';
+import { requireAdmin } from '@/lib/operator-access';
 import {
   listActiveQuotaAlerts,
   acknowledgeQuotaAlert,
@@ -17,17 +17,8 @@ import { getDbDriver } from '@/lib/db-driver';
 
 export const runtime = 'nodejs';
 
-function requireAdmin(request: Request): { userId: string } | NextResponse {
-  const payload = getUserFromRequest(request);
-  if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (payload.role !== 'admin') {
-    return NextResponse.json({ error: 'Admin only' }, { status: 403 });
-  }
-  return { userId: payload.sub };
-}
-
 export async function GET(request: NextRequest) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 
   // 用 URL API 而不是 request.nextUrl, 兼容 plain Request (测试时常用)
@@ -73,7 +64,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 
   let body: any = {};

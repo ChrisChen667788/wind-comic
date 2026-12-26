@@ -7,26 +7,17 @@
  * Query:
  *   ?hours=24   只看最近 24 小时 (默认全部历史)
  *
- * Auth: JWT role = 'admin'
+ * Auth: admin session + current account grant
  */
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '../../auth/lib';
+import { requireAdmin } from '@/lib/operator-access';
 import { aggregatePluginStats } from '@/lib/plugin-chain-telemetry';
 import { getPluginChainMode, getShadowSampleRate, pluginChainStats } from '@/lib/plugin-chain-mode';
 
 export const runtime = 'nodejs';
 
-function requireAdmin(request: Request): { userId: string } | NextResponse {
-  const payload = getUserFromRequest(request);
-  if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-  if (payload.role !== 'admin') {
-    return NextResponse.json({ error: 'Admin only' }, { status: 403 });
-  }
-  return { userId: payload.sub };
-}
-
 export async function GET(request: NextRequest) {
-  const auth = requireAdmin(request);
+  const auth = await requireAdmin(request);
   if (auth instanceof NextResponse) return auth;
 
   const url = new URL(request.url);
