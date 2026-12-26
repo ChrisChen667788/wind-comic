@@ -16,7 +16,7 @@
  * 决策纯函数, 好测.
  */
 
-export type ImageEngine = 'mj' | 'minimax-multi' | 'minimax-single' | 'kontext' | 'seedream' | 'falflux'; // v12.109 seedream / v12.133 falflux(参考图原生)
+export type ImageEngine = 'qwen-image' | 'mj' | 'minimax-multi' | 'minimax-single' | 'kontext' | 'seedream' | 'falflux'; // v12.109 seedream / v12.133 falflux(参考图原生)
 
 export interface ImageRouteDecision {
   primary: ImageEngine;

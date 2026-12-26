@@ -87,7 +87,7 @@ export async function toEngineRefs<T extends RefSet>(refs: T): Promise<{ refs: T
 }
 
 const LABEL: Record<ImageEngine, string> = {
-  mj: 'Midjourney', 'minimax-multi': 'MiniMax', 'minimax-single': 'MiniMax', falflux: 'fal FLUX Kontext', kontext: '网关 FLUX', seedream: 'Seedream',
+  'qwen-image': '千问图像', mj: 'Midjourney', 'minimax-multi': 'MiniMax', 'minimax-single': 'MiniMax', falflux: 'fal FLUX Kontext', kontext: '网关 FLUX', seedream: 'Seedream',
 };
 
 /**
