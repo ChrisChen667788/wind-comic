@@ -28,6 +28,7 @@
  *   { polished, summary, notes[], audit: {...}, elapsedMs, model, mode: 'pro' }
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { API_CONFIG } from '@/lib/config';
@@ -41,11 +42,15 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // v12.382:basic 模式此前**完全绕过鉴权**。checkPlan 只在 mode==='pro' 时才调,
   // 而它的注释明说「未登录用户当 free」—— 不 401、只降级。于是裸 curl 提交
   // 32000 字剧本就能用 owner 的 key 调 creative LLM,费用记在他账上,
   // 而且没有登录态 → cost-log 一条记录都写不下,事后连「谁花的」都查不到。
-  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.2 });
+  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.2, hold });
   if (!_paid.ok) return Response.json({ error: '需要登录' }, { status: _paid.response.status });
   if (process.env.MOCK_ENGINES === '1') return Response.json({ error: '演示模式不调用真实文本模型' }, { status: 403 });
   let body: any = {};

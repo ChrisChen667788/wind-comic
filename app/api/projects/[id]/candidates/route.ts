@@ -14,6 +14,7 @@
  * 鉴权:登录 + 属主守卫;真花钱端点 → assertBudget 预算护栏(每张约 ¥0.3)。
  * 并发复用 v12.32 的 GEN_CONCURRENCY_STORYBOARD(默认 2)。
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { createAsset } from '@/lib/repos/asset-repo';
@@ -53,6 +54,10 @@ async function getProjectContext(projectId: string): Promise<ProjectContext & { 
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: NextRequest, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id: projectId } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return new Response('Unauthorized', { status: 401 });
@@ -69,7 +74,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const n = clampCandidateCount(count);
   // 预算护栏:一次出 N 张图
-  const budget = await assertBudget({ userId: payload.sub, pendingCostCny: n * EST_COST_PER_IMG_CNY });
+  const budget = await assertBudget({ userId: payload.sub, pendingCostCny: n * EST_COST_PER_IMG_CNY, hold });
   if (!budget.allow) {
     return new Response(JSON.stringify({ error: '本月预算已达上限,候选生成已拦截', guard: budget.guard }), { status: 402, headers: { 'Content-Type': 'application/json' } });
   }
@@ -78,7 +83,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => hold.run(async () => {
       const send = (type: string, data: unknown) => {
         try { controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`)); } catch { /* closed */ }
       };
@@ -158,7 +163,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         send('error', { message: (e instanceof Error ? e.message : String(e)).slice(0, 200) });
         controller.close();
       }
-    },
+    }),
   });
 
   return new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive' } });

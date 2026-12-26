@@ -5,7 +5,7 @@
  * 本模块把「本月已花(cost_log 真实记账)」与「订阅档月度成本上限(pricing.limits)」对齐,
  * 超额则由调用方降级到经济引擎或提示充值。上限为软护栏(先提示后拦),非硬扣费。
  */
-import { getDbDriver } from './db-driver';
+import { getDbDriver, type DbExecutor } from './db-driver';
 import { getTierById } from './pricing';
 
 /** 某档月度成本上限(¥)。-1 = 不设上限(企业)。未知档按 free 兜底。 */
@@ -34,9 +34,9 @@ export async function getMonthlyCostCny(userId: string, testNow?: Date): Promise
 }
 
 /** 预算与用量共用同一半开区间，保留账本精度，展示时才舍入。 */
-export async function monthlyLedgerTotal(userId: string, now = new Date()): Promise<number> {
+export async function monthlyLedgerTotal(userId: string, now = new Date(), tx: DbExecutor = getDbDriver()): Promise<number> {
   const end = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
-  const row = await getDbDriver().get<{ s: number | string }>(
+  const row = await tx.get<{ s: number | string }>(
     `SELECT COALESCE(SUM(cost_cny), 0) AS s FROM cost_log WHERE user_id = ? AND created_at >= ? AND created_at < ?`,
     [userId, monthStartISO(now), end],
   );

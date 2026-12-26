@@ -512,6 +512,15 @@ function initSchema(db: Database.Database): void {
   // null = 不设防。生成端点经 lib/budget-enforce.assertBudget 读这两列 + 当月 cost_log 花费裁决, 到硬上限拦截。
   addColumnIfMissing('users', 'budget_cap_cny', 'REAL');
   addColumnIfMissing('users', 'budget_hard_cap_cny', 'REAL');
+  // Only in-flight estimates belong here. cost_log remains the source of settled spend.
+  db.exec(`CREATE TABLE IF NOT EXISTS budget_holds (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    amount_cny REAL NOT NULL,
+    expires_at TEXT NOT NULL
+  )`);
+  db.exec('CREATE INDEX IF NOT EXISTS idx_budget_holds_user ON budget_holds(user_id, expires_at)');
+
 
   // v9.5.3 (2026-06-03): 灵感库案例加示意播放视频 video_url。
   // 示意片段引用自公开影视作品(《英雄联盟:双城之战 / Arcane》, Netflix·Riot·Fortiche),

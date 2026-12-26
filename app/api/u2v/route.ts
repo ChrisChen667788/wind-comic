@@ -18,6 +18,7 @@
  *       此前注释写「缺 token 回落 DB 第一个用户(Demo 模式)」,那是 v12.233 之前的行为,已废除。
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { getUserFromRequest } from '../auth/lib';
@@ -111,11 +112,15 @@ function resolveUserId(request: Request): string {
 }
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // v12.234(二轮对抗复检 · CRITICAL):此处原本只有 `resolveUserId()` 回落 '__no_auth__',
   // 然后拿这个哨兵去调 assertBudget —— 而哨兵在 users 表里查不到行,预算护栏直接 allow:true;
   // plan-gate 又只在 10/15s 才触发。三者叠加的结果是:**匿名 curl 循环打 5s,无限烧 Minimax**。
   // v12.232 给 u2v/**stream** 接了守卫却漏了这个**同步版**,又一次「修了前门忘了侧门」。
-  const _g = await guardPaidEndpoint(request, { pendingCostCny: 1.8 });
+  const _g = await guardPaidEndpoint(request, { pendingCostCny: 1.8, hold });
   if (!_g.ok) return _g.response;
   const userId = _g.userId;
 
@@ -143,7 +148,7 @@ export async function POST(request: NextRequest) {
   // 守卫已按最低价 ¥1.8 粗筛过一道;这里按**实际 duration** 精算再拦一次(10/15s 更贵)。
   {
     const { assertBudget } = await import('@/lib/budget-enforce');
-    const b = await assertBudget({ userId, pendingCostCny: Math.max(1.8, duration * 0.3) });
+    const b = await assertBudget({ userId, pendingCostCny: Math.max(1.8, duration * 0.3), hold });
     if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
   }
 

@@ -107,6 +107,23 @@ async function main() {
   assert.equal(updated.videoGenerations, baseline.videoGenerations + 1);
   assert.equal(updated.imageGenerations, baseline.imageGenerations + 1);
   console.log('OK usage');
+  const { setUserBudget, assertBudget } = requireLocal('./lib/budget-enforce.ts');
+  const { withBudgetHold } = requireLocal('./lib/budget-hold.ts');
+  await setUserBudget(u.id, { capCny: 1 });
+  let unblock;
+  const blocker = new Promise(resolve => { unblock = resolve; });
+  let arrived = 0;
+  const results = await Promise.all(Array.from({ length: 6 }, () => withBudgetHold(async hold => {
+    const result = await assertBudget({ userId: u.id, pendingCostCny: 0.45, hold });
+    if (++arrived === 6) unblock();
+    await blocker;
+    return result.allow;
+  })));
+  assert.equal(results.filter(Boolean).length, 2);
+  assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM budget_holds')).n), 0);
+  await setUserBudget(u.id, { capCny: null });
+  console.log('OK budget reservations across six simultaneous transactions');
+
   const api = requireLocal('./app/api/projects/route.ts');
   const { id } = await (await api.POST(req('POST', { title: 'probe' }))).json();
   const ctx = { params: Promise.resolve({ id }) };

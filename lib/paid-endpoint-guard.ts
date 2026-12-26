@@ -18,6 +18,7 @@
  */
 import { NextResponse } from 'next/server';
 import { requireUser } from './auth-guard';
+import type { BudgetHold } from './budget-hold';
 import { assertBudget } from './budget-enforce';
 
 export type PaidGuardResult =
@@ -26,14 +27,14 @@ export type PaidGuardResult =
 
 export async function guardPaidEndpoint(
   request: Request,
-  opts: { pendingCostCny?: number } = {},
+  opts: { pendingCostCny?: number; hold?: BudgetHold } = {},
 ): Promise<PaidGuardResult> {
   const u = requireUser(request);
   if (!u.ok) {
     return { ok: false, response: NextResponse.json({ message: u.message }, { status: u.status }) };
   }
 
-  const { allow, guard } = await assertBudget({ userId: u.userId, pendingCostCny: opts.pendingCostCny });
+  const { allow, guard } = await assertBudget({ userId: u.userId, pendingCostCny: opts.pendingCostCny, hold: opts.hold });
   if (!allow) {
     // 402 Payment Required —— 语义比 403 准确:身份没问题,是额度不够。
     return {

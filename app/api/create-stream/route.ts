@@ -1,3 +1,4 @@
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { nanoid } from 'nanoid';
 import { readCreationRequirements } from '@/lib/creation-requirements';
@@ -11,6 +12,10 @@ export const dynamic = 'force-dynamic';
 export { activeOrchestrators };
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const { idea: rawIdea, videoProvider, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
 
   if (!rawIdea || !rawIdea.trim()) {
@@ -34,7 +39,7 @@ export async function POST(request: NextRequest) {
     // v12.172:动态估算(镜数×引擎秒单价;创建时剧本未出按 8 镜保守)—— 固定 ¥6 对 Kling 20 镜低估 5-10 倍
     // v13.6:零 key 演示(mock 在主路且没有任何可用真引擎)预估就是 0 —— 否则 ¥18.8 估价撞 ¥5 免费档,第一次创作就 402
     const { pipelineCostForBudget } = await import('@/lib/mock-cost');
-    const b = await assertBudget({ userId: uid, pendingCostCny: pipelineCostForBudget({ videoProvider }) });
+    const b = await assertBudget({ userId: uid, pendingCostCny: pipelineCostForBudget({ videoProvider }), hold: process.env.PIPELINE_QUEUE === '1' ? undefined : hold });
     if (!b.allow) {
       return new Response(JSON.stringify({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }), { status: 402, headers: { 'Content-Type': 'application/json' } });
     }
@@ -167,13 +172,13 @@ export async function POST(request: NextRequest) {
 
   // ── 旧路径(默认):请求内联执行,行为与提取前一致 ──
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => hold.run(async () => {
       const send = (type: string, data: unknown) => {
         try { controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`)); } catch {}
       };
       await runCreatePipeline(input, send);
       controller.close();
-    },
+    }),
   });
   return new Response(stream, { headers: sseHeaders });
 }

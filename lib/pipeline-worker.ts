@@ -10,6 +10,7 @@
  * — 与 event-bus 同款单实例假设;多实例部署待阶段十八 A 的 Redis 适配(v10.4.5)。
  * 仅 PIPELINE_QUEUE=1 时由 instrumentation / create-stream 路由唤起。
  */
+import { withBudgetHold, type BudgetHold } from './budget-hold';
 import { runCreatePipeline, type CreatePipelineInput } from './create-pipeline';
 import {
   claimNextJob,
@@ -69,6 +70,10 @@ const ORPHAN_SWEEP_MS = 30_000;
 let lastOrphanSweep = 0;
 
 async function runJob(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>): Promise<void> {
+  return withBudgetHold(hold => runJobWithBudget(job, hold));
+}
+
+async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>, hold: BudgetHold): Promise<void> {
   console.log(`[PipelineWorker] claim ${job.id} (project=${job.projectId}, attempt=${job.attempts})`);
   const hb = setInterval(() => { void heartbeatJob(job.id).catch(() => {}); }, HEARTBEAT_MS);
   (hb as { unref?: () => void }).unref?.();
@@ -112,7 +117,7 @@ async function runJob(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>
       if (job.userId) {
         const { assertBudget } = await import('./budget-enforce');
         const { pipelineCostForBudget } = await import('./mock-cost'); // v13.6:与 create-stream 同一判据
-        const b = await assertBudget({ userId: job.userId, pendingCostCny: job.attempts <= 1 || !job.step ? pipelineCostForBudget({ videoProvider: job.payload?.videoProvider }) : 0 });
+        const b = await assertBudget({ userId: job.userId, pendingCostCny: job.attempts <= 1 || !job.step ? pipelineCostForBudget({ videoProvider: job.payload?.videoProvider }) : 0, hold });
         if (!b.allow) {
           fatalTerminal = true;
           throw new Error(`预算超限,任务拦截:${b.guard.message}`);

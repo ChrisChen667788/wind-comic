@@ -1,3 +1,4 @@
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { isDemoMode } from '@/services/demo-orchestrator';
 import { getDbDriver } from '@/lib/db-driver';
@@ -41,6 +42,10 @@ async function getStoryboardDescription(projectId: string, shotNumber: number): 
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: NextRequest, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id: projectId } = await params;
   const { shotNumber, duration, description, videoProvider, cameraMovement, editNote } = await request.json();
 
@@ -64,14 +69,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const { assertBudget } = await import('@/lib/budget-enforce');
       const { pipelineCostForBudget } = await import('@/lib/mock-cost'); // v13.6:零 key 演示(无可用真引擎)估 0,其余照常估价
       const pending = pipelineCostForBudget({ shotCount: 1, videoShots: 1, videoProvider, secondsPerShot: 8, skipImages: true });
-      const b = await assertBudget({ userId: uid, pendingCostCny: pending });
+      const b = await assertBudget({ userId: uid, pendingCostCny: pending, hold });
       if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
     }
   }
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => hold.run(async () => {
       const send = (type: string, data: any) => {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`));
       };
@@ -205,7 +210,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       }
 
       controller.close();
-    },
+    }),
   });
 
   return new Response(stream, {

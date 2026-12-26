@@ -5,6 +5,7 @@
  * 用户想按剧情定制免版权 BGM 无从触发。本路由:按风格描述生成 → 落盘持久副本 → upsert 为 music 资产
  * (recompose 自动读作 BGM,customBgm 未传时用它)。登录 + 本人项目。诚实降级:未配 MiniMax → 502 指引。
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../../auth/lib';
 import { getOwnedProject } from '@/lib/repos/project-repo';
@@ -17,6 +18,10 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: Request, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
@@ -30,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // v12.4.1 预算护栏(与视频/图同源)—— 生成前拦,超限不发生费用
   const { assertBudget } = await import('@/lib/budget-enforce');
-  const b = await assertBudget({ userId: payload.sub, pendingCostCny: 1.2 }); // music-2.6 单首约 ¥1
+  const b = await assertBudget({ userId: payload.sub, pendingCostCny: 1.2, hold }); // music-2.6 单首约 ¥1
   if (!b.allow) return NextResponse.json({ message: b.guard.message, code: 'budget_exceeded' }, { status: 402 });
 
   const svc = new MinimaxService();

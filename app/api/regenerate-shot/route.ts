@@ -1,3 +1,4 @@
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { HybridOrchestrator } from '@/services/hybrid-orchestrator';
 import { getDbDriver } from '@/lib/db-driver';
@@ -50,6 +51,10 @@ async function persistRegenerated(videoUrl: string): Promise<{ url: string } | n
 }
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const { projectId, shotNumber, stage, videoProvider, cameraMovement, dryRun, force, tailFrameUrl: bodyTailFrameUrl } = await request.json();
 
   if (!projectId) {
@@ -74,7 +79,7 @@ export async function POST(request: NextRequest) {
       const pending = shotNumber
         ? pipelineCostForBudget({ shotCount: 1, videoShots: 1, videoProvider, secondsPerShot: 8, skipImages: true })
         : pipelineCostForBudget({ videoProvider, skipImages: stage === 'failed-videos' });
-      const b = await assertBudget({ userId: g.userId, pendingCostCny: pending });
+      const b = await assertBudget({ userId: g.userId, pendingCostCny: pending, hold });
       if (!b.allow) {
         return new Response(JSON.stringify({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }), { status: 402, headers: { 'Content-Type': 'application/json' } });
       }
@@ -83,7 +88,7 @@ export async function POST(request: NextRequest) {
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => hold.run(async () => {
       const send = (type: string, data: any) => {
         try { controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`)); } catch {}
       };
@@ -372,7 +377,7 @@ export async function POST(request: NextRequest) {
       }
 
       controller.close();
-    }
+    }),
   });
 
   return new Response(stream, {

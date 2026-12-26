@@ -10,6 +10,7 @@
  * 更不能像 regenerate-shot 那样裸奔 —— 那条路由此前匿名可烧钱,正是上一版修掉的。
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { getLatestStoryboard } from '@/lib/repos/asset-repo';
@@ -72,6 +73,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: NextRequest, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id } = await params;
   // 写操作 + 会花钱 → editor 级
   const g = await requireProjectAccess(request, id, 'edit');
@@ -120,7 +125,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const pending = pipelineCostForBudget({
     shotCount: 1, videoShots: 1, videoProvider, secondsPerShot: plan.generateDurationS, skipImages: true,
   });
-  const b = await assertBudget({ userId: g.userId, pendingCostCny: pending });
+  const b = await assertBudget({ userId: g.userId, pendingCostCny: pending, hold });
   if (!b.allow) {
     return NextResponse.json({ message: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
   }

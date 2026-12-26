@@ -4,6 +4,7 @@
  * POST { voiceId, text? } → 合成一句样例 → 落盘 → 返 audioUrl 供前端试听。
  * 无 TTS 引擎(缺 MINIMAX_API_KEY)→ 200 {configured:false} + 提示(不报错)。密钥只走 env。
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { persistAsset } from '@/lib/asset-storage';
@@ -16,12 +17,16 @@ const SAMPLE_TEXT = '你好,这是音色试听效果。';
 const SAMPLE_TEXT_MAX = 200;
 
 export async function POST(request: Request) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: Request, hold: BudgetHold) {
   // v12.382:付费端点必须先过守卫(鉴权 + 预算)。此前**完全没有鉴权** ——
   // 裸 curl 就能用 owner 的 key 去调 MiniMax TTS,费用全记在他账上,
   // 而且因为没有登录态,cost-log 连一条记录都写不下,发现时只剩「余额怎么没了」。
   // 同类端点(narration/synthesize、cameo/preview、character-traits/from-face)早就加了,
   // 这几个是漏网的。
-  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.05 });
+  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.05, hold });
   if (!_paid.ok) return _paid.response;
   const body = (await request.json().catch(() => ({}))) as { voiceId?: string; text?: string };
   const voiceId = (body?.voiceId || '').trim();

@@ -8,6 +8,7 @@
  * 安全:登录 + 只动本人名下该系列的集。body.force=true 可重生已出的集。
  * 并发由 SERIES_CONCURRENCY 调(默认 1,逐集串行 —— 整片生成很重,避免轰炸上游/超预算)。
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../../auth/lib';
 import { listSeriesEpisodesFull, listSeriesLanguages, setEpisodeStatus } from '@/lib/repos/series-repo';
@@ -24,6 +25,10 @@ export const maxDuration = 60;
 function parseArr(raw: string | null | undefined): any[] { try { const v = raw ? JSON.parse(raw) : []; return Array.isArray(v) ? v : []; } catch { return []; } }
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: Request, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -53,7 +58,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 每集粗估 ¥6(图+视频+音),与单集管线同源预算控制。
   const { assertBudget } = await import('@/lib/budget-enforce');
   const { pipelineCostForBudget } = await import('@/lib/mock-cost'); // v13.6:零 key 演示(无可用真引擎)估 0,其余照常估价
-  const b = await assertBudget({ userId, pendingCostCny: targets.length * pipelineCostForBudget({}) });
+  const b = await assertBudget({ userId, pendingCostCny: targets.length * pipelineCostForBudget({}), hold: process.env.PIPELINE_QUEUE === '1' ? undefined : hold });
   if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
 
   // 每集 → CreatePipelineInput(premise 作创意 + 继承锚点一致性资产)
@@ -106,7 +111,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   // ── 兜底:进程内 runPool(无队列;fire-and-forget,重启会丢在途)──────────────
   const concurrency = Math.max(1, Number(process.env.SERIES_CONCURRENCY) || 1);
-  void (async () => {
+  void hold.run(async () => {
     const { runCreatePipeline } = await import('@/lib/create-pipeline');
     const report = await runPool(
       targets,
@@ -127,7 +132,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       },
     );
     console.log(`[Series ${id}] 批量生成完成:成功 ${report.ok}/${report.total}`);
-  })().catch((e) => console.error(`[Series ${id}] 批量生成顶层异常:`, e));
+  }).catch((e) => console.error(`[Series ${id}] 批量生成顶层异常:`, e));
 
   return NextResponse.json({
     ok: true, started: targets.length, mode: 'inline', concurrency,

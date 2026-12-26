@@ -12,6 +12,7 @@
  *   502 → { error } (LLM 失败)
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { API_CONFIG } from '@/lib/config';
@@ -31,12 +32,16 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // v12.382:付费端点必须先过守卫(鉴权 + 预算)。此前**完全没有鉴权** ——
   // 裸 curl 就能用 owner 的 key 去调 creative LLM,费用全记在他账上,
   // 而且因为没有登录态,cost-log 连一条记录都写不下,发现时只剩「余额怎么没了」。
   // 同类端点(narration/synthesize、cameo/preview、character-traits/from-face)早就加了,
   // 这几个是漏网的。
-  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.2 });
+  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.2, hold });
   if (!_paid.ok) return _paid.response;
   let body: any = {};
   try { body = await request.json(); } catch { /* swallow */ }

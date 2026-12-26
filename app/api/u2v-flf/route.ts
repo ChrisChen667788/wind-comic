@@ -16,6 +16,7 @@
  *   422 → { error } (Kling 配置缺 + Minimax 也跑不通时)
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '../auth/lib';
 import { KlingService } from '@/services/kling.service';
@@ -39,6 +40,10 @@ function resolveUserId(request: Request): string {
 }
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const userId = resolveUserId(request);
 
   let body: any = {};
@@ -65,7 +70,7 @@ export async function POST(request: NextRequest) {
   // v12.4.1: 预算硬上限护栏 —— FLF 视频端点接入(生成前拦,超限不发生费用)。
   {
     const { assertBudget } = await import('@/lib/budget-enforce');
-    const b = await assertBudget({ userId, pendingCostCny: Math.max(1.8, duration * 0.3) });
+    const b = await assertBudget({ userId, pendingCostCny: Math.max(1.8, duration * 0.3), hold });
     if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
   }
 

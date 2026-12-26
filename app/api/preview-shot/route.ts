@@ -24,6 +24,7 @@
  * modal 显示结果 → "采用这个风格走全流程" / "调整再试" / "放弃"
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '../auth/lib';
 import { MinimaxService } from '@/services/minimax.service';
@@ -59,6 +60,10 @@ const ASPECT_TO_RATIO: Record<string, string> = {
 };
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const userId = resolveUserId(request);
 
   let body: any = {};
@@ -118,7 +123,7 @@ export async function POST(request: NextRequest) {
 
   // v9.3.4: 预算护栏硬拦截 — 到月度硬上限则拦 (试拍粗估: 图 ~¥0.3, +视频段 ~¥1.5)
   const { assertBudget } = await import('@/lib/budget-enforce');
-  const budgetCheck = await assertBudget({ userId, pendingCostCny: videoToo ? 1.8 : 0.3 });
+  const budgetCheck = await assertBudget({ userId, pendingCostCny: videoToo ? 1.8 : 0.3, hold });
   if (!budgetCheck.allow) {
     return NextResponse.json(
       { error: budgetCheck.guard.message, guard: budgetCheck.guard },

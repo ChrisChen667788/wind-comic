@@ -10,6 +10,7 @@
  *
  * Auth: 登录用户.
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
@@ -32,6 +33,10 @@ export const maxDuration = 300;
 const CONCURRENCY = 3;
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: Request, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id } = await params;
   // v12.388:此前**只验登录、不验归属** —— 文件抬头的注释也只写了「Auth: 登录用户」,
   // 说明是写码时就漏的,不是后来被删的。后果是典型 IDOR:任意登录用户拿着别人的
@@ -43,7 +48,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 两道闸一起补:先确认「这项目是不是你的」,再确认「你还有额度」。
   const _g = await requireProjectAccess(request, id, 'edit');
   if (!_g.ok) return NextResponse.json({ error: _g.message }, { status: _g.status });
-  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 1 });
+  const _paid = await guardPaidEndpoint(request, { pendingCostCny: 1, hold });
   if (!_paid.ok) return _paid.response;
 
   // storyboard assets — 图 + description

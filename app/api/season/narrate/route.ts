@@ -1,3 +1,4 @@
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { buildNarrationTrack } from '@/lib/narration-track';
@@ -17,6 +18,10 @@ export const runtime = 'nodejs';
 const MAX_EPISODES_PER_CALL = 24;
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const body = await request.json().catch(() => ({} as any));
   const episodes: Episode[] = Array.isArray(body?.episodes)
     ? body.episodes.filter((e: any) => e && typeof e.text === 'string')
@@ -28,7 +33,7 @@ export async function POST(request: NextRequest) {
   // v12.382:整季旁白是**按集数放大**的付费操作 —— 一次请求就能触发几十集 TTS,
   // 全部记在 owner 的 MiniMax 账上。此前这个端点连鉴权都没有,裸 curl 即可提交。
   // 预算按集数估,让 assertBudget 在真正开跑前就能拦下超额的整季任务。
-  const _paid = await guardPaidEndpoint(request, { pendingCostCny: episodes.length * 0.2 });
+  const _paid = await guardPaidEndpoint(request, { pendingCostCny: episodes.length * 0.2, hold });
   if (!_paid.ok) return _paid.response;
   // 集数上限:整季通常 12 集以内,给到 24 已很宽松。没有上限的话,
   // 一次请求就能把当天额度清零 —— 而外层集级并发最高到 8,烧得还很快。

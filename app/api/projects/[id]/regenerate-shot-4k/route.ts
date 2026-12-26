@@ -20,6 +20,7 @@
  *   { type: 'error', data: { error } }
  */
 
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { updateAssetBySelector, getLatestStoryboard } from '@/lib/repos/asset-repo';
@@ -73,6 +74,10 @@ async function projectVideoAspect(projectId: string): Promise<'16:9' | '9:16' | 
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: NextRequest, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id: projectId } = await params;
   // v12.230(鉴权复扫收口):v12.218「鉴权总修」只修了对抗报告点名的端点,未系统复扫
   // projects/[id]/** —— 本路由当时漏网,任何人知道 projectId 即可调用。
@@ -129,7 +134,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const est4k = estimate4kCostCny(engine, duration, ark4k.model);
   if (_g.userId) {
     const { assertBudget } = await import('@/lib/budget-enforce');
-    const b = await assertBudget({ userId: _g.userId, pendingCostCny: est4k });
+    const b = await assertBudget({ userId: _g.userId, pendingCostCny: est4k, hold });
     if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
   }
 
@@ -144,7 +149,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
-    async start(controller) {
+    start: (controller) => hold.run(async () => {
       const send = (type: string, data: any) => {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`));
       };
@@ -221,7 +226,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         send('error', { error: errMsg, shotNumber });
         controller.close();
       }
-    },
+    }),
   });
 
   return new Response(stream, {

@@ -5,6 +5,7 @@
  * 本机存的图先转成内嵌图,只交给收得下内嵌图的引擎;谁都没画成才退回按文字画,并在返回里说明。
  * 安全:登录 + 只动本人系列。计费护栏:走主图生成,粗估 ¥0.3。
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../../auth/lib';
 import { listSeriesEpisodes } from '@/lib/repos/series-repo';
@@ -24,6 +25,10 @@ function urlOf(a: any): string | undefined {
 const seriesName = (title: string) => (title || '').split(' 第')[0].trim() || '系列剧';
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  return withBudgetHold(hold => postWithBudget(request, { params }, hold));
+}
+
+async function postWithBudget(request: Request, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id } = await params;
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
@@ -33,7 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const anchor = eps[0];
 
   const { assertBudget } = await import('@/lib/budget-enforce');
-  const b = await assertBudget({ userId: payload.sub, pendingCostCny: 0.3 });
+  const b = await assertBudget({ userId: payload.sub, pendingCostCny: 0.3, hold });
   if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
 
   // styleBible 作 sref 锁画风(没有则纯文生)

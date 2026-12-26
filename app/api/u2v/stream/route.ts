@@ -7,6 +7,7 @@
  * 对比同步 /api/u2v: done/error 即时到达前端 (不必等阻塞 fetch 整个返回),
  * 进度环从"纯时间估算"升级成"真实生命周期 + Kling 真实 onProgress".
  */
+import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { routeVideoByDuration } from '../route';
 import { createSSEResponse } from '@/lib/sse';
@@ -22,9 +23,13 @@ export const maxDuration = 360;
 const EXPECTED: Record<number, number> = { 5: 120, 6: 120, 10: 150, 15: 180 };
 
 export async function POST(request: NextRequest) {
+  return withBudgetHold(hold => postWithBudget(request, hold));
+}
+
+async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // v12.232(对抗复检 CRITICAL 补漏):此前**零鉴权零预算** —— Minimax/Kling 图生视频,单次 ¥0.5–3,
   // 匿名循环调用即可持续烧额度。登录 + 预算一并前置,拦下才花钱。
-  const _pg = await guardPaidEndpoint(request, { pendingCostCny: 1.8 });
+  const _pg = await guardPaidEndpoint(request, { pendingCostCny: 1.8, hold });
   if (!_pg.ok) return _pg.response;
   let body: any = {};
   try { body = await request.json(); } catch {}
@@ -44,7 +49,7 @@ export async function POST(request: NextRequest) {
   // 镜头语言增强 (与同步路由一致);v13.18:先去掉 MJ 参数语法,同步路由同一处理
   const prompt = enhanceU2VMotionPrompt(toPlainPrompt(verdict.sanitized), cameraPreset || undefined);
 
-  return createSSEResponse(async (send, signal) => {
+  return createSSEResponse(async (send, signal) => hold.run(async () => {
     // v12.239(第五轮对抗复检):客户端断开后此前仍会把 Minimax/Kling 跑完并计费 ——
     // 已登录用户反复「发起→立刻断开」即可堆积付费调用。现在断开即停心跳并提前收手。
     if (signal.aborted) return;
@@ -79,5 +84,5 @@ export async function POST(request: NextRequest) {
       clearInterval(timer);
       send({ event: 'error', data: { error: e instanceof Error ? e.message : '生成失败' } });
     }
-  }, { upstreamSignal: request.signal });
+  }), { upstreamSignal: request.signal });
 }

@@ -34,6 +34,12 @@ CREATE TABLE IF NOT EXISTS api_usage_events (
   user_id TEXT,                                 
   est_cost_cny REAL DEFAULT 0,                  
   created_at TEXT NOT NULL
+  );
+CREATE TABLE IF NOT EXISTS budget_holds (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    amount_cny REAL NOT NULL,
+    expires_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS cases (
   id TEXT PRIMARY KEY,
@@ -561,6 +567,9 @@ ALTER TABLE "api_usage_events" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "api_usage_events" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "api_usage_events" ADD COLUMN IF NOT EXISTS "est_cost_cny" REAL DEFAULT 0;
 ALTER TABLE "api_usage_events" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "budget_holds" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
+ALTER TABLE "budget_holds" ADD COLUMN IF NOT EXISTS "amount_cny" REAL;
+ALTER TABLE "budget_holds" ADD COLUMN IF NOT EXISTS "expires_at" TEXT;
 ALTER TABLE "cases" ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE "cases" ADD COLUMN IF NOT EXISTS "category" TEXT;
 ALTER TABLE "cases" ADD COLUMN IF NOT EXISTS "cover_url" TEXT;
@@ -946,6 +955,7 @@ CREATE INDEX IF NOT EXISTS idx_api_quota_alerts_active ON api_quota_alerts(provi
 CREATE INDEX IF NOT EXISTS idx_api_quota_alerts_recent ON api_quota_alerts(last_seen_at);
 CREATE INDEX IF NOT EXISTS idx_api_usage_provider_created ON api_usage_events(provider, created_at);
 CREATE INDEX IF NOT EXISTS idx_api_usage_success ON api_usage_events(success, created_at);
+CREATE INDEX IF NOT EXISTS idx_budget_holds_user ON budget_holds(user_id, expires_at);
 CREATE INDEX IF NOT EXISTS idx_character_library_user ON character_library(user_id);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_project ON chat_messages(project_id);
 CREATE INDEX IF NOT EXISTS idx_comments_author ON comments(author_user_id);

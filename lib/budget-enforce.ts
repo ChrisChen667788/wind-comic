@@ -10,7 +10,8 @@
  * 单测 tests/v9-3-4-budget-enforce.test.ts。
  */
 
-import { getDbDriver } from './db-driver';
+import type { BudgetHold } from './budget-hold';
+import { getDbDriver, type DbExecutor } from './db-driver';
 import { evaluateBudgetGuard, type BudgetGuardResult } from './budget-guard';
 
 export interface UserBudget {
@@ -31,8 +32,8 @@ export interface UserBudget {
  * 档位上限是平台侧的兜底约束,用户自设的 cap 是在此之上的自我约束(取更严的那个)。
  * 企业档(-1 无上限)与未知档仍回落 null(不设防),保持既有行为。
  */
-export async function getUserBudget(userId: string): Promise<UserBudget> {
-  const row = (await getDbDriver().get(
+export async function getUserBudget(userId: string, tx: DbExecutor = getDbDriver()): Promise<UserBudget> {
+  const row = (await tx.get(
     'SELECT budget_cap_cny, budget_hard_cap_cny, subscription_tier FROM users WHERE id = ?',
     [userId],
   )) as { budget_cap_cny: number | null; budget_hard_cap_cny: number | null; subscription_tier?: string | null } | undefined;
@@ -80,9 +81,43 @@ export async function monthSpentCny(userId: string, now: Date = new Date()): Pro
  * 无预算上限 → 永远放行 (level 'none')。pendingCostCny = 本次操作预估成本。
  */
 export async function assertBudget(
-  opts: { userId: string; pendingCostCny?: number },
+  opts: { userId: string; pendingCostCny?: number; hold?: BudgetHold },
   now: Date = new Date(),
 ): Promise<{ allow: boolean; guard: BudgetGuardResult }> {
+  if (opts.hold && (opts.pendingCostCny ?? 0) > 0) {
+    const { userId, hold, pendingCostCny } = opts;
+    if (!Number.isFinite(pendingCostCny)) throw new Error('Invalid cost estimate');
+    hold.bind(userId);
+    const db = getDbDriver();
+    const { monthlyLedgerTotal } = await import('./usage-quota');
+    const result = await db.transaction(async (tx) => {
+      // Serialize per account on PG. In SQLite the first statement must be a write,
+      // before reading the ledger, so a competing process cannot reuse our snapshot.
+      if (db.dialect === 'postgres') {
+        await tx.get('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+      }
+      await tx.run('DELETE FROM budget_holds WHERE user_id = ? AND expires_at <= ?', [userId, now.toISOString()]);
+      const caps = await getUserBudget(userId, tx);
+      const spent = await monthlyLedgerTotal(userId, now, tx);
+      const row = await tx.get<{ pending: number | string }>(
+        'SELECT COALESCE(SUM(amount_cny), 0) AS pending FROM budget_holds WHERE user_id = ? AND id <> ?',
+        [userId, hold.id],
+      );
+      const reserved = Number(row?.pending ?? 0);
+      const guard = evaluateBudgetGuard({ ...caps, spentCny: spent + reserved, pendingCostCny });
+      if (!guard.allow && reserved > 0) guard.message += '（含其他任务预留 ¥' + reserved.toFixed(2) + '）';
+      if (guard.allow) {
+        await tx.run(
+          `INSERT INTO budget_holds (id, user_id, amount_cny, expires_at) VALUES (?, ?, ?, ?)
+           ON CONFLICT(id) DO UPDATE SET amount_cny = excluded.amount_cny, expires_at = excluded.expires_at`,
+          [hold.id, userId, pendingCostCny, hold.expiresAt(now)],
+        );
+      }
+      return { allow: guard.allow, guard };
+    });
+    if (result.allow) hold.activate();
+    return result;
+  }
   const { capCny, hardCapCny } = await getUserBudget(opts.userId);
   // 无软上限直接放行, 省一次花费查询
   if (capCny == null || capCny <= 0) {

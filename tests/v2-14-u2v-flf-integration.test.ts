@@ -18,10 +18,9 @@ let HAS_MINIMAX = true;
 let KLING_BEHAVIOR: 'ok' | 'throw' | 'empty' = 'ok';
 let MINIMAX_BEHAVIOR: 'ok' | 'throw' | 'empty' = 'ok';
 
-vi.mock('@/lib/db', () => ({
-  db: { prepare: () => ({ get: () => ({ id: 'test-user' }) }) },
-  now: () => new Date().toISOString(),
-}));
+import { setupPaidUser } from './fixtures/paid-user';
+setupPaidUser();
+
 vi.mock('../app/api/auth/lib', () => ({
   getUserFromRequest: () => ({ sub: 'test-user' }),
 }));
