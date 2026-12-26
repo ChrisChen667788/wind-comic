@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
 import { readBodyCapped } from '@/lib/asset-storage';
-import { isCategory, isGrade, rankModels, MODEL_FILE_MAX_MB } from '@/lib/stage-models';
+import { isCategory, isGrade, rankModels, MODEL_FILE_MAX_MB, MODEL_TAGS_MAX } from '@/lib/stage-models';
 import { checkModelFields } from '@/lib/stage-model-input';
 import { ingestStageModel } from '@/lib/stage-model-ingest';
 import { listStageModels } from '@/lib/repos/stage-model-repo';
@@ -26,8 +26,10 @@ export async function GET(request: NextRequest) {
   const category = sp.get('category') || undefined, grade = sp.get('grade') || undefined;
   if (category && !isCategory(category)) return bad('分类只能是 prop / scene / character');
   if (grade && !isGrade(grade)) return bad('精细度只能是 white / rough / fine');
+  const tags = sp.getAll('tag').map(t => t.trim());
+  if (tags.length > MODEL_TAGS_MAX || tags.some(t => !t || t.length > 20)) return bad('标签数量或长度不正确');
   const all = await listStageModels(g.userId);
-  const models = rankModels(all, { category: category as any, grade: grade as any, q: sp.get('q') || undefined });
+  const models = rankModels(all, { category: category as any, grade: grade as any, q: sp.get('q') || undefined, tags });
   return NextResponse.json({ models, total: all.length });
 }
 

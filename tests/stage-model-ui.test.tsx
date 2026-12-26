@@ -242,3 +242,18 @@ it('keeps millimetre values visible, previews all axes and saves only the measur
   await waitFor(() => expect(calls.some(c => c.init?.method === 'PATCH')).toBe(true));
   expect(JSON.parse(String(calls.find(c => c.init?.method === 'PATCH')?.init?.body))).toMatchObject({ measureM: 3.3578 });
 });
+
+it('intersects exact tags, category and grade for both recommendations and results', async () => {
+  serve(() => ({ body: { models: [mine({ tags: ['旅客', 'Rain'] }), mine({ id: 'mine2', name: '旅客乙', tags: ['旅客'] })] } }));
+  render(<StageModelLibrary mode="pick" shotText="这位旅客" />);
+  await waitFor(() => expect(card('mine1')).toBeTruthy());
+  fireEvent.click(screen.getByRole('button', { name: '角色', exact: true }));
+  fireEvent.change(screen.getByLabelText('精细度'), { target: { value: 'rough' } });
+  fireEvent.change(screen.getByLabelText('同时包含标签'), { target: { value: 'rain，旅客' } });
+  expect(card('mine1')).toBeTruthy();
+  expect(card('mine2')).toBeNull();
+  fireEvent.change(screen.getByLabelText('精细度'), { target: { value: 'fine' } });
+  expect(card('mine1')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '清空筛选' }));
+  expect(card('mine2')).toBeTruthy();
+});

@@ -125,7 +125,7 @@ export const guessGrade = (s: { triangles: number; textures: number }): ModelGra
 
 /** 标签:去空白、去重、截断 */
 export function cleanTags(raw: unknown): string[] {
-  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,,、;;\n]/) : [];
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,，、;；\n]/) : [];
   return [...new Set(list.filter((t): t is string => typeof t === 'string').map((t) => t.replace(/\s+/g, ' ').trim()).filter((t) => t && t.length <= 20))].slice(0, MODEL_TAGS_MAX);
 }
 
@@ -155,12 +155,14 @@ export function modelMatchScore(query: string, m: Pick<StageModel, 'name' | 'tag
   return Number(best.toFixed(3));
 }
 
-export interface ModelFilter { category?: ModelCategory; grade?: ModelGrade; q?: string }
+export interface ModelFilter { category?: ModelCategory; grade?: ModelGrade; q?: string; tags?: string[] }
 const MIN_SCORE = 0.25;
 
 /** 筛选 + 排序:有搜索词按匹配度,没有就自己的在前、用得多的在前 */
 export function rankModels(models: StageModel[], f: ModelFilter): StageModel[] {
-  const pool = models.filter((m) => (!f.category || m.category === f.category) && (!f.grade || m.grade === f.grade));
+  const tags = (f.tags || []).map(t => t.trim().toLowerCase());
+  const pool = models.filter(m => (!f.category || m.category === f.category) && (!f.grade || m.grade === f.grade)
+    && tags.every(t => m.tags.some(raw => raw.trim().toLowerCase() === t)));
   const q = (f.q || '').trim();
   const byUse = (a: StageModel, b: StageModel) => Number(!!a.builtin) - Number(!!b.builtin) || b.usedCount - a.usedCount;
   if (!q) return pool.slice().sort(byUse);

@@ -378,3 +378,12 @@ describe('取文件', () => {
     await Promise.all([a.arrayBuffer(), b.arrayBuffer()]);
   });
 });
+
+it('filters this account by every requested tag, category and grade', async () => {
+  const model = (await upload(freshGlb(), { category: 'prop', tags: '库房，Vintage；灯具' })).body.model;
+  const matching = await list('?category=prop&grade=white&tag=vintage&tag=灯具');
+  expect(matching.models.map((m: StageModel) => m.id)).toContain(model.id);
+  const miss = await list('?category=prop&grade=white&tag=vintage&tag=灯');
+  expect(miss.models.map((m: StageModel) => m.id)).not.toContain(model.id);
+  expect((await GET(new Request('http://t/api/stage-models?tag=') as any)).status).toBe(400);
+});

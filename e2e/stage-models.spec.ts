@@ -131,6 +131,8 @@ test.describe('3D 模型素材库', () => {
       const editor = page.locator('[data-model-editor]');
       await expect(editor).toBeVisible({ timeout: 60_000 });
       await editor.getByRole('textbox', { name: '名字' }).fill('e2e 女主');
+      await editor.getByLabel('标签').fill('雨夜、旅客');
+      await editor.getByLabel('模型精细度').selectOption('rough');
       await editor.getByRole('spinbutton', { name: /实际高/ }).fill('1.675');
       await expect(editor.getByLabel('校准尺寸')).toContainText('高 1.675');
       await editor.getByRole('button', { name: '保存', exact: true }).click();
@@ -188,6 +190,13 @@ test.describe('3D 模型素材库', () => {
       await expect(card).toContainText('用过 1 镜', { timeout: 60_000 });
       const thumb = card.locator('img');
       await expect.poll(() => thumb.evaluate((i: HTMLImageElement) => i.naturalWidth), { message: '缩略图没加载出来' }).toBeGreaterThan(0);
+      const manager = page.locator('[data-stage-model-library="manage"]');
+      await manager.getByRole('button', { name: '角色', exact: true }).click();
+      await manager.getByLabel('精细度', { exact: true }).selectOption('rough');
+      await manager.getByLabel('同时包含标签').fill('旅客，雪地');
+      await expect(card).toHaveCount(0);
+      await manager.getByLabel('同时包含标签').fill('旅客，雨夜');
+      await expect(card).toHaveCount(1);
       await card.getByRole('button', { name: '编辑e2e 女主' }).click();
       await expect(page.getByRole('spinbutton', { name: /实际高/ })).toHaveValue('1.675');
       await page.locator('[data-model-editor]').getByRole('button', { name: '取消' }).click();

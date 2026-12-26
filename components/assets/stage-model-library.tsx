@@ -40,6 +40,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const [loadError, setLoadError] = useState('');
   const [category, setCategory] = useState<ModelCategory | 'all'>('all');
   const [grade, setGrade] = useState<ModelGrade | ''>('');
+  const [tagText, setTagText] = useState('');
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
@@ -57,8 +58,9 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   useEffect(() => { void load(); }, [load]);
 
   const all = useMemo(() => [...mine, ...BUILTIN_MODELS], [mine]);
-  const shown = useMemo(() => rankModels(all, { category: category === 'all' ? undefined : category, grade: grade || undefined, q }), [all, category, grade, q]);
-  const suggested = useMemo(() => (mode === 'pick' && !q.trim() ? suggestForShot(shotText, all) : []), [mode, q, shotText, all]);
+  const tags = useMemo(() => tagText.split(/[,，、;；]/).map(t => t.trim()).filter(Boolean), [tagText]);
+  const shown = useMemo(() => rankModels(all, { category: category === 'all' ? undefined : category, grade: grade || undefined, q, tags }), [all, category, grade, q, tags]);
+  const suggested = useMemo(() => (mode === 'pick' && !q.trim() ? suggestForShot(shotText, shown) : []), [mode, q, shotText, shown]);
 
   async function upload(file: File) {
     setMsg(null);
@@ -74,7 +76,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       if (!r.ok || !b.model) throw new Error(b.error || b.message || `HTTP ${r.status}`);
       setMine((list) => [b.model, ...list.filter((m) => m.id !== b.model.id)]);
       // 让刚传的这件一定看得到:清掉会把它筛掉的条件
-      setQ(''); setGrade(''); if (category !== 'all') setCategory(b.model.category);
+      setQ(''); setGrade(''); setTagText(''); if (category !== 'all') setCategory(b.model.category);
       setEditing(b.model.id);
       setMsg({ text: b.reused ? `库里已经有这个文件(「${b.model.name}」),直接用它,没有重复存` : `已入库 —— 核对一下分类、实际尺寸和英文名` });
     } catch (e) {
@@ -123,6 +125,10 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           {(Object.keys(MODEL_GRADES) as ModelGrade[]).map((g) => <option key={g} value={g}>{MODEL_GRADES[g]}</option>)}
         </select>
         <input type="search" aria-label="搜索模型" placeholder="搜名字、标签" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} min-w-0 flex-1 max-w-56`} />
+        <input aria-label="同时包含标签" value={tagText} onChange={e => setTagText(e.target.value)}
+          placeholder="同时包含标签，用顿号分隔" maxLength={260} className={`${field} min-w-0 w-44`} />
+        {(q || grade || tagText || category !== 'all') && <button type="button" className={pill(false)}
+          onClick={() => { setQ(''); setGrade(''); setTagText(''); setCategory('all'); }}>清空筛选</button>}
         <button type="button" aria-expanded={generating !== null} onClick={() => setGenerating((g) => (g === null ? q.trim() : null))}
           title="用 Tripo 生成一件;先在库里找,找到就不花钱"
           className="ml-auto flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px]">
@@ -148,7 +154,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
         renderMatch={(m) => <ModelCard key={m.id} model={m} mode={mode} onPick={onPick} />} onClose={() => setGenerating(null)}
         onDone={(m, job) => {
           setMine((list) => [m, ...list.filter((x) => x.id !== m.id)]);
-          setQ(''); setGrade('');
+          setQ(''); setGrade(''); setTagText('');
           setEditing(m.id);
           setMsg({ text: `「${m.name}」生成好了,已入库${job.credits ? `,实扣 ${job.credits} 积分` : ''} —— 核对一下实际尺寸、朝向和英文名` });
         }} />
@@ -165,7 +171,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       {shown.length ? <div className={grid} data-model-grid>{shown.map(card)}</div> : (
         <div className="py-8 text-center text-[12px] opacity-60">
           <CubeFocus size={28} className="mx-auto mb-2 opacity-50" />
-          {q.trim() ? <>没有找到「{q.trim()}」<button type="button" onClick={() => setGenerating(q.trim())} className="ml-2 underline">生成一件</button></> : category === 'character' ? '还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶' : '这一类还没有模型'}
+          {tags.length ? '没有同时带这些标签的模型，请调整筛选条件。' : q.trim() ? <>没有找到「{q.trim()}」<button type="button" onClick={() => setGenerating(q.trim())} className="ml-2 underline">生成一件</button></> : category === 'character' ? '还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶' : '这一类还没有模型'}
         </div>
       )}
     </div>
