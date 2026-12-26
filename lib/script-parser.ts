@@ -78,7 +78,20 @@ export interface ParsedScript {
  * 3. 包含对白格式（角色名：对白）
  * 4. 包含画面描述（△画面）
  */
+// 日、韩、俄的显式场次。只在行首匹配，避免把正文的地名当场次。
+const LOCAL_SCENE = /^(?:(?:シーン|장면|СЦЕНА)\s*[0-9０-９]+\s*[.:：、-]?\s*|(?:ИНТ|НАТ|ЭКСТ)\.\s+)(.{1,100}?)\s*[-–—・]\s*(朝|昼|夕方|夜|낮|밤|아침|저녁|ДЕНЬ|НОЧЬ|УТРО|ВЕЧЕР)$/iu;
+const LOCAL_TIMES: Record<string, string> = {
+  朝: '晨', 昼: '日', 夕方: '傍晚', 夜: '夜', 낮: '日', 밤: '夜', 아침: '晨', 저녁: '傍晚',
+  ДЕНЬ: '日', НОЧЬ: '夜', УТРО: '晨', ВЕЧЕР: '傍晚',
+};
+const SPEECH = /^([\p{L}\p{M}\d·ー-]{1,20}(?: [\p{L}\p{M}ー-]{1,16}){0,2})\s*[：:]\s*(.+)$/u;
+const MONOLOGUE = /^([\p{L}\p{M}\d·ー-]{1,20}(?: [\p{L}\p{M}ー-]{1,16}){0,2})\s*[（(]\s*OS\s*[）)]\s*[：:]\s*(.+)$/u;
+
 export function isFullScriptInput(text: string): boolean {
+  // 明确场头加对白允许短剧本，纯叙述仍走下方的长度与结构判据。
+  const lines = text.split(/\r?\n/).map(s => s.trim());
+  if (lines.some(s => LOCAL_SCENE.test(s)) &&
+      lines.some(s => SPEECH.test(s) || MONOLOGUE.test(s) || /^[\p{L}ー]{1,20}「.+」$/u.test(s))) return true;
   // 短文本不可能是剧本
   if (text.length < 150) return false;
 
@@ -116,6 +129,11 @@ export function isFullScriptInput(text: string): boolean {
  */
 export function parseScript(rawText: string): ParsedScript {
   const lines = rawText.split(/\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.some(line => LOCAL_SCENE.test(line))) {
+    for (let i = 0; i < lines.length; i++) {
+      lines[i] = lines[i].replace(/^([\p{L}ー]{1,20})「(.+)」$/u, '$1：$2');
+    }
+  }
 
   // Step 1: 检测章节
   const chapters = detectChapters(lines);
@@ -201,12 +219,13 @@ function parseScenes(lines: string[]): ParsedScene[] {
       || line.match(new RegExp(`^(?:场景|第)\\s*[\\d一二三四五六七八九十]+\\s*[：:场]?\\s*(\\S+?)\\s+(${TIME_PATTERN})\\s*$`))
       // 原有：匹配 INT/EXT 格式
       || line.match(new RegExp(`^(?:INT|EXT|内|外|内\\/外)[.\\s]+(.+?)(?:——|-–)\\s*(${TIME_PATTERN}|DAY|NIGHT)\\s*$`, 'i'));
-    if (sceneMatch) {
+    const localScene = line.match(LOCAL_SCENE);
+    if (sceneMatch || localScene) {
       // 统一提取: 场景ID、场景名、时间
-      const matchGroups = sceneMatch.filter(Boolean);
+      const matchGroups = sceneMatch?.filter(Boolean) ?? [];
       const sceneId = matchGroups[1]?.includes('-') ? matchGroups[1] : `${currentChapter}-${scenes.length + 1}`;
-      const sceneName = matchGroups[1]?.includes('-') ? (matchGroups[2] || '未命名') : (matchGroups[1] || '未命名');
-      const timeOfDay = (matchGroups[matchGroups.length - 1] || '日').replace(/DAY/i, '日').replace(/NIGHT/i, '夜');
+      const sceneName = localScene ? localScene[1].trim() : matchGroups[1]?.includes('-') ? (matchGroups[2] || '未命名') : (matchGroups[1] || '未命名');
+      const timeOfDay = localScene ? LOCAL_TIMES[localScene[2].toUpperCase()] : (matchGroups[matchGroups.length - 1] || '日').replace(/DAY/i, '日').replace(/NIGHT/i, '夜');
       // 保存前一个场景
       if (currentScene) {
         currentScene.emotionalArc = inferEmotionalArc(currentScene);
@@ -280,7 +299,7 @@ function parseScenes(lines: string[]): ParsedScene[] {
     }
 
     // 解析 角色对白（含OS内心独白）— 支持更长名字和混合语言
-    const osMatch = line.match(/^([\u4e00-\u9fa5a-zA-Z0-9·]{1,20})\s*[（(]\s*OS\s*[）)]\s*[：:]\s*(.+)$/);
+    const osMatch = line.match(MONOLOGUE);
     if (osMatch) {
       currentScene.dialogues.push({
         character: osMatch[1],
@@ -291,7 +310,7 @@ function parseScenes(lines: string[]): ParsedScene[] {
     }
 
     // 普通对白 — 支持更长名字和混合语言名字
-    const dialogueMatch = line.match(/^([\u4e00-\u9fa5a-zA-Z0-9·]{1,20})\s*[：:]\s*(.+)$/);
+    const dialogueMatch = line.match(SPEECH);
     if (dialogueMatch) {
       // 排除一些可能不是角色名的情况
       const possibleName = dialogueMatch[1];
@@ -375,12 +394,12 @@ function splitImplicitScenes(
           continue;
         }
         // 解析对白
-        const osMatch = line.match(/^([\u4e00-\u9fa5a-zA-Z0-9·]{1,20})\s*[（(]\s*OS\s*[）)]\s*[：:]\s*(.+)$/);
+        const osMatch = line.match(MONOLOGUE);
         if (osMatch) {
           scene.dialogues.push({ character: osMatch[1], line: osMatch[2].trim(), isOS: true });
           continue;
         }
-        const dialogueMatch = line.match(/^([\u4e00-\u9fa5a-zA-Z0-9·]{1,20})\s*[：:]\s*(.+)$/);
+        const dialogueMatch = line.match(SPEECH);
         if (dialogueMatch) {
           const possibleName = dialogueMatch[1];
           if (!['画面', '注意', '备注', '提示', '说明', '关键点', '重点'].includes(possibleName)) {
