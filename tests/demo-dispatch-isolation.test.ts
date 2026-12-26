@@ -1,0 +1,43 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { demoImage, demoVideo, demoTTS } from '@/lib/mock-providers';
+import { dispatchImageGenerate, registerImageProvider } from '@/lib/image-providers/registry';
+import { dispatchVideoGenerate, registerVideoProvider } from '@/lib/video-providers/registry';
+import { dispatchTTSGenerate, registerTTSProvider } from '@/lib/tts-providers/registry';
+import { dispatchLipSyncGenerate, registerLipSyncProvider, lipSyncEngineConfigured } from '@/lib/lipsync-providers/registry';
+import { withImagePlugin, withVideoPlugin, withTTSPlugin, withLipSyncPlugin } from '@/lib/plugin-chain-router';
+vi.mock('@/lib/plugin-telemetry', () => ({ recordPluginEvent: vi.fn() }));
+afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+
+const image = { prompt: 'label', referenceImages: Array(12).fill('https://example.invalid/picture') };
+const video = { prompt: 'clip', durationSec: 20 };
+const voice = { text: 'a'.repeat(6000), voiceId: 'test', character: 'X' };
+const face = { faceUrl: 'subject', audioUrl: 'voice' };
+it.each(['off', 'shadow', 'primary'])('keeps demo isolated in %s even when configured plugins outrank the mocks', async mode => {
+  vi.stubEnv('MOCK_ENGINES', '1');
+  vi.stubEnv('PLUGIN_CHAIN_MODE', mode);
+  vi.stubEnv('PLUGIN_CHAIN_SHADOW_RATE', '1');
+  const paid = vi.fn(async (): Promise<never> => { throw Error('unexpected paid call'); });
+  vi.stubGlobal('fetch', paid);
+  const present = { id: 'test-provider', name: 'Test', priority: 0, available: () => true, generate: paid };
+  registerImageProvider({ ...demoImage, ...present, maxRefImages: 16 });
+  registerVideoProvider({ ...demoVideo, ...present, maxDurationSec: 60 });
+  registerTTSProvider({ ...demoTTS, ...present, maxTextLen: 10000 });
+  registerLipSyncProvider({ ...present, supportsVideoDriver: true });
+  expect((await dispatchImageGenerate(image, { refCount: 12 })).result?.provider).toBe('mock-image');
+  expect((await dispatchVideoGenerate(video)).result?.provider).toBe('mock-video');
+  expect((await dispatchTTSGenerate(voice)).result?.provider).toBe('mock-tts');
+  expect(lipSyncEngineConfigured()).toBe(false);
+  expect((await dispatchLipSyncGenerate(face)).result).toBeNull();
+  expect(await withImagePlugin(image, paid)).toContain('/api/mock-assets/image/');
+  expect(await withVideoPlugin(video, paid)).toContain('/api/mock-assets/clip/');
+  expect((await withTTSPlugin(voice, paid)).provider).toBe('mock-tts');
+  await expect(withLipSyncPlugin(face, paid)).rejects.toThrow(/lipsync plugin chain/);
+  expect(paid).not.toHaveBeenCalled();
+});
+it('a failed placeholder must not invoke the paid fallback', async () => {
+  vi.stubEnv('MOCK_ENGINES', '1');
+  const paid = vi.fn(async () => 'unexpected');
+  vi.spyOn(demoVideo, 'generate').mockRejectedValueOnce(new Error('placeholder unavailable'));
+  await expect(withVideoPlugin(video, paid)).rejects.toThrow('placeholder unavailable');
+  expect(paid).not.toHaveBeenCalled();
+});

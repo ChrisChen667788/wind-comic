@@ -49,6 +49,12 @@ async function runWithPlugin<T>(
   onProvider?: (provider?: string, usage?: ArkUsage) => void, // v12.29.0(P1):primary 命中时回传真出片 provider id
   modeOverride?: PluginChainMode,           // v12.239:某一路自行判定要不要开(见 withImagePlugin)
 ): Promise<T> {
+  // 演示模式优先于 off 和 shadow。占位生成失败也不能回退到付费引擎。
+  if (process.env.MOCK_ENGINES === '1') {
+    const { value, provider } = await tryPlugin();
+    onProvider?.(provider);
+    return value;
+  }
   const mode = modeOverride || getPluginChainMode();
   if (mode === 'off') return fallback();
 
@@ -192,7 +198,7 @@ async function videoModeOverride(): Promise<PluginChainMode | undefined> {
 
 /** 整片视频这一刻会不会先走注册表 —— 单镜重生跟着它走(lib/regen-registry),两条路一致 */
 export async function videoChainPrimary(): Promise<boolean> {
-  return getPluginChainMode() === 'primary' || (await videoModeOverride()) === 'primary';
+  return process.env.MOCK_ENGINES === '1' || getPluginChainMode() === 'primary' || (await videoModeOverride()) === 'primary';
 }
 
 export async function withVideoPlugin(

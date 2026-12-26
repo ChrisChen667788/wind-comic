@@ -84,6 +84,11 @@ export async function dispatchImageGenerate(
   input: ImageGenerateInput,
   selection: SelectInput,
 ): Promise<{ result: ImageGenerateResult | null; tried: Array<{ id: string; error: string }> }> {
+  // 演示模式不可因偏好、输入限制或自定义插件优先级转到真实引擎。
+  if (process.env.MOCK_ENGINES === '1') {
+    const { demoImage } = await import('../mock-providers');
+    return { result: await demoImage.generate(input), tried: [] };
+  }
   const chain = selectProviders(selection);
   const tried: Array<{ id: string; error: string }> = [];
   // v12.471:MJ 参数语法只发给声明认它的 provider;其余转纯文本(画幅以 aspectRatio 字段为准)。

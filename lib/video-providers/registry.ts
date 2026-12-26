@@ -216,6 +216,11 @@ export async function dispatchVideoGenerate(
   input: VideoGenerateInput,
   selection?: VideoSelectInput,
 ): Promise<VideoDispatchResult> {
+  // 演示模式不可因偏好、输入限制或自定义插件优先级转到真实引擎。
+  if (process.env.MOCK_ENGINES === '1') {
+    const { demoVideo } = await import('../mock-providers');
+    return { result: await demoVideo.generate(input), tried: [] };
+  }
   const sel: VideoSelectInput = selection ?? {
     hasFirstFrame: !!input.firstFrameUrl,
     hasLastFrame: !!input.lastFrameUrl,

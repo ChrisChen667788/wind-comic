@@ -33,6 +33,7 @@ export function getLipSyncProvider(id: string): LipSyncProvider | undefined {
 
 /** 至少一个 provider available → 引擎已配置。 */
 export function lipSyncEngineConfigured(): boolean {
+  if (process.env.MOCK_ENGINES === '1') return false;
   return [...providers.values()].some((p) => safeAvailable(p));
 }
 
@@ -43,6 +44,7 @@ function safeAvailable(p: LipSyncProvider): boolean {
 /** 过滤(available + 视频底板能力)+ 排序(prefer 顶头 → priority 升序)。 */
 export function selectLipSyncProviders(input: LipSyncSelectInput = {}): LipSyncProvider[] {
   const exclude = new Set(input.exclude || []);
+  if (process.env.MOCK_ENGINES === '1') return [];
   let list = [...providers.values()].filter((p) => {
     if (exclude.has(p.id)) return false;
     if (!safeAvailable(p)) return false;

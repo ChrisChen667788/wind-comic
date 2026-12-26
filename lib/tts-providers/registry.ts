@@ -87,6 +87,11 @@ export async function dispatchTTSGenerate(
   input: TTSGenerateInput,
   selection?: TTSSelectInput,
 ): Promise<TTSDispatchResult> {
+  // 演示模式不可因偏好、输入限制或自定义插件优先级转到真实引擎。
+  if (process.env.MOCK_ENGINES === '1') {
+    const { demoTTS } = await import('../mock-providers');
+    return { result: await demoTTS.generate(input), tried: [] };
+  }
   const chain = selectProviders(selection ?? {
     requiresEmotion: !!input.emotion,
     textLen: input.text.length,

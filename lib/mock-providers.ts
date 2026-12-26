@@ -2,7 +2,7 @@
  * v10.4.0 — Mock 引擎三件套(确定性假引擎;journey e2e 安全网 / 本地无 key 开发用)。
  *
  * 激活:`MOCK_ENGINES=1`(available() 把关;注册本身常驻 → 不开 env 时零行为变化)。
- * 配合 plugin chain:未显式设 PLUGIN_CHAIN_MODE 时,MOCK_ENGINES=1 隐含 primary
+ * 演示时分派器只调用这里的实现，显式优先级、偏好和插件模式不能触发真实请求。
  * (见 lib/plugin-chain-mode.ts)→ registry 成为主路径 → 流水线走「provider 成功路径」:
  * 返回 http URL → 正常入库 → 下游(参考链/口型/导出)可消费;
  * 区别于无 key 时 orchestrator 的 data:URI 占位兜底(会被下游过滤)。
@@ -10,8 +10,11 @@
  * 产物由 /api/mock-assets/* 确定性生成(SVG 图 / ffmpeg 纯色短片 / 正弦 WAV):
  * 同 seed 同产物、零外部调用、零成本(estCostCny: 0)。
  */
+import type { ImageProvider } from './image-providers/types';
 import { registerImageProvider } from './image-providers/registry';
+import type { VideoProvider } from './video-providers/types';
 import { registerVideoProvider } from './video-providers/registry';
+import type { TTSProvider } from './tts-providers/types';
 import { registerTTSProvider } from './tts-providers/registry';
 
 export function mockEnginesEnabled(): boolean {
@@ -38,7 +41,7 @@ export function mockSeed(s: string): string {
 const delay = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // ─── Image ────────────────────────────────────────────────────────────────
-registerImageProvider({
+export const demoImage: ImageProvider = {
   id: 'mock-image',
   name: 'Mock Image (deterministic)',
   supportsRefs: true,
@@ -57,10 +60,11 @@ registerImageProvider({
       estCostCny: 0,
     };
   },
-});
+};
+registerImageProvider(demoImage);
 
 // ─── Video ────────────────────────────────────────────────────────────────
-registerVideoProvider({
+export const demoVideo: VideoProvider = {
   id: 'mock-video',
   name: 'Mock Video (deterministic)',
   priority: 10,
@@ -86,10 +90,11 @@ registerVideoProvider({
       estCostCny: 0,
     };
   },
-});
+};
+registerVideoProvider(demoVideo);
 
 // ─── TTS ──────────────────────────────────────────────────────────────────
-registerTTSProvider({
+export const demoTTS: TTSProvider = {
   id: 'mock-tts',
   name: 'Mock TTS (deterministic)',
   priority: 10,
@@ -112,4 +117,5 @@ registerTTSProvider({
       estCostCny: 0,
     };
   },
-});
+};
+registerTTSProvider(demoTTS);
