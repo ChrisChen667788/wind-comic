@@ -152,7 +152,8 @@ describe('提交:钱只花一次', () => {
     expect((await post({ prompt: ODD })).body.job.error).toContain('openapi.tripo3d.com/v3');
     tripo.submit = () => ({ status: 400, body: { code: 1004, message: `bad key ${KEY}` } });
     const r = await post({ prompt: ODD });
-    expect(r.body.job.error).toContain('***');
+    expect(r.body.job.error).toContain('HTTP 400');
+    expect(r.body.job.error).not.toContain('bad key');
     expect(JSON.stringify(r.body)).not.toContain(KEY);
   });
 
@@ -229,6 +230,17 @@ describe('轮询与入库', () => {
     expect(tripo.submits()).toHaveLength(1);
   });
 
+  it('生成已完成但文件过期，仍记录服务端返回的积分且不重提', async () => {
+    const job = await start();
+    tripo.task = success({ files_expired: true, output: {}, credits_consumed: 13 });
+    await Promise.all([poll(job.id), poll(job.id)]);
+    expect((await poll(job.id)).job).toMatchObject({ status: 'failed', error: expect.stringContaining('过期') });
+    expect(reservations()).toEqual([]);
+    expect(costs()).toHaveLength(1);
+    expect(JSON.parse(costs()[0].metadata)).toMatchObject({ credits: 13, jobId: job.id });
+    expect(tripo.submits()).toHaveLength(1);
+  });
+
   it('进度 → 完成 → 入库:名字、标签、实扣积分、记账', async () => {
     const job = await start({ prompt: '带抽屉的橡木书桌' });
     expect((await poll(job.id)).job).toMatchObject({ status: 'running', progress: 40 });
@@ -253,8 +265,9 @@ describe('轮询与入库', () => {
 
   it('没做出来:说不扣积分,不记账;同样的请求可以再来', async () => {
     const job = await start();
-    tripo.task = () => ({ status: 'failed', error_message: 'geometry failed' });
-    expect((await poll(job.id)).job).toMatchObject({ status: 'failed', error: expect.stringMatching(/不扣积分.*geometry failed/) });
+    tripo.task = () => ({ status: 'failed', error_message: 'private provider trace' });
+    expect((await poll(job.id)).job).toMatchObject({ status: 'failed', error: expect.stringMatching(/不扣积分/) });
+    expect(JSON.stringify(await poll(job.id))).not.toContain('private provider trace');
     expect(costs()).toEqual([]);
     expect((await start()).id).not.toBe(job.id);
   });

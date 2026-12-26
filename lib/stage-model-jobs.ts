@@ -65,7 +65,7 @@ export async function startGeneration(userId: string, input: GenerateInput): Pro
     if (!(await moveJob(row.id, 'submitting', 'running', { task_id: taskId }))) console.error('[stage-models] 已提交给 Tripo，但任务号保存失败');
   } catch (e) {
     const unsure = !(e instanceof TripoError) || e.submitted === 'unknown';
-    const why = e instanceof Error ? e.message : String(e);
+    const why = e instanceof TripoError ? e.message : '提交未完成';
     await moveJob(row.id, 'submitting', 'failed', { error: unsure ? `${why}。不确定 Tripo 收没收到,没有自动重试(免得扣两次)—— 先到 Tripo 后台看一眼任务记录` : why });
   }
   return { kind: 'job', job: await toJob((await getJob(row.id, userId))!) };
@@ -95,7 +95,7 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
       await moveJob(row.id, 'running', 'failed', { error: 'Tripo 那边查不到这个任务(换过密钥或站点,或已过 7 天保留期)' });
       return reload();
     }
-    return { ...(await toJob(row)), error: `这次没查到进度,会接着查:${e instanceof Error ? e.message : e}` };
+    return { ...(await toJob(row)), error: '这次没查到进度,会接着查' };
   }
   if (task.status === 'running') { await moveJob(row.id, 'running', 'running', { progress: task.progress }); return reload(); }
   if (task.status === 'failed') { await moveJob(row.id, 'running', 'failed', { error: task.error }); return reload(); }
@@ -108,6 +108,10 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
     return { ...(await toJob(row)), error: '模型已生成，未能记账。会重新查询原任务，无需重新生成。' };
   }
 
+  if (task.status === 'unavailable') {
+    await moveJob(row.id, 'running', 'failed', { error: task.error + '，请先核对服务端用量，不会自动重新生成' });
+    return reload();
+  }
   if (!(await moveJob(row.id, 'running', 'saving', { progress: 99 }))) return reload();   // 另一个请求抢先了
   try {
     const buf = await downloadTripoModel(task.modelUrl, row.prompt);
@@ -120,8 +124,10 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
     }
   } catch (e) {
     // 下载断了、磁盘或对象存储一时不可用:东西还在 Tripo 那边,放回去过会儿再取
-    console.warn(`[stage-models] 任务 ${row.id} 取回没成功:`, e);
-    await moveJob(row.id, 'saving', 'running', { error: `模型做好了,取回时出了问题,会自动再试:${e instanceof Error ? e.message.slice(0, 120) : e}` });
+    const reason = e instanceof Error && ((e as NodeJS.ErrnoException).code === 'ENOSPC' || /^ENOSPC[: ]/.test(e.message))
+      ? '（ENOSPC，请释放存储空间）' : '';
+    console.warn('[stage-models] 模型取回失败，稍后重试' + reason);
+    await moveJob(row.id, 'saving', 'running', { error: '模型做好了,取回时出了问题,会自动再试' + reason });
   }
   return reload();
 }

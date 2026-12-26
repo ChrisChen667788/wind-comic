@@ -49,14 +49,14 @@ export function buildTripoRequest(grade: ModelGrade, source: { prompt: string } 
 }
 
 /** 上游错误换成说得清下一步的话(错误码见 docs/error-handling) */
-function explain(code: number | undefined, message: string, http: number): string {
+function explain(code: number | undefined, http: number): string {
   switch (code) {
     case 2010: return 'Tripo 账户积分不足,充值后再生成';
     case 2: case 1002: return `Tripo 不认这个密钥。中国站(tripo3d.com)的密钥要把 TRIPO_BASE_URL 配成 ${TRIPO_CN_BASE}`;
     case 2008: return '描述或图片没通过 Tripo 的内容审核,换个说法再试';
     case 1007: case 2000: return 'Tripo 那边同时在做的任务太多,过一会儿再试';
     case 2003: case 2004: return 'Tripo 读不了这张图,换一张 PNG / JPG / WebP';
-    default: return `Tripo 没接受这次请求(HTTP ${http}${code ? `,${code}` : ''}):${message.slice(0, 160) || '没有说明'}`;
+    default: return `Tripo 没接受这次请求(HTTP ${http}${code ? `,${code}` : ''})，请检查请求参数`;
   }
 }
 
@@ -69,14 +69,14 @@ async function call(path: string, init: RequestInit, timeoutMs: number): Promise
     res = await fetchWithTimeout(`${tripoBase()}${path}`, { ...init, headers: { ...init.headers, Authorization: `Bearer ${key}` } }, timeoutMs);
     text = await res.text();
   } catch (e) {
-    throw new TripoError(`连不上 Tripo:${e instanceof Error ? e.message.slice(0, 120) : e}`, 'unknown');
+    throw new TripoError('连不上 Tripo，请检查网络或站点配置', 'unknown');
   }
   let body: any = null;
   try { body = JSON.parse(text); } catch { /* 网关错误页之类 */ }
   if (res.ok && body && (body.code === 0 || body.code === undefined) && body.data) return body.data;
-  const message = String(body?.message ?? text ?? '').split(key).join('***');
+  const code = Number.isSafeInteger(body?.code) ? Number(body.code) : undefined;
   // 5xx / 读不懂的 200:不能断定对方没收下
-  throw new TripoError(explain(body?.code, message, res.status), res.status >= 500 || (res.ok && !body?.code) ? 'unknown' : false, body?.code);
+  throw new TripoError(explain(code, res.status), res.status >= 500 || (res.ok && !code) ? 'unknown' : false, code);
 }
 
 /** 提交一次生成,返回任务号。会扣费,**只调一次** */
@@ -101,7 +101,8 @@ export async function submitTripo(grade: ModelGrade, prompt: string, image?: Tri
 export type TripoTask =
   | { status: 'running'; progress: number }
   | { status: 'failed'; error: string }
-  | { status: 'success'; modelUrl: string; credits?: number };
+  | { status: 'success'; modelUrl: string; credits?: number }
+  | { status: 'unavailable'; error: string; credits?: number };
 
 /** 查一次任务。不花钱;查询本身失败时抛出,由调用方下次再查 */
 export async function queryTripo(taskId: string): Promise<TripoTask> {
@@ -110,10 +111,11 @@ export async function queryTripo(taskId: string): Promise<TripoTask> {
   switch (d.status) {
     case 'success': {
       const url = d.output?.model_url;
-      if (typeof url === 'string' && url) return { status: 'success', modelUrl: url, ...(Number.isFinite(d.credits_consumed) ? { credits: Number(d.credits_consumed) } : {}) };
-      return { status: 'failed', error: d.files_expired ? '生成结果已过期(Tripo 只保留 7 天)' : 'Tripo 说完成了,却没给模型文件' };
+      const credits = Number.isSafeInteger(d.credits_consumed) && d.credits_consumed >= 0 ? d.credits_consumed : undefined;
+      if (typeof url === 'string' && url) return { status: 'success', modelUrl: url, credits };
+      return { status: 'unavailable', credits, error: d.files_expired ? '生成结果已过期(Tripo 只保留 7 天)' : 'Tripo 说完成了,却没给模型文件' };
     }
-    case 'failed': return { status: 'failed', error: `Tripo 没做出来,不扣积分${d.error_message ? `:${String(d.error_message).slice(0, 160)}` : ''}` };
+    case 'failed': return { status: 'failed', error: 'Tripo 没做出来,不扣积分，请调整描述或参考图后重试' };
     case 'cancelled': return { status: 'failed', error: '任务被取消,不扣积分' };
     case 'banned': return { status: 'failed', error: '没通过 Tripo 的内容审核,换个说法再试' };
     case 'expired': return { status: 'failed', error: '任务已过期' };
