@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 发布后只读核对，不创建 tag、不重跑工作流，也不读取运行日志。
 import { execFileSync } from 'node:child_process';
+import { auditReleaseVideos } from './lib/release-media.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { mainTable, subjectMatchesVersion } from './release.mjs';
 
@@ -93,11 +94,19 @@ export function auditRelease(tag, historical = false) {
 if (isMain(import.meta.url)) {
   try {
     const [tag, ...flags] = process.argv.slice(2);
-    requireCheck(flags.every(f => ['--json', '--historical'].includes(f)), '仅支持 --historical 及 --json');
+    requireCheck(flags.every(f => ['--json', '--historical', '--media'].includes(f)), '仅支持 --historical、--media 及 --json');
     const result = auditRelease(tag, flags.includes('--historical'));
+    if (flags.includes('--media')) {
+      result.media = await auditReleaseVideos(result.sha);
+      if (result.media.failures.length) process.exitCode = 1;
+    }
     if (flags.includes('--json')) console.log(JSON.stringify(result, null, 2));
     else {
-      console.log(`${tag} ${result.sha} 已通过核对`);
+      console.log(`${tag} ${result.sha} 工作流已通过核对`);
+      if (result.media) {
+        console.log(`本地 MP4 已核对 ${result.media.verified.length}/${result.media.count}`);
+        for (const item of result.media.failures) console.error(JSON.stringify(item));
+      }
       for (const item of result.evidence) console.log(`${item.name} ${item.branch} · ${item.jobs.length} 项通过 · ${item.url}`);
     }
   } catch (e) {

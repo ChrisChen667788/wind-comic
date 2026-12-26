@@ -107,6 +107,8 @@ gh run list --repo ChrisChen667788/wind-comic --commit <提交号>
 node scripts/release-evidence.mjs "$TAG"
 ```
 
+在目标版本的完整工作目录根部运行 `node scripts/release-evidence.mjs "$TAG" --media --json` 可逐个核对本地视频。脚本会读取该提交中的 MP4 大文件指针，核对实际文件头、字节数和 SHA-256，遇到未展开的指针、空文件、HTML 错页或摘要不符就列出失败文件并以非零状态退出。请先用 Git LFS 取回媒体，历史版本在相应的独立目录核对。这个检查没有测试远端下载、视频解码或画面质量。
+
 脚本按提交、推送事件和分支核对 6 个 CI 任务，以及 main 和 tag 各自的 amd64、arm64 构建和合并任务。远端 main 前进、运行未结束或任务跳过都会返回非零退出码。用 `--json` 可保存包含运行链接的记录。复核旧版时先拉取完整历史和标签，加 `--historical` 允许 main 前进，但仍要求目标提交在 main 历史中。该检查适用于当前工作流，不核验镜像仓库的实时下载状态。
 
 
