@@ -28,10 +28,12 @@
  *   npm run ms:sync                                       # 提示时粘贴令牌(ms- 开头,不回显)
  *   node scripts/modelscope-sync.mjs --preview-deletes    # 只读:列出 --sync 会删什么
  *   npm run ms:sync -- --dry-run                        # 本地检查提交快照，无上传
+ *   npm run ms:sync -- --verify-only                    # 只读核对远端，无上传
  *   node scripts/modelscope-sync.mjs --card-only          # 只重刷模型卡
  */
 import { privacyRisk } from './media-privacy.mjs';
 import { isMain } from './lib/is-main.mjs';
+import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -171,9 +173,81 @@ function promptHiddenToken() {
   });
 }
 
-async function fetchCard() {
-  const r = await fetch(`${RESOLVE}/README.md`, { headers: { 'User-Agent': 'wind-comic-sync' } });
-  return r.ok ? await r.text() : '';
+function digest(text) {
+  return createHash('sha256').update(text.replace(/\r\n/g, '\n').trimEnd()).digest('hex');
+}
+
+function readVersion(text, file) {
+  try {
+    const value = JSON.parse(text);
+    if (typeof value.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(value.version)) throw Error();
+    if (file === 'package-lock.json' && value.packages?.['']?.version !== value.version) throw Error();
+    return value.version;
+  } catch {
+    throw Error(`${file} 版本信息无效`);
+  }
+}
+
+export function mirrorSnapshot(read, cardOnly) {
+  const card = read(CARD_SRC);
+  if (!card.trim() || cardLooksClobbered(card).clobbered) throw Error('本地模型卡无效');
+  const expected = { 'README.md': { hash: digest(card) } };
+  if (!cardOnly) {
+    let version;
+    for (const file of ['package.json', 'package-lock.json']) {
+      const text = read(file);
+      const found = readVersion(text, file);
+      if (version && version !== found) throw Error('提交的依赖锁版本不一致');
+      version = found;
+      expected[file] = { version, hash: digest(text) };
+    }
+  }
+  return expected;
+}
+
+/** 只读公开文件。错误中只返回确定的文件名、状态和已验证过的版本，不回显响应或请求地址。 */
+export async function verifyMirror(expected, request = fetch) {
+  const problems = [];
+  for (const [file, info] of Object.entries(expected)) {
+    let text;
+    try {
+      const response = await request(`${RESOLVE}/${file}`, {
+        headers: { 'User-Agent': 'wind-comic-sync' }, credentials: 'omit',
+        cache: 'no-store', signal: AbortSignal.timeout(20_000),
+      });
+      if (!response.ok) {
+        problems.push(`${file} HTTP ${response.status}`);
+        continue;
+      }
+      text = await response.text();
+    } catch {
+      problems.push(`${file} 读取失败`);
+      continue;
+    }
+    if (!text.trim()) {
+      problems.push(`${file} 响应为空`);
+      continue;
+    }
+    if (file === 'README.md') {
+      const { clobbered } = cardLooksClobbered(text);
+      if (clobbered) {
+        problems.push('模型卡仍含相对路径图片');
+        continue;
+      }
+    } else {
+      let version;
+      try { version = readVersion(text, file); } catch {
+        problems.push(`${file} 版本信息无效`);
+        continue;
+      }
+      if (version !== info.version) {
+        problems.push(`${file} 远端 v${version}，本地 v${info.version}`);
+        continue;
+      }
+    }
+    if (digest(text) !== info.hash) problems.push(`${file} 内容不一致`);
+  }
+  if (problems.length) throw Error('镜像未通过核对。' + problems.join('。'));
 }
 
 async function main() {
@@ -181,10 +255,18 @@ async function main() {
   const cardOnly = argv.includes('--card-only');
   const preview = argv.includes('--preview-deletes');
   const dry = argv.includes('--dry-run');
-  const allowed = new Set(['--preview-deletes', '--card-only', '--dry-run']);
-  if (argv.some((arg) => !allowed.has(arg)) || (preview && argv.length !== 1)) {
-    console.error('[ms-sync] 参数不支持或冲突，已停止。可用 --dry-run、--card-only 或单独使用 --preview-deletes');
+  const verify = argv.includes('--verify-only');
+  const allowed = new Set(['--preview-deletes', '--card-only', '--dry-run', '--verify-only']);
+  if (argv.some((arg) => !allowed.has(arg)) || (preview && argv.length !== 1) || (verify && dry)) {
+    console.error('[ms-sync] 参数不支持或冲突，已停止。可用 --dry-run、--verify-only、--card-only 或单独使用 --preview-deletes');
     process.exitCode = 2;
+    return;
+  }
+  if (verify) {
+    const rev = sh('git', ['rev-parse', 'HEAD']).trim();
+    const expected = mirrorSnapshot((file) => sh('git', ['show', rev + ':' + file]), cardOnly);
+    await verifyMirror(expected);
+    console.log(cardOnly ? '[ms-sync] 模型卡一致，未上传' : '[ms-sync] 模型卡、清单和依赖锁一致，未上传');
     return;
   }
   if (!preview && !dry) {
@@ -224,6 +306,7 @@ async function main() {
   }
 
   // 两次上传读取同一个提交快照。即使只刷新介绍页也不能读取工作目录里的草稿。
+  let expected;
   const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sync-'));
   try {
     const files = exportTracked(dest);
@@ -236,6 +319,7 @@ async function main() {
       if (!text.trim() || privacyRisk(text)) throw Error('介绍页内容为空或含隐私信息，已停止');
       if (rel === CARD_SRC && cardLooksClobbered(text).clobbered) throw Error('模型卡含相对图片路径，请先重新生成并提交');
     }
+    expected = mirrorSnapshot((file) => fs.readFileSync(path.join(dest, file), 'utf8'), cardOnly);
     if (dry) {
       console.log(`[ms-sync] v${version} 提交快照检查通过，未上传`);
       return;
@@ -250,11 +334,8 @@ async function main() {
     fs.rmSync(dest, { recursive: true, force: true });
   }
 
-  const card = await fetchCard();
-  const { rel, ms, clobbered } = cardLooksClobbered(card);
-  console.log(`[ms-sync] 校验:模型卡 ${card.length} 字符 · ModelScope 自托管图 ${ms} · 残留相对图 ${rel}`);
-  if (clobbered) { console.error('[ms-sync] ❌ 模型卡仍是 GitHub 版(相对路径图片渲染不出来)'); process.exit(1); }
-  console.log('[ms-sync] ✅ 同步完成');
+  await verifyMirror(expected);
+  console.log(cardOnly ? '[ms-sync] 已核对模型卡' : '[ms-sync] 已核对模型卡、清单和依赖锁');
 }
 
 if (isMain(import.meta.url)) {

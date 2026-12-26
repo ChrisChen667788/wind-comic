@@ -60,9 +60,9 @@ describe('v12.340 · 三条规矩写进了脚本,不是写进注意事项', () =
   });
 
   it('校验不通过要**退出码 1**,不能只打印一句提示', () => {
-    const i = SRC.indexOf('if (clobbered)');
-    expect(i).toBeGreaterThan(0);
-    expect(SRC.slice(i, i + 200)).toContain('process.exit(1)');
+    const finish = SRC.slice(SRC.indexOf("CARD_SRC, 'README.md'"));
+    expect(finish).toContain('await verifyMirror(expected)');
+    expect(finish).toMatch(/main\(\)\.catch[\s\S]*process\.exit\(1\)/);
   });
 });
 

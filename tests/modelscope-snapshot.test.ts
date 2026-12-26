@@ -75,6 +75,7 @@ describe('ModelScope 只读取已提交快照', () => {
     expect(r.status).toBe(0);
     expect(r.out).toContain('未上传');
     expect(r.uploads).toEqual([]);
+    expect(f.run(['--verify-only', '--dry-run'], true)).toMatchObject({ status: 2, uploads: [] });
     expect(f.run(['--dryrun'], true)).toMatchObject({ status: 2, uploads: [] });
     expect(f.run(['--preview-deletes', '--card-only'], true)).toMatchObject({ status: 2, uploads: [] });
   });
