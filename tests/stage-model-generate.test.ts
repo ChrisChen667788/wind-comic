@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach, afterEach } from 'vitest';
 import { Blob as NodeBlob, File as NodeFile } from 'node:buffer';
-import fs from 'node:fs';
+import { getStorageDriver } from '@/lib/storage';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
 
@@ -272,9 +272,11 @@ describe('轮询与入库', () => {
   it('**存储一时不可用:账照记、任务不丢,恢复后接着入库**', async () => {
     const job = await start();
     tripo.task = success();
-    const spy = vi.spyOn(fs, 'writeFileSync').mockImplementation(() => { throw new Error('ENOSPC: 磁盘满了'); });
-    const a = await poll(job.id);
-    spy.mockRestore();
+    // 第二次运行相同 GLB 会命中磁盘缓存，跳过 writeFileSync。直接在存储边界注入故障。
+    const driver = getStorageDriver();
+    expect(driver.id).toBe('local');
+    const spy = vi.spyOn(driver, 'put').mockRejectedValueOnce(new Error('ENOSPC: 磁盘满了'));
+    const a = await poll(job.id).finally(() => spy.mockRestore());
     expect(a.job).toMatchObject({ status: 'running', error: expect.stringMatching(/会自动再试.*ENOSPC/) });
     expect(costs()).toHaveLength(1);
     later(job.id);

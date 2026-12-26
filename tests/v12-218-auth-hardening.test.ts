@@ -235,3 +235,32 @@ describe('v12.218 用户作用域端点撤回落', () => {
     expect(ids).toContain(projId);
   });
 });
+
+describe('用量汇总：真实数据库及当前用户', () => {
+  it('按本月分开统计图片与视频，排除他人、跨月、口型和失败记录', async () => {
+    const now = new Date();
+    const at = (offset: number) => new Date(now.getFullYear(), now.getMonth() + offset, 1).toISOString();
+    try {
+      for (const [user, engine, date] of [
+        [owner, 'video-seedance-ark', at(0)], [owner, 'video-seedance-ark', at(0)],
+        [owner, 'image', at(0)], [owner, 'lipsync-video', at(0)], [other, 'video', at(0)],
+        [owner, 'video', at(-1)], [owner, 'image', at(1)],
+      ]) {
+        db.prepare("INSERT INTO cost_log(id,user_id,engine,resolution,created_at) VALUES(?,?,?,'',?)")
+          .run(nanoid(), user, engine, date);
+      }
+      for (const status of ['completed', 'failed']) {
+        db.prepare("INSERT INTO generations(id,user_id,prompt,style,status,created_at) VALUES(?,?,'test','test',?,?)")
+          .run(nanoid(), owner, status, at(0));
+      }
+      const res = await getUsage(req('/api/usage', tokenFor(owner)));
+      expect(res.status).toBe(200);
+      expect(await res.json()).toMatchObject({ userId: owner, usage: {
+        projectsThisMonth: 1, videoGenerations: 2, imageGenerations: 2, characterCount: 0,
+      }, subscription: { tierId: 'free' } });
+    } finally {
+      db.prepare('DELETE FROM cost_log WHERE user_id IN (?,?)').run(owner, other);
+      db.prepare('DELETE FROM generations WHERE user_id=?').run(owner);
+    }
+  });
+});

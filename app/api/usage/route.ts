@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { getDbDriver } from '@/lib/db-driver';
+import { classifyEngineCategory } from '@/lib/cost-attribution';
 import { getUserFromRequest } from '../auth/lib';
 import { getTierById, PRICING_TIERS } from '@/lib/pricing';
 
@@ -12,48 +13,37 @@ export async function GET(request: Request) {
   const now = new Date();
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
 
-  // Projects created this month
-  const projectsThisMonth = (
-    db
-      .prepare('SELECT COUNT(*) as count FROM projects WHERE user_id = ? AND created_at >= ?')
-      .get(userId, monthStart) as { count: number }
-  ).count;
-
-  // Video generations this month (style != '' implies video/image gen)
-  const videoGenerations = (
-    db
-      .prepare(
-        "SELECT COUNT(*) as count FROM generations WHERE user_id = ? AND created_at >= ? AND resource_type = 'video'"
-      )
-      .get(userId, monthStart) as { count: number } | undefined
-  )?.count ?? 0;
-
-  // Image generations this month
-  const imageGenerations = (
-    db
-      .prepare(
-        "SELECT COUNT(*) as count FROM generations WHERE user_id = ? AND created_at >= ?"
-      )
-      .get(userId, monthStart) as { count: number }
-  ).count;
-
-  // Characters in library
-  const characterCount = (
-    db
-      .prepare('SELECT COUNT(*) as count FROM character_library WHERE user_id = ?')
-      .get(userId) as { count: number }
-  ).count;
-
-  // Current subscription
-  const subscription = db
-    .prepare('SELECT * FROM subscriptions WHERE user_id = ?')
-    .get(userId) as {
-    id: string;
-    tier_id: string;
-    status: string;
-    started_at: string;
-    expires_at: string | null;
-  } | null;
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
+  const db = getDbDriver();
+  // generations 是旧版图片入口。制作管线按 cost_log 每次调用记一行，
+  // 复用成本面板的分类，避免将配音、口型和 3D 模型算进视频。
+  const range = [userId, monthStart, monthEnd];
+  const [counts, events, subscription] = await Promise.all([
+    db.get<{ projects: number; images: number; characters: number }>(
+      `SELECT
+       (SELECT COUNT(*) FROM projects WHERE user_id = ? AND created_at >= ? AND created_at < ?) AS projects,
+       (SELECT COUNT(*) FROM generations WHERE user_id = ? AND created_at >= ? AND created_at < ? AND status = 'completed') AS images,
+       (SELECT COUNT(*) FROM character_library WHERE user_id = ?) AS characters`,
+      [...range, ...range, userId],
+    ),
+    db.query<{ engine: string; n: number }>(
+      'SELECT engine, COUNT(*) AS n FROM cost_log WHERE user_id = ? AND created_at >= ? AND created_at < ? GROUP BY engine',
+      range,
+    ),
+    db.get<{ tier_id: string; status: string; expires_at: string | null }>(
+      'SELECT tier_id, status, expires_at FROM subscriptions WHERE user_id = ?', [userId],
+    ),
+  ]);
+  // PostgreSQL COUNT 可能返回字符串。
+  const projectsThisMonth = Number(counts?.projects ?? 0);
+  const characterCount = Number(counts?.characters ?? 0);
+  let imageGenerations = Number(counts?.images ?? 0);
+  let videoGenerations = 0;
+  for (const row of events) {
+    const category = classifyEngineCategory(row.engine);
+    if (category === 'video') videoGenerations += Number(row.n);
+    if (category === 'image') imageGenerations += Number(row.n);
+  }
 
   const tierId = subscription?.tier_id ?? 'free';
   const tier = getTierById(tierId) ?? PRICING_TIERS[0];
