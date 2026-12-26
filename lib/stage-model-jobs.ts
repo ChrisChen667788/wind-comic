@@ -8,7 +8,7 @@ import { contentHashKey, storagePut } from './storage';
 import { creditsToCny, findReusable, generationCredits, tagsFromPrompt, type GenerateJob } from './stage-model-generate';
 import { BUILTIN_MODELS, MODEL_NAME_MAX, type ModelCategory, type ModelGrade, type StageModel } from './stage-models';
 import { ingestStageModel } from './stage-model-ingest';
-import { getJob, lastDone, markBilled, moveJob, openJob, toJob, type JobRow } from './repos/stage-model-job-repo';
+import { getJob, lastDone, modelHoldId, settleModelJob, moveJob, openJob, toJob, type JobRow } from './repos/stage-model-job-repo';
 import { getStageModel, listStageModels } from './repos/stage-model-repo';
 import { cnyPerCredit, downloadTripoModel, queryTripo, submitTripo, TripoError, type TripoImage } from '@/services/tripo.service';
 import { mockEnginesEnabled } from './mock-providers';
@@ -35,15 +35,34 @@ export async function startGeneration(userId: string, input: GenerateInput): Pro
     if (matches.length) return { kind: 'matches', matches, credits };
   }
 
-  const { assertBudget } = await import('./budget-enforce');
-  const b = await assertBudget({ userId, pendingCostCny: creditsToCny(credits, cnyPerCredit()) });
-  if (!b.allow) return { kind: 'budget', message: b.guard.message, guard: b.guard };
-
+  // Coalesce identical submissions before reserving: a second tab may see no
+  // remaining budget solely because the first tab already paid for this model.
   const { row, fresh } = await openJob({ userId, requestKey, category, grade, prompt, credits });
   if (!fresh) return { kind: 'job', job: await toJob(row) };
   try {
+    const { assertBudget } = await import('./budget-enforce');
+    const { withBudgetHold } = await import('./budget-hold');
+    const amount = creditsToCny(credits, cnyPerCredit());
+    const b = await withBudgetHold(async hold => {
+      const result = await assertBudget({ userId, pendingCostCny: amount, hold });
+      if (result.allow && amount > 0) {
+        // Follow the provider's seven-day task retention window.
+        await hold.transfer(modelHoldId(row.id), new Date(Date.now() + 7 * 86400_000));
+      }
+      return result;
+    });
+    if (!b.allow) {
+      await moveJob(row.id, 'submitting', 'failed', { error: '预算不足，未提交' });
+      return { kind: 'budget', message: b.guard.message, guard: b.guard };
+    }
+  } catch (error) {
+    await moveJob(row.id, 'submitting', 'failed', { error: '暂时无法检查预算，未提交' });
+    throw error;
+  }
+
+  try {
     const taskId = await submitTripo(grade, prompt, image);
-    if (!(await moveJob(row.id, 'submitting', 'running', { task_id: taskId }))) console.error(`[stage-models] 任务 ${taskId} 已提交给 Tripo,但没记上(任务行 ${row.id})`);
+    if (!(await moveJob(row.id, 'submitting', 'running', { task_id: taskId }))) console.error('[stage-models] 已提交给 Tripo，但任务号保存失败');
   } catch (e) {
     const unsure = !(e instanceof TripoError) || e.submitted === 'unknown';
     const why = e instanceof Error ? e.message : String(e);
@@ -83,9 +102,10 @@ export async function advanceJob(row: JobRow): Promise<GenerateJob> {
 
   // Tripo 说完成 = 钱已经花了。这里就记账(只记一次),后面下载、入库成不成都不影响它
   const credits = task.credits ?? Number(row.credits);
-  if (await markBilled(row.id, credits) && credits > 0) {
-    const { recordCostLog } = await import('./repos/cost-log-repo');
-    await recordCostLog({ userId: row.user_id, engine: 'tripo-3d', costCny: creditsToCny(credits, cnyPerCredit()), metadata: { credits, grade: row.grade, taskId: row.task_id } });
+  try {
+    await settleModelJob(row, credits, creditsToCny(credits, cnyPerCredit()));
+  } catch {
+    return { ...(await toJob(row)), error: '模型已生成，未能记账。会重新查询原任务，无需重新生成。' };
   }
 
   if (!(await moveJob(row.id, 'running', 'saving', { progress: 99 }))) return reload();   // 另一个请求抢先了

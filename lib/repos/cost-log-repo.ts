@@ -7,7 +7,7 @@
  * 记账失败绝不阻断主流程(try/catch 吞错)。单测 tests/v9-7-2-cost-log-repo.test.ts。
  */
 import { nanoid } from 'nanoid';
-import { getDbDriver } from '../db-driver';
+import { getDbDriver, type DbExecutor } from '../db-driver';
 
 const round2 = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
 
@@ -24,12 +24,12 @@ export interface CostLogInput {
 }
 
 /** 记一笔成本。userId 缺失 / 负成本 / 异常 → 返回 false 且不抛(成本记账不阻断主流程)。 */
-export async function recordCostLog(input: CostLogInput): Promise<boolean> {
+export async function recordCostLog(input: CostLogInput, tx: DbExecutor = getDbDriver()): Promise<boolean> {
   if (!input.userId) return false;
   const cost = round2(input.costCny);
   if (!(cost >= 0)) return false;
   try {
-    await getDbDriver().run(
+    await tx.run(
       `INSERT INTO cost_log (id, user_id, project_id, engine, resolution, duration_sec, cost_cny, metadata, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [

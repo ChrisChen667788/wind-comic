@@ -71,7 +71,10 @@ beforeEach(() => {
   who = 'u-1336'; tripo.seen = []; tripo.file = freshGlb(); tripo.missing = false; Object.assign(tripo, defaults);
   vi.stubEnv('TRIPO_API_KEY', KEY); vi.stubEnv('TRIPO_BASE_URL', `${base}/v3`); vi.stubEnv('MOCK_ENGINES', '');
 });
-afterEach(() => { vi.unstubAllEnvs(); db.prepare('DELETE FROM stage_model_jobs').run(); db.prepare('DELETE FROM stage_models').run(); db.prepare(`DELETE FROM cost_log WHERE engine = 'tripo-3d'`).run(); });
+afterEach(() => {
+  db.prepare("DELETE FROM budget_holds WHERE user_id IN ('u-1336','u-1336b','u-poor')").run();
+  db.prepare("UPDATE users SET budget_cap_cny=NULL WHERE id='u-1336'").run();
+  vi.unstubAllEnvs(); db.prepare('DELETE FROM stage_model_jobs').run(); db.prepare('DELETE FROM stage_models').run(); db.prepare(`DELETE FROM cost_log WHERE engine = 'tripo-3d'`).run(); });
 
 const post = async (fields: Record<string, string>, image?: { buf: Buffer; name: string }) => {
   const res = await POST(new Request('http://t/api/stage-models/generate', { method: 'POST', ...multipart(fields, image ? { field: 'image', ...image } : undefined) } as any) as any);
@@ -188,6 +191,43 @@ const later = (id: string) => db.prepare('UPDATE stage_model_jobs SET updated_at
 
 describe('轮询与入库', () => {
   const start = async (f: Record<string, string> = {}) => (await post({ prompt: ODD, confirmed: '1', ...f })).body.job as GenerateJob;
+
+  const reservations = () => db.prepare("SELECT id FROM budget_holds WHERE user_id='u-1336'").all();
+
+  it('同一任务重开不另占预算，不同任务超额先拦，失败后释放', async () => {
+    vi.stubEnv('TRIPO_CNY_PER_CREDIT', '0.07');
+    db.prepare("UPDATE users SET budget_cap_cny=1 WHERE id='u-1336'").run();
+    const first = await start();
+    expect((await start()).id).toEqual(first.id);
+    expect(reservations()).toHaveLength(1);
+    const second = { prompt: '另一款带风扇的头盔', confirmed: '1' };
+    expect((await post(second)).status).toBe(402);
+    expect(tripo.submits()).toHaveLength(1);
+    tripo.task = () => ({ status: 'failed' });
+    expect((await poll(first.id)).job.status).toBe('failed');
+    expect(reservations()).toEqual([]);
+    expect((await start(second)).status).toBe('running');
+    expect(tripo.submits()).toHaveLength(2);
+  });
+
+  it('记账临时失败时撤销已记标记，下次轮询只补一次，不重复生成', async () => {
+    const job = await start();
+    tripo.task = success();
+    db.exec(`CREATE TEMP TRIGGER reject_model_cost BEFORE INSERT ON cost_log
+      WHEN NEW.engine='tripo-3d' BEGIN SELECT RAISE(ABORT, 'fixture'); END`);
+    try {
+      expect((await poll(job.id)).job).toMatchObject({ status: 'running', error: expect.stringContaining('记账') });
+      expect(db.prepare('SELECT billed FROM stage_model_jobs WHERE id=?').get(job.id)).toEqual({ billed: 0 });
+      expect(reservations()).toHaveLength(1);
+      expect(costs()).toEqual([]);
+    } finally {
+      db.exec('DROP TRIGGER reject_model_cost');
+    }
+    await Promise.all([poll(job.id), poll(job.id)]);
+    expect(costs()).toHaveLength(1);
+    expect(reservations()).toEqual([]);
+    expect(tripo.submits()).toHaveLength(1);
+  });
 
   it('进度 → 完成 → 入库:名字、标签、实扣积分、记账', async () => {
     const job = await start({ prompt: '带抽屉的橡木书桌' });

@@ -34,6 +34,18 @@ export class BudgetHold {
     this.timer.unref?.();
   }
 
+  // Transfer the reservation before dispatch. A restart or tab close must not release it.
+  async transfer(jobId: string, expires: Date) {
+    if (!this.timer || this.closed || !this.user) throw new Error('Inactive budget reservation');
+    const result = await getDbDriver().run(
+      'UPDATE budget_holds SET id = ?, expires_at = ? WHERE id = ? AND user_id = ? AND expires_at > ?',
+      [jobId, expires.toISOString(), this.id, this.user, new Date().toISOString()],
+    );
+    if (result.changes !== 1) throw new Error('Budget reservation expired');
+    clearInterval(this.timer);
+    this.timer = undefined;
+  }
+
   // A streaming handler may return its Response before the provider finishes.
   // Count the producer as an owner until it settles, even if the reader cancels.
   async run<T>(work: () => Promise<T>): Promise<T> {

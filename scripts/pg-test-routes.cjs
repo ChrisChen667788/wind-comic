@@ -123,6 +123,23 @@ async function main() {
   assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM budget_holds')).n), 0);
   await setUserBudget(u.id, { capCny: null });
   console.log('OK budget reservations across six simultaneous transactions');
+  const jobs = requireLocal('./lib/repos/stage-model-job-repo.ts');
+  const { row } = await jobs.openJob({ userId: u.id, requestKey: randomUUID(), prompt: 'prop', category: 'prop', grade: 'white', credits: 10 });
+  await withBudgetHold(async hold => {
+    assert.equal((await assertBudget({ userId: u.id, pendingCostCny: 0.7, hold })).allow, true);
+    await hold.transfer(jobs.modelHoldId(row.id), new Date(Date.now() + 60000));
+  });
+  await jobs.moveJob(row.id, 'submitting', 'running', { task_id: 'fixture' });
+  assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM budget_holds')).n), 1);
+  await Promise.all(Array.from({ length: 6 }, () => jobs.settleModelJob(row, 12, 0.84)));
+  assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM budget_holds')).n), 0);
+  const charge = await db.query("SELECT cost_cny FROM cost_log WHERE engine='tripo-3d' AND user_id=?", [u.id]);
+  assert.equal(charge.length, 1);
+  assert.equal(Number(charge[0].cost_cny), 0.84);
+  await db.run('DELETE FROM stage_model_jobs WHERE id=?', [row.id]);
+  await db.run("DELETE FROM cost_log WHERE engine='tripo-3d' AND user_id=?", [u.id]);
+  console.log('OK single model settlement and release across concurrent polls');
+
 
   const api = requireLocal('./app/api/projects/route.ts');
   const { id } = await (await api.POST(req('POST', { title: 'probe' }))).json();

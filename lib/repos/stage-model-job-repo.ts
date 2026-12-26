@@ -3,6 +3,7 @@
  * 状态只往前走:submitting → running → saving → done / failed;每一步都带着「从哪个状态来」的条件更新,并发时只有一个能成。
  */
 import { nanoid } from 'nanoid';
+import { recordCostLog } from './cost-log-repo';
 import { getDbDriver } from '../db-driver';
 import type { GenerateJob, GenerateStatus } from '../stage-model-generate';
 import type { ModelCategory, ModelGrade } from '../stage-models';
@@ -46,20 +47,43 @@ export const openJobs = (userId: string): Promise<JobRow[]> =>
 export const dismissJob = async (id: string, userId: string): Promise<boolean> =>
   (await getDbDriver().run(`DELETE FROM stage_model_jobs WHERE id = ? AND user_id = ? AND status = 'failed'`, [id, userId])).changes > 0;
 
-/** 把实扣积分记成「已花」;只有第一次返回 true,调用方据此记一笔账 */
-export const markBilled = async (id: string, credits: number): Promise<boolean> =>
-  (await getDbDriver().run('UPDATE stage_model_jobs SET billed = 1, credits = ? WHERE id = ? AND billed = 0', [credits, id])).changes > 0;
+export const modelHoldId = (id: string) => 'stage-model:' + id;
+
+/** Marking billed, writing the ledger, and releasing the estimate are one commit. */
+export async function settleModelJob(row: JobRow, credits: number, costCny: number) {
+  await getDbDriver().transaction(async tx => {
+    const result = await tx.run(
+      "UPDATE stage_model_jobs SET billed = 1, credits = ? WHERE id = ? AND user_id = ? AND status = 'running' AND billed = 0",
+      [credits, row.id, row.user_id],
+    );
+    if (!result.changes) return;
+    if (credits > 0) {
+      const ok = await recordCostLog({
+        userId: row.user_id, engine: 'tripo-3d', costCny,
+        metadata: { credits, grade: row.grade, jobId: row.id },
+      }, tx);
+      if (!ok) throw new Error('模型用量写入失败，请重新查询原任务');
+    }
+    await tx.run('DELETE FROM budget_holds WHERE id = ?', [modelHoldId(row.id)]);
+  });
+}
 
 type Patch = Partial<Pick<JobRow, 'task_id' | 'progress' | 'credits' | 'model_id' | 'file_url' | 'error'>>;
 
 /** 从 `from` 变到 `to`;已经不在 `from`(或 `before` 之后动过)就不动,返回 false */
 export async function moveJob(id: string, from: GenerateStatus, to: GenerateStatus, patch: Patch = {}, before?: string): Promise<boolean> {
   const cols = Object.entries(patch).filter(([, v]) => v !== undefined);
-  const r = await getDbDriver().run(
+  const d = getDbDriver();
+  const update = (tx: import('../db-driver').DbExecutor) => tx.run(
     `UPDATE stage_model_jobs SET status = ?, updated_at = ?${cols.map(([k]) => `, ${k} = ?`).join('')} WHERE id = ? AND status = ?${before ? ' AND updated_at < ?' : ''}`,
     [to, now(), ...cols.map(([, v]) => v), id, from, ...(before ? [before] : [])],
   );
-  return r.changes > 0;
+  if (to !== 'failed') return (await update(d)).changes > 0;
+  return d.transaction(async tx => {
+    if (!(await update(tx)).changes) return false;
+    await tx.run('DELETE FROM budget_holds WHERE id = ?', [modelHoldId(id)]);
+    return true;
+  });
 }
 
 export async function toJob(r: JobRow): Promise<GenerateJob> {
