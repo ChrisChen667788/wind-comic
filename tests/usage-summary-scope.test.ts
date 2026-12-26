@@ -34,3 +34,19 @@ it('scopes failures to the report and keeps system alerts on the administrator o
   expect((await read()).activeAlerts).toHaveLength(1);
   expect((await read()).failuresByProvider).toHaveLength(3);
 });
+
+it('includes all 5,001 charges, excludes future dates and keeps the monthly account total across projects', async () => {
+  const add = db.prepare(`INSERT INTO cost_log(id,user_id,project_id,engine,resolution,duration_sec,cost_cny,created_at)
+    VALUES (?, ?, ?, 'video', '', 2, ?, ?)`);
+  const now = new Date();
+  db.transaction(() => {
+    for (let i = 0; i < 5001; i++) add.run('fixture-' + i, id, 'a', 0.01, now.toISOString());
+    add.run('fixture-other', id, 'b', 12, now.toISOString());
+    add.run('fixture-next', id, 'a', 75, new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString());
+  })();
+  const report = await read('projectId=a');
+  expect(report.cost.totals).toEqual({ count: 5001, costCny: 50.01 });
+  expect(report.cost.byEngine).toEqual([{ engine: 'video', durationSecTotal: 10002, count: 5001, costCny: 50.01 }]);
+  expect(report.cost.byProject).toEqual([{ projectId: 'a', count: 5001, costCny: 50.01 }]);
+  expect(report.budget.spentCny).toBe(62.01);
+});

@@ -5,14 +5,15 @@
  *   { cost: {totals, byEngine, byDay, byProject}, budget(当月), activeAlerts, failuresByProvider }
  *
  * scope: admin → 全量 (或 ?userId=); 创作者 → 限本人。未登录返回 401。
- * 过滤: ?days=(默认 30, 1..365) · ?projectId= · ?capCny=(预算上限, 缺省无上限)。
+ * 过滤: ?days=(默认 30, 1..365) · ?projectId=。
  * 预算用「当前自然月」算 (线性预测月末才有意义), 与展示窗口分离。
  */
 import { NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { operatorAccess } from '@/lib/operator-access';
 import { getUserFromRequest } from '../../auth/lib';
-import { buildCostSummary, computeBudget, totalCostCny, type CostLogRow } from '@/lib/cost-rollup';
+import { computeBudget } from '@/lib/cost-rollup';
+import { usageRollup } from '@/lib/repos/usage-rollup-repo';
 import { evaluateBudgetGuard } from '@/lib/budget-guard';
 import { getUserBudget } from '@/lib/budget-enforce';
 import { listActiveQuotaAlerts } from '@/lib/api-usage-tracker';
@@ -33,7 +34,8 @@ export async function GET(request: Request) {
   const driver = getDbDriver();
   const url = new URL(request.url);
   const days = Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30));
-  const since = new Date(Date.now() - days * 86_400_000).toISOString();
+  const now = new Date();
+  const since = new Date(now.getTime() - days * 86_400_000).toISOString();
   const projectId = (url.searchParams.get('projectId') || '').trim();
   // admin 可看全量 (scopeUserId=null) 或指定 userId; 创作者锁本人
   const scopeUserId = isAdmin ? (url.searchParams.get('userId') || null) : userId;
@@ -41,40 +43,22 @@ export async function GET(request: Request) {
   const { capCny, hardCapCny } = await getUserBudget(scopeUserId || userId);
 
   // ── 展示窗口: cost_log 卷积 ──
-  const filters = ['created_at > ?'];
-  const params: any[] = [since];
+  const filters = ['created_at >= ?', 'created_at <= ?'];
+  const params = [since, now.toISOString()];
   if (scopeUserId) { filters.push('user_id = ?'); params.push(scopeUserId); }
   if (projectId) { filters.push('project_id = ?'); params.push(projectId); }
-  const rows = (await driver.query(
-    `SELECT engine, resolution, duration_sec, cost_cny, project_id, user_id, created_at
-       FROM cost_log WHERE ${filters.join(' AND ')} ORDER BY created_at DESC LIMIT 5000`,
-    params,
-  )) as any[];
-  const costRows: CostLogRow[] = rows.map((r) => ({
-    engine: r.engine,
-    resolution: r.resolution,
-    durationSec: Number(r.duration_sec) || 0,
-    costCny: Number(r.cost_cny) || 0,
-    projectId: r.project_id,
-    userId: r.user_id,
-    createdAt: r.created_at,
-  }));
-  const cost = buildCostSummary({ rows: costRows });
+  const cost = await usageRollup(driver, { start: since, end: now.toISOString(), userId: scopeUserId, projectId });
 
-  // ── 预算: 当前自然月 (与窗口分离, 线性预测月末) ──
-  const now = new Date();
+  // Account budgets cover the entire local calendar month, independent of project filters.
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-  const mFilters = ['created_at >= ?'];
-  const mParams: any[] = [monthStart.toISOString()];
-  if (scopeUserId) { mFilters.push('user_id = ?'); mParams.push(scopeUserId); }
-  const monthRows = (await driver.query(
-    `SELECT cost_cny, created_at FROM cost_log WHERE ${mFilters.join(' AND ')}`,
-    mParams,
-  )) as any[];
-  const monthCostRows: CostLogRow[] = monthRows.map((r) => ({ engine: '', costCny: Number(r.cost_cny) || 0, createdAt: r.created_at }));
+  const nextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+  const monthly = await driver.get<{ total: string | number }>(
+    `SELECT COALESCE(SUM(cost_cny),0) AS total FROM cost_log WHERE created_at >= ? AND created_at < ?${scopeUserId ? ' AND user_id = ?' : ''}`,
+    [monthStart.toISOString(), nextMonth.toISOString(), ...(scopeUserId ? [scopeUserId] : [])],
+  );
   const budget = computeBudget({
-    spentCny: totalCostCny(monthCostRows),
+    spentCny: Math.round(Number(monthly?.total ?? 0) * 100) / 100,
     capCny,
     periodStartMs: monthStart.getTime(),
     nowMs: Date.now(),

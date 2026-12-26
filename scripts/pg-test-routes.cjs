@@ -112,6 +112,11 @@ async function main() {
   const updated = await counts();
   assert.equal(updated.videoGenerations, baseline.videoGenerations + 1);
   assert.equal(updated.imageGenerations, baseline.imageGenerations + 1);
+  const rollup = await requireLocal('./lib/repos/usage-rollup-repo.ts').usageRollup(db, {
+    start: new Date(0).toISOString(), end: new Date().toISOString(), userId: u.id, projectId: '',
+  });
+  assert.equal(rollup.totals.count, 3);
+  assert.equal(rollup.byEngine.length, 3);
   console.log('OK usage');
   const { setUserBudget, assertBudget } = requireLocal('./lib/budget-enforce.ts');
   const { withBudgetHold } = requireLocal('./lib/budget-hold.ts');
