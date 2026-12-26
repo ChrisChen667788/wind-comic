@@ -54,7 +54,7 @@ function signJwt(sub) {
 const db = new Database(path.join(ROOT, 'data/qfmj.db'), { readonly: true });
 const project = db.prepare('SELECT id, user_id, title, script_data FROM projects WHERE id = ?').get(projectId);
 if (!project) { console.error(`项目不存在: ${projectId}`); process.exit(1); }
-const TOKEN = signJwt(project.user_id);
+const TOKEN = DRY ? '' : signJwt(project.user_id);
 const H = { Authorization: `Bearer ${TOKEN}`, 'Content-Type': 'application/json' };
 
 /** 这一行视频资产是不是 Ken Burns 占位(不是真 AI 视频,明天要重做)。 */
@@ -168,8 +168,13 @@ if (STEPS.has('scenes')) {
 
 // ---------- 3. 分镜图(视频的首帧,必须先于视频) ----------
 if (STEPS.has('boards')) {
+  const { require: loadTS } = await import('tsx/cjs/api');
+  const { latestStoryboardByShot } = loadTS('../lib/storyboard-latest.ts', import.meta.url);
+  const rows = db.prepare(`SELECT id, project_id, type, shot_number, created_at, updated_at, persistent_url
+    FROM project_assets WHERE project_id=? AND type='storyboard'`).all(projectId);
+  const current = new Map(latestStoryboardByShot(rows).map(row => [row.shot_number, row]));
   for (const s of shots) {
-    const row = db.prepare(`SELECT persistent_url FROM project_assets WHERE project_id=? AND type='storyboard' AND shot_number=? ORDER BY updated_at DESC LIMIT 1`).get(projectId, s.shotNumber);
+    const row = current.get(Number(s.shotNumber));
     if (stat.imageQuotaStop) break;   // v12.395:同上
     if (row && onDisk(row.persistent_url)) { log('分镜', `#${s.shotNumber}`, 'skip'); continue; }
     if (DRY) { console.log(`  · 分镜 #${s.shotNumber}`); continue; }
