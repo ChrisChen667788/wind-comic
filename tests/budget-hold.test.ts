@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { deferred } from './fixtures/deferred';
 import { db } from '@/lib/db';
 import { withBudgetHold } from '@/lib/budget-hold';
 import { assertBudget, monthSpentCny } from '@/lib/budget-enforce';
@@ -23,7 +24,7 @@ afterEach(() => {
 
 describe('in-flight budget estimates', () => {
   it('allows only two simultaneous 0.45 requests against a cap of 1', async () => {
-    const gate = Promise.withResolvers<void>();
+    const gate = deferred<void>();
     let arrived = 0;
     const results = await Promise.all(Array.from({ length: 8 }, () => withBudgetHold(async hold => {
       const verdict = await assertBudget({ userId, pendingCostCny: 0.45, hold });
@@ -50,7 +51,7 @@ describe('in-flight budget estimates', () => {
   });
 
   it('holds the estimate until the producer finishes, even on a provider exception', async () => {
-    const gate = Promise.withResolvers<void>();
+    const gate = deferred<void>();
     let producer!: Promise<void>;
     await withBudgetHold(async hold => {
       await assertBudget({ userId, pendingCostCny: 1, hold });
