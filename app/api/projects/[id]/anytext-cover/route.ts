@@ -19,6 +19,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!payload) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   if (!(await getOwnedProject(id, payload.sub))) return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
 
+  if (process.env.MOCK_ENGINES === '1') return NextResponse.json({ message: '演示模式不调用 AnyText' }, { status: 403 });
   const apiUrl = process.env.ANYTEXT_API_URL;
   if (!apiUrl) {
     return NextResponse.json({

@@ -37,6 +37,7 @@
  *   JIMENG_SERVICE  默认 cv
  */
 
+import { requireLiveEngine } from '@/lib/engine-access';
 import { signRequest, getJimengCredentials, hasJimengCredentials } from './jimeng-signer';
 import type { VideoGenerateInput } from '@/lib/video-providers/types';
 import { engineFrame, inlineImageBase64, isPublicUrl } from '@/lib/engine-frame';
@@ -182,6 +183,7 @@ export class SeedanceService {
   // ──────────────────────────────────────────────
 
   async generateVideo(options: SeedanceGenerateOptions): Promise<SeedanceTaskResult> {
+    requireLiveEngine();
     const submit = await this.submitTask(options);
     return await this.pollResult(submit.taskId, submit.reqKey);
   }
@@ -268,6 +270,7 @@ export class SeedanceService {
   // ──────────────────────────────────────────────
 
   async submitTask(options: SeedanceGenerateOptions): Promise<SeedanceSubmitResult> {
+    requireLiveEngine();
     this.assertCredentials();
 
     const { reqKey, body } = this.buildPayload(options);

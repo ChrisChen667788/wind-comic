@@ -8,6 +8,7 @@
  * ## 一定显式传 pbr
  * 文档:`pbr` 缺省为 true,且会强制带贴图。只写 `texture: false` 想要白模,实际按带贴图收费。
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
 import { mockEnginesEnabled } from '@/lib/mock-providers';
 import { DEFAULT_CNY_PER_CREDIT } from '@/lib/stage-model-generate';
@@ -60,6 +61,7 @@ function explain(code: number | undefined, message: string, http: number): strin
 }
 
 async function call(path: string, init: RequestInit, timeoutMs: number): Promise<any> {
+  requireLiveEngine();
   const key = tripoKey();
   if (!hasTripo()) throw new TripoError('没有配置 TRIPO_API_KEY');
   let res: Response, text: string;

@@ -26,6 +26,7 @@
  * 成片自带原生音频(取用留给 P1)。
  */
 
+import { requireLiveEngine } from '@/lib/engine-access';
 import { engineFrame } from '@/lib/engine-frame';
 
 const LTX_ALLOWED_ASPECTS = new Set(['16:9', '9:16']);
@@ -116,6 +117,7 @@ export class LtxService {
 
   /** 生成视频(I2V / T2V)。返回成片 http(s) URL;失败 throw 让 registry fallback。 */
   async generateVideo(imageUrl: string, prompt: string, opts: LtxGenerateOptions = {}): Promise<string> {
+    requireLiveEngine();
     if (!this.apiKey) throw new Error('LTX: LTX_API_KEY / FAL_KEY missing');
 
     const model = ltxModelFor(imageUrl);

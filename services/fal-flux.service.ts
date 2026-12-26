@@ -16,6 +16,7 @@
  *   FAL_KEY=your_fal_ai_key
  */
 
+import { requireLiveEngine } from '@/lib/engine-access';
 import { API_CONFIG } from '@/lib/config';
 
 const FAL_KEY = process.env.FAL_KEY || '';
@@ -95,6 +96,7 @@ export class FalFluxService {
    * @returns 生成的图片URL
    */
   async generateImage(prompt: string, options?: FalFluxOptions): Promise<string> {
+    requireLiveEngine();
     const model = falModelFor(options?.referenceImages?.length ?? 0);
 
     console.log(`[FalFlux] Using model: ${model}`);
@@ -148,6 +150,7 @@ export class FalFluxService {
     editPrompt: string,
     options?: Omit<FalFluxOptions, 'referenceImages'>
   ): Promise<string> {
+    requireLiveEngine();
     const model = falModelFor(1);
     console.log(`[FalFlux] Edit mode: transforming source image`);
 

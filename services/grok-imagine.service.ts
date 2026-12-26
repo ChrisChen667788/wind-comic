@@ -25,6 +25,7 @@
  * 原生音画一体的取用留给 P1(`docs` 路线 P1)。
  */
 
+import { requireLiveEngine } from '@/lib/engine-access';
 import { engineFrame } from '@/lib/engine-frame';
 
 const GROK_ASPECTS = new Set(['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3']);
@@ -120,6 +121,7 @@ export class GrokImagineService {
    * 生成视频(I2V / T2V)。返回成片 http(s) URL;失败 throw 让 registry fallback。
    */
   async generateVideo(imageUrl: string, prompt: string, opts: GrokGenerateOptions = {}): Promise<string> {
+    requireLiveEngine();
     if (!this.apiKey) throw new Error('Grok Imagine: GROK_API_KEY missing');
 
     const body = buildGrokRequestBody(imageUrl, prompt, opts);

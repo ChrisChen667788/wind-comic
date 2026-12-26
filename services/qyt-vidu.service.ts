@@ -9,6 +9,7 @@
  * 探测实录:路径正确(429 saturated=通道瞬时饱和,而非 Invalid URL/禁止调用)。
  * 复用 OPENAI_API_KEY/OPENAI_BASE_URL 的 origin;QYT_VIDU_DISABLE=1 可关。
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { API_CONFIG } from '@/lib/config';
 
 const POLL_INTERVAL_MS = 8_000;
@@ -30,6 +31,7 @@ export class QytViduService {
   async generateVideo(imageUrl: string, prompt: string, options?: {
     duration?: number; aspectRatio?: string;
   }): Promise<string> {
+    requireLiveEngine();
     const hasImage = !!imageUrl && imageUrl.startsWith('http');
     const path = hasImage ? '/ent/v2/img2video' : '/ent/v2/text2video';
     const body: Record<string, unknown> = {

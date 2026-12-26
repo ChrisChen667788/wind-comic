@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 import { classifyPollStatus, terminalPollMessage } from '@/lib/poll-policy';
 import { API_CONFIG } from '@/lib/config';
 
@@ -79,6 +80,7 @@ export class ViduService {
     movementAmplitude?: string;
     model?: string;
   }): Promise<string> {
+    requireLiveEngine();
     const model = options?.model || viduModel();
     this.lastModel = model;
 

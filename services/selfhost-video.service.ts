@@ -35,6 +35,7 @@
  *
  * 同步/异步都支持,是因为自建服务两种写法都常见;强行只认一种会把一半用户挡在门外。
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { safeFetch } from '@/lib/ssrf-guard';
 
 export function hasSelfhostVideo(): boolean {
@@ -72,6 +73,7 @@ export class SelfhostVideoService {
   }
 
   async generateVideo(prompt: string, options?: SelfhostVideoOptions): Promise<string> {
+    requireLiveEngine();
     if (!this.baseURL) throw new Error('SELFHOST_VIDEO_URL 未配置');
 
     const body: Record<string, unknown> = {

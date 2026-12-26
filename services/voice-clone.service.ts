@@ -6,6 +6,7 @@
  *
  * 诚实:本环境无音样,未做端到端真验证;请求体/响应解析为纯函数有单测(lib/voice-clone)。
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { buildVoiceCloneBody, parseVoiceCloneResponse, parseFileUploadResponse, isValidVoiceId } from '@/lib/voice-clone';
 import fs from 'fs';
 import { safeFetch } from '@/lib/ssrf-guard';
@@ -18,12 +19,13 @@ function base(): string { return normalizeBaseURL(process.env.MINIMAX_BASE_URL |
 
 /** 仅官方 minimaxi.com/io 端点 + 有 key 才可用(聚合网关不暴露 voice_clone)。 */
 export function hasVoiceClone(): boolean {
-  return !!key() && /minimaxi?\.(com|io)/i.test(base());
+  return process.env.MOCK_ENGINES !== '1' && !!key() && /minimaxi?\.(com|io)/i.test(base());
 }
 
 export interface CloneVoiceOptions { sampleUrl: string; voiceId: string; model?: string }
 
 export async function cloneVoice(opts: CloneVoiceOptions): Promise<{ voiceId: string; demoAudio?: string }> {
+  requireLiveEngine();
   if (!hasVoiceClone()) throw new Error('voice clone 不可用:MINIMAX_API_KEY 缺失或非官方端点');
   if (!isValidVoiceId(opts.voiceId)) throw new Error(`非法 voice_id「${opts.voiceId}」`);
   const groupQ = process.env.MINIMAX_GROUP_ID ? `?GroupId=${encodeURIComponent(process.env.MINIMAX_GROUP_ID)}` : '';

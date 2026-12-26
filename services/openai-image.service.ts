@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 import OpenAI from 'openai';
 import { API_CONFIG } from '@/lib/config';
 import { DEFAULT_GPT_IMAGE_MODEL } from '@/lib/image-providers/openai-gpt-image';
@@ -18,6 +19,7 @@ export class OpenAIImageService {
     quality?: 'low' | 'medium' | 'high';
     n?: number;
   }): Promise<string> {
+    requireLiveEngine();
     try {
       const response = await this.openai.images.generate({
         // 与 provider 注册表里的 GPT Image 用同一个默认型号(原来这里另写了一份 gpt-image-1,已停服)
@@ -53,6 +55,7 @@ export class OpenAIImageService {
   async generateImages(prompts: string[], options?: {
     size?: '1024x1024' | '1536x1024' | '1024x1536';
   }): Promise<string[]> {
+    requireLiveEngine();
     const results: string[] = [];
     for (const prompt of prompts) {
       const url = await this.generateImage(prompt, options);

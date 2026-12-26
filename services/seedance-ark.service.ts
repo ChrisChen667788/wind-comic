@@ -29,6 +29,7 @@
  * SEEDANCE_ARK_MODEL(默认 doubao-seedance-2-5-260628 —— 接口支持的最新最强一档,维护者 2026-12-18 定)、SEEDANCE_ARK_RESOLUTION(默认 720p)、
  * SEEDANCE_ARK_4K_MODEL(4K 重渲用的型号,默认同 SEEDANCE_ARK_MODEL)。
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { readArkSettings } from '@/lib/ark-settings';
 import { safeFetch } from '@/lib/ssrf-guard';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
@@ -194,6 +195,7 @@ export class SeedanceArkService {
   }
 
   async generateVideo(prompt: string, o: GenOpts = {}): Promise<SeedanceArkResult> {
+    requireLiveEngine();
     if (!this.key) throw new Error('Seedance(方舟接口)未配置:SEEDANCE_ARK_API_KEY');
     // 进度只增不减:被拒后重试那一条从头排队,页面上的进度条不该倒退
     let hi = 0;

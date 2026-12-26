@@ -35,6 +35,7 @@
  *   GET {base}/api/v1/tasks/{task_id} → { output: { task_status, video_url } }
  *   task_status: PENDING → RUNNING → SUCCEEDED | FAILED | CANCELED | UNKNOWN
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { safeFetch } from '@/lib/ssrf-guard';
 import { engineFrame } from '@/lib/engine-frame';
 
@@ -101,6 +102,7 @@ export class WanService {
   }
 
   async generateVideo(prompt: string, options?: WanGenerateOptions): Promise<string> {
+    requireLiveEngine();
     if (!this.apiKey) throw new Error('WAN_API_KEY 未配置');
 
     const model = wanModel();

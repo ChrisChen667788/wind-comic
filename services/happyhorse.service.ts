@@ -42,6 +42,7 @@
  * 「配了但打不通」,由 `npm run audit:api` 的 HappyHorse 探针报出来,不在这里假装拦住。
  */
 
+import { requireLiveEngine } from '@/lib/engine-access';
 import { classifyPollStatus, terminalPollMessage } from '@/lib/poll-policy';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
 import { normalizeBaseURL } from '@/lib/base-url';
@@ -266,11 +267,13 @@ export class HappyHorseService {
 
   /** 建任务 → 轮询 → 返回视频 URL(全生命周期)。 */
   async generateVideo(prompt: string, options?: HappyHorseGenerateOptions): Promise<string> {
+    requireLiveEngine();
     const { taskId } = await this.submitTask(prompt, options);
     return await this.pollResult(taskId, options);
   }
 
   async submitTask(prompt: string, options?: HappyHorseGenerateOptions): Promise<{ taskId: string }> {
+    requireLiveEngine();
     if (!this.apiKey) throw new Error('HappyHorse 未配置(需 HAPPYHORSE_API_KEY 或 VECTORENGINE_API_KEY)');
     const frame = engineFrame(options?.imageUrl, 'HappyHorse', HAPPYHORSE_FRAME_FORMATS);
     const hasImage = !!frame;

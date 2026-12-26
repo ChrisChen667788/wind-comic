@@ -17,6 +17,7 @@ function fetchWithTimeout(url: string, init: RequestInit, timeoutMs = 30_000): P
 type MJProgressCallback = (progress: string, status: string) => void;
 
 // v2.17 P0.2: API 用量追踪
+import { requireLiveEngine } from '@/lib/engine-access';
 import { mjFailure } from '@/lib/mj-failure';
 import { assembleMjPrompt } from '@/lib/midjourney-params';
 import { lockBeforeParams } from '@/lib/image-router';
@@ -72,6 +73,7 @@ export class MidjourneyService {
     upscaleIndex?: 1 | 2 | 3 | 4; // 选择四宫格中的哪一张（默认 U1）
     skipUpscale?: boolean; // 跳过 upscale（仅在不需要单图时使用）
   }): Promise<string> {
+    requireLiveEngine();
     try {
       if (!this.apiKey || this.apiKey.startsWith('your_')) throw new MjRequestError('missing configuration');
       return await this._generateImage(prompt, options);
@@ -160,6 +162,7 @@ export class MidjourneyService {
    * 使用 /mj/submit/simple-change 端点（midjourney-proxy 标准协议）
    */
   async upscale(imagineTaskId: string, index: 1 | 2 | 3 | 4 = 1): Promise<string> {
+    requireLiveEngine();
     const content = `${imagineTaskId} U${index}`;
 
     const response = await fetchWithTimeout(`${MJ_BASE_URL}/mj/submit/simple-change`, {
@@ -188,6 +191,7 @@ export class MidjourneyService {
    * 备用 upscale 方法：通过 /mj/submit/action 端点（button-based）
    */
   private async upscaleViaAction(imagineTaskId: string, index: 1 | 2 | 3 | 4): Promise<string> {
+    requireLiveEngine();
     // 先获取 imagine 任务的 buttons
     const taskRes = await fetchWithTimeout(`${MJ_BASE_URL}/mj/task/${imagineTaskId}/fetch`, {
       headers: { 'Authorization': `Bearer ${this.apiKey}` },
@@ -270,6 +274,7 @@ export class MidjourneyService {
     cref?: string;
     sref?: string;
   }): Promise<string[]> {
+    requireLiveEngine();
     const results: string[] = [];
     for (const prompt of prompts) {
       try {

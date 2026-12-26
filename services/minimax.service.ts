@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 import {
   apiVersionFor, buildCreateRequest, pollPath, parsePollResponse,
   defaultVideoModel, isModelUnavailableError, LEGACY_VIDEO_MODEL,
@@ -227,6 +228,7 @@ export class MinimaxService {
     /** v12.448:参考视频的结局回报 —— 发出去了,还是被忽略了(忽略时本镜去掉参考视频照常出片) */
     onRefOutcome?: (o: RefVideoOutcome) => void;
   }): Promise<string> {
+    requireLiveEngine();
     // 快速失败:聚合网关上 Minimax 视频路径不存在,直接抛错让 orchestrator 跳到下一引擎
     if (!this.videoEndpointAvailable) {
       // 参考视频的结局照样要回报 —— 不然这一镜换了引擎,用户却不知道参考视频没用上(对抗复查第三轮挖出)
@@ -425,6 +427,7 @@ export class MinimaxService {
    * ═══════════════════════════════════════════════════════
    */
   async generateVideoFast(prompt: string, options?: { duration?: number; _retryCount?: number; firstFrameImage?: string }): Promise<string> {
+    requireLiveEngine();
     if (!this.videoEndpointAvailable) {
       throw new Error(
         `Minimax video endpoint unavailable on baseURL "${this.baseURL}" — ` +
@@ -511,6 +514,7 @@ export class MinimaxService {
     /** 可选:额外的参考图(非主体类,如场景/风格样图),放到 reference_images */
     referenceImages?: string[];
   }): Promise<string> {
+    requireLiveEngine();
     if (!this.videoEndpointAvailable) {
       throw new Error(
         `Minimax S2V endpoint unavailable on baseURL "${this.baseURL}", skipping`
@@ -678,6 +682,7 @@ export class MinimaxService {
     /** 内部重试用,勿传 */
     _retryCount?: number;
   }): Promise<string> {
+    requireLiveEngine();
     // 快速失败：聚合网关上 Minimax 图片路径不存在，直接抛错让 orchestrator 跳到下一引擎
     if (!this.imageEndpointAvailable) {
       throw new Error(
@@ -805,6 +810,7 @@ export class MinimaxService {
     aspectRatio?: string;
     _retryCount?: number;
   }): Promise<string> {
+    requireLiveEngine();
     if (!this.imageEndpointAvailable) {
       throw new Error(`Minimax image endpoint unavailable on baseURL "${this.baseURL}"`);
     }
@@ -942,6 +948,7 @@ export class MinimaxService {
     duration?: number;
     style?: string;
   }): Promise<string> {
+    requireLiveEngine();
     try {
       const musicPrompt = options?.style
         ? `${options.style} style background music: ${prompt}`
@@ -1069,6 +1076,7 @@ export class MinimaxService {
     emotion?: string;    // 情绪关键词（用于自动选择合适的音色）
     gender?: 'male' | 'female';  // 性别偏好
   }): Promise<string> {
+    requireLiveEngine();
     try {
       // 根据情绪和性别自动选择音色
       const voiceId = options?.voiceId || this.selectVoiceByEmotion(
@@ -1158,6 +1166,7 @@ export class MinimaxService {
     emotion?: string;
     gender?: 'male' | 'female';
   }>): Promise<Array<{ text: string; audioUrl: string }>> {
+    requireLiveEngine();
     const results: Array<{ text: string; audioUrl: string }> = [];
     for (const item of items) {
       if (!item.text || item.text.trim().length === 0) continue;

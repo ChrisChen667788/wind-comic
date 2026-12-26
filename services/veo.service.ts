@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 import {
   planExtension, isExtendUnsupported, VEO_SEGMENT_SEC, VEO_EXTEND_MAX_SEGMENTS,
   type ExtendOutcome,
@@ -104,6 +105,7 @@ export class VeoService {
       onCompletedTask?: (id: string, model: string) => void;
     }
   ): Promise<string> {
+    requireLiveEngine();
     if (!this.apiKey || this.apiKey.startsWith('your_')) {
       throw new Error('VEO_API_KEY is not configured');
     }
@@ -173,6 +175,7 @@ export class VeoService {
       onProgress?: ProgressCallback;
     }
   ): Promise<string> {
+    requireLiveEngine();
     return this.generateVideo('', prompt, options);
   }
 
@@ -274,6 +277,7 @@ export class VeoService {
     targetSec: number,
     options?: { onProgress?: (p: number, s: string) => void; aspectRatio?: string; referenceImages?: string[] },
   ): Promise<ExtendOutcome> {
+    requireLiveEngine();
     const plan = planExtension(targetSec);
     // 一个服务实例可同时生成多个镜头，续接只读当前调用完成的任务。
     let prevTaskId = '';

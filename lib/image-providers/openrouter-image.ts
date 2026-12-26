@@ -35,7 +35,7 @@ export async function generateOpenRouterImage(
   env: NodeJS.ProcessEnv = process.env,
 ): Promise<string> {
   const key = env.OPENROUTER_API_KEY;
-  if (!key) return '';
+  if (process.env.MOCK_ENGINES === '1' || !key) return '';
   try {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 90_000);

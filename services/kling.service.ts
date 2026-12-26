@@ -2,6 +2,7 @@
  * 可灵 AI (Kling) Service - 快手视频生成
  * 支持文生视频、图生视频，中文理解强
  */
+import { requireLiveEngine } from '@/lib/engine-access';
 import { KLING_ELEMENTS_RETIRED } from '@/lib/kling-elements';
 import {
   planMultiShot, worthMultiShot, multiShotBody,
@@ -82,6 +83,7 @@ export class KlingService {
       onProgress?: ProgressCallback;
     }
   ): Promise<{ videoUrl: string; plan: MultiShotPlan; model: string }> {
+    requireLiveEngine();
     if (!this.apiKey || this.apiKey.startsWith('your_')) {
       throw new Error('KELING_API_KEY is not configured');
     }
@@ -155,6 +157,7 @@ export class KlingService {
       onProgress?: ProgressCallback;
     }
   ): Promise<string> {
+    requireLiveEngine();
     try {
       if (!this.apiKey || this.apiKey.startsWith('your_')) {
         throw new Error('KELING_API_KEY is not configured');
@@ -264,6 +267,7 @@ export class KlingService {
     _prompt: string,
     _options?: { duration?: number; aspectRatio?: string; mode?: 'standard' | 'professional'; onProgress?: ProgressCallback },
   ): Promise<string> {
+    requireLiveEngine();
     throw new Error(KLING_ELEMENTS_RETIRED);
   }
 
@@ -283,6 +287,7 @@ export class KlingService {
       onProgress?: ProgressCallback;
     },
   ): Promise<string> {
+    requireLiveEngine();
     if (!this.apiKey || this.apiKey.startsWith('your_')) {
       throw new Error('KELING_API_KEY is not configured');
     }
@@ -357,6 +362,7 @@ export class KlingService {
       onProgress?: ProgressCallback;
     },
   ): Promise<string> {
+    requireLiveEngine();
     if (!this.apiKey || this.apiKey.startsWith('your_')) {
       throw new Error('KELING_API_KEY is not configured (4K re-render requires Kling)');
     }
@@ -385,6 +391,7 @@ export class KlingService {
   async generateImage(prompt: string, options?: {
     aspectRatio?: string;
   }): Promise<string> {
+    requireLiveEngine();
     try {
       console.log(`[Kling] Generating image: ${prompt.slice(0, 100)}...`);
 

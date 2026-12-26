@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 /**
  * ComfyUI API Service — IP-Adapter / InstantID 角色一致性
  *
@@ -118,6 +119,7 @@ export class ComfyUIService {
     prompt: string,
     options: ComfyUIGenerateOptions
   ): Promise<string> {
+    requireLiveEngine();
     const online = await this.isOnline();
     if (!online) {
       throw new Error(`ComfyUI server not available at ${this.baseUrl}`);
@@ -163,6 +165,7 @@ export class ComfyUIService {
    * 严格锁住构图/机位/主体位置。需 ComfyUI 装 comfyui_controlnet_aux + 配 COMFYUI_CONTROLNET_MODEL。
    */
   async generateWithControlNet(prompt: string, options: ComfyUIGenerateOptions): Promise<string> {
+    requireLiveEngine();
     if (!hasComfyUIControlNet()) throw new Error('ComfyUI ControlNet 未启用(需 COMFYUI_ENABLED + COMFYUI_CONTROLNET_MODEL)');
     if (!options.controlImageUrl) throw new Error('generateWithControlNet 需要 controlImageUrl(草图/控制图)');
     if (!(await this.isOnline())) throw new Error(`ComfyUI server not available at ${this.baseUrl}`);

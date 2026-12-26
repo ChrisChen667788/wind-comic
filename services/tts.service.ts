@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 import { API_CONFIG, DEFAULT_MINIMAX_TTS_MODEL } from '@/lib/config';
 import { classifyEmotion } from '@/lib/emotion-tag';
 
@@ -191,6 +192,7 @@ export class TTSService {
    * Generate a single TTS voiceover from text using MiniMax T2A API.
    */
   async generateVoiceover(text: string, options?: TTSOptions): Promise<TTSResult> {
+    requireLiveEngine();
     if (!text.trim()) {
       return { audioUrl: '', duration: 0, subtitle: [] };
     }
@@ -282,6 +284,7 @@ export class TTSService {
   async generateDialogueVoiceovers(
     dialogues: { character: string; text: string }[]
   ): Promise<TTSResult[]> {
+    requireLiveEngine();
     const results: TTSResult[] = [];
 
     for (const dialogue of dialogues) {
