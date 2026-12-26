@@ -85,11 +85,13 @@ export async function GET(request: Request) {
   const guard = evaluateBudgetGuard({ spentCny: budget.spentCny, capCny, hardCapCny });
 
   // ── 运维: 活跃配额告警 + 按 provider 失败计数 (窗口内) ──
-  const activeAlerts = await listActiveQuotaAlerts({ windowMs: 60 * 60 * 1000 });
+  // Provider incidents concern the deployment. Never expose them in an account report.
+  const activeAlerts = isAdmin && !scopeUserId && !projectId
+    ? await listActiveQuotaAlerts({ windowMs: 60 * 60 * 1000 }) : [];
   const failRows = (await driver.query(
     `SELECT provider, COUNT(*) AS failed FROM api_usage_events
-       WHERE success = 0 AND created_at > ? GROUP BY provider ORDER BY failed DESC`,
-    [since],
+       WHERE success = 0 AND ${filters.join(' AND ')} GROUP BY provider ORDER BY failed DESC`,
+    params,
   )) as any[];
   const failuresByProvider = failRows.map((r) => ({ provider: r.provider, failed: Number(r.failed) || 0 }));
 
