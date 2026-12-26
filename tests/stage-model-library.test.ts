@@ -161,6 +161,19 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
   };
   const read = async (shot: number) => (await STAGE_GET(new Request(`http://t/s?shot=${shot}`) as any, params(PID))).json();
 
+  it('复用前一镜的机位和光线，目标镜头保留自己的道具和演员', async () => {
+    const { reuseStageSetup } = await import('@/lib/stage-blocking');
+    const source = await stage({ shotNumber: 21, lighting: 'warm', props: [placeModel(BUILTIN_MODELS[0], [])] });
+    expect(source.body.directive).toContain('warm amber key light');
+    const prev = (await read(21)).scene;
+    const next = reuseStageSetup({ actors: [{ id: 'b', x: 1, z: 5 }], camera: { x: 1, z: 1, yawDeg: 10 } }, prev);
+    expect(next.camera).toEqual(prev.camera);
+    expect(next.lighting).toBe('warm');
+    expect(next.props).toBeUndefined();
+    expect(next.actors.map(a => a.id)).toEqual(['b']);
+    expect((await stage({ shotNumber: 22, lighting: 'unknown' })).status).toBe(400);
+  });
+
   it('保存后读得回来;同一镜存两次只记一次,换一镜再记一次', async () => {
     const m: StageModel = (await upload(freshGlb(), { promptEn: 'stool' })).body.model;
     const p = placeModel(m, []);

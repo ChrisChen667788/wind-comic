@@ -119,6 +119,7 @@ export interface StageCamera {
 }
 
 export interface StageScene {
+  lighting?: 'warm' | 'cool';
   actors: StageActor[];
   camera: StageCamera;
   /**
@@ -285,7 +286,11 @@ export function validateStagePayload(body: unknown, isPose: (v: unknown) => bool
   }
   const props = validateStageProps(b.props);
   if (!props.ok) return props;
-  return { ok: true, scene: { actors, camera, ...(props.value.length ? { props: props.value } : {}) } };
+  const lighting = b.lighting;
+  if (lighting != null && lighting !== 'warm' && lighting !== 'cool') {
+    return { ok: false, error: '不支持的布光预设' };
+  }
+  return { ok: true, scene: { actors, camera, ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
 }
 
 const norm180 = (deg: number) => {
@@ -654,7 +659,8 @@ export function stageDirectiveForShot(scene: StageScene | null | undefined): str
   const projected = projectScene(scene);
   const inFrame = projected.filter((p) => p.inFrame);
   const setPieces = propsDirective(scene, inFrame);
-  if (inFrame.length === 0 && !setPieces) return '';
+  const light = scene.lighting === 'warm' ? 'warm amber key light' : scene.lighting === 'cool' ? 'cool blue key light' : '';
+  if (inFrame.length === 0 && !setPieces && !light) return '';
 
   const POS: Record<string, string> = {
     left: 'at frame left', 'center-left': 'left of center', center: 'at frame center',
@@ -680,7 +686,7 @@ export function stageDirectiveForShot(scene: StageScene | null | undefined): str
   // 「抬高但平视」也写成 looking down,与 3D 预览、草图对不上。正常高度平视不写:旧舞台这句话逐字不变。
   // 「. Staging:」标记保持原样,withStageDirective 靠它判断「已经带过站位句」。
   const angle = cameraViewOf(scene.camera).en;
-  return `. Staging: ${[angle, ...parts].filter(Boolean).join('; ')}${setPieces ? `${angle || parts.length ? '. ' : ''}${setPieces}` : ''}`;
+  return `. Staging: ${[angle, light, ...parts].filter(Boolean).join('; ')}${setPieces ? `${angle || light || parts.length ? '. ' : ''}${setPieces}` : ''}`;
 }
 
 export interface CameraView {
@@ -740,4 +746,9 @@ export function aimPitchDeg(scene: StageScene): number {
   if (!use.length) return 0;
   const deg = use.reduce((sum, q) => sum + (Math.atan2(q.up, q.fwd) * 180) / Math.PI, 0) / use.length;
   return Math.max(-80, Math.min(60, Math.round(deg)));
+}
+
+/** 只取机位与光线，保留目标镜的演员、替身、布景和项目画幅。 */
+export function reuseStageSetup(target: StageScene, from: StageScene): StageScene {
+  return { ...target, camera: { ...from.camera }, lighting: from.lighting };
 }

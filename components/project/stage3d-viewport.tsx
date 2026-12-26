@@ -258,7 +258,8 @@ function StageContents({
   return (
     <>
       <ambientLight intensity={0.55} />
-      <directionalLight position={[4, 8, 3]} intensity={1.1} />
+      <directionalLight position={[4, 8, 3]} intensity={1.1}
+        color={scene.lighting === 'warm' ? '#ffca8a' : scene.lighting === 'cool' ? '#a0caff' : '#ffffff'} />
 
       {view === 'lens' ? (
         // 就是出片那台相机:竖向 fov + 宽高比由画布尺寸给出(容器 aspect-ratio = 画幅)

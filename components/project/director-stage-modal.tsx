@@ -19,6 +19,7 @@
  * 3D 视口按需加载(three + r3f + drei 生产构建一个 948KB 的 chunk,不进项目页首包),WebGL2 不可用时整块退回 2D 预览。
  */
 
+import { reuseStageSetup } from '@/lib/stage-blocking';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { FloppyDisk as Save, CircleNotch as Loader2, Image as ImageIcon, Warning, Plus, X } from '@phosphor-icons/react';
@@ -276,12 +277,31 @@ export function DirectorStageModal({
     }
   }
 
+  const [copying, setCopying] = useState(false);
+  async function copyPreviousSetup() {
+    setCopying(true);
+    const startingScene = scene;
+    try {
+      const r = await fetch(`/api/projects/${encodeURIComponent(projectId)}/stage?shot=${shotNumber - 1}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error('无法读取上一镜');
+      const { scene: source } = await r.json();
+      if (!source?.camera) throw new Error('上一镜还没有保存机位');
+      if (latestScene.current !== startingScene) throw new Error('这镜刚刚有改动，请重新选择复用');
+      setScene(reuseStageSetup(startingScene, source));
+      setMsg('已复用上一镜机位和布光，保留当前演员与布景。保存后生效。');
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : '读取上一镜失败');
+    } finally { setCopying(false); }
+  }
+  const latestScene = useRef(scene);
+  useEffect(() => { latestScene.current = scene; }, [scene]);
+
   async function save() {
     setSaving(true); setMsg('');
     try {
       const r = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, props }),
+        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b?.message || b?.error || `HTTP ${r.status}`);
@@ -311,7 +331,7 @@ export function DirectorStageModal({
       // 先存再渲 —— 服务端按**库里的**舞台渲图,不存就渲的是上一次的位置
       const s = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, props }),
+        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
       });
       const sb = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sb?.error || `保存舞台失败 HTTP ${s.status}`);
@@ -386,6 +406,23 @@ export function DirectorStageModal({
           <DialogTitle>{`导演台 · 第 ${shotNumber} 镜${shotTitle ? ` — ${shotTitle}` : ''}`}</DialogTitle>
           {/* 关闭按钮由 DialogContent 自带 —— v12.318 这里又画了一个,两个 ✕ 叠在右上角(v12.439 实测) */}
         </DialogHeader>
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <label>布光
+            <select aria-label="布光" className="ml-2 rounded border bg-transparent p-1"
+              value={scene.lighting ?? ''}
+              onChange={e => {
+                const lighting = e.target.value === 'warm' ? 'warm' : e.target.value === 'cool' ? 'cool' : undefined;
+                setScene(s => ({ ...s, lighting }));
+              }}>
+              <option value="">中性光</option><option value="warm">暖光</option><option value="cool">冷光</option>
+            </select>
+          </label>
+          {shotNumber > 1 && <button type="button" className="rounded border px-2 py-1 disabled:opacity-50"
+            onClick={copyPreviousSetup} disabled={copying || saving || sketching}>
+            {copying ? '正在读取…' : '复用上一镜机位与布光'}
+          </button>}
+          <span className="opacity-70">布光用于 3D 预览与视频提示词</span>
+        </div>
 
         <div className="grid gap-4 md:grid-cols-2">
           {/* ── 俯视图:拖人、拖机位 ── */}

@@ -68,7 +68,7 @@ export async function withProjectAspect<T extends StageScene>(projectId: string,
  */
 export async function saveStageScene(projectId: string, scene: StoredStageScene): Promise<void> {
   const { getDbDriver } = await import('./db-driver');
-  const payload = { actors: scene.actors, camera: scene.camera, ...(scene.props?.length ? { props: scene.props } : {}), updatedAt: new Date().toISOString() };
+  const payload = { actors: scene.actors, camera: scene.camera, lighting: scene.lighting, ...(scene.props?.length ? { props: scene.props } : {}), updatedAt: new Date().toISOString() };
   await getDbDriver().transaction(async (tx: any) => {
     const { listAssetsByType, createAsset } = await import('./repos/asset-repo');
     const rows = await listAssetsByType(projectId, STAGE_SCENE_TYPE, tx);
