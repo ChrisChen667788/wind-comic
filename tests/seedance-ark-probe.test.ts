@@ -5,6 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 
+vi.mock('@/lib/operator-access', () => ({ operatorAccess: async () => 200 }));
 vi.mock('@/lib/auth-guard', () => ({ requireUser: () => ({ ok: true, userId: 'u-probe' }) }));
 import { probeSeedanceArk, type ProbeResponse } from '@/lib/seedance-ark-probe';
 

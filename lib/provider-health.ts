@@ -13,6 +13,7 @@ export type HealthStatus =
   | 'auth_error'
   | 'misconfigured'
   | 'down'
+  | 'unchecked'
   | 'not_configured';
 
 export type ProviderKind = 'llm' | 'tts' | 'video' | 'image' | 'gateway';
@@ -36,6 +37,7 @@ export const STATUS_META: Record<HealthStatus, { label: string; tone: 'ok' | 'wa
   auth_error: { label: 'authError', tone: 'bad', action: 'checkKey' },
   misconfigured: { label: 'misconfigured', tone: 'warn', action: 'addConfig' },
   down: { label: 'down', tone: 'bad', action: 'checkNetwork' },
+  unchecked: { label: 'unchecked', tone: 'muted' },
   not_configured: { label: 'notConfigured', tone: 'muted', action: 'optionalSetup' },
 };
 

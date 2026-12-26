@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { operatorAccess } from '@/lib/operator-access';
 import { requireUser } from '@/lib/auth-guard';
 import {
   isPlaceholder, classifyHttp, classifyMinimax, extractGatewayBalance, overallHealth,
@@ -14,13 +15,14 @@ export const dynamic = 'force-dynamic';
 
 const PROBE_TIMEOUT = 10_000;
 const CACHE_TTL = 60_000;
-let cache: { at: number; payload: any } | null = null;
+type HealthReport = { providers: ProviderHealth[]; overall: string; checkedAt: string };
+let cache: { at: number; payload: HealthReport } | null = null;
 
 async function timedFetch(url: string, opts: RequestInit = {}): Promise<{ httpStatus?: number; body?: string; error?: string }> {
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), PROBE_TIMEOUT);
   try {
-    const res = await fetch(url, { ...opts, signal: ctl.signal });
+    const res = await fetch(url, { ...opts, redirect: 'error', cache: 'no-store', signal: ctl.signal });
     return { httpStatus: res.status, body: await res.text() };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
@@ -118,17 +120,50 @@ function optionalProvider(id: string, label: string, kind: ProviderKind, key?: s
   return { id, label, kind, status: 'not_configured', detail: '未接入 (可选)' };
 }
 
+function pending(id: string, label: string, kind: ProviderKind, key?: string): ProviderHealth {
+  return { id, label, kind, status: isPlaceholder(key) ? 'not_configured' : 'unchecked', detail: '' };
+}
+
+// Upstream bodies, signed URLs and network errors can contain credentials.
+// Never cache them, even for the operator. Preserve the allowlisted diagnostics.
+function displayHealth(item: ProviderHealth): ProviderHealth {
+  const { baseUrl, detail, ...safe } = item;
+  if (['auth_error', 'down', 'out_of_credits', 'misconfigured'].includes(item.status)) {
+    if (item.id === 'midjourney' && detail.startsWith('网关无 MJ 渠道(')) return { ...safe, detail: '网关模型清单中没有 MJ 渠道' };
+    if (item.id === 'tripo' && /^只剩 [0-9.]+ 积分/.test(detail)) return { ...safe, detail };
+    return { ...safe, detail: '' };
+  }
+  return { ...safe, detail };
+}
+
+function result(report: HealthReport, admin: boolean, cached: boolean) {
+  const providers = admin ? report.providers : report.providers.map(({balance, detail, ...rest}) => ({ ...rest, detail: '' }));
+  return NextResponse.json({ ...report, providers, admin, cached }, { headers: { 'Cache-Control': 'private, no-store' } });
+}
+
 export async function GET(request: NextRequest) {
-  // v12.218(安全止血):此端点暴露所有 provider 的 baseUrl(含内部网关域名)/余额/密钥状态,不该匿名。
+  return check(request, false);
+}
+
+export async function POST(request: NextRequest) {
+  return check(request, true);
+}
+
+async function check(request: NextRequest, live: boolean) {
+  // 登录用户可查看服务状态，显示余额和执行付费探测需要当前管理员授权。
   const _g = requireUser(request);
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   // 在缓存读取之前拦截，避免演示部署显示生产余额或发出计费探针。
   if (process.env.MOCK_ENGINES === '1') {
     return NextResponse.json({ overall: 'demo', providers: [], checkedAt: new Date().toISOString(), cached: false });
   }
-  const fresh = request.nextUrl.searchParams.get('fresh') === '1';
+  const admin = (await operatorAccess(request)) === 200;
+  if (live && (!admin || request.headers.get('sec-fetch-site') === 'cross-site' || request.headers.get('x-confirm-paid-probes') !== 'yes')) {
+    return NextResponse.json({ message: 'Operator confirmation required' }, { status: 403 });
+  }
+  const fresh = live || (admin && request.nextUrl.searchParams.get('fresh') === '1');
   if (!fresh && cache && Date.now() - cache.at < CACHE_TTL) {
-    return NextResponse.json({ ...cache.payload, cached: true });
+    return result(cache.payload, admin, true);
   }
 
   // v6.9: vectorengine = 补全网关 (TTS/MJ/Kling). 探测用 VECTORENGINE_* (回退 KELING_*)
@@ -145,20 +180,21 @@ export async function GET(request: NextRequest) {
 
   const fbModel = API_CONFIG.openai.fallbackModel;
 
+  const chat = live ? probeChatLLM : (id: string, label: string, _base: string, key?: string) => pending(id, label, 'llm', key);
   const probes = await Promise.all([
-    probeChatLLM('primary-llm', `通用 LLM · ${process.env.OPENAI_MODEL || '?'}`, process.env.OPENAI_BASE_URL || 'https://api.minimaxi.com/v1', process.env.OPENAI_API_KEY, process.env.OPENAI_MODEL || 'claude-sonnet-4-6'),
-    probeChatLLM('creative-llm', `创意 LLM · ${process.env.OPENAI_CREATIVE_MODEL || 'deepseek-v4-pro'} (编剧/导演)`, creativeBase, creativeKey, process.env.OPENAI_CREATIVE_MODEL || 'deepseek-v4-pro'),
-    probeChatLLM('minimax-llm-fallback', `MiniMax LLM 兜底 · ${fbModel}`, fbBase, fbKey, fbModel),
-    probeMinimaxTTS(),
+    chat('primary-llm', `通用 LLM · ${process.env.OPENAI_MODEL || '?'}`, process.env.OPENAI_BASE_URL || 'https://api.minimaxi.com/v1', process.env.OPENAI_API_KEY, process.env.OPENAI_MODEL || 'claude-sonnet-4-6'),
+    chat('creative-llm', `创意 LLM · ${process.env.OPENAI_CREATIVE_MODEL || 'deepseek-v4-pro'} (编剧/导演)`, creativeBase, creativeKey, process.env.OPENAI_CREATIVE_MODEL || 'deepseek-v4-pro'),
+    chat('minimax-llm-fallback', `MiniMax LLM 兜底 · ${fbModel}`, fbBase, fbKey, fbModel),
+    live ? probeMinimaxTTS() : pending('minimax-tts', 'MiniMax TTS', 'tts', process.env.MINIMAX_API_KEY),
     // v12.452:MiniMax 只探 TTS 时,Token Plan 上 TTS 是好的 → 页面一片绿,而视频默认模型 H3 根本调不动。
     // 零成本:只发缺必填参数的请求(套餐校验先于参数校验,两种拒都不建任务);万一建了任务探针当场自停。
     // 钥匙与地址直接取出片代码用的那份(API_CONFIG.minimax:MINIMAX_API_KEY + 归一化去掉 /v1 的 base)——
     // 探针自己读环境变量的话,配成 `…/v1` 时探针打错地址报红、出片却是好的。
-    probeMinimaxVideo({
+    live ? probeMinimaxVideo({
       baseUrl: API_CONFIG.minimax.baseURL,
       key: API_CONFIG.minimax.apiKey,
       fetch: (url, init) => timedFetch(url, init),
-    }),
+    }) : pending('minimax-video', 'MiniMax 视频', 'video', API_CONFIG.minimax.apiKey),
     probeGateway('qingyuntop', 'qingyuntop 网关 (Vidu/聚合视频)', process.env.QINGYUNTOP_BASE_URL || 'https://api.qingyuntop.top', process.env.QINGYUNTOP_API_KEY),
     probeGateway('vectorengine', 'vectorengine 网关 (补全: TTS/MJ/Kling/图像)', veBase, veKey),
   ]);
@@ -180,12 +216,12 @@ export async function GET(request: NextRequest) {
     optionalProvider('runway', 'Runway (视频)', 'video', process.env.RUNWAY_API_KEY),
   ].filter(Boolean) as ProviderHealth[];
 
-  const providers = [...probes, ...optionals];
+  const providers = [...probes, ...optionals].map(displayHealth);
   const payload = {
     overall: overallHealth(seedHealth.status === 'not_configured' ? probes : [...probes, seedHealth]), // 整体只看已配置的核心 provider(配了 Seedance 它就是整片视频的第一档)
     checkedAt: new Date().toISOString(),
     providers,
   };
-  cache = { at: Date.now(), payload };
-  return NextResponse.json({ ...payload, cached: false });
+  if (!live) cache = { at: Date.now(), payload };
+  return result(payload, admin, false);
 }

@@ -33,7 +33,7 @@ const TONE_CLS: Record<string, string> = {
 };
 const STATUS_ICON: Record<HealthStatus, typeof CheckCircle2> = {
   ok: CheckCircle2, plan_limited: AlertTriangle, out_of_credits: XCircle, auth_error: XCircle,
-  misconfigured: AlertTriangle, down: XCircle, not_configured: CircleDashed,
+  misconfigured: AlertTriangle, down: XCircle, not_configured: CircleDashed, unchecked: CircleDashed,
 };
 
 export default function HealthPage() {
@@ -52,7 +52,7 @@ export default function HealthPage() {
     critical: { label: t.healthPage.overallCritical, cls: 'text-rose-300 bg-rose-500/10 border-rose-500/30' },
   };
 
-  const [data, setData] = useState<{ overall: string; checkedAt: string; providers: ProviderHealth[]; cached?: boolean } | null>(null);
+  const [data, setData] = useState<{ overall: string; checkedAt: string; providers: ProviderHealth[]; cached?: boolean; admin?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
   // v10.6.3 模型雷达
   const [scan, setScan] = useState<ScanReport | null>(null);
@@ -117,7 +117,7 @@ export default function HealthPage() {
     } catch { /* 静默 */ }
   }, [runScan, t]);
 
-  const load = useCallback(async (fresh = false) => {
+  const load = useCallback(async (fresh = false, live = false) => {
     setLoading(true);
     try {
       // v12.452:① 带上令牌 —— 这个接口在安全收口时加了鉴权,而本页同一组 fetch 里只有这一处没跟着改
@@ -125,7 +125,10 @@ export default function HealthPage() {
       // ② 不是 200 就当加载失败 —— 原来把 `{message:'Unauthorized'}` 直接 setData,
       // 于是 data 真、data.providers 空,整页被 React 错误边界白屏:失败要长得像失败,不能白屏。
       const tok = getToken();
-      const res = await fetch(`/api/health/providers${fresh ? '?fresh=1' : ''}`, tok ? { headers: { Authorization: `Bearer ${tok}` } } : undefined);
+      const res = await fetch(`/api/health/providers${fresh ? '?fresh=1' : ''}`, {
+        method: live ? 'POST' : 'GET', cache: 'no-store',
+        headers: { ...(tok ? { Authorization: `Bearer ${tok}` } : {}), ...(live ? { 'X-Confirm-Paid-Probes': 'yes' } : {}) },
+      });
       if (!res.ok) { setData(null); return; }
       const body = await res.json();
       setData(body && Array.isArray(body.providers) ? body : null);
@@ -153,7 +156,12 @@ export default function HealthPage() {
           <p className="text-sm text-[var(--muted)] mt-1">{t.healthPage.subtitle}</p>
         </div>
         <div className="flex items-center gap-3">
-          {ov && <span className={`px-3 py-1 rounded-full text-xs font-medium border ${ov.cls}`}>{ov.label}</span>}
+          {ov && !(data?.overall === 'healthy' && data.providers.some(p => p.status === 'unchecked')) && <span className={`px-3 py-1 rounded-full text-xs font-medium border ${ov.cls}`}>{ov.label}</span>}
+          {data?.admin && <button type="button" disabled={loading}
+            className="rounded-xl border border-white/20 px-3 py-2 text-sm disabled:opacity-50"
+            onClick={() => { if (window.confirm(t.healthPage.liveConfirm)) void load(true, true); }}>
+            {t.healthPage.liveProbe}
+          </button>}
           <button
             onClick={() => load(true)} disabled={loading}
             className="px-3 py-2 rounded-xl text-sm font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition-all disabled:opacity-50 inline-flex items-center gap-2"
@@ -163,7 +171,8 @@ export default function HealthPage() {
         </div>
       </div>
 
-      {data && <ArkSettingsPanel />}
+      {data?.admin && <ArkSettingsPanel onChange={() => void load(true)} />}
+      {data && <p className="mb-3 text-xs text-[var(--muted)]">{t.healthPage.readOnly}</p>}
       {loading && !data ? (
         <div className="text-center py-16 text-[var(--muted)]"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
       ) : !data ? (
@@ -182,12 +191,12 @@ export default function HealthPage() {
                         <Icon className="w-4 h-4 shrink-0" />
                         <span className="text-sm font-semibold text-white truncate">{p.label}</span>
                       </div>
-                      <div className="text-[10px] text-[var(--soft)] mt-0.5">{KIND_LABEL[p.kind] || p.kind}{p.baseUrl ? ` · ${p.baseUrl.replace(/^https?:\/\//, '')}` : ''}</div>
+                      <div className="text-[10px] text-[var(--soft)] mt-0.5">{KIND_LABEL[p.kind] || p.kind}</div>
                     </div>
                     <span className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium border ${TONE_CLS[meta.tone]}`}>{t.providerHealth[meta.label]}</span>
                   </div>
 
-                  <p className="text-[11px] text-white/70 mt-2 break-all line-clamp-2">{p.detail}</p>
+                  {p.detail && <p className="text-[11px] text-white/70 mt-2 break-all line-clamp-2">{p.detail}</p>}
 
                   {p.balance && (p.balance.limitUsd != null || p.balance.usedUsd != null) && (
                     <div className="mt-2 flex items-center gap-1.5 text-[11px] text-white/80">
@@ -211,7 +220,7 @@ export default function HealthPage() {
           </div>
 
           {/* v10.6.3 — 模型雷达:一键扫描各 API 最新模型 + 同家族自动升级 */}
-          <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4" data-testid="model-radar">
+          {data.admin && <div className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4" data-testid="model-radar">
             <div className="flex items-center justify-between gap-3 flex-wrap">
               <div>
                 <h3 className="text-sm font-semibold text-white flex items-center gap-1.5"><Radar className="w-4 h-4 text-amber-400" />{t.healthPage.radarTitle}</h3>
@@ -271,7 +280,7 @@ export default function HealthPage() {
                 </div>
               </div>
             )}
-          </div>
+          </div>}
 
           <p className="mt-4 text-[11px] text-[var(--soft)]">
             {t.healthPage.checkedAt} {data.checkedAt ? new Date(data.checkedAt).toLocaleString() : '—'}{data.cached ? ` ${t.healthPage.cachedNote}` : ''} {t.healthPage.footer}

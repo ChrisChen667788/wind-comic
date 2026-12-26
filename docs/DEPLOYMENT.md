@@ -473,7 +473,9 @@ legacy-aspect-repaired.json  # v13.3 旧项目画幅改正的账本(见 5.1;只�
 | 端点 | 方法 | 用途 | 关键行为 |
 |------|------|------|----------|
 | `GET /api/runtime/readiness` | GET | 媒体引擎就绪度（演示模式判断） | 读各 provider 的 `available()`（仅检查 env key，不打网络）；返回 `{ engines, demoMode, level, stages, mockEngines }`；无缓存，每次实时计算 |
-| `GET /api/health/providers` | GET | 各 LLM/TTS/网关真实连通性探测 | 打网络（10 s 超时），60 s 缓存；探测 primary-llm、creative-llm、minimax-llm-fallback、minimax-tts、qingyuntop 网关、vectorengine 网关；`?fresh=1` 强制刷新；不回传 key |
+| `/api/health/providers` | GET | 登录后只读检查 | 查询模型清单、网关额度及只读服务接口，不生成内容。已配置但未实测的服务显示 `unchecked`。服务端缓存 60 秒，仅管理员可看余额或用 `?fresh=1` 强制刷新 |
+| `/api/health/providers` | POST | 管理员确认实测 | 页面确认后带 `X-Confirm-Paid-Probes: yes`。对话、语音和视频套餐测试可能收费。结果不进入只读缓存，演示模式不发请求 |
+| `/api/health/model-scan` | GET / POST | 管理员扫描、升级和回滚 | 读取模型清单只用 GET。应用候选时可能产生文本验证费用，回滚仅限已知模型配置项。演示模式禁用 |
 | `GET /api/health` | GET | **Docker HEALTHCHECK 探测目标（v13.6 起）** | 数据库 `SELECT 1` + SQLite 数据目录/库文件可写 + 用 `JWT_SECRET` 签一枚不外发的令牌；全过 200，否则 503 + 原因代码（`db_unavailable` / `db_unreachable` / `db_not_writable` / `jwt_secret_missing` / `jwt_secret_weak`，与登录 503 的 `reason` 同一套）；不打外网、不缓存。`HEALTHCHECK CMD wget -qO- http://localhost:3100/api/health`，60 s start-period，30 s 间隔，5 s 超时，3 次重试 |
 | `GET /`（首页） | GET | v13.6 之前的 HEALTHCHECK 目标 | 静态壳，不碰数据库也不签令牌 —— 数据目录属主不对、没设 JWT_SECRET 时照样 200，所以换掉了 |
 

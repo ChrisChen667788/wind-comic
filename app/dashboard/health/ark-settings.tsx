@@ -9,16 +9,16 @@ const messages: Record<string, string> = {
 };
 async function call(body?: object) {
   const token = getToken();
-  if (!token) return null;
+
   const res = await fetch(endpoint, {
     method: body ? 'POST' : 'GET', cache: 'no-store', redirect: 'error',
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+    headers: { ...(token ? { Authorization: 'Bearer ' + token } : {}), 'Content-Type': 'application/json' },
     body: body ? JSON.stringify(body) : undefined,
   });
   return res.json();
 }
 
-export function ArkSettingsPanel() {
+export function ArkSettingsPanel({ onChange }: { onChange?: () => void }) {
   const [settings, setSettings] = useState<{ choices: string[]; active?: string; invalid?: boolean }>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -41,6 +41,7 @@ export function ArkSettingsPanel() {
         setMessage(messages[result?.status] || '未生效，请检查配置及连接');
         if (['saved', 'restored'].includes(result?.status)) {
           form.reset();
+          onChange?.();
           const next = await call();
           if (next?.choices) setSettings(next);
         }
