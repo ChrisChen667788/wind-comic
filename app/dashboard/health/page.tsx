@@ -8,6 +8,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Pulse as Activity, ArrowsClockwise as RefreshCw, CircleNotch as Loader2, CheckCircle as CheckCircle2, Warning as AlertTriangle, XCircle, CircleDashed, Wallet, Broadcast as Radar, ArrowUp, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { STATUS_META, type ProviderHealth, type HealthStatus } from '@/lib/provider-health';
+import { ArkSettingsPanel } from './ark-settings';
 import { getToken } from '@/lib/auth';
 import { useLocale } from '@/hooks/use-locale';
 
@@ -159,6 +160,7 @@ export default function HealthPage() {
         </div>
       </div>
 
+      {data && <ArkSettingsPanel />}
       {loading && !data ? (
         <div className="text-center py-16 text-[var(--muted)]"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
       ) : !data ? (

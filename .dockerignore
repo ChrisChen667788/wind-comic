@@ -18,3 +18,5 @@ build
 tests
 e2e
 playwright-report
+
+data/.provider-settings/

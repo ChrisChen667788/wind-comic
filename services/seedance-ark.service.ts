@@ -29,6 +29,8 @@
  * SEEDANCE_ARK_MODEL(默认 doubao-seedance-2-5-260628 —— 接口支持的最新最强一档,维护者 2026-12-18 定)、SEEDANCE_ARK_RESOLUTION(默认 720p)、
  * SEEDANCE_ARK_4K_MODEL(4K 重渲用的型号,默认同 SEEDANCE_ARK_MODEL)。
  */
+import { readArkSettings } from '@/lib/ark-settings';
+import { safeFetch } from '@/lib/ssrf-guard';
 import { fetchWithTimeout } from '@/lib/fetch-timeout';
 import { classifyPollStatus, terminalPollMessage } from '@/lib/poll-policy';
 
@@ -73,7 +75,11 @@ export function seedanceArkKey(env: Record<string, string | undefined> = process
   const k = (env.SEEDANCE_ARK_API_KEY || env.ARK_API_KEY || '').trim();
   return k && !k.startsWith('your_') ? k : '';
 }
-export const hasSeedanceArk = (env: Record<string, string | undefined> = process.env) => !!seedanceArkKey(env);
+export function arkConnection(env: Record<string, string | undefined> = process.env) {
+  const override = env === process.env ? readArkSettings() : undefined;
+  return override ? { ...override, managed: true } : { key: seedanceArkKey(env), base: seedanceArkBase(env), managed: false };
+}
+export const hasSeedanceArk = (env: Record<string, string | undefined> = process.env) => !!arkConnection(env).key;
 export const seedanceArkModel = (env: Record<string, string | undefined> = process.env) => (env.SEEDANCE_ARK_MODEL || '').trim() || SEEDANCE_ARK_DEFAULT_MODEL;
 export const seedanceArkBase = (env: Record<string, string | undefined> = process.env) => ((env.SEEDANCE_ARK_BASE_URL || '').trim() || SEEDANCE_ARK_DEFAULT_BASE).replace(/\/+$/, '');
 
@@ -175,9 +181,16 @@ type GenOpts = SeedanceArkOptions & { maxPolls?: number; pollMs?: number; onProg
 export class SeedanceArkService {
   private readonly key: string;
   private readonly base: string;
+  private readonly managed: boolean;
+  private request(url: string, init: RequestInit, ms: number) {
+    if (!this.managed) return fetchWithTimeout(url, { ...init, redirect: 'error' }, ms);
+    return safeFetch(url, { ...init, signal: AbortSignal.timeout(ms) }, { maxRedirects: 0 });
+  }
   constructor(env: Record<string, string | undefined> = process.env) {
-    this.key = seedanceArkKey(env);
-    this.base = seedanceArkBase(env);
+    const connection = arkConnection(env);
+    this.key = connection.key;
+    this.base = connection.base;
+    this.managed = connection.managed;
   }
 
   async generateVideo(prompt: string, o: GenOpts = {}): Promise<SeedanceArkResult> {
@@ -200,10 +213,16 @@ export class SeedanceArkService {
         : PRIVACY_RE.test(msg) ? 'privacy'
         : NO_INLINE_RE.test(msg) && refs.some((u) => typeof u === 'string' && u.startsWith('data:')) ? 'inline'
         : undefined;
-      if (!why) throw e;
-      console.warn(`[Seedance] 角色图带不上(${why === 'privacy' ? '判含真人脸' : '网关的参考图不收本机图片'}:${msg.slice(0, 120)}),只用分镜图再出一次`);
+      if (!why) {
+        if (this.managed) throw Error('Seedance 网关生成失败，请核对任务记录及余额');
+        throw e;
+      }
+      console.warn(`[Seedance] 角色图带不上(${why === 'privacy' ? '判含真人脸' : '网关的参考图不收本机图片'}:${this.managed ? "已隐藏" : msg.slice(0, 120)}),只用分镜图再出一次`);
       o.onProgress?.(5, `seedance: 角色图带不上(${why}),改用分镜图作首帧`);
-      const r = await this.run(prompt, { ...o, subjects: undefined, referenceImages: undefined });
+      const r = await this.run(prompt, { ...o, subjects: undefined, referenceImages: undefined }).catch(error => {
+        if (this.managed) throw Error('Seedance 首帧重试失败，请核对任务记录');
+        throw error;
+      });
       return { ...r, refsDropped: why };
     }
   }
@@ -215,7 +234,7 @@ export class SeedanceArkService {
     if (payload.length > MAX_BODY_BYTES) {
       throw new Error(`Seedance 请求体 ${Math.round(payload.length / 1048576)}MB,超过方舟 64MB 上限(内嵌图太大或太多),这一条没发`);
     }
-    const res = await fetchWithTimeout(`${this.base}/contents/generations/tasks`, {
+    const res = await this.request(`${this.base}/contents/generations/tasks`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json' },
       body: payload,
@@ -229,7 +248,7 @@ export class SeedanceArkService {
     const polls = o.maxPolls ?? 180;
     for (let i = 0; i < polls; i++) {
       await new Promise((r) => setTimeout(r, o.pollMs ?? 5000));
-      const q = await fetchWithTimeout(`${this.base}/contents/generations/tasks/${encodeURIComponent(taskId)}`, { headers: { Authorization: `Bearer ${this.key}` } }, 30_000).catch(() => null);
+      const q = await this.request(`${this.base}/contents/generations/tasks/${encodeURIComponent(taskId)}`, { headers: { Authorization: `Bearer ${this.key}` } }, 30_000).catch(() => null);
       if (!q) continue;
       const disp = classifyPollStatus(q.status);
       if (disp === 'terminal') throw new Error(terminalPollMessage('Seedance', q.status));

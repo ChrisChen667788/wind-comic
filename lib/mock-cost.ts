@@ -12,6 +12,7 @@
  * mock 就算挂了,也没有能花钱的下家。判不准(available() 抛错)一律当作「可能花钱」。
  */
 import { getPluginChainMode } from './plugin-chain-mode';
+import { readArkSettings } from './ark-settings';
 import { estimatePipelineCostCny, type CostEstimateInput } from './budget-estimate';
 import { listImageProviders } from './image-providers/registry';
 import './image-providers/builtins'; // 副作用:注册内置图像 provider
@@ -46,5 +47,8 @@ export function mockPipelineIsFree(providers: ProviderLike[] = registeredProvide
  * (只改了 create-stream 时,演示用户第一次创作能过,点「重生这一镜」或批量生成仍按 ¥18.8/集估价被拦。)
  */
 export function pipelineCostForBudget(input: CostEstimateInput = {}): number {
+  if (!input.videoProvider && readArkSettings()?.key) {
+    input = { ...input, videoProvider: 'seedance-ark' };
+  }
   return mockPipelineIsFree() ? 0 : estimatePipelineCostCny(input);
 }
