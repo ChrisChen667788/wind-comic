@@ -47,12 +47,12 @@ describe('v12.134 · 语种元数据 + 降级', () => {
   });
 });
 
-describe('v12.134 · CTA 语种(非中文走英文兜底,不塞中文)', () => {
-  it('俄语剧本补 CTA → 走英文兜底句,不注入中文', () => {
+describe('v12.134 · CTA 语种(跟随项目语言)', () => {
+  it('俄语剧本补 CTA → 使用俄语,不注入中文', () => {
     const shots = [{ dialogue: 'Это потрясающе' }];
     const r = ensureCtaEnding(shots, 'AeroPods', 'ru');
     expect(r.added).toBe(true);
-    expect(shots[0].dialogue).toContain('Love it?');
+    expect(shots[0].dialogue).toContain('Попробуйте сами!');
     expect(/[一-鿿]/.test(shots[0].dialogue!)).toBe(false); // 无中文
   });
   it('中文仍中文 CTA(回归)', () => {
@@ -60,4 +60,21 @@ describe('v12.134 · CTA 语种(非中文走英文兜底,不塞中文)', () => {
     ensureCtaEnding(shots, '声澎耳机', 'zh');
     expect(shots[0].dialogue).toContain('心动就试试声澎耳机');
   });
+});
+
+
+it.each([
+  ['ja', 'ぜひお試しください。', '今すぐチェックしてね'],
+  ['ko', '지금 바로 만나보세요.', '더 자세히 확인해 보세요'],
+  ['es', '¡Pruébalo hoy!', 'Haz clic aquí'],
+  ['fr', 'Essayez dès maintenant !', 'Découvrez nos produits'],
+  ['de', 'Probieren Sie es selbst aus!', 'Jetzt kaufen'],
+  ['pt', 'Experimente hoje mesmo!', 'Saiba mais'],
+  ['ru', 'Попробуйте сами!', 'Закажите сейчас'],
+] as const)('%s respects existing calls to action and does not duplicate one', (lang, phrase, existing) => {
+  const shots = [{ dialogue: '…' }];
+  expect(ensureCtaEnding(shots, '产品片名', lang).cta).toBe(phrase);
+  expect(shots[0].dialogue).not.toContain('….');
+  expect(ensureCtaEnding(shots, '', lang).added).toBe(false);
+  expect(ensureCtaEnding([{ dialogue: existing }, {}], '', lang).added).toBe(false);
 });

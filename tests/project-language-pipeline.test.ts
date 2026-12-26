@@ -190,7 +190,7 @@ describe('创建管线定语言并写进项目行', { timeout: 60_000 }, () => {
     const r = await run({ idea: '一支冷萃咖啡的广告片', language: 'ru' });
     expect(r.lastLine, '编剧之后确实走到了补号召语那一步').toBeTruthy();
     expect(r.lastLine).toContain('Вкус, который будит город.');
-    expect(r.lastLine).toContain('Love it?');
+    expect(r.lastLine).toContain('Попробуйте сами!');
     expect(r.lastLine).not.toContain('心动');
   });
 

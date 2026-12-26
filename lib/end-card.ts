@@ -36,6 +36,16 @@ const CTA_SIGNAL_RE = /点击|下单|入手|试试|别错过|抢|购|链接|评�
 // v12.118:英文 CTA 信号词(TikTok/Shorts 常用号召)
 const CTA_SIGNAL_EN_RE = /\b(tap|click|shop now|order now|grab (yours|it)|don'?t miss|try it|check (it |them )?out|get yours|link (in bio|below)|follow (us|for)|dm us)\b/i;
 
+const LOCAL_CTA: Record<Exclude<TargetLanguage, 'zh' | 'en'>, [RegExp, string]> = {
+  ja: [/お試し|試して|ご注文|チェックして|詳しくは|今すぐ|フォロー/, 'ぜひお試しください。'],
+  ko: [/체험해|확인해|주문하|구매하|팔로우|만나보세요|사용해 보/, '지금 바로 만나보세요.'],
+  ru: [/попробуй|закажи|купить|перейди|подпиши|узнайте больше/iu, 'Попробуйте сами!'],
+  es: [/pruéba|prueba ahora|compra ahora|haz clic|descúbre|pide ahora/iu, '¡Pruébalo hoy!'],
+  fr: [/essayez|commandez|cliquez|découvrez|achetez/iu, 'Essayez dès maintenant !'],
+  de: [/probier|jetzt kaufen|bestell|entdecke|klick/iu, 'Probieren Sie es selbst aus!'],
+  pt: [/experimente|compre agora|peça agora|saiba mais|clique|confira/iu, 'Experimente hoje mesmo!'],
+};
+
 /**
  * v12.72.0 商业片 CTA 收尾保障。末 2 镜台词都无 CTA 信号 → 给末镜补一句确定性 CTA
  * (有台词则追加、无台词则填入;广告法安全用语)。返回 added 供记账。纯函数可测。
@@ -43,21 +53,23 @@ const CTA_SIGNAL_EN_RE = /\b(tap|click|shop now|order now|grab (yours|it)|don'?t
 export function ensureCtaEnding(
   shots: Array<{ dialogue?: string }>,
   productHint?: string,
-  lang: TargetLanguage = 'zh', // v12.118 英文片补英文 CTA;v12.134 非中文语种统一走英文 CTA(比塞中文合理)
+  lang: TargetLanguage = 'zh',
 ): { added: boolean; cta?: string } {
   if (!shots || shots.length === 0) return { added: false };
   const tail = shots.slice(-2);
   if (tail.some((s) => s?.dialogue && (CTA_SIGNAL_RE.test(s.dialogue) || CTA_SIGNAL_EN_RE.test(s.dialogue)))) return { added: false };
   const hint = (productHint || '').trim().slice(0, lang === 'zh' ? 12 : 24);
-  // zh → 中文 CTA;其余语种(en/ja/ru/…)→ 英文 CTA(确定性兜底句,理想情况 LLM 已自带 CTA)
-  const cta = lang !== 'zh'
+  const local = lang === 'zh' || lang === 'en' ? null : LOCAL_CTA[lang];
+  if (local && tail.some(s => local[0].test(s?.dialogue || ''))) return { added: false };
+  const cta = local?.[1] ?? (lang === 'en'
     ? (hint ? `Love it? Try ${hint} — your turn to be surprised.` : 'Love it? Tap the link and see for yourself.')
-    : (hint ? `心动就试试${hint},下一个惊喜是你。` : '心动不如行动,来试试,下一个惊喜是你。');
+    : (hint ? `心动就试试${hint},下一个惊喜是你。` : '心动不如行动,来试试,下一个惊喜是你。'));
   const last = shots[shots.length - 1];
   const prev = (last.dialogue || '').trim();
-  last.dialogue = prev
-    ? (lang !== 'zh' ? `${prev.replace(/[.!]?$/, '.')} ${cta}` : `${prev.replace(/[。!!]?$/, '。')}${cta}`)
-    : cta;
+  if (prev.endsWith(cta)) return { added: false };
+  const cjk = lang === 'zh' || lang === 'ja';
+  const stop = /[.!?。！？…]$/.test(prev) ? '' : cjk ? '。' : '.';
+  last.dialogue = prev ? prev + stop + (cjk ? '' : ' ') + cta : cta;
   return { added: true, cta };
 }
 
