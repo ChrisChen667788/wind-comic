@@ -10,13 +10,7 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import fs from 'fs';
 import { execFileSync } from 'child_process';
-import { mockPipelineIsFree } from '@/lib/mock-cost';
-import { listImageProviders } from '@/lib/image-providers/registry';
-import { listVideoProviders } from '@/lib/video-providers/registry';
-import { listTTSProviders } from '@/lib/tts-providers/registry';
-
-const mock = (id: string) => ({ id, available: () => true });
-const real = (id: string, on: boolean) => ({ id, available: () => on });
+import { mockPipelineIsFree, pipelineCostForBudget } from '@/lib/mock-cost';
 
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -24,44 +18,20 @@ afterEach(() => {
 });
 
 describe('v13.6 · mockPipelineIsFree', () => {
-  it('没开 MOCK_ENGINES → 不是免费(照常估价)', () => {
-    vi.stubEnv('MOCK_ENGINES', '');
-    expect(mockPipelineIsFree([mock('mock-video')])).toBe(false);
+  it.each(['', '0', 'true'])('MOCK_ENGINES=%s keeps normal cost estimates', value => {
+    vi.stubEnv('MOCK_ENGINES', value);
+    expect(mockPipelineIsFree()).toBe(false);
+    expect(pipelineCostForBudget({ videoProvider: 'kling' })).toBeGreaterThan(0);
   });
 
-  it('MOCK_ENGINES=1、mock 在主路、真引擎一个都不可用 → 免费', () => {
+  it.each(['', 'primary', 'shadow', 'off'])('isolated demo does not reserve live costs even in %s mode', mode => {
     vi.stubEnv('MOCK_ENGINES', '1');
-    vi.stubEnv('PLUGIN_CHAIN_MODE', '');
-    expect(mockPipelineIsFree([mock('mock-image'), mock('mock-video'), real('kling', false), real('minimax', false)])).toBe(true);
-  });
-
-  it('配了任何一个真引擎 → 不免费:mock 挂了链会落到它头上真扣费', () => {
-    vi.stubEnv('MOCK_ENGINES', '1');
-    vi.stubEnv('PLUGIN_CHAIN_MODE', '');
-    expect(mockPipelineIsFree([mock('mock-video'), real('kling', false), real('minimax', true)])).toBe(false);
-  });
-
-  it('available() 抛错 = 判不准 = 当作可能花钱', () => {
-    vi.stubEnv('MOCK_ENGINES', '1');
-    vi.stubEnv('PLUGIN_CHAIN_MODE', '');
-    const boom = { id: 'veo', available: () => { throw new Error('config parse'); } };
-    expect(mockPipelineIsFree([mock('mock-video'), boom])).toBe(false);
-  });
-
-  it('显式 PLUGIN_CHAIN_MODE=off → mock 根本不走,不免费', () => {
-    vi.stubEnv('MOCK_ENGINES', '1');
-    vi.stubEnv('PLUGIN_CHAIN_MODE', 'off');
-    expect(mockPipelineIsFree([mock('mock-video')])).toBe(false);
-  });
-
-  it('默认读的是三个真实注册表(与注入版同一判据)', () => {
-    vi.stubEnv('MOCK_ENGINES', '1');
-    vi.stubEnv('PLUGIN_CHAIN_MODE', '');
-    const all = [...listImageProviders(), ...listVideoProviders(), ...listTTSProviders()];
-    expect(all.some((p) => p.id === 'mock-video'), '窗口自证:注册表里没有 mock-video?').toBe(true);
-    expect(all.filter((p) => !p.id.startsWith('mock-')).length, '窗口自证:注册表里没有真引擎?').toBeGreaterThan(3);
-    const anyRealOn = all.some((p) => !p.id.startsWith('mock-') && (() => { try { return p.available(); } catch { return true; } })());
-    expect(mockPipelineIsFree()).toBe(!anyRealOn);
+    vi.stubEnv('PLUGIN_CHAIN_MODE', mode);
+    vi.stubEnv('MINIMAX_API_KEY', 'fixture');
+    vi.stubEnv('SEEDANCE_ARK_API_KEY', 'fixture');
+    expect(mockPipelineIsFree()).toBe(true);
+    expect(pipelineCostForBudget()).toBe(0);
+    expect(pipelineCostForBudget({ videoProvider: 'seedance-ark', mode: '4k' })).toBe(0);
   });
 
   it('凡是按流水线估价喂预算护栏的入口,都走 pipelineCostForBudget(只改主入口的话,重生一镜 / 批量生成仍被拦)', () => {
