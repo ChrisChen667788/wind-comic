@@ -25,6 +25,7 @@
  *   - 不限流 (那是 plan-gate 的责任, 不在监控范畴)
  */
 
+import { engineDiagnostic } from './engine-diagnostic';
 import { getDbDriver } from './db-driver';
 import { isModelUnavailableError } from './minimax-video-api';
 import { nanoid } from 'nanoid';
@@ -177,7 +178,8 @@ export async function recordApiCall(rec: ApiCallRecord): Promise<void> {
     if (!rec.success) {
       const id = nanoid();
       const now = new Date().toISOString();
-      const errMsg = (rec.errorMessage || '').slice(0, 200);
+      const alertType = detectQuotaError(rec.provider, rec.statusCode, rec.errorMessage?.slice(0, 2000));
+      const errMsg = engineDiagnostic(rec.errorMessage, alertType);
       await getDbDriver().run(
         `INSERT INTO api_usage_events
          (id, provider, model, method, success, status_code, error_message, duration_ms, project_id, user_id, est_cost_cny, created_at)
@@ -199,7 +201,6 @@ export async function recordApiCall(rec: ApiCallRecord): Promise<void> {
       );
 
       // 配额错误升级到 alerts 表
-      const alertType = detectQuotaError(rec.provider, rec.statusCode, errMsg);
       if (alertType) {
         await upsertQuotaAlert(rec.provider, rec.model || '', alertType, errMsg, now);
       }
@@ -207,7 +208,7 @@ export async function recordApiCall(rec: ApiCallRecord): Promise<void> {
     // 成功不写 (写放大太大), 想要全量统计去 cost_log 表
   } catch (e) {
     // 监控失败不能让业务挂. 静默。
-    console.warn('[api-usage] recordApiCall failed (suppressed):', e instanceof Error ? e.message : e);
+    console.warn('[api-usage] recordApiCall failed (suppressed)');
   }
 }
 
@@ -247,7 +248,7 @@ async function upsertQuotaAlert(
 
   // 控制台提示一次, 让运维 tail logs 能看到
   console.warn(
-    `[api-usage] 🚨 ${provider}/${model || '*'} alert=${alertType}: ${errorMessage.slice(0, 100)}`,
+    `[api-usage] 🚨 ${provider} alert=${alertType}: ${errorMessage.slice(0, 100)}`,
   );
 }
 
@@ -283,7 +284,7 @@ export async function listActiveQuotaAlerts(opts?: {
     provider: r.provider,
     model: r.model || '',
     alertType: r.alert_type,
-    errorMessage: r.error_message || '',
+    errorMessage: engineDiagnostic(r.error_message, r.alert_type),
     firstSeenAt: r.first_seen_at,
     lastSeenAt: r.last_seen_at,
     occurrenceCount: r.occurrence_count,

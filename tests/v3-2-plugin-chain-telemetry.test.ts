@@ -88,3 +88,11 @@ describe('v3.2 P4.1 · aggregatePluginStats', () => {
     expect(stats.cutoverReady).toBe(false);
   });
 });
+
+it('does not save prompts or signed links from a failed plugin request', async () => {
+  const marker = 'plugin-private-reference';
+  await recordPluginEvent({ kind: 'video', mode: 'primary', outcome: 'primary_fallback', provider: marker,
+    error: 'timeout https://example.invalid/private?token=fixture-only' });
+  const row = db.prepare('SELECT error FROM plugin_chain_events WHERE provider=?').get(marker) as { error: string };
+  expect(row.error).toBe('请求超时');
+});

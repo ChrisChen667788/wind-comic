@@ -14,6 +14,7 @@
  * 单测: tests/v3-2-plugin-chain-telemetry.test.ts (跑真 SQLite).
  */
 
+import { engineDiagnostic } from './engine-diagnostic';
 import { nanoid } from 'nanoid';
 import { now } from '@/lib/db';
 import { getDbDriver } from '@/lib/db-driver';
@@ -51,7 +52,7 @@ export async function recordPluginEvent(ev: PluginEvent): Promise<void> {
         ev.outcome,
         ev.provider ?? null,
         ev.latencyMs ?? null,
-        ev.error ? String(ev.error).slice(0, 200) : null,
+        ev.error ? engineDiagnostic(String(ev.error)) : null,
         now(),
       ],
     );

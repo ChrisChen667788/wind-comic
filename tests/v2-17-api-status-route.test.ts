@@ -167,3 +167,18 @@ describe('POST /api/admin/api-usage (ack alert)', () => {
     expect(after).toHaveLength(0);
   });
 });
+
+it('stores only the diagnostic category and removes historical upstream details before returning them', async () => {
+  MOCK_USER = { sub: 'admin1', role: 'admin' };
+  const sample = 'https://example.invalid/private?token=fixture-only';
+  await recordApiCall({ provider: 'minimax', success: false, statusCode: 1008, errorMessage: '余额不足 ' + sample });
+  const record = db.prepare('SELECT error_message FROM api_usage_events WHERE provider=?').get('minimax') as { error_message: string };
+  expect(record.error_message).toBe('余额不足');
+  db.prepare('UPDATE api_usage_events SET error_message=? WHERE provider=?').run(sample, 'minimax');
+  db.prepare('UPDATE api_quota_alerts SET error_message=? WHERE provider=?').run(sample, 'minimax');
+  const GET = await importAdminGet();
+  const report = await (await GET(mkReq('http://localhost/api/admin/api-usage'))).json();
+  expect(report.activeAlerts[0].errorMessage).toBe('余额不足');
+  expect(report.recentFailures[0].error_message).toBe('引擎调用失败');
+  expect(JSON.stringify(report)).not.toContain('fixture-only');
+});

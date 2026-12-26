@@ -7,6 +7,7 @@
  * Auth: admin session + current account grant
  */
 import { NextRequest, NextResponse } from 'next/server';
+import { engineDiagnostic } from '@/lib/engine-diagnostic';
 import { requireAdmin } from '@/lib/operator-access';
 import {
   listActiveQuotaAlerts,
@@ -45,7 +46,7 @@ export async function GET(request: NextRequest) {
     [since],
   )) as Array<{ provider: string; failed: number; first_at: string; last_at: string }>;
 
-  // 最近 50 条原始失败记录 (给 admin 翻看用)
+  // 存量记录也要过滤，避免转发上游原文。
   const recentFailures = await getDbDriver().query(
     `SELECT provider, model, method, status_code, error_message, duration_ms, created_at
        FROM api_usage_events
@@ -59,7 +60,7 @@ export async function GET(request: NextRequest) {
     windowHours: windowH,
     activeAlerts: alerts,
     failuresByProvider,
-    recentFailures,
+    recentFailures: recentFailures.map(row => ({ ...row, error_message: engineDiagnostic(row.error_message) })),
   });
 }
 

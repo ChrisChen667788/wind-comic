@@ -13,6 +13,7 @@
  * 单元测试 tests/v3-2-plugin-chain-router.test.ts.
  */
 
+import { engineDiagnostic } from './engine-diagnostic';
 import {
   getPluginChainMode,
   shouldSampleShadow,
@@ -68,7 +69,7 @@ async function runWithPlugin<T>(
       void recordPluginEvent({ kind, mode: 'primary', outcome: 'primary_hit', provider, latencyMs: Date.now() - t0 });
       return value;
     } catch (e) {
-      const msg = e instanceof Error ? e.message : String(e);
+      const msg = engineDiagnostic(e instanceof Error ? e.message : String(e));
       pluginChainStats.recordPrimaryFallback();
       pluginChainStats.recordError(`${kind}:${msg.slice(0, 30)}`);
       void recordPluginEvent({ kind, mode: 'primary', outcome: 'primary_fallback', latencyMs: Date.now() - t0, error: msg });
@@ -87,7 +88,7 @@ async function runWithPlugin<T>(
         pluginChainStats.recordShadowAgreed();
         void recordPluginEvent({ kind, mode: 'shadow', outcome: 'shadow_agree', provider, latencyMs: Date.now() - t0 });
       } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
+        const msg = engineDiagnostic(e instanceof Error ? e.message : String(e));
         pluginChainStats.recordShadowDisagreed();
         pluginChainStats.recordError(`${kind}-shadow:${msg.slice(0, 30)}`);
         void recordPluginEvent({ kind, mode: 'shadow', outcome: 'shadow_disagree', latencyMs: Date.now() - t0, error: msg });
