@@ -63,7 +63,10 @@ export default function HealthPage() {
   const runScan = useCallback(async () => {
     setScanning(true); setRadarMsg('');
     try {
-      const res = await fetch('/api/health/model-scan');
+      const tok = getToken();
+      const res = await fetch('/api/health/model-scan', {
+        headers: tok ? { Authorization: `Bearer ${tok}` } : {}, cache: 'no-store',
+      });
       if (res.ok) setScan(await res.json());
       else setRadarMsg(t.healthPage.scanFailed);
     } catch { setRadarMsg(t.healthPage.scanFailed); }

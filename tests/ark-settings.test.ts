@@ -34,7 +34,7 @@ afterEach(() => {
 it('requires both active admin membership and admin token before accessing settings', async () => {
   mocks.auth.mockReturnValueOnce(null);
   expect((await GET(new Request(url))).status).toBe(401);
-  mocks.auth.mockReturnValueOnce({ role: 'member' });
+  mocks.auth.mockReturnValueOnce({ sub: 'member', role: 'member' });
   expect((await request('check')).status).toBe(403);
   mocks.user.mockResolvedValueOnce({ role: 'member' });
   expect((await request('save')).status).toBe(403);

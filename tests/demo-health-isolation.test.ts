@@ -17,7 +17,7 @@ it('demo never probes credentials or changes models, including forced refresh an
     const response = await GET(new NextRequest('http://localhost/api/health/providers' + query));
     expect(await response.json()).toMatchObject({ overall: 'demo', providers: [] });
   }
-  expect((await scan()).status).toBe(403);
+  expect((await scan(new NextRequest('http://localhost/api/health/model-scan'))).status).toBe(403);
   for (const body of [{ apply: true }, { rollback: 'OPENAI_MODEL' }]) {
     const res = await change(new NextRequest('http://localhost/api/health/model-scan', { method: 'POST', body: JSON.stringify(body) }));
     expect(res.status).toBe(403);

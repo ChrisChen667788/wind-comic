@@ -144,7 +144,7 @@ export const fetchModelList: ListModelsFetcher = async (_source, spec) => {
   try {
     const res = await fetch(`${spec.baseUrl.replace(/\/+$/, '')}/models`, {
       headers: { Authorization: `Bearer ${spec.key}` },
-      signal: ctl.signal,
+      signal: ctl.signal, redirect: 'error',
     });
     if (!res.ok) return null;
     const j = await res.json().catch(() => null);
@@ -219,7 +219,7 @@ export async function verifyChatModel(source: ScanSource, model: string): Promis
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${spec.key}` },
       body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 }),
-      signal: ctl.signal,
+      signal: ctl.signal, redirect: 'error',
     });
     if (!res.ok) return false;
     const j = await res.json().catch(() => null);

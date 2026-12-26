@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getUserFromRequest } from '../../auth/lib';
-import { findUserById } from '@/lib/repos/user-repo';
+import { operatorAccess } from '@/lib/operator-access';
 import { arkDestinations, readArkSettings, saveArkSettings, settingsEnabled } from '@/lib/ark-settings';
 import { safeFetch } from '@/lib/ssrf-guard';
 import { probeSeedanceArk } from '@/lib/seedance-ark-probe';
@@ -10,9 +9,8 @@ export const dynamic = 'force-dynamic';
 const reply = (status: number, body: object = {}) => NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
 
 async function guard(req: Request) {
-  const actor = getUserFromRequest(req);
-  if (!actor) return reply(401);
-  if (actor.role !== 'admin' || (await findUserById(actor.sub))?.role !== 'admin') return reply(403);
+  const status = await operatorAccess(req);
+  if (status !== 200) return reply(status);
   if (!settingsEnabled()) return reply(403);
   return null;
 }
