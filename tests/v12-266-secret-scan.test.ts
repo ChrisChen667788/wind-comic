@@ -11,20 +11,20 @@
  *  ② **通用高信号模式**:sk-/ghp_/AKIA/JWT/私钥块… 扫全部被跟踪文件(= 会被推上 GitHub 的全部内容)。
  *  ③ **对外分发面 + 卫生**:.env.example 只许占位符;.gitignore 必须盖住 .env 各变体(含 .bak)。
  *
- * 失败信息一律**脱敏**(只报键名/路径/前4后4),绝不把密钥打进 CI 日志 —— 否则门禁自己成了泄露源。
+ * 失败信息一律**脱敏**(只报键名/路径/类型),绝不把密钥打进 CI 日志 —— 否则门禁自己成了泄露源。
  */
 import { describe, it, expect } from 'vitest';
 import { execSync } from 'child_process';
 import fs from 'fs';
 
-const mask = (s: string) => (s.length <= 10 ? `${s.slice(0, 2)}…(len=${s.length})` : `${s.slice(0, 4)}…${s.slice(-4)} (len=${s.length})`);
+const mask = (_s: string) => '[redacted]';
 
 const BINARY = /\.(png|jpg|jpeg|gif|webp|mp4|mp3|wav|woff2?|ttf|otf|ico|pdf|zip|lock)$/i;
 
 /** 被 git 跟踪的全部文本文件 = 推上 GitHub / 打进开源包的全部内容。读一次,三条测试共用。 */
 const tracked: Array<{ path: string; text: string }> = (() => {
-  const files = execSync('git ls-files', { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })
-    .split('\n').filter(Boolean).filter((f) => !BINARY.test(f));
+  const files = execSync('git ls-files -z', { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })
+    .split('\0').filter(Boolean).filter((f) => !BINARY.test(f));
   const out: Array<{ path: string; text: string }> = [];
   for (const f of files) {
     try {
@@ -138,8 +138,8 @@ describe('v12.266 · ③ 对外分发面 + env 卫生', () => {
   });
 
   it('.env.local 本身绝不被 git 跟踪', () => {
-    const trackedEnv = execSync('git ls-files', { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })
-      .split('\n').filter((f) => /(^|\/)\.env($|\.)/.test(f) && !f.endsWith('.env.example'));
+    const trackedEnv = execSync('git ls-files -z', { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 })
+      .split('\0').filter((f) => /(^|\/)\.env($|\.)/.test(f) && !f.endsWith('.env.example'));
     expect(trackedEnv, `以下 .env 文件被 git 跟踪(有泄露风险):\n${trackedEnv.join('\n')}`).toEqual([]);
   });
 });

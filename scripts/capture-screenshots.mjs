@@ -17,6 +17,7 @@
  * 输出: assets/screenshot-<module>-v3.1.3.png
  */
 
+import { assertCaptureSafe } from './media-privacy.mjs';
 import puppeteer from 'puppeteer';
 import fs from 'fs';
 import path from 'path';
@@ -61,7 +62,6 @@ function getDemoFixtures() {
 }
 
 const fixtures = getDemoFixtures();
-console.log(`[capture] demo user: ${fixtures.email || '(none)'}, project: ${fixtures.projectId || '(none)'}`);
 
 if (!fixtures.email) {
   console.error('[capture] FATAL: no demo user. Run npm run dev once to seed the db.');
@@ -151,6 +151,10 @@ async function loginIfNeeded(page) {
   // 口令只能来自环境变量 —— evaluate 的函数体跑在**浏览器里**,那里没有 process,
   // 原先写 process.env.DEMO_PASSWORD 会直接 ReferenceError 把整个脚本打挂。
   const pwd = process.env.DEMO_PASSWORD || '';
+  if (new URL(page.url()).origin !== new URL(BASE).origin) {
+    await page.browser().close();
+    throw Error('登录页面来源异常');
+  }
   const loginResp = await page.evaluate(async (password) => {
     const r = await fetch('/api/auth/login', {
       method: 'POST',
@@ -161,9 +165,9 @@ async function loginIfNeeded(page) {
     const data = await r.json();
     localStorage.setItem('qfmj-token', data.token);
     localStorage.setItem('qfmj-user', JSON.stringify(data.user));
-    return { ok: true, userId: data.user?.id, name: data.user?.name };
+    return { ok: true };
   }, pwd);
-  console.log('[capture] login result:', loginResp);
+  if (!loginResp.ok) { await page.browser().close(); throw Error('截图账号登录失败'); }
 }
 
 async function clickTab(page, tabKey) {
@@ -204,7 +208,6 @@ async function clickTab(page, tabKey) {
     '/usr/bin/chromium',
   ];
   const systemChrome = systemChromePaths.find((p) => fs.existsSync(p));
-  if (systemChrome) console.log(`[capture] using system browser: ${systemChrome}`);
 
   const browser = await puppeteer.launch({
     headless: HEADLESS,
@@ -230,7 +233,7 @@ async function clickTab(page, tabKey) {
   for (const task of TASKS) {
     if (ONLY && task.name !== ONLY) continue;
     const target = `${BASE}${task.path}`;
-    console.log(`[capture] ${task.name} ← ${target}`);
+    console.log(`[capture] ${task.name}`);
     try {
       // 大多数页用 networkidle2; assets/projects 因为加载很多缩略图永远不 idle,
       // 走 domcontentloaded + 长一点的 sleep 兜底.
@@ -251,14 +254,14 @@ async function clickTab(page, tabKey) {
         }
       }
       const outFile = path.join(assetsDir, `screenshot-${task.name}-v3.1.3.png`);
+      await assertCaptureSafe(page, BASE);
       await page.screenshot({ path: outFile, fullPage: false });
-      const stat = fs.statSync(outFile);
-      console.log(`[capture]   → ${outFile} (${(stat.size / 1024).toFixed(0)} KB)`);
       // Also overwrite the legacy filename if exists, so old README refs still work
       const legacyName = path.join(assetsDir, `screenshot-${task.name}.png`);
       try { fs.copyFileSync(outFile, legacyName); } catch { /* ignore */ }
     } catch (e) {
-      console.error(`[capture] ${task.name} FAILED:`, e.message);
+      process.exitCode = 1;
+      console.error(`[capture] ${task.name} 未通过页面加载或隐私检查`);
     }
   }
 
