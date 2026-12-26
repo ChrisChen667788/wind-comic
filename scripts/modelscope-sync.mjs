@@ -27,8 +27,10 @@
  * 用法:
  *   npm run ms:sync                                       # 提示时粘贴令牌(ms- 开头,不回显)
  *   node scripts/modelscope-sync.mjs --preview-deletes    # 只读:列出 --sync 会删什么
+ *   npm run ms:sync -- --dry-run                        # 本地检查提交快照，无上传
  *   node scripts/modelscope-sync.mjs --card-only          # 只重刷模型卡
  */
+import { privacyRisk } from './media-privacy.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -41,12 +43,15 @@ const RESOLVE = `https://modelscope.cn/models/${REPO}/resolve/master`;
 
 /** 令牌绝不能进终端/日志 —— 见过失败信息里带 oauth2:<令牌>@ 的远端 URL。 */
 const redact = (s) => String(s)
+  .split(process.env.MODELSCOPE_API_TOKEN?.trim() || '\0').join('***')
   .replace(/ms-[0-9a-f-]{8,}/gi, 'ms-***')
   .replace(/oauth2:[^@\s]+@/g, 'oauth2:***@');
 
 function sh(cmd, args, opts = {}) {
   try {
-    return execFileSync(cmd, args, { encoding: 'utf-8', maxBuffer: 1 << 28, ...opts });
+    const env = { ...process.env };
+    if (cmd !== 'modelscope') delete env.MODELSCOPE_API_TOKEN;
+    return execFileSync(cmd, args, { stdio: 'pipe', env, encoding: 'utf-8', maxBuffer: 1 << 28, ...opts });
   } catch (e) {
     throw new Error(redact(`${e.stdout || ''}${e.stderr || ''}${e.message}`).slice(0, 800));
   }
@@ -67,7 +72,14 @@ export function exportTracked(dest) {
   (function walk(d) {
     for (const e of fs.readdirSync(d, { withFileTypes: true })) {
       const p = path.join(d, e.name);
-      e.isDirectory() ? walk(p) : files.push(path.relative(dest, p));
+      if (e.isSymbolicLink() || (!e.isFile() && !e.isDirectory())) throw Error('快照含链接或特殊文件，已停止');
+      if (/^(?:\.env(?:\..*)?|\.npmrc|\.netrc|\.pypirc|\.ssh|\.aws|\.git|id_rsa|id_ed25519)$/i.test(e.name)
+          && e.name !== '.env.example') throw Error('快照含私有配置文件，已停止');
+      if (/\.(?:sqlite3?|db)(?:-wal|-shm|-journal)?$|\.(?:pem|p12|pfx|key)$/i.test(e.name)) {
+        throw Error('快照含数据库或密钥文件，已停止');
+      }
+      if (e.isDirectory()) walk(p);
+      else files.push(path.relative(dest, p));
     }
   })(dest);
   return files;
@@ -168,8 +180,14 @@ async function main() {
   const argv = process.argv.slice(2);
   const cardOnly = argv.includes('--card-only');
   const preview = argv.includes('--preview-deletes');
-  // --preview-deletes 只读公开接口,不需要令牌
-  if (!preview) {
+  const dry = argv.includes('--dry-run');
+  const allowed = new Set(['--preview-deletes', '--card-only', '--dry-run']);
+  if (argv.some((arg) => !allowed.has(arg)) || (preview && argv.length !== 1)) {
+    console.error('[ms-sync] 参数不支持或冲突，已停止。可用 --dry-run、--card-only 或单独使用 --preview-deletes');
+    process.exitCode = 2;
+    return;
+  }
+  if (!preview && !dry) {
     let token = process.env.MODELSCOPE_API_TOKEN;
     if (!token) token = await promptHiddenToken();
     const bad = tokenProblem(token);
@@ -205,24 +223,32 @@ async function main() {
     return;
   }
 
-  if (!cardOnly) {
-    const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sync-'));
-    // v12.458:导出的是整仓 2000 多个文件的副本 —— 成功失败都要删(此前失败时每次留下一份)
-    try {
-      const files = exportTracked(dest);
-      if (files.some((f) => f === '.env.local')) throw new Error('导出里出现 .env.local —— 中止');
-      console.log(`[ms-sync] 导出 ${files.length} 个 git 跟踪文件 → ${dest}`);
-      console.log('[ms-sync] 上传中(不带 --sync:它会删掉远端独有文件,曾因此丢过 configuration.json)…');
-      const out = sh('modelscope', ['upload', REPO, '.', '--repo-type', 'model'], { cwd: dest });
-      console.log(redact(out).split('\n').filter((l) => /Existed|Uploaded|Failed|Committed|Elapsed/.test(l)).join('\n'));
-    } finally {
-      fs.rmSync(dest, { recursive: true, force: true });
+  // 两次上传读取同一个提交快照。即使只刷新介绍页也不能读取工作目录里的草稿。
+  const dest = fs.mkdtempSync(path.join(os.tmpdir(), 'ms-sync-'));
+  try {
+    const files = exportTracked(dest);
+    console.log(`[ms-sync] 导出 ${files.length} 个 git 跟踪文件`);
+    const version = JSON.parse(fs.readFileSync(path.join(dest, 'package.json'), 'utf8')).version;
+    if (!/^\d+\.\d+\.\d+$/.test(version)) throw Error('提交版本号无效');
+    for (const rel of ['README.md', CARD_SRC]) {
+      if (!files.includes(rel)) throw Error('快照缺少介绍页');
+      const text = fs.readFileSync(path.join(dest, rel), 'utf8');
+      if (!text.trim() || privacyRisk(text)) throw Error('介绍页内容为空或含隐私信息，已停止');
+      if (rel === CARD_SRC && cardLooksClobbered(text).clobbered) throw Error('模型卡含相对图片路径，请先重新生成并提交');
     }
+    if (dry) {
+      console.log(`[ms-sync] v${version} 提交快照检查通过，未上传`);
+      return;
+    }
+    if (!cardOnly) {
+      console.log('[ms-sync] 上传已提交文件，保留远端独有文件…');
+      sh('modelscope', ['upload', REPO, '.', '--repo-type', 'model'], { cwd: dest });
+    }
+    console.log('[ms-sync] 从同一快照刷新模型卡…');
+    sh('modelscope', ['upload', REPO, CARD_SRC, 'README.md', '--repo-type', 'model'], { cwd: dest });
+  } finally {
+    fs.rmSync(dest, { recursive: true, force: true });
   }
-
-  // **必做**:文件夹上传会用仓库根的 README.md 覆盖模型卡
-  console.log('[ms-sync] 重刷模型卡(文件夹上传会用 GitHub 版 README 覆盖它)…');
-  sh('modelscope', ['upload', REPO, CARD_SRC, 'README.md', '--repo-type', 'model']);
 
   const card = await fetchCard();
   const { rel, ms, clobbered } = cardLooksClobbered(card);
