@@ -101,6 +101,15 @@ gh run list --repo ChrisChen667788/wind-comic --commit <提交号>
 - 回主仓库目录 `git merge --ff-only origin/main`,删掉 worktree 和分支。
 - ModelScope 同步(`npm run ms:sync`)和 GitHub Release 由 owner 自己触发,不在这个流程里。
 
+用已登录 GitHub 的 `gh` 做只读复核，`TAG` 填本次实际发布的完整标签。
+
+```bash
+node scripts/release-evidence.mjs "$TAG"
+```
+
+脚本按提交、推送事件和分支核对 6 个 CI 任务，以及 main 和 tag 各自的 amd64、arm64 构建和合并任务。远端 main 前进、运行未结束或任务跳过都会返回非零退出码。用 `--json` 可保存包含运行链接的记录。复核旧版时先拉取完整历史和标签，加 `--historical` 允许 main 前进，但仍要求目标提交在 main 历史中。该检查适用于当前工作流，不核验镜像仓库的实时下载状态。
+
+
 ---
 
 ## 3. 两个会话撞上了
