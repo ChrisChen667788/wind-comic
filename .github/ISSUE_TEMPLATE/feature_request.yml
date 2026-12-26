@@ -1,11 +1,11 @@
 name: Feature request
 description: Suggest a new capability or improvement
-labels: ["enhancement", "needs-triage"]
+labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Got an idea? Awesome. Tell us what you'd like to build and why it matters.
+        Describe a real production step using a fictional example. Omit client media and credentials.
 
   - type: textarea
     id: problem
@@ -43,7 +43,16 @@ body:
         - Editor / composition / TTS
         - UI / dashboard
         - Open agent ensemble
+        - 3D staging and reusable assets
+        - Usage, billing or job recovery
+        - Deployment and upgrades
         - Documentation
         - Other
     validations:
       required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: How would you verify the change? / 怎样验收？
+      placeholder: "After revising one shot, the other approved shots keep their media and incur no new charges."

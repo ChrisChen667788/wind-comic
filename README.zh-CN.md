@@ -2,16 +2,20 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.86</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.87</sup></sub></h1>
 
 <p align="center">
-  <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙.</b><br/>
-  多 Agent AI 创作工作室 · 可复用角色 · 长篇小说→自动分集 · 导演级控片台 · 实时协作 · 自带 LLM.
+  <b>把一场戏从剧本做到成片，改动一个镜头时保留其他镜头。</b><br/>
+  在 3D 导演台排好站位与机位，复用角色和道具，逐镜检查，再导出带配音、字幕的 MP4。
 </p>
+
 <p align="center">
-  <b>One sentence in. A finished short-form drama out — script, cast, storyboards, voiceover, timeline, mp4.</b><br/>
-  Multi-agent AI studio · reusable characters · novel→season splitting · director's control room · real-time collab · BYO LLM.
+  <a href="#quick-start">零密钥试用</a> · <a href="docs/creator-guide.md">五类制作流程</a> · <a href="docs/DEPLOYMENT.md">部署与升级</a> · <a href="CHANGELOG.md">版本说明</a>
 </p>
+
+<!-- release-tag --> [v13.87.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.87.0) · `ghcr.io/chrischen667788/wind-comic:13.87.0`
+
+> 第一次使用可以导入《雨夜信号》，练习修改一个镜头。演示模式使用占位素材。下方《红雨衣》是独立制作的样片，真实生成按所选服务计费。
 
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b> · <a href="docs/MARKETING-zh.md">🔥 营销文案</a> · <a href="docs/llm-providers.md">🔌 接你自己的 LLM</a>
@@ -309,7 +313,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **8130 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **8140 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -453,6 +457,8 @@ KPI 卡: 平均冲突分 / 反转数 / 通过状态. 每镜柱状图 + 反转 ar
 
 ---
 
+<a id="quick-start"></a>
+
 ## 🏁 快速开始
 
 ### 本机零 key 试用
@@ -487,7 +493,7 @@ docker compose -f docker-compose.demo.yml up
 
 > ⚠️ **诚实声明**:demo 模式跑的是 `MOCK_ENGINES=1` 的确定性假引擎(SVG 分镜 / 纯色短片 / 正弦音),
 > 用来展示**流水线与产品形态**,**不代表真实生成质量**。产物均带 mock 标识 ——
-> 拿占位片冒充成片,正是这个项目一直在消灭的那种事。想看真实质量,配一个 key 即可切真引擎。
+> 拿占位片冒充成片,正是这个项目一直在消灭的那种事。切换到真实引擎前，先关闭演示模式并检查各环节所需的服务与预算。
 
 ### 自托管:NAS / 家用服务器(Docker Compose)
 
@@ -571,7 +577,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 8130/8130 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 8140/8140 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

@@ -1,11 +1,12 @@
 name: Bug report
 description: Something isn't working as expected
-labels: ["bug", "needs-triage"]
+labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for taking the time to file a bug! Please fill in as much as you can — the more we know, the faster we can fix it.
+        Use a short fictional example. Never paste secrets, cookies, signed URLs, private scripts or user data.
+        请用虚构案例复现，移除密钥、账号、项目原稿与带签名的素材链接。安全问题请参阅 SECURITY.md。
 
   - type: textarea
     id: what-happened
@@ -23,7 +24,7 @@ body:
       label: Steps to reproduce
       placeholder: |
         1. Start dev server with `npm run dev`
-        2. Create new project, paste script (attached)
+        2. Create new project, paste a short fictional script
         3. Click "Generate storyboard"
         4. Wait ~90s
     validations:
@@ -33,36 +34,49 @@ body:
     id: version
     attributes:
       label: Wind Comic version
-      placeholder: "v2.12.0"
+      placeholder: "Full version tag or commit, including the image tag for Docker"
     validations:
       required: true
 
   - type: dropdown
-    id: providers
+    id: runtime
     attributes:
-      label: Which AI provider were you using?
-      multiple: true
+      label: Deployment / 部署方式
       options:
-        - OpenAI / Claude (via OPENAI_API_KEY)
-        - Midjourney (via MJ_API_KEY)
-        - Minimax (image / video / TTS)
-        - Veo / Sora (via qingyuntop)
-        - fal.ai (FLUX Kontext)
-        - Local ComfyUI
-        - XVERSE (self-hosted)
-        - Other
+        - Local source
+        - Docker or NAS
+        - Hosted instance
+        - Other or unknown
     validations:
       required: true
+
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Generation mode / 生成模式
+      options:
+        - Demo with placeholders
+        - Live provider
+        - No generation involved
+        - Unknown
+    validations:
+      required: true
+
+  - type: input
+    id: providers
+    attributes:
+      label: Affected step and model name / 出错环节及模型名
+      description: Include the last successful step and whether an existing job was resumed. Omit private endpoints and task IDs.
 
   - type: textarea
     id: logs
     attributes:
-      label: Relevant logs
-      description: Output from the orchestrator console, or browser devtools. Please redact any API keys.
+      label: Minimal redacted error / 脱敏错误摘要
+      description: Include only the relevant message and status code. Omit credentials, request bodies, local paths and billing identifiers.
       render: shell
 
   - type: input
     id: env
     attributes:
-      label: Environment
-      placeholder: "macOS 14.5 / Node 22.4 / Chrome 130"
+      label: Environment / 环境
+      placeholder: "OS, CPU architecture, browser, Node version, SQLite or PostgreSQL"

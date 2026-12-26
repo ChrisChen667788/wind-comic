@@ -1,0 +1,12 @@
+changelog:
+  categories:
+    - title: Fixes and regressions
+      labels: [bug]
+    - title: Production workflows
+      labels: [enhancement]
+    - title: Setup and documentation
+      labels: [documentation]
+    - title: Dependency maintenance
+      labels: [dependencies, github_actions]
+    - title: Other contributions
+      labels: ['*']

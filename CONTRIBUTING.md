@@ -1,5 +1,7 @@
 # Contributing to Wind Comic
 
+Start with [a reproducible workflow](docs/creator-guide.md) and use a disposable test project. Describe the expected result, the observed change, and any impact on provider calls, saved assets or existing databases. Leave version allocation to the [release command](docs/RELEASING.md). Report sensitive findings via [SECURITY.md](SECURITY.md).
+
 Thanks for thinking about contributing! Wind Comic is a multi-agent AI pipeline for short-form drama production — script → storyboards → video, with built-in character consistency. Contributions of all sizes are welcome.
 
 ## Quick start

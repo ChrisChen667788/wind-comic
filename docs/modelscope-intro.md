@@ -4,22 +4,26 @@
   <img src="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/banner.jpg" alt="Wind Comic — One line of text. One finished short drama." width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v13.86</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v13.87</sup></sub></h1>
 
 <p align="center">
-  <b>One sentence in. A finished short-form drama out — script, cast, storyboards, voiceover, timeline, mp4.</b><br/>
-  Multi-agent AI studio · reusable characters · novel→season splitting · director's control room · real-time collab · bring-your-own LLM.
+  <b>Take a scene from script to final cut. Retake one shot and keep the rest.</b><br/>
+  Block the scene in 3D, reuse cast and props, review each shot, then export an MP4 with dialogue and subtitles.
 </p>
+
 <p align="center">
-  <b>一句话进,整片短剧出 —— 剧本 · 角色 · 分镜 · 配音 · 时间线 · mp4 一条龙。</b><br/>
-  多 Agent AI 创作工作室 · 可复用角色 · 长篇小说→自动分集 · 导演级控片台 · 实时协作 · 自带 LLM。
+  <a href="#quick-start">Try without keys</a> · <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/docs/creator-guide.md">Five production workflows</a> · <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/docs/DEPLOYMENT.md">Deploy &amp; upgrade</a> · <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/CHANGELOG.md">Release notes</a>
 </p>
+
+<!-- release-tag --> [v13.87.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.87.0) · `ghcr.io/chrischen667788/wind-comic:13.87.0`
+
+> Import the demo project to practice a single retake with placeholders. The Red Coat below is a separately produced example. Live generation may incur provider charges.
 
 <p align="center">
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-8130%2F8130-2ea44f"  alt="8130 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-8140%2F8140-2ea44f"  alt="8140 tests passing" />
   <img src="https://img.shields.io/badge/Node-20%2B-339933?logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16" />
 </p>
@@ -284,7 +288,7 @@ One project, eleven tabs of cockpit-grade control: 导演台 · 剧本 · 角色
 
 ---
 
-## 🚀 Highlights · The features competitors don't have
+## 🚀 Production tools
 
 ### 1. **Multi-agent pipeline, not one black-box model**
 Director plans the story → Writer drafts dialogue under McKee structure → Style Bible Frame locks the look → Character Designer extracts an 8-dimension **DNA signature** of each character → Storyboard renders with Vision Audit (auto-regen on <70 score) → Video producer races multiple engines (Minimax / Veo / Kling) → Editor cuts j/l-cut on emotional beats and burns CJK subtitles.
@@ -327,7 +331,7 @@ Every finding points at the shots to change. All pure functions over existing fi
 ### 9. **Bring Your Own LLM** (v3.1.3)
 Every text-LLM call (Director / Writer / Vision / Audit) goes through one OpenAI-compatible `chat/completions` endpoint. Want to swap to DeepSeek / OpenAI / Claude (via OpenRouter) / Qwen / local Ollama? **Edit 3 lines in `.env`. Zero code change.** See [`docs/llm-providers.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/llm-providers.md) for the full matrix.
 
-### 10. **8130 tests, TypeScript strict, no fake "coming soon"s**
+### 10. **8140 tests, TypeScript strict, no fake "coming soon"s**
 Every feature listed above is in `main`, type-checked, unit-tested, and visible at `/projects/[id]` if you `npm install && npm run dev` right now.
 
 ---
@@ -594,6 +598,8 @@ Every model call is provider-pluggable (priority chain + automatic fallback). Cr
 
 ---
 
+<a id="quick-start"></a>
+
 ## 🏁 Quick start
 
 ### Local trial without a provider API key
@@ -630,7 +636,7 @@ docker compose -f docker-compose.demo.yml up
 > solid-colour clips, sine-wave audio). It demonstrates **the pipeline and the product shape**, and is
 > **not representative of real generation quality**. Every artifact is labelled as mock — passing a
 > placeholder off as a finished film is exactly the thing this project keeps hunting down.
-> Add a single API key to switch to real engines.
+> For live production, disable demo mode, check the required providers and confirm your budget.
 
 ### Self-host on a NAS / home server (Docker Compose)
 
@@ -715,7 +721,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 We're open to PRs. Two things matter most:
 1. **Don't break the multi-agent contracts.** Each agent has explicit input/output shapes — see `types/agents.ts`.
-2. **Tests gate everything.** Vitest 8130/8130 must stay green. Add tests for new lib/service files.
+2. **Tests gate everything.** Vitest 8140/8140 must stay green. Add tests for new lib/service files.
 
 See [`CONTRIBUTING.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/CONTRIBUTING.md) for the repo's contribution guide.
 

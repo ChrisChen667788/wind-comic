@@ -112,7 +112,15 @@ function isTableRow(line) {
  * 替换规则。刻意**只匹配带上下文的写法**(如「3507 tests」「3507 个单测」),
  * 不做裸数字全局替换 —— 否则会误伤版本号、Elo 分数、价格等无关数字。
  */
+export function syncReleaseTag(line, current = version) {
+  if (!line.startsWith('<!-- release-tag -->')) return line;
+  if (!/^\d+\.\d+\.\d+$/.test(current)) throw new Error('需要完整的三段版本号');
+  return '<!-- release-tag --> [v' + current + '](https://github.com/ChrisChen667788/wind-comic/tree/v' + current +
+    ') · `ghcr.io/chrischen667788/wind-comic:' + current + '`';
+}
+
 function syncLine(line) {
+  if (line.startsWith('<!-- release-tag -->')) return syncReleaseTag(line);
   if (isTableRow(line)) return line; // ← 保护历史记录
   let s = line;
   const T = String(tests());

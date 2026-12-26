@@ -23,7 +23,9 @@
 - [ ] Typecheck clean (`npm run typecheck`)
 - [ ] Added or updated tests for changed behavior
 - [ ] Updated `.env.example` if a new env var was introduced
-- [ ] Updated `ROADMAP.md` / `CHANGELOG.md` if this closes a roadmap item
+- [ ] Linked the affected workflow and documented any upgrade or rollback steps
+- [ ] Distinguished demo fixtures from provider tests and described any billing or retry effects
+- [ ] Removed private project names, account details, signed links and media metadata from examples
 - [ ] No `console.log` left in committed code
 - [ ] No `.env.local` or other secret-bearing files staged
 

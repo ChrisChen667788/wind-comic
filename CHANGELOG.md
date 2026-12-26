@@ -1,11 +1,27 @@
-# Changelog
+# Wind Comic release notes · 版本说明
 
-All notable changes to Wind Comic are documented here.
+[All versions / 全量台账](VERSIONS.md) · [Git tags](https://github.com/ChrisChen667788/wind-comic/tags) · [Upgrade / 升级](docs/DEPLOYMENT.md) · [Maintainer workflow](docs/RELEASING.md)
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+The version ledger covers every release. GitHub Releases highlight selected milestones. Pin the full tag when reproducing an issue. The container uses the same number without the leading `v`.
 
-## [Unreleased]
+## Release guide · 按任务查版本
+
+| Workflow | Starting point | What to check after upgrading |
+|---|---|---|
+| Reuse 3D assets · 模型复用 | [v13.36.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.36.0) | Search before generating. Confirm the grade, channel and budget. |
+| PostgreSQL · 双库迁移 | [v13.40.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.40.0) | Back up data and check sign-in, project ownership and job recovery on a copy. |
+| Private demo · 演示隔离 | [v13.47.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.47.0) | Replace old public defaults. Keep the original data volume. |
+| Concurrent budgets · 并发预算 | [v13.70.1](https://github.com/ChrisChen667788/wind-comic/tree/v13.70.1) | Prefer the patch for Node 20 test compatibility. Review pending reservations separately from settled costs. |
+| Compositing · 成片下载 | [v13.73.1](https://github.com/ChrisChen667788/wind-comic/tree/v13.73.1) | Interrupted downloads preserve the previous file. |
+| Verify distribution · 发布核验 | [v13.85.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.85.0) | Check both build workflows, tagged images and the mirror's published version. |
+| Personal 3D credits · 本机积分 | [v13.86.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.86.0) | [Bind the local account](docs/tripo-desktop.md) and review the selected channel before generating. |
+| First project · 开始创作 | [v13.87.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.87.0) | [Choose a workflow](docs/creator-guide.md) and check the demo setting before using live providers. |
+
+升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
+
+## Archive · 早期开发记录
+
+The entries below describe the original public release and its development notes. For current changes, open the [version ledger](VERSIONS.md).
 
 ### Added
 - **Multi-character face lock — Phase 1** (`/dashboard/create`) — upload 1-3 main character faces (主角 A / B / C) at creation time with name + role preset (lead 125 / antagonist 125 / supporting 100 / cameo 80) → cw. Files via local upload **or** image URL. Persisted in new `projects.locked_characters` JSON column; first character is also synced into the existing `primary_character_ref` for backward-compat with the v2.9 single-face orchestrator path. Project page shows a colored badge with all locked characters.

@@ -1,5 +1,7 @@
 # AI Comic Studio — 开发路线图 V4
 
+> **Historical plan / 历史规划**　下方内容记录早期开发阶段。查看 [当前制作流程](docs/creator-guide.md)、[正式版本记录](VERSIONS.md) 和 [公开问题](https://github.com/ChrisChen667788/wind-comic/issues)。以正式标签和对应版本说明判断是否已交付。
+
 > 更新时间:2026-04-25
 > 对应版本:v2.11 收尾 → v2.12 / v2.13 / v3.0 三 Sprint 推进
 > **本文档取代 ROADMAP_V3.md**(V3 已 ✅ 的项目在 §0 汇总,不再重列)

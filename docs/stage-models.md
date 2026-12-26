@@ -8,7 +8,7 @@
 |---|---|---|
 | 自带白模 | 免费 | 20 件道具 + 4 个场景,随仓库发布,不经数据库 |
 | 上传 GLB | 免费 | 素材库页或导演台里上传,≤ 40MB、≤ 50 万三角面 |
-| Tripo 生成(可选) | 按次扣积分 | 配了 `TRIPO_API_KEY` 才有;先查库,确认后才提交 |
+| Tripo 生成(可选) | 按次扣积分 | 可用服务端 API 或[本机双通道](tripo-desktop.md)，先查库，确认后才提交 |
 
 ## 分类与精细度
 
@@ -29,6 +29,8 @@ blender --background --factory-startup --python scripts/stage-models/refine.py -
 ```
 
 ## 用 Tripo 生成
+
+下表是服务端 API 的预估积分。个人 Mac 也可按[本机双通道指南](tripo-desktop.md)绑定账号，网页积分以提交前的独立报价为准。
 
 ```bash
 TRIPO_API_KEY=你的密钥

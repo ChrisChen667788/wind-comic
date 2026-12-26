@@ -1,16 +1,18 @@
-# Wind Comic 🌬️ · 中文营销文案合集
+# Wind Comic · 中文发布素材
 
-> 给社媒 / 公众号 / 小红书 / 知乎 / 即刻 / B 站 / 视频号 / 抖音 评论区 / 模型站 (ModelScope, HuggingFace) 直接复制粘贴.
-> 不同平台不同长度, 一篇拿一篇用.
+[发布计划](launch-plan.md) · [演示样片与素材](../assets/promo/red-coat/README.md) · [五类制作流程](creator-guide.md)
 
----
+## 项目简介
 
-## 🔥 一句话 (1 line)
+> Wind Comic 是开源 AI 视频制作工作室。先在 3D 导演台排一场戏，再逐镜生成、比较和重拍，最后在时间线上检查配音与字幕。团队可以复用同一套角色和道具，并按账号查看用量。
 
-> **一句话, 出完整短剧 — 不是 5 秒 demo, 是上头 30 秒漫剧.**
-> Wind Comic — 开源多 Agent AI 流水线, 一个视频模型只是其中一个环节, 我们有 8 个 agent; 比 Kling 多一个时间线编辑器, 比 Higgsfield 开源.
+## 发布草稿
 
----
+> 导演想把一个远景换成近景，需要整场重做吗？打开 Wind Comic 的演示工程，移动一次机位，保存后再打开。先用占位素材练习，再决定哪些镜头值得付费生成。https://github.com/ChrisChen667788/wind-comic
+
+## 历史文案库
+
+下方保留旧版渠道草稿。复用前请按最新标签重核数据、服务能力与授权范围。
 
 ## 🔥 微博 / 小红书 短文案 (140 字)
 
@@ -51,7 +53,7 @@
 
 最大尊重: **接你自己的 LLM**. 改 3 行 `.env` 就能在 OpenAI / DeepSeek / Claude (via OpenRouter) / 通义 / Kimi / 本地 Ollama 之间换. 不绑定 provider, 不薅你羊毛.
 
-8130 个单测全过 / TypeScript 严格模式 / MIT 开源.
+8140 个单测全过 / TypeScript 严格模式 / MIT 开源.
 
 GitHub: https://github.com/ChrisChen667788/wind-comic
 
@@ -75,7 +77,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 我想要的: **开源 + 多 Agent 协同 + 中文优先 + 自带 LLM + 实时多人协作**. 都没有. 自己造一个.
 
-8 个月, v2.0 → v13.86, 8130 个单测, MIT 开源. 这就是 **Wind Comic**.
+8 个月, v2.0 → v13.87, 8140 个单测, MIT 开源. 这就是 **Wind Comic**.
 
 ## 核心架构
 
@@ -154,8 +156,8 @@ OPENAI_MODEL=<模型名>
 ## 数据
 
 - 8 个月 21 个 sprint
-- v2.0 → v13.86
-- **8130 个单测全过**
+- v2.0 → v13.87
+- **8140 个单测全过**
 - **TypeScript 严格模式, 0 错误**
 - **MIT 开源**
 - **0 强制依赖外部 API key** (没配 Minimax 也能跑, 自动 fallback)
@@ -189,7 +191,7 @@ OPENAI_MODEL=<模型名>
 > · Style Bible 锁画风 / DNA 锁脸 / ffmpeg 烧中文字幕
 > · Logic Pro 风时间线 + 实时多人协作 (Yjs)
 > · 接你自己的 LLM (12+ provider, 0 改代码)
-> · 8130 测试全过 / MIT 开源
+> · 8140 测试全过 / MIT 开源
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -204,7 +206,7 @@ OPENAI_MODEL=<模型名>
 > 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 / 锁画风 / 中文字幕真烧入 / 实时多人协作 / 接你自己的 LLM. MIT 开源.
 >
 > GitHub: github.com/ChrisChen667788/wind-comic
-> v13.86 · 8130 单测全过 · 0 API key 强制依赖.
+> v13.87 · 8140 单测全过 · 0 API key 强制依赖.
 
 详细全文 → 看 [`docs/modelscope-profile.md`](modelscope-profile.md).
 
@@ -233,7 +235,7 @@ OPENAI_MODEL=<模型名>
 
 ## 🔥 GitHub 简介 (about)
 
-> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · open source · 8130 tests passing.
+> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · open source · 8140 tests passing.
 
 ---
 
