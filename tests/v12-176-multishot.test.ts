@@ -27,7 +27,10 @@ describe('v12.176 · groupContinuousShots', () => {
     const o = fs.readFileSync('services/hybrid-orchestrator.ts', 'utf-8');
     expect(o).toContain("KLING_MULTISHOT === '1'");
     expect(o).toContain('msProducedByHead.get(msInfo.headShot)');
-    expect(o).toContain('多镜合并');
+    expect(o).toContain('await renderKlingGroup(group, this.klingService');
+    const renderer = fs.readFileSync('lib/kling-group-clips.ts', 'utf-8');
+    expect(renderer).toContain('await service.generateMultiShot(');
+    expect(renderer).toContain('return splitKlingResult(result.videoUrl, group)');
     expect(o).toContain('合并失败,退单镜');
     // 分组表须在 per-shot 循环外(msProducedByHead 声明早于第一处 board.shotNumber 使用)
     expect(o.indexOf('msProducedByHead = new Map')).toBeLessThan(o.indexOf('[Video] Shot ${board.shotNumber}'));

@@ -2948,9 +2948,9 @@ ${shots.map((s, i) => {
     const videoCast = this.cast({ protagonistName: characters?.[0]?.character || characters?.[0]?.name, designed: designedOf(characters) });
 
     // v12.176(KLING_MULTISHOT=1,默认关):连续镜分组 —— 组≥2 时首镜以 v3 15s 一次调用产整段,
-    // 组员镜复用组产物(mergedInto),composer 拼接时长已含。A/B 实测定去留。
+    // 一次生成后按镜切开，组内成员只使用自己的片段。
     const { groupContinuousShots } = await import('@/lib/multi-shot-merge');
-    const msGroups = process.env.KLING_MULTISHOT === '1' && script?.shots
+    const msGroups = process.env.KLING_MULTISHOT === '1' && process.env.MOCK_ENGINES !== '1' && script?.shots
       ? groupContinuousShots(script.shots as any[])
       : null;
     const msGroupOfShot = new Map<number, { headShot: number; groupSize: number; totalSec: number }>();
@@ -2960,7 +2960,7 @@ ${shots.map((s, i) => {
         for (const sh of g.shots) msGroupOfShot.set(sh.shotNumber, { headShot: g.shots[0].shotNumber, groupSize: g.shots.length, totalSec: g.totalSec });
       }
     }
-    const msProducedByHead = new Map<number, string>(); // 组首镜产物,组员复用
+    const msProducedByHead = new Map<number, Map<number, string>>(); // 组首镜产物,组员复用
 
 
     // 构建场景名→图片URL映射
@@ -3413,32 +3413,24 @@ ${shots.map((s, i) => {
               // v12.175:锁角场景优先走官方 multi-image2video(Elements 多图端点,v1-6 专属)——
               // 首帧+角色正面图 ≤4 张同送,跨镜一致性优于单图 i2v;失败自动落回单图 v3 路径。
               const klingDur = (shot?.duration && shot.duration > 10) ? 15 : (shot?.duration && shot.duration > 5) ? 10 : 5;
-              // v12.176:多镜合并 —— 组员镜直接复用组首产物;组首镜按组总时长 + 编号多镜 prompt 一次调用
               const msInfo = msGroupOfShot.get(board.shotNumber ?? -1);
-              if (msInfo && msInfo.headShot !== board.shotNumber) {
-                const produced = msProducedByHead.get(msInfo.headShot);
-                if (produced) {
-                  console.log(`[Kling-MultiShot] Shot ${board.shotNumber} 复用组首 ${msInfo.headShot} 产物(时长已含)`);
-                  return produced;
-                }
-                // 组首失败/未产 → 走常规单镜(容错)
-              }
-              if (msInfo && msInfo.headShot === board.shotNumber && msInfo.groupSize >= 2) {
-                try {
-                  const { groupContinuousShots, buildMultiShotPrompt } = await import('@/lib/multi-shot-merge');
-                  const g = groupContinuousShots((script?.shots as any[]) || []).find((x) => x.shots[0]?.shotNumber === board.shotNumber);
-                  if (g && g.shots.length >= 2) {
-                    const msPrompt = buildMultiShotPrompt(g);
-                    const msDur = g.totalSec > 10 ? 15 : g.totalSec > 5 ? 10 : 5;
-                    const u = await this.klingService.generateVideo(firstFrameUrl, msPrompt, {
-                      duration: msDur, aspectRatio: this.videoAspect() as any,
-                      onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
-                    });
-                    msProducedByHead.set(board.shotNumber ?? -1, u);
-                    this.emit('agentTalk', { role: AgentRole.VIDEO_PRODUCER, text: `🎬 多镜合并:S${g.shots.map((x) => x.shotNumber).join('+S')} 一次 v3 调用(${msDur}s)` });
-                    return u;
+              if (msInfo && msInfo.headShot === board.shotNumber) {
+                const group = msGroups?.find(g => g.shots[0]?.shotNumber === board.shotNumber);
+                if (group && group.shots.every((s, offset) => storyboards[storyboards.indexOf(board) + offset]?.shotNumber === s.shotNumber)) {
+                  try {
+                    const { renderKlingGroup } = await import('@/lib/kling-group-clips');
+                    const parts = await renderKlingGroup(group, this.klingService, {
+                      firstFrameUrl: firstFrameUrl || undefined, aspectRatio: this.videoAspect(),
+                      onProgress: (progress, status) => this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }),
+                    }, { userId: this.userId, projectId: this.projectId, budget: this.taskBudget });
+                    if (parts) {
+                      msProducedByHead.set(msInfo.headShot, parts);
+                      return parts.get(msInfo.headShot)!;
+                    }
+                  } catch {
+                    console.warn('[Kling-MultiShot] 合并失败,退单镜');
                   }
-                } catch (e) { console.warn('[Kling-MultiShot] 合并失败,退单镜:', e instanceof Error ? e.message.slice(0, 60) : e); }
+                }
               }
               const klingSubjects = subjectReferencesFromMount(shotMount);
               const withPeople = await klingWithCharacters(this.klingService, firstFrameUrl, klingSubjects.length ? klingSubjects : subjects, enhancedPrompt, {
@@ -3586,7 +3578,9 @@ ${shots.map((s, i) => {
       // 首帧和角色图转成引擎取得到的形式再交给引擎链;谁收得下内嵌图由注册表挑(lib/video-plugin-refs)
       const pv = await pluginVideoRefs({ firstFrameUrl: hasFirstFrame ? firstFrameUrl : undefined, subjects: mrBundle.subjectImages, names: mrBundle.characterNames, referenceImages: mrBundle.referenceImages });
       const lostNote = lostRefsNotice(pv.lost, board.shotNumber); if (lostNote) this.refNotice(lostNote);
-      const videoUrl: string = await withVideoPlugin(
+      const msInfo = msGroupOfShot.get(board.shotNumber ?? -1);
+      const memberUrl = msInfo && msProducedByHead.get(msInfo.headShot)?.get(board.shotNumber ?? -1);
+      const videoUrl: string = memberUrl || await withVideoPlugin(
         {
           prompt: enhancedPrompt,
           firstFrameUrl: pv.firstFrameUrl,
@@ -3610,7 +3604,8 @@ ${shots.map((s, i) => {
         (p, usage) => { if (!p) return; reportedUsage = usage; const r = splitNoFrame(p); ranVideoProvider = r.provider; if (r.noFrame) this.refNotice(noFrameNotice(r.provider, board.shotNumber)); if (r.noRefs) this.refNotice(noRefsNotice(r.provider, board.shotNumber, r.noRefsWhy)); }, // plugin 路径真出片 provider
       );
       // plugin 命中拿 dispatch provider;否则用 legacy 路径的 usedVideoEngine(veo/minimax/kling)。
-      ranVideoProvider = ranVideoProvider || usedVideoEngine;
+      const fromGroup = !!msInfo && msProducedByHead.get(msInfo.headShot)?.get(board.shotNumber ?? -1) === videoUrl;
+      ranVideoProvider = fromGroup ? 'kling' : ranVideoProvider || usedVideoEngine;
       const veoSeconds = ranVideoProvider === 'veo' ? extendedSeconds : 0;
       const charge = videoCharge(ranVideoProvider, veoSeconds || wantDurationSec, reportedUsage);
       // 本镜成片是否带原生音频:开关 on + 有台词 + 真由原生音频引擎出片(veo/kling/grok/seedance/ltx)。
@@ -3622,7 +3617,7 @@ ${shots.map((s, i) => {
       // v12.413:视频是最贵的一步 —— 出片后记账时同步走任务预算闸,
       // 并在此汇报里程碑(视频是「导演→编剧→分镜→视频」链条的最后一环,
       // 也是最自然的人工确认点)。
-      if (videoUrl && isValidVideoUrl(videoUrl) && process.env.MOCK_ENGINES !== '1') {
+      if (!fromGroup && videoUrl && isValidVideoUrl(videoUrl) && process.env.MOCK_ENGINES !== '1') {
         const _vidCost = charge.costCny; // 真出片的引擎(插件链出的片原来一律按 ¥0.3/s 估)
         const _vidGate = this.taskBudget.request(_vidCost, '视频生成');
         if (!_vidGate.allowed) {
@@ -3632,7 +3627,7 @@ ${shots.map((s, i) => {
       }
 
       // v12.4.0:视频成本落库(每个真出片的镜头记一笔;mock 模式零成本不记)。fire-and-forget。
-      if (videoUrl && isValidVideoUrl(videoUrl) && process.env.MOCK_ENGINES !== '1') {
+      if (!fromGroup && videoUrl && isValidVideoUrl(videoUrl) && process.env.MOCK_ENGINES !== '1') {
         void recordCostLog({
           userId: this.userId, projectId: this.projectId,
           engine: `video-${ranVideoProvider || 'engine'}`,
@@ -3644,8 +3639,8 @@ ${shots.map((s, i) => {
       }
 
       // 剪辑时上限取可用片长，避免续接成功后仍被裁成单段。
-      const designedDur = (shot as any)?.duration;
-      const clipDuration = designedDur && designedDur > 0 ? Math.max(2, Math.min(designedDur, veoSeconds || 8)) : 8;
+      const designedDur = (shot as any)?.duration ?? (fromGroup ? 5 : undefined);
+      const clipDuration = designedDur && designedDur > 0 ? Math.max(2, Math.min(designedDur, fromGroup ? 15 : veoSeconds || 8)) : 8;
       const clip = { shotNumber: board.shotNumber, videoUrl, duration: clipDuration, status: isValidVideoUrl(videoUrl) ? 'completed' as const : 'error' as const, nativeAudio: clipNativeAudio };
 
       // v2.9 P1 Keyframes: 异步抽末帧存进 shotLastFrames,下一 shot 开始时会读它作参考图
@@ -3703,7 +3698,7 @@ ${shots.map((s, i) => {
     const queue = storyboards.map((board, i) => ({ board, i }));
     const workers: Promise<void>[] = [];
 
-    for (let w = 0; w < Math.min(CONCURRENCY, queue.length); w++) {
+    for (let w = 0; w < Math.min(msGroupOfShot.size ? 1 : CONCURRENCY, queue.length); w++) {
       workers.push((async () => {
         while (queue.length > 0) {
           const task = queue.shift();
