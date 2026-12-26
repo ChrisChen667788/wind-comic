@@ -13,6 +13,7 @@ import { nanoid } from 'nanoid';
 import { getDbDriver } from '../db-driver';
 
 export interface ProjectRow {
+  style_id?: string | null;
   id: string;
   user_id: string;
   title: string;
@@ -28,7 +29,7 @@ export interface ProjectRow {
 const COLS = 'id, user_id, title, description, cover_urls, status, aspect, created_at, updated_at';
 
 export async function getProject(id: string): Promise<ProjectRow | null> {
-  return getDbDriver().get<ProjectRow>(`SELECT ${COLS} FROM projects WHERE id = ?`, [id]);
+  return getDbDriver().get<ProjectRow>(`SELECT ${COLS}, style_id FROM projects WHERE id = ?`, [id]);
 }
 
 /** 校验归属: 项目存在且属于该用户才返回. */

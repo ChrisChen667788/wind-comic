@@ -79,7 +79,7 @@ const ZH_IDEA = '星际飞船在深空发现远古遗迹,船员因恐惧产生�
 const EN_IDEA = 'A starship crew discovers an ancient ruin in deep space and turns on each other';
 const RU_IDEA = 'Экипаж звездолёта находит древние руины в глубоком космосе';
 
-async function run(opts: { idea: string; language?: unknown; projectId?: string; resume?: boolean; replicaScript?: unknown; requirements?: unknown; references?: unknown }) {
+async function run(opts: { style?: string; idea: string; language?: unknown; projectId?: string; resume?: boolean; replicaScript?: unknown; requirements?: unknown; references?: unknown }) {
   h.instances.length = 0;
   h.directorIdeas.length = 0;
   const projectId = opts.projectId ?? `plp-${nanoid(8)}`;
@@ -87,7 +87,7 @@ async function run(opts: { idea: string; language?: unknown; projectId?: string;
   const scripts: Array<{ shots: Array<{ dialogue?: string }> }> = [];
   await runCreatePipeline(
     { actorId: await pipelineUserId(),
-      idea: opts.idea, projectId,
+      idea: opts.idea, projectId, style: opts.style,
       ...(opts.language !== undefined ? { language: opts.language } : {}),
       ...(opts.replicaScript ? { replicaScript: opts.replicaScript } : {}),
       ...(opts.requirements ? { requirements: opts.requirements } : {}),
@@ -319,3 +319,16 @@ it('无项目也没有请求身份时停止，不使用数据库中的第一人'
   await runCreatePipeline({idea:'雨夜的车站',projectId:nanoid()}, events);
   expect(events).toHaveBeenCalledWith('error',expect.objectContaining({code:'missing_actor'}));
 });
+
+it('persists creation style, restores it when resuming and honors explicit replacement', async () => {
+  const { projectId } = await run({ idea: ZH_IDEA, style: 'Ink Wash' });
+  expect(h.instances[0]?.userSelectedStyle).toBe('Ink Wash');
+  h.cp = { plan: { title: 't', genre: '科幻', characters: [], scenes: [] }, styleBibleUrl: 'https://img.test/bible.png' };
+  await run({ idea: ZH_IDEA, projectId, resume: true });
+  expect(h.instances[0]?.userSelectedStyle).toBe('Ink Wash');
+  expect(h.instances[0]?.styleKeywords).toContain('sumi-e');
+  await run({ idea: ZH_IDEA, projectId, resume: true, style: 'Cyber Neon' });
+  expect(h.instances[0]?.userSelectedStyle).toBe('Cyber Neon');
+  const { getProject } = await import('@/lib/repos/project-repo');
+  expect((await getProject(projectId))?.style_id).toBe('Cyber Neon');
+}, 60000);

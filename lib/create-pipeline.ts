@@ -171,9 +171,9 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     }
 
     // ── 注入用户选定画风（覆盖自动检测）──
-    if (style) {
-      orchestrator.setUserStyle(style);
-    }
+    // 续跑请求可能只有项目 ID，沿用先前落库的画风，不把旧值写回覆盖并发编辑。
+    const effectiveStyle = style || (opts?.resume ? (await getProject(projectId))?.style_id : undefined);
+    if (effectiveStyle) orchestrator.setUserStyle(effectiveStyle);
 
     // ── v12.0.4 注入剪辑风格指令(一句话调 pacing/转场)──
     if (editStyle && typeof editStyle === 'string') {
@@ -473,7 +473,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       const { buildReplicaPlan } = await import('./pull-sheet-replace');
       plan = buildReplicaPlan(
         (replicaScript.shots as any[]).map((sh) => ({ characters: sh.characters || [], scene: sh.sceneDescription || '' })),
-        { style: style || '' },
+        { style: effectiveStyle || '' },
       );
       send('step', { step: 'director' });
       send('status', { message: '拉片复刻:按原片结构合成导演计划(跳过创意导演)...' });
