@@ -16,6 +16,10 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Verify distribution · 发布核验 | [v13.85.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.85.0) | Check both build workflows, tagged images and the mirror's published version. |
 | Personal 3D credits · 本机积分 | [v13.86.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.86.0) | [Bind the local account](docs/tripo-desktop.md) and review the selected channel before generating. |
 | First project · 开始创作 | [v13.87.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.87.0) | [Choose a workflow](docs/creator-guide.md) and check the demo setting before using live providers. |
+| Recover camera settings · 恢复机位 | [v13.88.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.88.0) | Reopen the same shot in this tab and [restore the preview](docs/stage-models.md#关闭导演台后继续调整机位) before saving. |
+| Preflight credits · 生成前核价 | [v13.89.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.89.0) | In engine health, check the grade and input type against the available credits. |
+| Review charges · 核对积分 | [v13.90.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.90.0) | [Compare receipts, estimates and reuse](docs/stage-models.md#核对建模积分) separately for each channel. Earlier charges stay in the old ledger. |
+| Resume a model task · 恢复建模 | [v13.91.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.91.0) | [Check the existing job](docs/stage-models.md#断线后核对原任务) before starting another paid request. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

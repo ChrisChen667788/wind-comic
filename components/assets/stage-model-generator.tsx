@@ -8,12 +8,13 @@
  */
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { ModelJobCheck } from './model-job-check';
 import { CircleNotch, MagicWand } from '@phosphor-icons/react';
 import { creditsToCny, GENERATE_IMAGE_MAX_MB, GENERATE_PROMPT_MAX, generationCredits, isDualMode, studioEstimate, type DesktopMode, type GenerateJob, type GeneratorInfo } from '@/lib/stage-model-generate';
 import { GRADE_HINT, MODEL_CATEGORIES, MODEL_GRADES, type ModelCategory, type ModelGrade, type StageModel } from '@/lib/stage-models';
 
 const field = 'bg-transparent border border-[var(--cinema-border)] rounded px-1.5 py-1 text-[11px]';
-const POLL_MS = 3000;
+
 
 export function StageModelGenerator({ open, seed, category: tab, request, renderMatch, onDone, onClose }: {
   /** 收起时只剩正在做的任务 —— 付过钱的东西不能因为面板关着就看不见 */
@@ -60,31 +61,12 @@ export function StageModelGenerator({ open, seed, category: tab, request, render
     return () => { live = false; };
   }, []);
 
-  // 有没做完的任务就一直问进度;页面重开时从接口里领回来的也在这里接着等
-  const poll = useCallback(async (job: GenerateJob) => {
-    try {
-      const r = await fetch(`/api/stage-models/generate/${job.id}`, req.current());
-      const b = await r.json().catch(() => ({}));
-      if (!r.ok || !b.job) return;   // 这次没问到,下一轮再问
-      const next = b.job as GenerateJob;
-      setJobs((list) => (next.status === 'done' ? list.filter((j) => j.id !== next.id) : list.map((j) => (j.id === next.id ? next : j))));
-      if (next.status === 'done' && next.model) done.current(next.model, next);
-    } catch { /* 断网:下一轮再问 */ }
+  const onProgress = useCallback((next: GenerateJob) => {
+    setJobs(list => next.status === 'done'
+      ? list.filter(j => j.id !== next.id)
+      : list.map(j => j.id === next.id ? next : j));
+    if (next.status === 'done' && next.model) done.current(next.model, next);
   }, []);
-  const waiting = jobs.filter((j) => j.status !== 'failed' && j.status !== 'done');
-  const key = waiting.map((j) => j.id).join();
-  const latest = useRef(waiting);
-  latest.current = waiting;
-  useEffect(() => {
-    if (!key) return;
-    let stop = false, timer: ReturnType<typeof setTimeout>;
-    const tick = async () => {
-      await Promise.all(latest.current.map(poll));     // 等上一轮回来再排下一轮:入库那次要下载,可能好几秒
-      if (!stop) timer = setTimeout(tick, POLL_MS);
-    };
-    timer = setTimeout(tick, POLL_MS);
-    return () => { stop = true; clearTimeout(timer); };
-  }, [key, poll]);
 
   const credits = generationCredits(grade, !!image);
   const webCredits = studioEstimate(grade, !!image);
@@ -205,6 +187,7 @@ export function StageModelGenerator({ open, seed, category: tab, request, render
             <span className="flex items-center gap-1"><CircleNotch size={12} className="animate-spin" />「{j.prompt.slice(0, 20)}」{j.status === 'saving' ? '正在下载入库' : `生成中 ${j.progress}%`},通常 1–3 分钟,可以先去做别的</span>
           )}
           {j.status !== 'failed' && j.error && <span className="opacity-70">{j.error}</span>}
+          <ModelJobCheck job={j} request={request} onProgress={onProgress} />
           {j.fileUrl && <a href={j.fileUrl} download="tripo-model.glb" className="underline">下载原文件</a>}
           {j.status === 'failed' && <button type="button" onClick={() => dismiss(j)} className="opacity-60 hover:opacity-100">{j.fileUrl ? '不要了' : '知道了'}</button>}
         </div>

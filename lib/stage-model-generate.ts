@@ -77,6 +77,7 @@ export interface GenerateJob {
   fileUrl?: string;
   model?: StageModel;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface GeneratorInfo { desktop?: DesktopInfo; nativeApi?: boolean; available: boolean; mock: boolean; cnyPerCredit: number; jobs: GenerateJob[] }

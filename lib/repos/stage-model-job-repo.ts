@@ -100,7 +100,7 @@ export async function moveJob(id: string, from: GenerateStatus, to: GenerateStat
 export async function toJob(r: JobRow): Promise<GenerateJob> {
   const model = r.model_id ? await getStageModel(r.model_id, r.user_id) : null;
   return {
-    id: r.id, status: r.status, progress: Number(r.progress), prompt: r.prompt, category: r.category, grade: r.grade, credits: Number(r.credits), createdAt: r.created_at,
+    id: r.id, status: r.status, progress: Number(r.progress), prompt: r.prompt, category: r.category, grade: r.grade, credits: Number(r.credits), createdAt: r.created_at, updatedAt: r.updated_at,
     ...(r.desktop_mode ? { channel: r.credit_channel, estimated: !!Number(r.estimated) } : {}),
     ...(r.error ? { error: r.error } : {}), ...(r.file_url ? { fileUrl: r.file_url } : {}), ...(model ? { model } : {}),
   };
