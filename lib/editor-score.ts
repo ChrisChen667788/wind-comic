@@ -79,6 +79,7 @@ export async function scoreFinalVideo(
   sampleCount = 4,
 ): Promise<EditorScoreResult | null> {
   if (!videoUrl) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[EditorScore] OPENAI_API_KEY missing');
     return null;

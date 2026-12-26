@@ -47,6 +47,7 @@ export async function POST(request: NextRequest) {
   // 而且没有登录态 → cost-log 一条记录都写不下,事后连「谁花的」都查不到。
   const _paid = await guardPaidEndpoint(request, { pendingCostCny: 0.2 });
   if (!_paid.ok) return Response.json({ error: '需要登录' }, { status: _paid.response.status });
+  if (process.env.MOCK_ENGINES === '1') return Response.json({ error: '演示模式不调用真实文本模型' }, { status: 403 });
   let body: any = {};
   try { body = await request.json(); } catch {}
 

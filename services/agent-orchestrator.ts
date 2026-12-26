@@ -1,3 +1,4 @@
+import { requireLiveEngine } from '@/lib/engine-access';
 import OpenAI from 'openai';
 import { API_CONFIG } from '@/lib/config';
 import {
@@ -145,6 +146,7 @@ export class AgentOrchestrator {
       agent.currentTask = '分析创意，制定拍摄计划';
       agent.progress = 10;
 
+      requireLiveEngine();
       const response = await this.openai.chat.completions.create({
         model: API_CONFIG.openai.model,
         messages: [{
@@ -193,6 +195,7 @@ export class AgentOrchestrator {
       agent.currentTask = '创作剧本和对话';
       agent.progress = 10;
 
+      requireLiveEngine();
       const response = await this.openai.chat.completions.create({
         model: API_CONFIG.openai.model,
         messages: [{
@@ -253,6 +256,7 @@ export class AgentOrchestrator {
         agent.progress = Math.round(((i + 1) / characters.length) * 100);
 
         // 生成详细的视觉描述
+        requireLiveEngine();
         const visualDesc = await this.openai.chat.completions.create({
           model: API_CONFIG.openai.model,
           messages: [{
@@ -486,6 +490,7 @@ export class AgentOrchestrator {
       agent.currentTask = '审核整体创作质量';
       agent.progress = 10;
 
+      requireLiveEngine();
       const response = await this.openai.chat.completions.create({
         model: API_CONFIG.openai.model,
         messages: [{

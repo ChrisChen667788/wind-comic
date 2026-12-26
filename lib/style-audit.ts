@@ -98,6 +98,7 @@ export async function auditShotStyle(
   if (!shotImageUrl.startsWith('http') || !styleBibleUrl.startsWith('http')) {
     return null;
   }
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[StyleAudit] OPENAI_API_KEY missing, skip audit');
     return null;

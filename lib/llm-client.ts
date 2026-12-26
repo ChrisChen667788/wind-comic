@@ -93,6 +93,7 @@ export interface LLMCallResult {
 
 /** 调 LLM, 主→MiniMax 兜底, 首个成功即返回; 内置超时 + <think> 剥离. */
 export async function callLLMWithFallback(opts: LLMCallOpts): Promise<LLMCallResult> {
+  if (process.env.MOCK_ENGINES === '1') return { ok: false, error: '演示模式不调用真实文本模型', attemptsTried: [] };
   // v12.120:接入 llm-health 健康缓存(与 orchestrator 对齐)—— 网关拥堵时段
   // 广告工具端点(hook-ideas/publish-copy 等)不再每次白撞已知超时/饱和的模型。
   const { filterHealthyAttempts, markLLMDown, llmKey } = await import('@/lib/llm-health');

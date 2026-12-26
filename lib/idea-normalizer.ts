@@ -182,6 +182,7 @@ async function expandWithLlm(
   rawIdea: string,
   signal?: AbortSignal,
 ): Promise<{ expanded: string; genre: string } | null> {
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) return null;
 
   const openai = new OpenAI({

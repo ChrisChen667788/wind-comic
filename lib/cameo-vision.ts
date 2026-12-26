@@ -174,6 +174,7 @@ export async function toVisionImageInput(imageUrl: string): Promise<string | nul
  */
 export async function scoreCameoImage(imageUrl: string): Promise<CameoPreviewResult | null> {
   if (!imageUrl) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[CameoVision] OPENAI_API_KEY missing, skip scoring');
     return null;
@@ -298,6 +299,7 @@ export async function scoreShotConsistency(
   characterName?: string,
 ): Promise<ShotConsistencyResult | null> {
   if (!shotImageUrl || !referenceImageUrl) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[CameoConsistency] OPENAI_API_KEY missing, skip');
     return null;

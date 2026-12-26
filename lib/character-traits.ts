@@ -95,6 +95,7 @@ export async function extractCharacterTraits(
 ): Promise<CharacterTraits[] | null> {
   if (!rawScript || rawScript.trim().length === 0) return null;
   if (!Array.isArray(names) || names.length === 0) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[character-traits] OPENAI_API_KEY 未配置, 跳过抽取');
     return null;
@@ -319,6 +320,7 @@ export async function traitsFromFace(
   opts: FaceTraitsOptions = {},
 ): Promise<CharacterTraits | null> {
   if (!imageUrl) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[traitsFromFace] OPENAI_API_KEY 未配置');
     return null;

@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
   // 这是纯手工调试端点(全仓无任何调用方),所以:
   //   · 生产环境直接 404 —— 调试端点本就不该在生产可达;
   //   · 非生产要求登录 —— 挡住同网段的随手探测。
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' || process.env.MOCK_ENGINES === '1') {
     return NextResponse.json({ message: 'Not found' }, { status: 404 });
   }
   const _u = requireUser(request);
@@ -22,8 +22,6 @@ export async function GET(request: NextRequest) {
   console.log(`[TEST-LLM] 开始测试 model=${model}`);
 
   try {
-    const controller = new AbortController();
-    setTimeout(() => controller.abort(), 120000);
 
     const resp = await fetch(`${API_CONFIG.openai.baseURL}/chat/completions`, {
       method: 'POST',
@@ -39,23 +37,17 @@ export async function GET(request: NextRequest) {
         ],
         max_tokens: 100,
       }),
-      signal: controller.signal,
+      signal: AbortSignal.timeout(120000), redirect: 'error',
     });
 
     const data = await resp.json();
     const elapsed = ((Date.now() - start) / 1000).toFixed(1);
 
-    if (data.choices) {
-      const content = data.choices[0].message.content;
-      console.log(`[TEST-LLM] ✅ 完成 ${elapsed}s: ${content.slice(0, 100)}`);
-      return Response.json({ ok: true, elapsed: `${elapsed}s`, model, content });
-    } else {
-      console.log(`[TEST-LLM] ❌ API错误: ${JSON.stringify(data.error || data).slice(0, 200)}`);
-      return Response.json({ ok: false, error: data.error?.message || 'unknown', elapsed: `${elapsed}s` });
+    if (resp.ok && data?.choices?.[0]?.message?.content) {
+      return Response.json({ ok: true, elapsed: `${elapsed}s`, model });
     }
-  } catch (e: any) {
-    const elapsed = ((Date.now() - start) / 1000).toFixed(1);
-    console.log(`[TEST-LLM] ❌ 异常 ${elapsed}s: ${e.message}`);
-    return Response.json({ ok: false, error: e.message, elapsed: `${elapsed}s` });
+    return Response.json({ ok: false, error: '模型请求未成功', elapsed: `${elapsed}s` });
+  } catch {
+    return Response.json({ ok: false, error: '模型连接失败' });
   }
 }

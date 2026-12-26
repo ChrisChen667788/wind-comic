@@ -181,6 +181,7 @@ export async function auditShotVsScript(
   ctx: ShotScriptContext,
 ): Promise<ShotAuditResult | null> {
   if (!shotImageUrl) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[VisionAudit] OPENAI_API_KEY missing, skip');
     return null;

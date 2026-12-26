@@ -107,6 +107,7 @@ export async function extractCharacterDna(
   imageUrl: string,
 ): Promise<CharacterDna | null> {
   if (!name || !imageUrl) return null;
+  if (process.env.MOCK_ENGINES === '1') return null;
   if (!API_CONFIG.openai.apiKey) {
     console.warn('[CharacterDna] OPENAI_API_KEY missing, skip extraction');
     return null;

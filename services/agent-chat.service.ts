@@ -95,6 +95,10 @@ export class AgentChatService {
       scriptLanguage?: TargetLanguage | null;
     }
   ): AsyncGenerator<{ type: string; content?: string; action?: AgentAction; error?: string }> {
+    if (process.env.MOCK_ENGINES === '1') {
+      yield* new DemoChatService().chat(agentRole, userMessage, context);
+      return;
+    }
     const systemPrompt = (AGENT_PROMPTS[agentRole] || '你是一位AI助手。') +
       viewerLanguageRule(context.scriptLanguage, '凡是要写进剧本、给观众看的文字(台词、旁白、字幕、标题、Hook)') +
       (context.scriptLanguage && context.scriptLanguage !== 'zh' ? '\n和创作者交流的解释、建议照常用中文。' : '');

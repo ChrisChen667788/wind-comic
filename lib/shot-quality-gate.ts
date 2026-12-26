@@ -139,6 +139,7 @@ export function resolveVisionFallbacks(env: NodeJS.ProcessEnv = process.env): Ar
  *  v12.83.0:主网关全挂再切跨网关视觉兜底(MiniMax 直连/显式 env)。 */
 export async function scoreShotStyle(imageUrl: string): Promise<ShotStyleScore | null> {
   const base = API_CONFIG.openai.baseURL;
+  if (process.env.MOCK_ENGINES === '1') return null;
   const key = API_CONFIG.openai.apiKey;
   if (!key) return null;
   const { toVisionImageInput } = await import('@/lib/cameo-vision');
