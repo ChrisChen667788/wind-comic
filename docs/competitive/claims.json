@@ -63,11 +63,11 @@
       "evidence": "已接入 MiniMax / Kling / Veo / Vidu / HappyHorse / Midjourney / flux 网关",
       "falsifyBy": "头部模型转向封闭生态(仅自家 App 可用、无公开 API),使 BYO 接不到最强的那几个",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:比 10 月又弱了一点:带音频文生视频前四名里有两个没有公开 API —— Utopai X(并列第 1,榜上写 No API available)和 Hyperflow H3(第 4,Coming soon)。10 月时只有 Utopai X 一个。其余头部(Wan 3.0、MiniMax H3、Seedance 2.5、FLUX 3 Max、Gemini Omni Flash 1.2、MAGI-2、Kling 4.0)榜上都列了 API 价格。另一层弱化在我们自己:「填 key 即可调度」的前提是我们接了 —— Kling 4.0、Seedance 2.5、MAGI-2、Gemini Omni Flash 的视频能力都还没接(见 C36)。",
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "模型的产品名、订阅资格和 API 准入应分别核对。Midjourney 对自动化有明确限制。项目支持提示词转换，无法从该能力推出订阅者拥有接口访问权。其他模型需逐项确认授权和实现。",
       "lastVerdictSources": [
-        "https://artificialanalysis.ai/video/leaderboard/text-to-video",
-        "https://artificialanalysis.ai/video/leaderboard/image-to-video"
+        "https://docs.midjourney.com/hc/en-us/articles/32013696484109-Community-Guidelines",
+        "lib/midjourney-params.ts"
       ]
     },
     {
@@ -108,12 +108,13 @@
       "evidence": "调研标 verified;代码核对:仍拼 --cref,全仓与 .env.local 均未指定 MJ 版本,走网关默认",
       "falsifyBy": "实测一次 MJ 出图并检查网关实际版本;若仍是 V6 则 --cref 有效,本条降级为「随时会发生」",
       "note": "**本轮无 MJ 额度可验,如实标为待实测**。可观测信号:若失效,cameo-vision-retry 触发率会异常升高",
-      "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:MJ 一侧:V8.2 是当前默认;`--cref` 只在 V6 有效,V7 用 `--oref`,V8.x 改用 Edit Model。我们这边:`lib/midjourney-params.ts` 显式钉 `--v 7` 并按版本发对应参数,所以原断言里「仍在发 --cref 且未指定版本」早已不成立。剩下没验证的是网关是否一直支持 V7 —— 没有可用的 MJ 网关,真调不了。",
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "本项目按所选版本输出参考参数。V7 使用 Omni Reference，V6 使用角色参考。已测试行内参数转换、参考图保留及后续中文文本，未通过外部渠道生成图片。",
       "lastVerdictSources": [
-        "https://updates.midjourney.com/v8-1-is-now-the-default-model",
-        "https://docs.midjourney.com/hc/en-us/articles/36285124473997"
+        "https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference",
+        "lib/midjourney-params.ts",
+        "tests/mj-reference-compat.test.ts"
       ]
     },
     {
@@ -124,8 +125,12 @@
       "evidence": "逐个核对 provider 调用点:只用了基础 t2v/i2v 与 t2i",
       "falsifyBy": "v12.402–405 落地后逐项复核调用点",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:与上轮相同:五项里四项已接进主流程(Veo 续接、Kling 口型、Kontext 局部重绘、H3 参考视频),只剩 Kling 多镜连贯没有调用点(见 C22)。Veo 续接只在单镜超过 8 秒时触发(见 C23)。中文 README 的「劣势」一段到本轮之前还写着「都还没调用」,已改。"
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "可灵连续分组和 Veo 长镜续接都有主管线调用，受开关和时长约束。已核验分组切片、单次记账及并发续接，未核实全部上游能力或真实出片质量。",
+      "lastVerdictSources": [
+        "services/hybrid-orchestrator.ts",
+        "tests/kling-group-clips.test.ts"
+      ]
     },
     {
       "id": "C8-onboarding-gap",
@@ -260,9 +265,15 @@
       "falsifyBy": "ja/ko/ru 在配了 SYNCSO_API_KEY 的部署上仍拿不到口型;或实测发现 Sync.so 对日语同样错位(那样这条解锁本身就是错的,应退回诚实降级)",
       "trend": "教训:**别人的结论要先自己核一遍**,尤其当它让你去「补一个缺失的东西」时 —— 我照着它差点新建第三份 Sync.so 实现",
       "actionVersion": "v12.418",
-      "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:闸门仍在:ja / ko / ru 的口型默认是 none,配了 `SYNCSO_API_KEY` 才解锁;Kling 有意不在「语种无关」名单里。只有 Kling key、没有 Sync.so key 的部署,ja / ko / ru 仍然没有口型(见 C29)。"
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "日、韩、俄语在配置波形引擎后可执行口型同步。编辑器要求波形能力，当前服务选择 Sync.so，不具备条件时保留原片。未做语言质量评价。",
+      "lastVerdictSources": [
+        "lib/lipsync-language-gate.ts",
+        "services/agents/editor-agent.ts",
+        "services/lipsync-providers.ts",
+        "tests/v2-24-lipsync-providers.test.ts"
+      ]
     },
     {
       "id": "C17-registry-overstated-caps",
@@ -315,9 +326,14 @@
       "evidence": "README:541–542（docker run 一行命令）；docker-compose.demo.yml（image 字段 + pull_policy: missing + 注释「v12.421 起直接拉预构建镜像」）",
       "falsifyBy": "ghcr.io/chrischen667788/wind-comic:latest 拉取失败（镜像未实际推送），或 docker run 命令无法正常启动 web UI",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:README 里的 `docker run … ghcr.io/chrischen667788/wind-comic:latest` 一行命令和 `docker-compose.demo.yml` 都在。"
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "预构建镜像仍可拉取，模拟试用不依赖付费生成服务。现在需要先设置私有会话签名密钥和演示密码。已验证 Compose 的必填项以及缺值和空值处理。",
+      "lastVerdictSources": [
+        "docker-compose.demo.yml",
+        "README.zh-CN.md",
+        "tests/v13-6-selfhost-docs.test.ts"
+      ]
     },
     {
       "id": "C21-market-growth-214-unverified",
@@ -340,11 +356,13 @@
       "evidence": "grep -rn 'generateMultiShot' 在 hybrid-orchestrator.ts 及所有 app/api/ 路由下零命中;仅 tests/v12-406-kling-multishot.test.ts 引用函数名做结构校验",
       "falsifyBy": "hybrid-orchestrator.ts 或任一 app/api/ 路由中出现 klingService.generateMultiShot 的实际调用",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:主流程和 `app/api/` 里仍搜不到 `generateMultiShot` 的调用,只有测试里的结构性检查。Kling 4.0 把多镜做成了最多 10 个关键帧 —— 这个能力的上游已经换代,我们连上一代的都还没用上。",
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "开启 KLING_MULTISHOT 后，符合时长和分组规则的连续镜头可经主管线调用 generateMultiShot。整段只计一次，下载后按镜头切分。验证使用本地合成片段，尚未用付费服务验收。",
       "lastVerdictSources": [
-        "https://kling.ai/quickstart/kling-4-model-user-guide"
+        "services/hybrid-orchestrator.ts",
+        "lib/kling-group-clips.ts",
+        "tests/kling-group-clips.test.ts"
       ]
     },
     {
@@ -355,8 +373,12 @@
       "falsifyBy": "短剧编排默认镜头时长改为 > 8s,或 Scene Extension 改为优先路径而非按长度条件触发",
       "assertedOn": "2026-09-19",
       "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:阈值仍是「单镜时长大于 8 秒」才走续接;4 秒、8 秒的镜头走不到。"
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "Veo 仍只对超过单段时长的镜头续接。并发镜头分开保存续接任务号，估算按实际完成段数记录，受最大段数限制。未用真实余额验证。",
+      "lastVerdictSources": [
+        "services/hybrid-orchestrator.ts",
+        "services/veo.service.ts"
+      ]
     },
     {
       "id": "C24-sora-fallback-verified",
@@ -415,9 +437,14 @@
       "evidence": "lib/image-router.ts:19 ImageEngine = 'mj'|'minimax-multi'|'minimax-single'|'kontext'|'seedream'|'falflux';grep qwen-image services/ 无结果",
       "falsifyBy": "在 ImageEngine 类型中加入 qwen-image 并在 tryEngine 中实现对应 case;或从 GLYPH_CAPABLE_ENGINES 中删除 qwen-image",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:`qwen-image` 仍列在「能渲染中文」的名单里,而出图路由的引擎类型里没有它 —— 仍是一条不可能被选中的死配置。"
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-26",
+      "lastVerdictNote": "带字画面已有千问图像候选和执行路径。当前仅支持北京业务空间，没有参考图才可选用。此处核对接口与本地请求，不代表中文准确率已经实测。",
+      "lastVerdictSources": [
+        "https://help.aliyun.com/en/model-studio/qwen-image-api",
+        "services/qwen-glyph.ts",
+        "tests/qwen-glyph.test.ts"
+      ]
     },
     {
       "id": "C29-kling-ja-ko-lipsync-gating",
@@ -497,13 +524,13 @@
       "evidence": "unite.ai 发布报道:最多 15 张参考图 + 3 段参考音频、2K/4K 10-bit、1–16s。AA 图生视频榜:10-09(v1.0)带音频第 3(1179,$5.04/min@1080p);10-14 换到 v1.1 后榜上没有它(连研究预览一起显示也没有)—— 排名本身不稳,但「我们没接」与排名无关。源码里出现的 Vidu 模型 ID 只有 viduq1 / viduq2-* / viduq3*。",
       "falsifyBy": "vidu.service 能按配置选 Q4 的模型 ID,且有一次真调出片的记录(不是模拟请求)",
       "trend": "国产图生视频头部在换代 —— 我们接的是上一代",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-26",
       "lastVerdictSources": [
-        "https://artificialanalysis.ai/video/leaderboard/image-to-video",
-        "https://www.unite.ai/vidu-releases-q4-preview-of-next-generation-flagship-ai-video-model/"
+        "https://platform.vidu.com/docs/api-reference/video-models/vidu-q4-preview/image-to-video",
+        "services/vidu.service.ts"
       ],
-      "lastVerdictNote": "2026-12-07 复核:仍没接。源码里的 Vidu 型号仍只到 viduq3 系列。Vidu Q4 仍是预览版;我直读图生视频榜(v2.1),它在第 26 位(1028,$7.20/min)—— 两位调研者都报它不在榜上,是读错了。官方文档页本轮打不开(证书过期 / 只渲染出标题),型号 ID 是 `viduq4-preview` 还是 `viduq4` 两种说法都有,接之前要先读到官方页。"
+      "lastVerdictNote": "Vidu 已可手动选择 viduq4-preview，加入输入和时长校验。保留旧版默认值，未核算付费出片质量或价格。"
     },
     {
       "id": "C35-default-model-retired-unnoticed",

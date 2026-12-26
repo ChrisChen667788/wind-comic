@@ -38,7 +38,9 @@ function fixture(daysAgo: number): string {
     JSON.stringify({
       lastReviewedOn: d,
       claims: [
-        { id: 'C-alpha', statement: '断言甲', kind: '护城河边界', assertedOn: d, falsifyBy: '出现反例' },
+        { id: 'C-alpha', statement: '断言甲', kind: '护城河边界', assertedOn: d, falsifyBy: '出现反例',
+          lastVerdict: 'falsified', lastVerdictOn: new Date().toISOString().slice(0, 10),
+          lastVerdictNote: '已找到反例', lastVerdictSources: ['tests/example.test.ts'] },
         { id: 'C-beta', statement: '断言乙', kind: '能力代差', assertedOn: d, falsifyBy: '数值被推翻' },
       ],
       watchlist: [{ area: '视频模型', targets: ['Veo', 'Kling'] }],
@@ -111,6 +113,9 @@ describe('v12.401 竞品分析节奏保障', () => {
       expect(book).toContain('我们用了多少');
       // 上一轮每一条结论都要被摊成待验假设,一条都不能漏
       expect(book).toContain('C-alpha');
+      expect(book).toContain('已被推翻');
+      expect(book).toContain('已找到反例');
+      expect(book).toContain('tests/example.test.ts');
       expect(book).toContain('C-beta');
       expect(book).toContain('出现反例');
       expect(book).toContain('数值被推翻');

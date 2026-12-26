@@ -145,6 +145,15 @@ for (const c of claims.claims || []) {
   lines.push(`- **类型**:${c.kind}`);
   if (c.evidence) lines.push(`- **当时依据**:${c.evidence}`);
   lines.push(`- **怎样才算被推翻**:${c.falsifyBy}`);
+  // A targeted follow-up must not postpone the next full review.
+  const verdict = new Map([['holds', '仍成立'], ['weakened', '部分成立'], ['falsified', '已被推翻'], ['unverified', '未核实']]).get(c.lastVerdict);
+  if (verdict && c.lastVerdictOn) {
+    lines.push(`- ${c.lastVerdictOn} 复核 **${verdict}**`);
+    if (c.lastVerdictNote) lines.push(`  - ${c.lastVerdictNote}`);
+    for (const source of Array.isArray(c.lastVerdictSources) ? c.lastVerdictSources : []) {
+      if (typeof source === 'string') lines.push(`  - ${source}`);
+    }
+  }
   lines.push('');
 }
 lines.push('## 2. 本轮固定要查的对象');
