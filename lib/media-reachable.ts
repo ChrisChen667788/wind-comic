@@ -66,7 +66,8 @@ export function checkMediaReachable(url: string | null | undefined): Reachabilit
   }
 
   if (u.protocol === 'file:') {
-    const p = decodeURIComponent(u.pathname);
+    let p: string;
+    try { p = decodeURIComponent(u.pathname); } catch { return "unknown"; }
     if (!isServeFilePathAllowed(p)) return 'missing';
     return existsSafe(p) ? 'ok' : 'missing';
   }

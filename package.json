@@ -1,6 +1,6 @@
 {
   "name": "wind-comic",
-  "version": "13.62.0",
+  "version": "13.63.0",
   "description": "Wind Comic — multi-agent AI pipeline that turns a one-line idea into a finished short-form drama: script → cinematic storyboards → video, with built-in character consistency, beat-aligned editing, and an open agent ensemble.",
   "main": "index.js",
   "homepage": "https://github.com/ChrisChen667788/wind-comic",
@@ -28,6 +28,7 @@
     "pg:verify": "tsx scripts/pg-verify.ts",
     "pg:test-routes": "node --import tsx scripts/pg-test-routes.cjs",
     "media:preview": "node scripts/media-preview.mjs",
+    "media:probe": "tsx scripts/media-probe.ts",
     "postversion": "node scripts/sync-readme-version.mjs",
     "sync-readme": "node scripts/sync-readme-version.mjs",
     "s3:smoke": "tsx scripts/s3-smoke.mjs",
