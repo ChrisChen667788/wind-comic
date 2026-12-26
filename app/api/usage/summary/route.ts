@@ -38,9 +38,11 @@ export async function GET(request: Request) {
   const since = new Date(now.getTime() - days * 86_400_000).toISOString();
   const projectId = (url.searchParams.get('projectId') || '').trim();
   // admin 可看全量 (scopeUserId=null) 或指定 userId; 创作者锁本人
-  const scopeUserId = isAdmin ? (url.searchParams.get('userId') || null) : userId;
+  const personal = !isAdmin || url.searchParams.get('scope') === 'self';
+  const scopeUserId = personal ? userId : (url.searchParams.get('userId') || null);
   // v9.3.4: 预算从服务端 (users 列) 读, 不再走 ?capCny
-  const { capCny, hardCapCny } = await getUserBudget(scopeUserId || userId);
+  const { capCny, hardCapCny } = scopeUserId
+    ? await getUserBudget(scopeUserId) : { capCny: null, hardCapCny: null };
 
   // ── 展示窗口: cost_log 卷积 ──
   const filters = ['created_at >= ?', 'created_at <= ?'];
@@ -66,9 +68,15 @@ export async function GET(request: Request) {
   });
 
   // ── 预算护栏: 当月花费对软/硬上限裁决 (看板视角, 不含本次操作成本) ──
-  const guard = evaluateBudgetGuard({ spentCny: budget.spentCny, capCny, hardCapCny });
+  const held = scopeUserId ? await driver.get<{ total: string | number }>(
+    'SELECT COALESCE(SUM(amount_cny), 0) AS total FROM budget_holds WHERE user_id = ? AND expires_at > ?',
+    [scopeUserId, now.toISOString()],
+  ) : null;
+  const reservedCny = Math.round(Number(held?.total ?? 0) * 100) / 100;
+  const guard = evaluateBudgetGuard({ spentCny: budget.spentCny + reservedCny, capCny, hardCapCny });
+  const availableCny = guard.hardCapCny == null ? null :
+    Math.max(0, Math.round((guard.hardCapCny - budget.spentCny - reservedCny) * 100) / 100);
 
-  // ── 运维: 活跃配额告警 + 按 provider 失败计数 (窗口内) ──
   // Provider incidents concern the deployment. Never expose them in an account report.
   const activeAlerts = isAdmin && !scopeUserId && !projectId
     ? await listActiveQuotaAlerts({ windowMs: 60 * 60 * 1000 }) : [];
@@ -80,15 +88,17 @@ export async function GET(request: Request) {
   const failuresByProvider = failRows.map((r) => ({ provider: r.provider, failed: Number(r.failed) || 0 }));
 
   // ── v12.223 用量护栏: 本月真实成本 vs 订阅档月度上限 (前端配额环) ──
-  const tierRow = await driver.get<{ subscription_tier?: string }>(
-    `SELECT subscription_tier FROM users WHERE id = ?`, [scopeUserId || userId],
-  );
+  const tierRow = scopeUserId ? await driver.get<{ subscription_tier?: string }>(
+    `SELECT subscription_tier FROM users WHERE id = ?`, [scopeUserId],
+  ) : null;
   const tierId = tierRow?.subscription_tier || 'free';
   const ceiling = accountMonthlyCeilingCny(tierId, tierRow ? (scopeUserId || userId) : undefined);
-  const quota = computeQuotaStatus(tierId, budget.spentCny, ceiling);
+  const quota = scopeUserId ? computeQuotaStatus(tierId, budget.spentCny, ceiling) : undefined;
 
   return NextResponse.json({
-    scope: isAdmin ? (scopeUserId ? 'admin:user' : 'admin:all') : 'self',
+    scope: personal ? 'self' : scopeUserId ? 'admin:user' : 'admin:all',
+    canViewAll: isAdmin,
+    reservedCny, availableCny,
     window: { days, since },
     cost,
     budget,

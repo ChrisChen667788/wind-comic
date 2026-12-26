@@ -265,6 +265,10 @@ export interface Translations {
     eyebrow: string;
     headline: string;
     budgetLabel: string;
+    reservedEstimate: string;
+    spendableNow: string;
+    ownUsageView: string;
+    allUsageView: string;
     budgetPlaceholder: string;
     nearDays: string;
     daySuffix: string;
@@ -694,6 +698,10 @@ const zhCN: Translations = {
       eyebrow: "用量与成本",
       headline: "成本可观测",
       budgetLabel: "月预算 ¥",
+      reservedEstimate: "进行中预留（未入账）",
+      spendableNow: "当前可用",
+      ownUsageView: "我的用量",
+      allUsageView: "全站用量",
       budgetPlaceholder: "不限",
       nearDays: "近",
       daySuffix: "天",
@@ -1138,6 +1146,10 @@ const en: Translations = {
       eyebrow: "Usage & Cost",
       headline: "Cost Observability",
       budgetLabel: "Monthly Budget ¥",
+      reservedEstimate: "Reserved, not yet billed",
+      spendableNow: "Available now",
+      ownUsageView: "My usage",
+      allUsageView: "All accounts",
       budgetPlaceholder: "Unlimited",
       nearDays: "Last",
       daySuffix: "days",
@@ -1556,6 +1568,10 @@ const zhTW: Translations = {
       eyebrow: "用量與成本",
       headline: "成本可觀測",
       budgetLabel: "月預算 ¥",
+      reservedEstimate: "進行中預留（未入帳）",
+      spendableNow: "目前可用",
+      ownUsageView: "我的用量",
+      allUsageView: "全站用量",
       budgetPlaceholder: "不限",
       nearDays: "近",
       daySuffix: "天",
@@ -1974,6 +1990,10 @@ const ja: Translations = {
       eyebrow: "使用量とコスト",
       headline: "コスト可観測性",
       budgetLabel: "月次予算 ¥",
+      reservedEstimate: "処理中の仮押さえ（未計上）",
+      spendableNow: "現在利用可能",
+      ownUsageView: "自分の使用量",
+      allUsageView: "全アカウント",
       budgetPlaceholder: "上限なし",
       nearDays: "過去",
       daySuffix: "日間",
@@ -2473,6 +2493,10 @@ const ko: Translations = {
     "eyebrow": "사용량 및 비용",
     "headline": "비용 가시성",
     "budgetLabel": "월 예산 ¥",
+    "reservedEstimate": "진행 중 예약액 (미청구)",
+    "spendableNow": "현재 사용 가능",
+    "ownUsageView": "내 사용량",
+    "allUsageView": "전체 계정",
     "budgetPlaceholder": "무제한",
     "nearDays": "최근",
     "daySuffix": "일",
@@ -2969,6 +2993,10 @@ const ru: Translations = {
     "eyebrow": "Использование и стоимость",
     "headline": "Наблюдаемость затрат",
     "budgetLabel": "Месячный бюджет ¥",
+    "reservedEstimate": "Зарезервировано, ещё не списано",
+    "spendableNow": "Сейчас доступно",
+    "ownUsageView": "Мои расходы",
+    "allUsageView": "Все аккаунты",
     "budgetPlaceholder": "Без ограничений",
     "nearDays": "За",
     "daySuffix": "дн.",

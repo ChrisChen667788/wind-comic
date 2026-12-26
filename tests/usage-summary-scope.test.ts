@@ -50,3 +50,19 @@ it('includes all 5,001 charges, excludes future dates and keeps the monthly acco
   expect(report.cost.byProject).toEqual([{ projectId: 'a', count: 5001, costCny: 50.01 }]);
   expect(report.budget.spentCny).toBe(62.01);
 });
+
+it('separates live reservations from settled costs and the site total from the administrator budget', async () => {
+  const insert = db.prepare('INSERT INTO budget_holds VALUES (?,?,?,?)');
+  const future = new Date(Date.now() + 60000).toISOString();
+  insert.run('held', id, 1.75, future);
+  insert.run('expired', id, 4.2, new Date(0).toISOString());
+  insert.run('other', 'usage-other', 4.2, future);
+  expect(await read()).toMatchObject({
+    reservedCny: 1.75, availableCny: 3.25, quota: { usedCny: 0 }, budget: { spentCny: 0 },
+  });
+  session.role = 'admin';
+  const all = await read();
+  expect(all).toMatchObject({ scope: 'admin:all', reservedCny: 0, availableCny: null, budget: { capCny: null } });
+  expect(all.quota).toBeUndefined();
+  expect(await read('scope=self&userId=usage-other')).toMatchObject({ scope: 'self', reservedCny: 1.75, availableCny: 3.25 });
+});

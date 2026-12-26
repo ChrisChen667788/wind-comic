@@ -29,6 +29,9 @@ interface Quota {
 }
 interface Summary {
   scope: string;
+  canViewAll?: boolean;
+  reservedCny: number;
+  availableCny: number | null;
   window: { days: number; since: string };
   cost: CostSummary;
   budget: BudgetStatus;
@@ -61,6 +64,8 @@ export default function UsagePage() {
   const tRef = useRef(t);
   tRef.current = t;
   const [days, setDays] = useState(30);
+  const [personal, setPersonal] = useState(false);
+  const latest = useRef(0);
   const [cap, setCap] = useState('');
   const [data, setData] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -82,18 +87,19 @@ export default function UsagePage() {
   };
 
   const load = useCallback(async (d: number) => {
+    const requestId = ++latest.current;
     setLoading(true); setErr('');
     try {
-      const r = await fetch(`/api/usage/summary?days=${d}`);
+      const r = await fetch(`/api/usage/summary?days=${d}${personal ? '&scope=self' : ''}`);
       const j = await r.json();
       if (!r.ok) throw new Error(j?.error || tRef.current.usagePage.loadFailed);
-      setData(j);
+      if (requestId === latest.current) setData(j);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : tRef.current.usagePage.loadFailed);
+      if (requestId === latest.current) setErr(e instanceof Error ? e.message : tRef.current.usagePage.loadFailed);
     } finally {
-      setLoading(false);
+      if (requestId === latest.current) setLoading(false);
     }
-  }, []);
+  }, [personal]);
 
   // v9.3.4: 月预算改存服务端 — 初次拉已存值
   useEffect(() => {
@@ -137,11 +143,16 @@ export default function UsagePage() {
           <h1 className="cinema-headline text-2xl mt-1">{t.usagePage.headline}</h1>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          <label className="flex items-center gap-1 cinema-mono text-[10px] opacity-70">
+          {data?.canViewAll && (
+            <button type="button" className="cinema-btn-ghost !text-[11px]" onClick={() => setPersonal(v => !v)}>
+              {personal ? t.usagePage.allUsageView : t.usagePage.ownUsageView}
+            </button>
+          )}
+          {data?.scope === 'self' && <label className="flex items-center gap-1 cinema-mono text-[10px] opacity-70">
             {t.usagePage.budgetLabel}
             <input type="number" min={0} value={cap} onChange={(e) => setCap(e.target.value)} onBlur={saveCap} placeholder={t.usagePage.budgetPlaceholder}
               className="w-20 bg-[var(--surface)] border border-[var(--border)] rounded px-1.5 py-0.5 text-[11px] outline-none focus:border-[var(--primary)]" />
-          </label>
+          </label>}
           {[7, 30, 90].map((d) => (
             <button key={d} onClick={() => setDays(d)}
               className={`cinema-btn !text-[11px] !py-1 ${days === d ? 'cinema-btn-primary' : 'cinema-btn-ghost'}`}>{t.usagePage.nearDays} {d} {t.usagePage.daySuffix}</button>
@@ -169,6 +180,13 @@ export default function UsagePage() {
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {data.scope !== 'admin:all' && data.reservedCny > 0 && (
+            <div className="cinema-card !p-3 text-[12px] flex flex-wrap gap-4" role="status">
+              <span>{t.usagePage.reservedEstimate} {cny(data.reservedCny)}</span>
+              {data.availableCny != null && <span>{t.usagePage.spendableNow} {cny(data.availableCny)}</span>}
             </div>
           )}
 
