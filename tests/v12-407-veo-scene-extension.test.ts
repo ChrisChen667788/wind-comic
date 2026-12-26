@@ -133,3 +133,21 @@ describe('v12.407 · Veo Scene Extension', () => {
     expect(seen.some((u) => u.includes('/extend')), '一段就够时不该白调续接').toBe(false);
   });
 });
+
+it('two concurrent extension chains keep their own task and model', async () => {
+  vi.stubEnv('VEO_API_KEY', 'local-test');
+  const { VeoService } = await import('@/services/veo.service');
+  const svc = new VeoService();
+  const create = vi.spyOn(svc as any, 'createTaskUnified').mockImplementation(async (...args) => String(args[0]));
+  vi.spyOn(svc as any, 'pollResult').mockImplementation(async (...args) => 'clip-' + args[0]);
+  const extend = vi.spyOn(svc as any, 'createExtendTask').mockImplementation(async (...args) => args[0] + '-next');
+  try {
+    const results = await Promise.all(['a', 'b'].map(p => svc.generateExtended('frame', p, 16, { aspectRatio: '9:16' })));
+    expect(results.map(r => r.videoUrl)).toEqual(['clip-a-next', 'clip-b-next']);
+    expect(create.mock.calls[0][2]).toMatchObject({ aspectRatio: '9:16' });
+    for (const [previous, prompt, model] of extend.mock.calls) {
+      expect(previous).toBe(prompt);
+      expect(model).toBeTruthy();
+    }
+  } finally { vi.unstubAllEnvs(); vi.restoreAllMocks(); }
+});

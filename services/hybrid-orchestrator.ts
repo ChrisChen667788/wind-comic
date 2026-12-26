@@ -3284,6 +3284,7 @@ ${shots.map((s, i) => {
       //   shadow  → legacyVideoGen 出结果给业务, plugin 异步采样比对 telemetry
       // 老引擎块原样塞进闭包, 闭包内 shadow 同名 videoUrl, 一行业务逻辑没动.
       const { withVideoPlugin } = await import('@/lib/plugin-chain-router');
+      let extendedSeconds = 0;
       let usedVideoEngine = ''; // v12.4.0: 记下真正出片的引擎,供成本归类(legacy 路径才知道;plugin 路径留空)
       const legacyVideoGen = async (): Promise<string> => {
       let videoUrl: string = '';
@@ -3379,7 +3380,10 @@ ${shots.map((s, i) => {
               const maxSeg = Math.max(1, Number(process.env.VEO_MAX_SEGMENTS) || 3);
               if (wantSec > VEO_SEGMENT_SEC) {
                 const capped = Math.min(wantSec, maxSeg * VEO_SEGMENT_SEC);
-                const outcome = await this.veoService.generateExtended(firstFrameUrl, enhancedPrompt, capped, { onProgress });
+                const outcome = await this.veoService.generateExtended(firstFrameUrl, enhancedPrompt, capped, {
+                  onProgress, aspectRatio: this.videoAspect(), referenceImages: veoRefs.length ? veoRefs : undefined,
+                });
+                extendedSeconds = outcome.approxSec;
                 console.log(
                   `[Hybrid] Shot ${board.shotNumber} Veo 续接:${outcome.segments} 段 ≈ ${outcome.approxSec}s` +
                   (outcome.stoppedBecause ? `(提前停止:${outcome.stoppedBecause})` : ''),
@@ -3607,7 +3611,8 @@ ${shots.map((s, i) => {
       );
       // plugin 命中拿 dispatch provider;否则用 legacy 路径的 usedVideoEngine(veo/minimax/kling)。
       ranVideoProvider = ranVideoProvider || usedVideoEngine;
-      const charge = videoCharge(ranVideoProvider, wantDurationSec, reportedUsage);
+      const veoSeconds = ranVideoProvider === 'veo' ? extendedSeconds : 0;
+      const charge = videoCharge(ranVideoProvider, veoSeconds || wantDurationSec, reportedUsage);
       // 本镜成片是否带原生音频:开关 on + 有台词 + 真由原生音频引擎出片(veo/kling/grok/seedance/ltx)。
       const clipNativeAudio = wantNativeAudio && isNativeAudioProvider(ranVideoProvider);
       if (clipNativeAudio) {
@@ -3631,20 +3636,16 @@ ${shots.map((s, i) => {
         void recordCostLog({
           userId: this.userId, projectId: this.projectId,
           engine: `video-${ranVideoProvider || 'engine'}`,
-          // v12.422:此前恒按 8s 记账,而实际请求时长来自剧本(最长可到 20s)——
-          // **账目会长期偏低**,而成本面板正是用来判断「这一单花了多少」的。
-          // 记的是**请求时长**:实际产出可能更短(引擎上限不够时),那种情况已由
-          // 上面那条诊断在日志与 agentTalk 里说明,不该在这里再猜一个数。
-          durationSec: wantDurationSec,
+          // Veo 续接按已完成段数计费，保留请求时长方便对账。其他引擎沿用请求时长。
+          durationSec: veoSeconds || wantDurationSec,
           costCny: charge.costCny, resolution: charge.resolution,
-          metadata: { shotNumber: board.shotNumber, ...charge.metadata },
+          metadata: { shotNumber: board.shotNumber, ...charge.metadata, ...(veoSeconds ? { requestedSec: wantDurationSec, segments: veoSeconds / VEO_SEGMENT_SEC } : {}) },
         });
       }
 
-      // v12.13.0(打斗劲爆度):片段带「设计时长」(shot.duration,封顶源片 8s,最少 2s)。
-      // 之前恒 8s → 剪辑层把 3s 设计的爆发镜整段拼成 8s 慢镜;现在让设计时长一路传到 composer 裁切。
+      // 剪辑时上限取可用片长，避免续接成功后仍被裁成单段。
       const designedDur = (shot as any)?.duration;
-      const clipDuration = designedDur && designedDur > 0 ? Math.max(2, Math.min(designedDur, 8)) : 8;
+      const clipDuration = designedDur && designedDur > 0 ? Math.max(2, Math.min(designedDur, veoSeconds || 8)) : 8;
       const clip = { shotNumber: board.shotNumber, videoUrl, duration: clipDuration, status: isValidVideoUrl(videoUrl) ? 'completed' as const : 'error' as const, nativeAudio: clipNativeAudio };
 
       // v2.9 P1 Keyframes: 异步抽末帧存进 shotLastFrames,下一 shot 开始时会读它作参考图

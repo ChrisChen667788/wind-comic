@@ -101,6 +101,7 @@ export class VeoService {
       style?: string;
       referenceImages?: string[];
       onProgress?: ProgressCallback;
+      onCompletedTask?: (id: string, model: string) => void;
     }
   ): Promise<string> {
     if (!this.apiKey || this.apiKey.startsWith('your_')) {
@@ -122,28 +123,23 @@ export class VeoService {
         throw new Error(`Veo: 模型链里只有已下线的型号(${gone.join(',')}),请把 VEO_MODEL / VEO_FALLBACK_MODELS 改成在役的型号(如 veo3.1)`);
       }
     }
-    const originalModel = this.model;
     let lastError: Error | null = null;
 
     for (let i = 0; i < modelChain.length; i++) {
       const m = modelChain[i];
-      this.model = m;
 
       try {
         console.log(`[Veo] [${i + 1}/${modelChain.length}] Trying model=${m} duration=${options?.duration || 8}s`);
-        console.log(`[Veo] Prompt: ${prompt.slice(0, 100)}...`);
 
-        const taskId = await this.createTaskUnified(prompt, imageUrl, options);
+        const taskId = await this.createTaskUnified(prompt, imageUrl, options, m);
 
-        console.log(`[Veo] Task created on ${m}: ${taskId}`);
         // v12.407:续接需要**前一次任务的 task_id**(不是视频 URL)。
         // 此前这个 id 轮询完就丢了,所以 Scene Extension 根本无从谈起。
         this.lastTaskId = taskId;
         this.lastTaskModel = m;
         const videoUrl = await this.pollResult(taskId, 60, options?.onProgress);
 
-        // 成功, 恢复原始配置 (下次调用仍然先用用户选定的主模型)
-        this.model = originalModel;
+        options?.onCompletedTask?.(taskId, m);
         return videoUrl;
       } catch (error) {
         lastError = error as Error;
@@ -152,7 +148,6 @@ export class VeoService {
 
         // 非 transient 错误 (比如协议/校验错误) 就没必要再试其他模型了
         if (!transient) {
-          this.model = originalModel;
           _trackVeoError(lastError, m, 'generateVideo'); // v12.149 引擎天气埋点
           throw lastError;
         }
@@ -160,8 +155,6 @@ export class VeoService {
       }
     }
 
-    // 恢复原始配置
-    this.model = originalModel;
     // 所有模型都失败了, 抛出最后一个错误
     console.error('[Veo] All models exhausted:', modelChain.join(', '));
     _trackVeoError(lastError || new Error('all fallback models failed'), modelChain.join('|'), 'generateVideo'); // v12.149
@@ -188,10 +181,11 @@ export class VeoService {
   private async createTaskUnified(
     prompt: string,
     imageUrl: string,
-    options?: { duration?: number; resolution?: string; aspectRatio?: string; referenceImages?: string[] }
+    options?: { duration?: number; resolution?: string; aspectRatio?: string; referenceImages?: string[] },
+    model = this.model,
   ): Promise<string> {
     const body: Record<string, any> = {
-      model: this.model,
+      model,
       prompt: prompt,
     };
 
@@ -278,10 +272,16 @@ export class VeoService {
     imageUrl: string,
     prompt: string,
     targetSec: number,
-    options?: { onProgress?: (p: number, s: string) => void },
+    options?: { onProgress?: (p: number, s: string) => void; aspectRatio?: string; referenceImages?: string[] },
   ): Promise<ExtendOutcome> {
     const plan = planExtension(targetSec);
-    const firstUrl = await this.generateVideo(imageUrl, prompt, { duration: VEO_SEGMENT_SEC, ...options });
+    // 一个服务实例可同时生成多个镜头，续接只读当前调用完成的任务。
+    let prevTaskId = '';
+    let chainModel = this.model;
+    const firstUrl = await this.generateVideo(imageUrl, prompt, {
+      duration: VEO_SEGMENT_SEC, ...options,
+      onCompletedTask: (id, model) => { prevTaskId = id; chainModel = model; },
+    });
 
     if (plan.extendCount === 0) {
       return { videoUrl: firstUrl, segments: 1, approxSec: VEO_SEGMENT_SEC };
@@ -298,13 +298,13 @@ export class VeoService {
     let stoppedBecause: string | undefined;
 
     for (let i = 0; i < plan.extendCount; i++) {
-      const prevTaskId = this.lastTaskId;
       if (!prevTaskId) {
         stoppedBecause = '上一段没有留下 task_id,无法续接';
         break;
       }
       try {
-        const taskId = await this.createExtendTask(prevTaskId, prompt);
+        const taskId = await this.createExtendTask(prevTaskId, prompt, chainModel);
+        prevTaskId = taskId;
         this.lastTaskId = taskId;
         url = await this.pollResult(taskId, 60, options?.onProgress);
         segments++;
@@ -327,7 +327,7 @@ export class VeoService {
   }
 
   /** 建续接任务。入参是**前一次的 task_id**,不是视频 URL。 */
-  private async createExtendTask(prevTaskId: string, prompt: string): Promise<string> {
+  private async createExtendTask(prevTaskId: string, prompt: string, model: string): Promise<string> {
     const response = await fetchWithTimeout(`${this.baseURL}/v1/video/extend`, {
       method: 'POST',
       headers: {
@@ -335,7 +335,7 @@ export class VeoService {
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: this.lastTaskModel || this.model,
+        model,
         task_id: prevTaskId,
         prompt,
       }),
