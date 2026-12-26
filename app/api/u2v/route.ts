@@ -18,10 +18,10 @@
  *       此前注释写「缺 token 回落 DB 第一个用户(Demo 模式)」,那是 v12.233 之前的行为,已废除。
  */
 
+import { videoAdmissionCny, recordU2V } from '@/lib/u2v-cost';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
-import { getUserFromRequest } from '../auth/lib';
 import { MinimaxService } from '@/services/minimax.service';
 import { KlingService } from '@/services/kling.service';
 import { ViduService } from '@/services/vidu.service';
@@ -46,31 +46,31 @@ export async function routeVideoByDuration(
   prompt: string,
   duration: number,
   onProgress?: (pct: number, msg?: string) => void,  // v4.1.4: Kling 真实进度回调
-): Promise<{ videoUrl: string; model: string }> {
+): Promise<{ videoUrl: string; model: string; provider: 'minimax' | 'kling' | 'vidu'; duration: number }> {
   // 5/6s → Minimax 主路径
   if (duration === 5 || duration === 6) {
     const svc = new MinimaxService();
     const v = await svc.generateVideo(imageUrl, prompt, { duration });
-    return { videoUrl: v, model: 'Minimax-I2V-01' };
+    return { videoUrl: v, model: 'Minimax-I2V-01', provider: 'minimax', duration: duration };
   }
   // 10s → Kling Master, 失败回 Minimax 6s
   if (duration === 10) {
-    if (API_CONFIG.keling.apiKey && !API_CONFIG.keling.apiKey.startsWith('your_')) {
+    if (API_CONFIG.keling?.apiKey && !API_CONFIG.keling.apiKey.startsWith('your_')) {
       try {
         const k = new KlingService();
         const v = await k.generateVideo(imageUrl, prompt, { duration: 10, mode: 'professional', onProgress });
-        return { videoUrl: v, model: 'Kling-Master-10s' };
+        return { videoUrl: v, model: 'Kling-Master-10s', provider: 'kling', duration: 10 };
       } catch (e) {
-        console.warn('[U2V] Kling 10s failed, falling back to Minimax 6s:', e instanceof Error ? e.message : e);
+        console.warn('[U2V] Kling 10s failed, falling back to Minimax 6s');
       }
     }
     const svc = new MinimaxService();
     const v = await svc.generateVideo(imageUrl, prompt, { duration: 6 });
-    return { videoUrl: v, model: 'Minimax-I2V-01-fallback-6s' };
+    return { videoUrl: v, model: 'Minimax-I2V-01-fallback-6s', provider: 'minimax', duration: 6 };
   }
   // 15s → Vidu Q3 Pro, 失败回 Kling 10s, 再失败回 Minimax 6s
   if (duration === 15) {
-    if (API_CONFIG.vidu.apiKey && !API_CONFIG.vidu.apiKey.startsWith('your_')) {
+    if (API_CONFIG.vidu?.apiKey && !API_CONFIG.vidu.apiKey.startsWith('your_')) {
       try {
         const vd = new ViduService();
         const v = await vd.generateVideo(imageUrl, prompt, { duration: 15 });
@@ -78,37 +78,28 @@ export async function routeVideoByDuration(
         // 而当时的 ViduService 根本不传 model —— 决策日志里记着一件没发生过的事。
         // 这个项目有「逐镜可审计决策日志」,一条撒谎的记录比没有记录更糟:
         // 它会让复盘从错误的前提开始。
-        return { videoUrl: v, model: `${vd.lastModel}-15s` };
+        return { videoUrl: v, model: `${vd.lastModel}-15s`, provider: 'vidu', duration: 15 };
       } catch (e) {
-        console.warn('[U2V] Vidu 15s failed, trying Kling 10s:', e instanceof Error ? e.message : e);
+        console.warn('[U2V] Vidu 15s failed, trying Kling 10s');
       }
     }
-    if (API_CONFIG.keling.apiKey && !API_CONFIG.keling.apiKey.startsWith('your_')) {
+    if (API_CONFIG.keling?.apiKey && !API_CONFIG.keling.apiKey.startsWith('your_')) {
       try {
         const k = new KlingService();
         const v = await k.generateVideo(imageUrl, prompt, { duration: 10, mode: 'professional', onProgress });
-        return { videoUrl: v, model: 'Kling-Master-10s-fallback' };
+        return { videoUrl: v, model: 'Kling-Master-10s-fallback', provider: 'kling', duration: 10 };
       } catch (e) {
-        console.warn('[U2V] Kling 10s also failed, falling back to Minimax 6s:', e instanceof Error ? e.message : e);
+        console.warn('[U2V] Kling 10s also failed, falling back to Minimax 6s');
       }
     }
     const svc = new MinimaxService();
     const v = await svc.generateVideo(imageUrl, prompt, { duration: 6 });
-    return { videoUrl: v, model: 'Minimax-I2V-01-fallback-6s' };
+    return { videoUrl: v, model: 'Minimax-I2V-01-fallback-6s', provider: 'minimax', duration: 6 };
   }
   // 不在白名单 → 5s 默认
   const svc = new MinimaxService();
   const v = await svc.generateVideo(imageUrl, prompt, { duration: 5 });
-  return { videoUrl: v, model: 'Minimax-I2V-01-default-5s' };
-}
-
-function resolveUserId(request: Request): string {
-  const payload = getUserFromRequest(request);
-  if (payload?.sub) return payload.sub;
-  // v12.233(对抗复检收尾):删「无 token 回落 DB 第一个用户」——
-  // 那等于匿名即以第一注册用户身份读写,且把行为记到真人头上。
-  // 改哨兵:匿名请求查到的永远是空集,既不泄露也不误伤(与 v12.218 同款处理)。
-  return '__no_auth__';
+  return { videoUrl: v, model: 'Minimax-I2V-01-default-5s', provider: 'minimax', duration: 5 };
 }
 
 export async function POST(request: NextRequest) {
@@ -148,7 +139,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // 守卫已按最低价 ¥1.8 粗筛过一道;这里按**实际 duration** 精算再拦一次(10/15s 更贵)。
   {
     const { assertBudget } = await import('@/lib/budget-enforce');
-    const b = await assertBudget({ userId, pendingCostCny: Math.max(1.8, duration * 0.3), hold });
+    const b = await assertBudget({ userId, pendingCostCny: videoAdmissionCny(duration), hold });
     if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
   }
 
@@ -175,7 +166,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // 画幅走独立字段、都不认 `--` 语法 —— 修前原样发出。护栏只查 PII 与注入,运镜增强只往后追加,都不动它。
   const prompt = enhanceU2VMotionPrompt(toPlainPrompt(verdict.sanitized), cameraPreset || undefined);
 
-  if (!API_CONFIG.minimax.apiKey) {
+  if (!API_CONFIG.minimax.apiKey && !(duration >= 10 && API_CONFIG.keling?.apiKey) && !(duration === 15 && API_CONFIG.vidu?.apiKey)) {
     return NextResponse.json(
       { error: 'MINIMAX_API_KEY 未配置, 无法跑 I2V' },
       { status: 422 },
@@ -207,20 +198,22 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
       // 相对路径(/api/serve-file?key=xxx 等)→ 拼绝对 URL,Minimax 才能 fetch
       resolvedImageUrl = toAbsolute(imageUrl);
     }
-    console.log(`[U2V] image source resolved: ${imageUrl.slice(0, 60)} → ${resolvedImageUrl.slice(0, 80)}`);
+
 
     // v2.14 P0.4: 长镜头模式路由 — 5/6s → Minimax I2V-01, 10s → Kling Master, 15s → Vidu Q3 Pro。
     // 每档失败时降级到下一档(优先长镜头不可得 → 5s I2V 兜底)。
-    const { videoUrl, model } = await routeVideoByDuration(resolvedImageUrl, prompt, duration);
+    const output = await routeVideoByDuration(resolvedImageUrl, prompt, duration);
+    const { videoUrl, model } = output;
     if (!videoUrl) {
       return NextResponse.json({ error: '所有可用模型都返回空视频 URL' }, { status: 422 });
     }
-    console.log(`[U2V] user=${userId} duration=${duration}s model=${model} ok → ${videoUrl.slice(0, 80)}`);
-    return NextResponse.json({ videoUrl, duration, model });
+
+    await recordU2V(userId, 'u2v', duration, output);
+    return NextResponse.json({ videoUrl, duration: output.duration, model });
   } catch (e) {
-    console.error('[U2V] failed:', e);
+    console.error('[U2V] failed');
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'I2V 失败' },
+      { error: 'I2V 失败' },
       { status: 422 },
     );
   }

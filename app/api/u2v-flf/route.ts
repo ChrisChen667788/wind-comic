@@ -16,6 +16,7 @@
  *   422 → { error } (Kling 配置缺 + Minimax 也跑不通时)
  */
 
+import { videoAdmissionCny, recordU2V } from '@/lib/u2v-cost';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '../auth/lib';
@@ -30,21 +31,13 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
-function resolveUserId(request: Request): string {
-  const payload = getUserFromRequest(request);
-  if (payload?.sub) return payload.sub;
-  // v12.233(对抗复检收尾):删「无 token 回落 DB 第一个用户」——
-  // 那等于匿名即以第一注册用户身份读写,且把行为记到真人头上。
-  // 改哨兵:匿名请求查到的永远是空集,既不泄露也不误伤(与 v12.218 同款处理)。
-  return '__no_auth__';
-}
-
 export async function POST(request: NextRequest) {
   return withBudgetHold(hold => postWithBudget(request, hold));
 }
 
 async function postWithBudget(request: NextRequest, hold: BudgetHold) {
-  const userId = resolveUserId(request);
+  const userId = getUserFromRequest(request)?.sub;
+  if (!userId) return NextResponse.json({ error: '请先登录' }, { status: 401 });
 
   let body: any = {};
   try { body = await request.json(); } catch { /* swallow */ }
@@ -70,7 +63,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // v12.4.1: 预算硬上限护栏 —— FLF 视频端点接入(生成前拦,超限不发生费用)。
   {
     const { assertBudget } = await import('@/lib/budget-enforce');
-    const b = await assertBudget({ userId, pendingCostCny: Math.max(1.8, duration * 0.3), hold });
+    const b = await assertBudget({ userId, pendingCostCny: videoAdmissionCny(duration, true), hold });
     if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
   }
 
@@ -129,7 +122,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
       resolveOne(firstFrameUrl),
       resolveOne(lastFrameUrl),
     ]);
-    console.log(`[U2V-FLF] frames resolved: ${firstAbs.slice(0, 60)} → ${lastAbs.slice(0, 60)}`);
+
 
     // ── 首选:Kling 首尾帧 ──
     if (klingReady) {
@@ -140,11 +133,12 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
           mode: 'professional',
         });
         if (videoUrl) {
-          console.log(`[U2V-FLF] user=${userId} Kling FLF ok → ${videoUrl.slice(0, 80)}`);
+
+          await recordU2V(userId, 'u2v-flf', duration, { provider: 'kling', duration });
           return NextResponse.json({ videoUrl, duration, model: 'Kling-FLF' });
         }
       } catch (e) {
-        console.warn('[U2V-FLF] Kling failed, fallback to Minimax single-frame I2V:', e instanceof Error ? e.message : e);
+        console.warn('[U2V-FLF] Kling failed, fallback to Minimax single-frame I2V');
       }
     }
 
@@ -155,7 +149,8 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
       if (!videoUrl) {
         return NextResponse.json({ error: 'Minimax 兜底也返回空 URL' }, { status: 422 });
       }
-      console.log(`[U2V-FLF] user=${userId} Minimax fallback ok → ${videoUrl.slice(0, 80)}`);
+
+      await recordU2V(userId, 'u2v-flf', duration, { provider: 'minimax', duration: duration === 10 ? 6 : 5 });
       return NextResponse.json({
         videoUrl,
         duration: duration === 10 ? 6 : 5,
@@ -166,9 +161,9 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
 
     return NextResponse.json({ error: '所有可用视频引擎都失败' }, { status: 422 });
   } catch (e) {
-    console.error('[U2V-FLF] failed:', e);
+    console.error('[U2V-FLF] failed');
     return NextResponse.json(
-      { error: e instanceof Error ? e.message : 'FLF 失败' },
+      { error: 'FLF 失败' },
       { status: 422 },
     );
   }
