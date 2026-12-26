@@ -166,6 +166,11 @@ async function main() {
   const charge = await db.query("SELECT cost_cny FROM cost_log WHERE engine='tripo-3d' AND user_id=?", [u.id]);
   assert.equal(charge.length, 1);
   assert.equal(Number(charge[0].cost_cny), 0.84);
+  const events = await db.query('SELECT basis, channel, credits FROM stage_model_credit_events WHERE job_id=?', [row.id]);
+  assert.equal(events.length, 1);
+  assert.equal(events[0].basis, 'reported');
+  assert.equal(Number(events[0].credits), 12);
+  await db.run('DELETE FROM stage_model_credit_events WHERE job_id=?', [row.id]);
   await db.run('DELETE FROM stage_model_jobs WHERE id=?', [row.id]);
   await db.run("DELETE FROM cost_log WHERE engine='tripo-3d' AND user_id=?", [u.id]);
   console.log('OK single model settlement and release across concurrent polls');

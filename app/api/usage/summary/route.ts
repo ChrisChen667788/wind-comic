@@ -13,6 +13,7 @@ import { getDbDriver } from '@/lib/db-driver';
 import { operatorAccess } from '@/lib/operator-access';
 import { getUserFromRequest } from '../../auth/lib';
 import { computeBudget } from '@/lib/cost-rollup';
+import { stageCreditSummary } from '@/lib/repos/stage-credit-report';
 import { usageRollup } from '@/lib/repos/usage-rollup-repo';
 import { evaluateBudgetGuard } from '@/lib/budget-guard';
 import { getUserBudget } from '@/lib/budget-enforce';
@@ -50,6 +51,9 @@ export async function GET(request: Request) {
   if (scopeUserId) { filters.push('user_id = ?'); params.push(scopeUserId); }
   if (projectId) { filters.push('project_id = ?'); params.push(projectId); }
   const cost = await usageRollup(driver, { start: since, end: now.toISOString(), userId: scopeUserId, projectId });
+
+  // Model library jobs belong to an account, not to an individual project.
+  const modelCredits = projectId ? undefined : await stageCreditSummary(driver, since, now.toISOString(), scopeUserId);
 
   // Account budgets cover the entire local calendar month, independent of project filters.
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -101,6 +105,7 @@ export async function GET(request: Request) {
     reservedCny, availableCny,
     window: { days, since },
     cost,
+    modelCredits,
     budget,
     guard,
     quota,

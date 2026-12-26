@@ -281,6 +281,7 @@ export interface Translations {
     loading: string;
     loadFailed: string;
     activeAlertsBanner: string;
+    modelCredits: { title: string; channel: string; studio: string; actual: string; estimated: string; reused: string; description: string };
     goBilling: string;
     statusOk: string;
     statusWarn: string;
@@ -719,6 +720,15 @@ const zhCN: Translations = {
       loading: "加载中…",
       loadFailed: "加载失败",
       activeAlertsBanner: "活跃配额告警 · 近 1 小时",
+      modelCredits: {
+        title: "3D 建模积分",
+        channel: "渠道",
+        studio: "网页",
+        actual: "回执积分",
+        estimated: "预估积分",
+        reused: "复用次数",
+        description: "按结算时间统计启用本记录后的任务。网页积分不折算人民币。仅记录路由确认的复用，选用库内素材不计次数。",
+      },
       goBilling: "去计费",
       statusOk: "预算健康",
       statusWarn: "接近上限",
@@ -1186,6 +1196,15 @@ const en: Translations = {
       loading: "Loading…",
       loadFailed: "Failed to load",
       activeAlertsBanner: "Active quota alerts · Last 1 hour",
+      modelCredits: {
+        title: "3D model credits",
+        channel: "Channel",
+        studio: "Web",
+        actual: "Reported",
+        estimated: "Estimated",
+        reused: "Reuses",
+        description: "Includes jobs settled since credit tracking began. Web credits are separate from CNY. Reuse counts router confirmations only, excluding manual library selections.",
+      },
       goBilling: "Go to billing",
       statusOk: "Budget healthy",
       statusWarn: "Near limit",
@@ -1627,6 +1646,15 @@ const zhTW: Translations = {
       loading: "載入中…",
       loadFailed: "載入失敗",
       activeAlertsBanner: "活躍配額告警 · 近 1 小時",
+      modelCredits: {
+        title: "3D 建模點數",
+        channel: "管道",
+        studio: "網頁",
+        actual: "回報點數",
+        estimated: "預估點數",
+        reused: "重用次數",
+        description: "統計啟用記錄後結算的任務。網頁點數不換算人民幣。重用僅計入路由確認的次數，不含手動選用。",
+      },
       goBilling: "前往計費",
       statusOk: "預算健康",
       statusWarn: "接近上限",
@@ -2068,6 +2096,15 @@ const ja: Translations = {
       loading: "読み込み中…",
       loadFailed: "読み込みに失敗しました",
       activeAlertsBanner: "アクティブなクォータアラート · 過去1時間",
+      modelCredits: {
+        title: "3D モデルのクレジット",
+        channel: "経路",
+        studio: "ウェブ",
+        actual: "報告値",
+        estimated: "見積もり",
+        reused: "再利用回数",
+        description: "記録開始後の精算分です。ウェブ分は人民元に換算しません。ルーターが確認した再利用のみを含み、手動選択は除きます。",
+      },
       goBilling: "請求へ",
       statusOk: "予算は正常",
       statusWarn: "上限に近づいています",
@@ -2590,6 +2627,15 @@ const ko: Translations = {
     "loading": "로딩 중…",
     "loadFailed": "로드 실패",
     "activeAlertsBanner": "활성 할당량 알림 · 최근 1시간",
+    modelCredits: {
+      title: "3D 모델 크레딧",
+      channel: "채널",
+      studio: "웹",
+      actual: "확정",
+      estimated: "예상",
+      reused: "재사용 횟수",
+      description: "기록 시작 후 정산된 작업만 표시합니다. 웹 크레딧은 위안화로 환산하지 않습니다. 라우터가 확인한 재사용만 포함하며 수동 선택은 제외합니다.",
+    },
     "goBilling": "청구로 이동",
     "statusOk": "예산 양호",
     "statusWarn": "한도 근접",
@@ -3109,6 +3155,15 @@ const ru: Translations = {
     "loading": "Загрузка…",
     "loadFailed": "Ошибка загрузки",
     "activeAlertsBanner": "Активные квотные предупреждения · за последний час",
+    modelCredits: {
+      title: "Кредиты 3D-моделей",
+      channel: "Канал",
+      studio: "Веб",
+      actual: "По отчёту",
+      estimated: "Оценка",
+      reused: "Повторы",
+      description: "Учтены расчёты с начала регистрации. Веб-кредиты не пересчитываются в юани. Учитывается только повторное использование через маршрутизатор, без ручного выбора.",
+    },
     "goBilling": "К оплате",
     "statusOk": "Бюджет в норме",
     "statusWarn": "Близко к лимиту",

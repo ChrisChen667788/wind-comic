@@ -66,3 +66,31 @@ it('separates live reservations from settled costs and the site total from the a
   expect(all.quota).toBeUndefined();
   expect(await read('scope=self&userId=usage-other')).toMatchObject({ scope: 'self', reservedCny: 1.75, availableCny: 3.25 });
 });
+
+it('keeps estimates, actuals and confirmed reuse separate across users, projects and time windows', async () => {
+  const insert=db.prepare('INSERT INTO stage_model_credit_events(job_id,user_id,channel,basis,credits,created_at) VALUES (?,?,?,?,?,?)');
+  const now=new Date(Date.now()-1000).toISOString();
+  try {
+    insert.run('one',id,'api','reported',9,now);
+    insert.run('two',id,'studio','estimated',25,now);
+    insert.run('three',id,'studio','reported',15,now);
+    insert.run('four',id,'studio','reused',0,now);
+    insert.run('five','usage-other','studio','reported',98,now);
+    insert.run('six',id,'api','estimated',50,new Date(Date.now()-12*86400000).toISOString());
+    insert.run('seven',id,'api','reported',90,new Date(Date.now()+86400000).toISOString());
+    const mine=await read('days=7&userId=usage-other');
+    expect(mine.modelCredits).toEqual({
+      api:{reported:9, estimated:0, reused:0},studio:{reported:15,estimated:25,reused:1},
+    });
+    expect(mine.budget.spentCny).toBe(0);
+    expect((await read('projectId=some-project')).modelCredits).toBeUndefined();
+    expect((await read()).modelCredits.api.estimated).toBe(50);
+    session.role='admin';
+    expect((await read()).modelCredits.studio.reported).toBe(113);
+    expect((await read('scope=self')).modelCredits.studio.reported).toBe(15);
+    expect((await read('userId=usage-other')).modelCredits.studio.reported).toBe(98);
+    expect((await read('userId=empty')).modelCredits).toBeUndefined();
+  } finally {
+    db.prepare('DELETE FROM stage_model_credit_events WHERE user_id IN (?,?)').run(id,'usage-other');
+  }
+});

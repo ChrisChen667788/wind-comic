@@ -492,6 +492,8 @@ else process.exit(6);
     const job = (await post({...options, desktop:'auto'})).body.job;
     expect((await poll(job.id)).job).toMatchObject({status:'done', estimated:true, credits:17, channel:'studio'});
     expect(JSON.parse(webCosts()[0].metadata)).toMatchObject({credits:17, estimated:true});
+    expect(db.prepare('SELECT channel, credits, basis FROM stage_model_credit_events WHERE job_id=?').all(job.id))
+      .toEqual([{channel:'studio', credits:17, basis:'estimated'}]);
     expect(costs()).toHaveLength(0);
   });
 
@@ -589,6 +591,8 @@ else process.exit(6);
       : {reused:true,original_job_id:'existing',studio_credits:0}});
     const job = (await post({ ...options, desktop })).body.job;
     expect((await poll(job.id)).job).toMatchObject({status:'done', credits:0, estimated:false});
+    expect(db.prepare('SELECT credits, basis FROM stage_model_credit_events WHERE job_id=?').all(job.id))
+      .toEqual([{credits:0, basis:'reused'}]);
     expect(webCosts()).toHaveLength(0);
     expect(costs()).toHaveLength(0);
   });

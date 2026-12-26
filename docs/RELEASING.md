@@ -163,7 +163,8 @@ git merge --no-ff refs/remotes/pr/93 -m "Merge pull request #93: <PR 标题>"
 - 从 **v13.23.0** 起每次发版都有 tag。更早的版本在 2026-12-08 补过一次:主表里有提交号的(v12.373.0 起)都有 tag 了;
   再早的版本没有,要回到某一版,去 `VERSIONS.md` 找提交号。
 - 推 tag 会让 Docker 工作流再构建一次,产出带版本号的镜像(`ghcr.io/chrischen667788/wind-comic:13.23.0`);
-  推 `main` 那一次产出 `latest`。所以每次发版是两次镜像构建。
+  推 `main` 那一次产出 `latest`。两个事件分别做双架构构建和冒烟测试。自 v13.90 起，按完整提交号[串行合并](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)，先完成的一方创建 `commit-<完整 SHA>`。后一方复用相同的[镜像索引](https://docs.docker.com/reference/cli/docker/buildx/imagetools/create/)，所有发布别名均回读摘要。重跑已过期的主线任务不更新 `latest`。遇到无权限、网络错误或架构缺失时检查合并任务日志，恢复后只重跑失败任务。
+- v13.89.0 的主线与标签曾从同一提交独立构建，两个索引均通过了双架构冒烟测试，但内容摘要不同。复查旧部署请记录实际使用的镜像摘要，不能只凭 Git 提交认定二进制完全相同。
 - `npm run release -- tags` 列出主表里还没有 tag 的版本,`--apply` 只在本地建。
   **给历史版本补 tag 要不要推上去,由 owner 决定** —— 这份工具不替你推,只把推送命令打印出来。
   那条命令逐个点名新建的 tag(`git push origin refs/tags/vX.Y.Z …`)。**不要用 `git push origin --tags`**:

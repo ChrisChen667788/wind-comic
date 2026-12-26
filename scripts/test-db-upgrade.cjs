@@ -25,7 +25,7 @@ const join = `SELECT u.budget_cap_cny, p.title, c.cost_cny, m.name, m.tags, m.he
 function verifyRows(rows) {
   assert.deepEqual(rows, [{ budget_cap_cny: 12, title: '夜市', cost_cny: 1.25, name: '灯笼', tags: '["节日"]', height_m: 1.75 }]);
 }
-const newTables = ['budget_holds', 'stage_model_jobs'];
+const newTables = ['budget_holds', 'stage_model_jobs', 'stage_model_credit_events'];
 function sqlite() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'wind-upgrade-'));
   const data = path.join(temp, 'data');

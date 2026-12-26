@@ -61,6 +61,12 @@ export async function settleModelJob(row: JobRow, credits: number, costCny: numb
       [credits, channel, Number(estimated), row.id, row.user_id],
     );
     if (!result.changes) return;
+    // The credit log also records zero-cost router reuse. It never changes currency totals.
+    await tx.run(
+      'INSERT INTO stage_model_credit_events(job_id, user_id, channel, basis, credits, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      [row.id, row.user_id, channel, reused ? 'reused' : estimated ? 'estimated' : 'reported',
+        reused ? 0 : credits, new Date().toISOString()],
+    );
     if (!reused && (credits > 0 || channel === 'studio')) {
       const ok = await recordCostLog({
         userId: row.user_id, engine: channel === 'studio' ? 'tripo-studio-3d' : 'tripo-3d',

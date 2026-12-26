@@ -165,6 +165,10 @@ jobs:
 
   # ── 把两个 digest 合成一个 manifest list,tag 只在这里落一次 ──────────
   merge:
+    # 同一提交的 main 和 tag 都构建并冒烟。只有发布索引时按完整 SHA 串行。
+    concurrency:
+      group: wind-comic-index-${{ github.sha }}
+      cancel-in-progress: false
     needs: build
     runs-on: ubuntu-24.04
     steps:
@@ -184,6 +188,7 @@ jobs:
         uses: docker/metadata-action@v6
         with:
           images: ${{ steps.img.outputs.name }}
+          flavor: latest=false
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,format=short
@@ -197,6 +202,9 @@ jobs:
           merge-multiple: false
 
       - name: Create manifest list
+        env:
+          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           NAME='${{ steps.img.outputs.name }}'
@@ -208,15 +216,47 @@ jobs:
             echo "❌ digest 不齐(amd64='$AMD' arm64='$ARM')—— 拒绝合成只有单架构的 manifest"
             exit 1
           fi
-          TAGS=$(echo '${{ steps.meta.outputs.tags }}' | while read -r t; do [ -n "$t" ] && printf ' -t %s' "$t"; done)
-          # shellcheck disable=SC2086
-          docker buildx imagetools create $TAGS "$NAME@$AMD" "$NAME@$ARM"
+          # 不同构建可能含时间戳等差异。首个成功任务创建完整提交索引，后来的只复制它。
+          CANON="$NAME:commit-$GITHUB_SHA"
+          if ! docker buildx imagetools inspect "$CANON" > /dev/null 2> "$RUNNER_TEMP/index-error"; then
+            if ! grep -Eiq 'manifest unknown|manifest_unknown|: not found|404 Not Found' "$RUNNER_TEMP/index-error"; then
+              cat "$RUNNER_TEMP/index-error" >&2
+              exit 1
+            fi
+            docker buildx imagetools create -t "$CANON" "$NAME@$AMD" "$NAME@$ARM"
+          fi
+          DIGEST=$(docker buildx imagetools inspect "$CANON" | awk '$1=="Digest:" && !found {print $2; found=1}')
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
+          SOURCE="$NAME@$DIGEST"
+          docker buildx imagetools inspect "$SOURCE" --raw |
+            jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | sort == ["amd64","arm64"]' >/dev/null
+          TAGS=()
+          : > "$RUNNER_TEMP/published-tags"
+          while IFS= read -r t; do
+            [[ -n "$t" ]] || continue
+            [[ "$t" == "$NAME:"* ]] || exit 1
+            if [[ "$t" == "$NAME:latest" ]]; then
+              HEAD_SHA=$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)
+              if [[ "$GITHUB_REF" != refs/heads/main || "$HEAD_SHA" != "$GITHUB_SHA" ]]; then continue; fi
+            fi
+            TAGS+=(-t "$t")
+            echo "$t" >> "$RUNNER_TEMP/published-tags"
+          done <<< "$IMAGE_TAGS"
+          [[ ${#TAGS[@]} -gt 0 ]] || exit 1
+          docker buildx imagetools create "${TAGS[@]}" "$SOURCE"
+          echo "$DIGEST" > "$RUNNER_TEMP/index-digest"
 
       - name: Verify the manifest really has both architectures
         run: |
           set -euo pipefail
           NAME='${{ steps.img.outputs.name }}'
           SHA_TAG="$NAME:sha-$(echo '${{ github.sha }}' | cut -c1-7)"
+          EXPECTED=$(cat "$RUNNER_TEMP/index-digest")
+          while IFS= read -r t; do
+            ACTUAL=$(docker buildx imagetools inspect "$t" | awk '$1=="Digest:" && !found {print $2; found=1}')
+            echo "检查 $t $ACTUAL"
+            [[ "$ACTUAL" == "$EXPECTED" ]] || exit 1
+          done < "$RUNNER_TEMP/published-tags"
           echo "检查 $SHA_TAG"
           OUT=$(docker buildx imagetools inspect "$SHA_TAG" --raw)
           # 合成成功 ≠ 合对了。逐个确认两种架构都在 manifest 里 ——

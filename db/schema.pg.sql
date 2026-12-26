@@ -406,6 +406,14 @@ CREATE TABLE IF NOT EXISTS shot_vision_audits (
   reasoning TEXT,
   created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS stage_model_credit_events (
+  job_id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  channel TEXT NOT NULL,
+  basis TEXT NOT NULL,
+  credits REAL NOT NULL,
+  created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS stage_model_jobs (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -857,6 +865,11 @@ ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "composition" INTEGER;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "issues" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "reasoning" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "stage_model_credit_events" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
+ALTER TABLE "stage_model_credit_events" ADD COLUMN IF NOT EXISTS "channel" TEXT;
+ALTER TABLE "stage_model_credit_events" ADD COLUMN IF NOT EXISTS "basis" TEXT;
+ALTER TABLE "stage_model_credit_events" ADD COLUMN IF NOT EXISTS "credits" REAL;
+ALTER TABLE "stage_model_credit_events" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "request_key" TEXT;
 ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "task_id" TEXT DEFAULT '' NOT NULL;
@@ -1014,6 +1027,7 @@ CREATE INDEX IF NOT EXISTS idx_review_status_status ON project_review_status(sta
 CREATE INDEX IF NOT EXISTS idx_scheduled_publishes_due ON scheduled_publishes(status, scheduled_at);
 CREATE INDEX IF NOT EXISTS idx_scheduled_publishes_project ON scheduled_publishes(project_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_shot_audits_project ON shot_vision_audits(project_id, shot_number);
+CREATE INDEX IF NOT EXISTS idx_stage_model_credit_events_user ON stage_model_credit_events(user_id, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_model_jobs_active ON stage_model_jobs(user_id, request_key) WHERE status IN ('submitting', 'running', 'saving');
 CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);

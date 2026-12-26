@@ -991,6 +991,16 @@ function initSchema(db: Database.Database): void {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
   CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
 
+  CREATE TABLE IF NOT EXISTS stage_model_credit_events (
+    job_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    channel TEXT NOT NULL,
+    basis TEXT NOT NULL,
+    credits REAL NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_stage_model_credit_events_user ON stage_model_credit_events(user_id, created_at);
+
   -- v13.36: 用 Tripo 生成模型的任务. 任务号先落库再轮询: 关了页面、重启了服务, 已经付过钱的结果都还领得回来.
   CREATE TABLE IF NOT EXISTS stage_model_jobs (
     id TEXT PRIMARY KEY,

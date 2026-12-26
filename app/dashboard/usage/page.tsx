@@ -12,6 +12,8 @@ import {
   ChartLineUp, ArrowsClockwise as RefreshCw, CircleNotch as Loader2,
   WarningCircle as AlertTriangle, CurrencyCny, Stack, ShieldCheck,
 } from '@phosphor-icons/react';
+import { ModelCreditTable } from './model-credit-table';
+import type { StageCreditReport } from '@/lib/repos/stage-credit-report';
 import type { CostSummary, BudgetStatus } from '@/lib/cost-rollup';
 import type { BudgetGuardResult } from '@/lib/budget-guard';
 import { useLocale } from '@/hooks/use-locale';
@@ -34,6 +36,7 @@ interface Summary {
   availableCny: number | null;
   window: { days: number; since: string };
   cost: CostSummary;
+  modelCredits?: StageCreditReport;
   budget: BudgetStatus;
   guard: BudgetGuardResult;
   quota?: Quota;
@@ -204,6 +207,7 @@ export default function UsagePage() {
 
       {data && !loading && (
         <>
+          {data.modelCredits && <ModelCreditTable report={data.modelCredits} labels={t.usagePage.modelCredits} />}
           {/* 活跃配额告警 banner */}
           {data.activeAlerts.length > 0 && (
             <div className="cinema-card !p-3 border border-[var(--secondary)]/40 bg-[var(--secondary)]/5">
