@@ -428,14 +428,24 @@ function renderMjParam(p: MjParam): string {
  */
 export function assembleMjPrompt(prompt: string, input: MjParamInput): string {
   const version = input.version || mjVersion();
-  const tail = buildMjParams({ ...input, version });
   const { text, params } = splitMjParams(prompt);
+  // 旧模板只有正文参数时，也按实际发送版本选择一套参考图参数。
+  // 两代的权重语义不同，跨版本沿用图片，不把旧权重当作新权重。
+  const inline = mergeMjParams(params);
+  const value = (name: string) => inline.find(p => p.name === name)?.value;
+  const omni = usesOmniReference(version);
+  const native = value(omni ? 'oref' : 'cref');
+  const cref = input.cref || native || value(omni ? 'cref' : 'oref');
+  const weight = !input.cref && native ? value(omni ? 'ow' : 'cw') : undefined;
+  const tail = buildMjParams({ ...input, version, cref,
+    ...(weight && Number.isFinite(Number(weight)) ? { [omni ? 'ow' : 'cw']: Number(weight) } : {}),
+  });
   const owned = new Set<string>(['v']);
   if (input.aspectRatio) owned.add('ar');
   if (input.sref) owned.add('sref');
   if (input.style) owned.add('style');
   // 请求给了角色参考:两套写法(V6 cref/cw、V7 oref/ow)都归请求,正文里的不留
-  if (input.cref) for (const n of ['cref', 'cw', 'oref', 'ow']) owned.add(n);
+  if (cref) for (const n of ['cref', 'cw', 'oref', 'ow']) owned.add(n);
   const body = mergeMjParams(params.filter((p) => !owned.has(p.name))).map(renderMjParam);
   return [text, ...body].filter(Boolean).join(' ') + tail;
 }
