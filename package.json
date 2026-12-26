@@ -126,7 +126,7 @@
     "y-websocket": "^3.1.0",
     "yaml": "2.9.1",
     "yjs": "^13.6.33",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "optionalDependencies": {
     "sharp": "^0.35.6"
