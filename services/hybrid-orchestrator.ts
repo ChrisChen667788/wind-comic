@@ -83,7 +83,8 @@ import { extractLastFrame, extractMiddleFrame } from '@/lib/last-frame-extractor
 import { deriveProsody } from '@/lib/tts-prosody';
 import { getLatestQualityScore, buildWriterFeedbackHint } from '@/lib/quality-scores';
 // v12.4.0(阶段二十三):主管线视频/图像成本落库 —— 此前从不记,cost-attribution 视频/图像类目永远 0。
-import { recordCostLog, estimateVideoCostCny, estimateImageCostCny, videoRateForProvider } from '@/lib/repos/cost-log-repo';
+import { videoCharge, type ArkUsage } from '@/lib/ark-video-usage';
+import { recordCostLog, estimateImageCostCny } from '@/lib/repos/cost-log-repo';
 import { makePlaceholderImage } from '@/lib/placeholder-provenance';
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
@@ -3545,6 +3546,7 @@ ${shots.map((s, i) => {
       // 不进 visualPrompt → 非原生引擎不会把 CJK 渲染成画面文字)。是否真拿到原生音频取决于真出片引擎。
       const wantNativeAudio = nativeAudioEnabled() && !!scriptDialogue;
       let ranVideoProvider = '';
+      let reportedUsage: ArkUsage | undefined;
 
       // v12.422:剧本写多长就要多长(此前写死 8s)。没写时长的镜沿用 8s 这个历史默认。
       const wantDurationSec = Math.max(1, Math.round(Number(shot?.duration) || 8));
@@ -3601,10 +3603,11 @@ ${shots.map((s, i) => {
           label: `shot-${board.shotNumber}`,
         },
         legacyVideoGen,
-        (p) => { if (!p) return; const r = splitNoFrame(p); ranVideoProvider = r.provider; if (r.noFrame) this.refNotice(noFrameNotice(r.provider, board.shotNumber)); if (r.noRefs) this.refNotice(noRefsNotice(r.provider, board.shotNumber, r.noRefsWhy)); }, // plugin 路径真出片 provider
+        (p, usage) => { if (!p) return; reportedUsage = usage; const r = splitNoFrame(p); ranVideoProvider = r.provider; if (r.noFrame) this.refNotice(noFrameNotice(r.provider, board.shotNumber)); if (r.noRefs) this.refNotice(noRefsNotice(r.provider, board.shotNumber, r.noRefsWhy)); }, // plugin 路径真出片 provider
       );
       // plugin 命中拿 dispatch provider;否则用 legacy 路径的 usedVideoEngine(veo/minimax/kling)。
       ranVideoProvider = ranVideoProvider || usedVideoEngine;
+      const charge = videoCharge(ranVideoProvider, wantDurationSec, reportedUsage);
       // 本镜成片是否带原生音频:开关 on + 有台词 + 真由原生音频引擎出片(veo/kling/grok/seedance/ltx)。
       const clipNativeAudio = wantNativeAudio && isNativeAudioProvider(ranVideoProvider);
       if (clipNativeAudio) {
@@ -3615,7 +3618,7 @@ ${shots.map((s, i) => {
       // 并在此汇报里程碑(视频是「导演→编剧→分镜→视频」链条的最后一环,
       // 也是最自然的人工确认点)。
       if (videoUrl && isValidVideoUrl(videoUrl) && process.env.MOCK_ENGINES !== '1') {
-        const _vidCost = estimateVideoCostCny(8, videoRateForProvider(ranVideoProvider)); // 真出片的引擎(插件链出的片原来一律按 ¥0.3/s 估)
+        const _vidCost = charge.costCny; // 真出片的引擎(插件链出的片原来一律按 ¥0.3/s 估)
         const _vidGate = this.taskBudget.request(_vidCost, '视频生成');
         if (!_vidGate.allowed) {
           this.emit('agentTalk', { role: AgentRole.DIRECTOR, text: `⏸ ${_vidGate.message}` });
@@ -3633,8 +3636,8 @@ ${shots.map((s, i) => {
           // 记的是**请求时长**:实际产出可能更短(引擎上限不够时),那种情况已由
           // 上面那条诊断在日志与 agentTalk 里说明,不该在这里再猜一个数。
           durationSec: wantDurationSec,
-          costCny: estimateVideoCostCny(wantDurationSec, videoRateForProvider(ranVideoProvider)),
-          metadata: { shotNumber: board.shotNumber },
+          costCny: charge.costCny, resolution: charge.resolution,
+          metadata: { shotNumber: board.shotNumber, ...charge.metadata },
         });
       }
 
@@ -4319,7 +4322,7 @@ ${characterBibleBlock}${producerContext}
         return (await klingWithCharacters(this.klingService!, engineFrame, subjectRefs, videoPrompt, o)) || this.klingService!.generateVideo(engineFrame, videoPrompt, o);
       },
     };
-    const attempts = (await import('@/lib/regen-hermetic')).hermeticRegenAttempts(await (await import('@/lib/regen-registry')).withRegistryRegen(regenOrder.map((e) => ({ name: e, gen: genByEngine[e] })), { prompt: videoPrompt, frame: engineFrame, subjects: subjectRefs, aspectRatio: this.videoAspect(), durationSec: duration, shotNumber, tailFrame: !!options?.tailFrameUrl, notice: (t: string) => this.refNotice(t) }), { prompt: videoPrompt, durationS: duration, aspect: this.videoAspect() }); // v12.459:MOCK_ENGINES=1 时全封闭;v13.31:配了方舟 Seedance 也进这条链
+    const attempts = (await import('@/lib/regen-hermetic')).hermeticRegenAttempts(await (await import('@/lib/regen-registry')).withRegistryRegen(regenOrder.map((e) => ({ name: e, gen: genByEngine[e] })), { billing: { userId: this.userId, projectId: options?.projectId || this.projectId || undefined }, prompt: videoPrompt, frame: engineFrame, subjects: subjectRefs, aspectRatio: this.videoAspect(), durationSec: duration, shotNumber, tailFrame: !!options?.tailFrameUrl, notice: (t: string) => this.refNotice(t) }), { prompt: videoPrompt, durationS: duration, aspect: this.videoAspect() }); // v12.459:MOCK_ENGINES=1 时全封闭;v13.31:配了方舟 Seedance 也进这条链
 
     let isAnimatic = false;
     videoUrl = '';

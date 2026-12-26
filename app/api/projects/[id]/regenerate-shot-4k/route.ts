@@ -159,6 +159,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         let videoUrl: string;
         let engineLabel: string;
         let costCny = est4k;
+        let completionTokens: number | undefined;
         if (engine === 'seedance') {
           const { people, lost } = await shotPeopleFor4k(projectId, shotNumber);
           send('status', { message: seedance4kNotice(shotNumber, duration, people, lost) });
@@ -171,6 +172,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           engineLabel = `seedance-4k:${r.model}`;
           if (r.refsDropped) send('status', { message: noRefsNotice('Seedance', shotNumber, r.refsDropped) });
           costCny = r.estCostCny ?? est4k;
+          completionTokens = r.completionTokens;
         } else {
           send('status', {
             message: `🎬 第 ${shotNumber} 镜 4K 重渲启动(可灵 kling-v3 · 4K · ${duration}s,要几分钟)。首帧用这一镜的分镜图 —— 它是照着你的角色图画的;可灵这个接口不另收角色图`,
@@ -186,7 +188,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         const elapsedMs = Date.now() - t0;
         if (_g.userId) {
           const { recordCostLog } = await import('@/lib/repos/cost-log-repo');
-          await recordCostLog({ userId: _g.userId, projectId, engine: `video-${engineLabel}`, resolution: '4k', durationSec: duration, costCny, metadata: { shotNumber } });
+          await recordCostLog({ userId: _g.userId, projectId, engine: `video-${engineLabel}`, resolution: '4k', durationSec: duration, costCny, metadata: { shotNumber, completionTokens } });
         }
         console.log(`[regen-4k] shot ${shotNumber} done in ${elapsedMs}ms → ${videoUrl.slice(0, 80)}`);
 

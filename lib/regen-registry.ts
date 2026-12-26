@@ -8,6 +8,8 @@
  * (这个接入只做了首帧和角色参考,尾帧交给可灵,可灵不在才轮到它)。
  * 编排器只改一行(< 4500 行的瘦身锁)。MOCK_ENGINES=1 的全封闭在外层(regen-hermetic)照旧生效。
  */
+import { videoCharge } from './ark-video-usage';
+import { recordCostLog } from './repos/cost-log-repo';
 import type { RegenAttempt } from './regen-hermetic';
 import { videoChainPrimary } from './plugin-chain-router';
 import { getVideoProvider } from './video-providers/registry';
@@ -15,6 +17,7 @@ import { lostRefsNotice, noRefsNotice, pluginVideoRefs } from './video-plugin-re
 import type { VideoGenerateInput } from './video-providers/types';
 
 export interface RegistryRegenCtx {
+  billing?: { userId: string; projectId?: string };
   prompt: string;
   frame?: string | null;
   subjects?: ReadonlyArray<{ imageUrl: string; name?: string }>;
@@ -41,6 +44,11 @@ export async function withRegistryRegen(attempts: RegenAttempt[], ctx: RegistryR
         prompt: ctx.prompt, firstFrameUrl: pv.firstFrameUrl, subjectReferences: pv.subjectReferences,
         aspectRatio: ctx.aspectRatio as VideoGenerateInput['aspectRatio'], durationSec: ctx.durationSec, label: `regen-shot-${ctx.shotNumber ?? '?'}`,
       });
+      if (ctx.billing?.userId && process.env.MOCK_ENGINES !== '1') {
+        const charge = videoCharge('seedance-ark', ctx.durationSec, r.arkUsage);
+        await recordCostLog({ ...ctx.billing, engine: 'video-seedance-ark', durationSec: ctx.durationSec,
+          ...charge, metadata: { ...charge.metadata, shotNumber: ctx.shotNumber, source: 'regenerate' } });
+      }
       if (r.refsDropped) ctx.notice?.(noRefsNotice(p.name, ctx.shotNumber, r.refsDropped));
       return r.videoUrl;
     },

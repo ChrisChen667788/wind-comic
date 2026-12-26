@@ -82,6 +82,7 @@ export interface VideoGenerateResult {
   upstreamId?: string;
   /** 估算花费, 人民币元. provider 可不填. */
   estCostCny?: number;
+  arkUsage?: import('../ark-video-usage').ArkUsage;
   /** 首帧 / 角色图存在本机而这家收不了内嵌图,这一条是不带图、按文字出的(registry 标注) */
   framesIgnored?: boolean;
   /** 角色图 / 参考图被上游拒了、这一条去掉它们出的,值是原因(privacy 判含真人脸;inline 网关的参考图不收本机图片),调用方告诉用户 */

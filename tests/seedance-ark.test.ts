@@ -206,7 +206,7 @@ describe('注册与「配了就用得上」', () => {
     const posts: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
       if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return new Response(JSON.stringify({ id: 't' }), { status: 200 }); }
-      return new Response(JSON.stringify({ status: 'succeeded', content: { video_url: 'https://out.test/seed.mp4' } }), { status: 200 });
+      return new Response(JSON.stringify({ status: 'succeeded', usage: { completion_tokens: 108000 }, content: { video_url: 'https://out.test/seed.mp4' } }), { status: 200 });
     }));
     return posts;
   };
@@ -240,7 +240,9 @@ describe('注册与「配了就用得上」', () => {
     okFetch();
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
     try {
-      expect(await withVideoPlugin({ prompt: 'p', durationSec: 5 }, legacy)).toBe('https://out.test/seed.mp4');
+      const report = vi.fn();
+      expect(await withVideoPlugin({ prompt: 'p', durationSec: 5 }, legacy, report)).toBe('https://out.test/seed.mp4');
+      expect(report).toHaveBeenCalledWith('seedance-ark', expect.objectContaining({ completionTokens: 108000, estCostCny: 7.56 }));
       process.env.PLUGIN_CHAIN_MODE = 'off';
       expect(await withVideoPlugin({ prompt: 'p', durationSec: 5 }, legacy), '用户显式关了插件链').toBe('https://out.test/legacy.mp4');
     } finally { vi.useRealTimers(); }
@@ -256,19 +258,28 @@ describe('单镜重生(重拍按钮 / 自动修复)也用得上它', () => {
     delete process.env.PLUGIN_CHAIN_MODE;
     expect((await withRegistryRegen(legacy, ctx)).map((a) => a.name), '没配').toEqual(['kling']);
     process.env.SEEDANCE_ARK_API_KEY = 'k';
-    const chain = await withRegistryRegen(legacy, ctx);
+    const { db } = await import('@/lib/db');
+    const userId = 'test-ark-regen-cost';
+    db.prepare("INSERT OR IGNORE INTO users(id,email,password_hash,name,role,created_at) VALUES(?,?,'','test','user',?)").run(userId, userId + '@test.local', new Date().toISOString());
+    db.prepare('DELETE FROM cost_log WHERE user_id = ?').run(userId);
+    const chain = await withRegistryRegen(legacy, { ...ctx, billing: {userId} });
     expect(chain.map((a) => a.name)).toEqual(['seedance-ark', 'kling']);
     expect((await withRegistryRegen(legacy, { ...ctx, tailFrame: true })).map((a) => a.name)).toEqual(['kling', 'seedance-ark']);
     expect((await withRegistryRegen([], ctx)).map((a) => a.name), '只配了 Seedance:不再直接掉进 Ken Burns 占位片').toEqual(['seedance-ark']);
     const posts: any[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init: any) => {
       if (init?.method === 'POST') { posts.push(JSON.parse(init.body)); return new Response(JSON.stringify({ id: 't' }), { status: 200 }); }
-      return new Response(JSON.stringify({ status: 'succeeded', content: { video_url: 'https://out.test/regen.mp4' } }), { status: 200 });
+      return new Response(JSON.stringify({ status: 'succeeded', usage: { completion_tokens: 108000 }, content: { video_url: 'https://out.test/regen.mp4' } }), { status: 200 });
     }));
     vi.useFakeTimers({ shouldAdvanceTime: true, advanceTimeDelta: 100 });
     try { expect(await chain[0].gen()).toBe('https://out.test/regen.mp4'); } finally { vi.useRealTimers(); }
     expect(images(posts[0]).map((c) => c.image_url!.url)).toEqual([PNG, LIN]);
     expect(posts[0]).toMatchObject({ ratio: '9:16', duration: 5 });
+    const bills = db.prepare('SELECT metadata, cost_cny FROM cost_log WHERE user_id = ?').all(userId) as {metadata:string;cost_cny:number}[];
+    expect(bills.map(b => b.cost_cny)).toEqual([7.56]);
+    expect(JSON.parse(bills[0].metadata)).toMatchObject({ completionTokens: 108000, shotNumber: 3 });
+    db.prepare('DELETE FROM cost_log WHERE user_id = ?').run(userId);
+    db.prepare('DELETE FROM users WHERE id = ?').run(userId);
     // 角色图被判含真人脸:去掉后再出一次,并通过 notice 告诉用户
     const said: string[] = [];
     let n = 0;
@@ -318,4 +329,12 @@ describe('记账单价', () => {
     process.env.SEEDANCE_ARK_API_KEY = 'k';
     expect(videoRatePerSec(undefined), '配了它、没点名引擎:整片会先走它,按它估').toBe(1.5);
   });
+});
+
+it('出片记账只使用该镜用量，不把无效数据或其他引擎按方舟计费', async () => {
+  const { videoCharge } = await import('@/lib/ark-video-usage');
+  const usage = { model: 'test', resolution: '720p', completionTokens: 108000, estCostCny: 7.56 };
+  expect(videoCharge('seedance-ark', 5, usage).costCny).toBe(7.56);
+  expect(videoCharge('seedance-ark', 5, { ...usage, estCostCny: NaN })).toMatchObject({costCny: 7.5, metadata: {pricingBasis: 'duration'}});
+  expect(videoCharge('minimax', 5, usage)).toMatchObject({costCny: 0.5, metadata: {}});
 });

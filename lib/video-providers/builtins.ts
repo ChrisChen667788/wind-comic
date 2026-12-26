@@ -8,6 +8,7 @@
  * 设计契约见 image-providers/builtins.ts. 这里只包 adapter, 不动 service 内部.
  */
 
+import { arkUsage } from '../ark-video-usage';
 import { SeedanceArkService, arkModelSpec, hasSeedanceArk, seedanceArkModel } from '@/services/seedance-ark.service';
 import { registerVideoProvider } from './registry';
 import type { VideoGenerateInput } from './types';
@@ -454,7 +455,7 @@ registerVideoProvider({
       nativeAudio: input.nativeAudio,
       onProgress: input.onProgress,
     });
-    return { videoUrl: r.videoUrl, provider: 'seedance-ark', upstreamId: r.taskId, ...(r.estCostCny ? { estCostCny: r.estCostCny } : {}), ...(r.refsDropped ? { refsDropped: r.refsDropped } : {}) };
+    return { videoUrl: r.videoUrl, provider: 'seedance-ark', arkUsage: arkUsage(r), upstreamId: r.taskId, ...(r.estCostCny ? { estCostCny: r.estCostCny } : {}), ...(r.refsDropped ? { refsDropped: r.refsDropped } : {}) };
   },
 });
 

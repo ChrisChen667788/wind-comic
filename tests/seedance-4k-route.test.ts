@@ -16,7 +16,7 @@ vi.mock('@/lib/config', async (orig) => {
 });
 vi.mock('@/services/seedance-ark.service', async () => {
   const actual = await vi.importActual<typeof import('@/services/seedance-ark.service')>('@/services/seedance-ark.service');
-  return { ...actual, SeedanceArkService: class { async generateVideo(prompt: string, o: any) { h.seed.push({ prompt, o }); return { videoUrl: 'https://out.test/seed4k.mp4', taskId: 't', model: o.model, resolution: '4k', estCostCny: h.cost, ...(h.dropRefs ? { refsDropped: h.dropRefs } : {}) }; } } };
+  return { ...actual, SeedanceArkService: class { async generateVideo(prompt: string, o: any) { h.seed.push({ prompt, o }); return { videoUrl: 'https://out.test/seed4k.mp4', taskId: 't', model: o.model, resolution: '4k', estCostCny: h.cost, completionTokens: 822000, ...(h.dropRefs ? { refsDropped: h.dropRefs } : {}) }; } } };
 });
 vi.mock('@/services/kling.service', () => ({
   KlingService: class { async regenerateShotAt4K(frame: string, _p: string, opts: any) { h.kling.push({ frame, opts }); return 'https://out.test/kling4k.mp4'; } },
@@ -108,6 +108,8 @@ describe('4K 重渲走方舟 Seedance', () => {
     await regen(id);
     const rows = d.prepare('SELECT engine, resolution, cost_cny FROM cost_log WHERE user_id = ? AND project_id = ?').all('u-s4k', id) as any[];
     expect(rows).toEqual([{ engine: 'video-seedance-4k:doubao-seedance-2-5-260628', resolution: '4k', cost_cny: 25.48 }]);
+    const bill = d.prepare('SELECT metadata FROM cost_log WHERE user_id = ? AND project_id = ?').get('u-s4k', id) as {metadata: string};
+    expect(JSON.parse(bill.metadata).completionTokens).toBe(822000);
     h.budget = { allow: false, guard: { message: '本月预算用完了' } };
     const r = await regen(id);
     expect(r.status).toBe(402);
