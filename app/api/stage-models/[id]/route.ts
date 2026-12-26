@@ -10,7 +10,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
 import { checkModelFields } from '@/lib/stage-model-input';
 import { measureAxis, scaleSize } from '@/lib/stage-models';
-import { deleteStageModel, getStageModel, updateStageModel, type StageModelPatch } from '@/lib/repos/stage-model-repo';
+import { modelShotReferences, deleteStageModel, getStageModel, updateStageModel, type StageModelPatch } from '@/lib/repos/stage-model-repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -53,4 +53,13 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
   const { id } = await params;
   return (await deleteStageModel(id, g.userId)) ? NextResponse.json({ ok: true }) : notFound();
+}
+
+// 移除前重新核对引用，不使用打开素材库时的旧计数。
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const g = await requireUser(request);
+  if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
+  const refs = await modelShotReferences((await params).id, g.userId);
+  if (!refs) return notFound();
+  return NextResponse.json({ references: refs }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

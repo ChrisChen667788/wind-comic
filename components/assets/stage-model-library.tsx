@@ -95,9 +95,17 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   }
 
   async function remove(m: StageModel) {
-    if (!confirm(`从素材库移除「${m.name}」?已经摆进镜头的不受影响。`)) return;
     setMsg(null);
     try {
+      const check = await fetch(`/api/stage-models/${m.id}`, authInit({ cache: 'no-store' }));
+      if (!check.ok) throw new Error('无法核对镜头引用，请刷新素材库后重试');
+      const { references } = await check.json() as { references: Array<{ title: string; shot: number }> };
+      const list = references.slice(0, 8).map(ref =>
+        `《${ref.title.replace(/\s+/g, ' ').slice(0, 36)}》第 ${ref.shot} 镜`).join('\n');
+      const summary = references.length
+        ? `当前可见的 ${references.length} 个镜头正在使用这件模型。\n${list}${references.length > 8 ? '\n…' : ''}`
+        : '当前可见的镜头中没有找到引用。';
+      if (!confirm(`从素材库移除「${m.name}」？\n${summary}\n已保存的镜头会保留模型快照。`)) return;
       const r = await fetch(`/api/stage-models/${m.id}`, authInit({ method: 'DELETE' }));
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b.error || b.message || `HTTP ${r.status}`);

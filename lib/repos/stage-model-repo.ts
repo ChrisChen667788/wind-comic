@@ -68,17 +68,21 @@ export async function listStageModels(userId: string): Promise<StageModel[]> {
  * 从镜头上移走、删掉项目之后,另记的数字没有人去减,会一直虚高。
  * 看得到的项目 = 自己的 + 参与协作的。
  */
-async function countShotsByModel(userId: string): Promise<Map<string, number>> {
-  const rows = await getDbDriver().query<{ data: string }>(
-    `SELECT data FROM project_assets WHERE type = ? AND project_id IN (
-       SELECT id FROM projects WHERE user_id = ? UNION SELECT project_id FROM project_collaborators WHERE user_id = ?)`,
+interface ShotReference { title: string; shot: number }
+async function countShotsByModel(userId: string, target?: { id: string; refs: ShotReference[] }): Promise<Map<string, number>> {
+  const rows = await getDbDriver().query<{ data: string; title: string; shot_number: number }>(
+    `SELECT a.data, p.title, a.shot_number FROM project_assets a JOIN projects p ON p.id = a.project_id
+     WHERE a.type = ? AND (p.user_id = ? OR p.id IN (SELECT project_id FROM project_collaborators WHERE user_id = ?))
+     ORDER BY p.updated_at DESC, p.id, a.shot_number`,
     [STAGE_SCENE_TYPE, userId, userId],
   );
   const out = new Map<string, number>();
-  for (const { data } of rows) {
+  for (const { data, title, shot_number } of rows) {
     let scene: { props?: { modelId?: string }[]; actors?: { standIn?: { modelId?: string } }[] };
     try { scene = typeof data === 'string' ? JSON.parse(data) : data; } catch { continue; }
+    if (!Array.isArray(scene?.props ?? []) || !Array.isArray(scene?.actors ?? [])) continue;
     const ids = new Set([...(scene?.props ?? []).map((p) => p?.modelId), ...(scene?.actors ?? []).map((a) => a?.standIn?.modelId)]);
+    if (target && ids.has(target.id)) target.refs.push({ title, shot: shot_number });
     for (const id of ids) if (id) out.set(id, (out.get(id) ?? 0) + 1);
   }
   return out;
@@ -114,4 +118,12 @@ export async function getStageModel(id: string, userId: string): Promise<StageMo
 /** 只删库里这一条;文件由定时清理按引用回收 —— 已经摆进镜头的模型不受影响 */
 export async function deleteStageModel(id: string, userId: string): Promise<boolean> {
   return (await getDbDriver().run('DELETE FROM stage_models WHERE id = ? AND user_id = ?', [id, userId])).changes > 0;
+}
+
+export async function modelShotReferences(id: string, userId: string): Promise<ShotReference[] | null> {
+  const db = getDbDriver();
+  if (!await db.get('SELECT id FROM stage_models WHERE id = ? AND user_id = ?', [id, userId])) return null;
+  const refs: ShotReference[] = [];
+  await countShotsByModel(userId, { id, refs });
+  return refs;
 }

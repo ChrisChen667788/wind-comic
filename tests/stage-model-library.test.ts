@@ -14,7 +14,7 @@ vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requir
 
 import { db, now } from '@/lib/db';
 import { GET, POST } from '@/app/api/stage-models/route';
-import { PATCH, DELETE } from '@/app/api/stage-models/[id]/route';
+import { GET as REFERENCES, PATCH, DELETE } from '@/app/api/stage-models/[id]/route';
 import { GET as STAGE_GET, POST as STAGE_POST } from '@/app/api/projects/[id]/stage/route';
 import { createStageModel, listStageModels } from '@/lib/repos/stage-model-repo';
 import { BUILTIN_MODELS, guessGrade, guessRealSize, modelMatchScore, placeModel, rankModels, suggestForShot, cleanTags, toModelRef, type StageModel } from '@/lib/stage-models';
@@ -175,6 +175,11 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     expect(await used()).toBe(2);
     await stage({ shotNumber: 2, props: [] });
     expect(await used(), '从镜头上移走,数字要跟着减').toBe(1);
+    const refs = await REFERENCES(new Request('http://t/x') as any, params(m.id));
+    expect(await refs.json()).toEqual({ references: [{ title: 'v13.35', shot: 1 }] });
+    who = 'u-other';
+    expect((await REFERENCES(new Request('http://t/x') as any, params(m.id))).status).toBe(404);
+    who = 'u-1335';
     // 从库里删掉:镜头里照旧,文件也还在
     expect((await DELETE(new Request('http://t/x', { method: 'DELETE' }) as any, params(m.id))).status).toBe(200);
     expect((await read(1)).scene.props[0].url).toBe(m.url);
