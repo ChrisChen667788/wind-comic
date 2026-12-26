@@ -8,6 +8,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Pulse as Activity, ArrowsClockwise as RefreshCw, CircleNotch as Loader2, CheckCircle as CheckCircle2, Warning as AlertTriangle, XCircle, CircleDashed, Wallet, Broadcast as Radar, ArrowUp, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { STATUS_META, type ProviderHealth, type HealthStatus } from '@/lib/provider-health';
+import { TripoCredits } from './tripo-credits';
 import { ArkSettingsPanel } from './ark-settings';
 import { getToken } from '@/lib/auth';
 import { useLocale } from '@/hooks/use-locale';
@@ -196,7 +197,10 @@ export default function HealthPage() {
                     <span className={`shrink-0 px-2 py-0.5 rounded-md text-[11px] font-medium border ${TONE_CLS[meta.tone]}`}>{t.providerHealth[meta.label]}</span>
                   </div>
 
-                  {p.detail && <p className="text-[11px] text-white/70 mt-2 break-all line-clamp-2">{p.detail}</p>}
+                  {p.id === 'tripo' && data.admin && p.status !== 'not_configured' && (
+                    <TripoCredits balance={p.balance?.tripoCredits} labels={t.healthPage.tripo} locale={locale} />
+                  )}
+                  {p.detail && !(p.id === 'tripo' && p.balance) && <p className="text-[11px] text-white/70 mt-2 break-all line-clamp-2">{p.detail}</p>}
 
                   {p.balance && (p.balance.limitUsd != null || p.balance.usedUsd != null) && (
                     <div className="mt-2 flex items-center gap-1.5 text-[11px] text-white/80">

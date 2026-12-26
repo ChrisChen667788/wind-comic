@@ -12,6 +12,7 @@ const req = (live = false, confirmed = false, fresh = true) =>
   });
 const calls = vi.fn(async (url: string, init: RequestInit) => {
   expect(init.redirect).toBe('error');
+  if (url.endsWith('/account/balance')) return Response.json({ code:0, data:{balance:15.25} });
   if (url.includes('subscription')) return Response.json({ hard_limit_usd: 321 });
   return new Response('sensitive-upstream-text', { status: 401 });
 });
@@ -56,4 +57,14 @@ it('prevents live POST calls in demo mode even for administrators', async () => 
   vi.stubEnv('MOCK_ENGINES', '1');
   expect(await (await POST(req(true, true))).json()).toMatchObject({ overall: 'demo', providers: [] });
   expect(calls).not.toHaveBeenCalled();
+});
+
+it('strips server 3D credits from the cached report when the next reader is a member', async () => {
+  vi.stubEnv('TRIPO_API_KEY', 'fixture-only');
+  const report = await (await GET(req())).json();
+  expect(report.providers).toContainEqual(expect.objectContaining({ id:'tripo', balance:{tripoCredits:15.25} }));
+  grant.mockResolvedValue(403);
+  const member = await (await GET(req(false, false, false))).json();
+  expect(member.cached).toBe(true);
+  expect(JSON.stringify(member)).not.toMatch(/tripoCredits|15\.25/);
 });

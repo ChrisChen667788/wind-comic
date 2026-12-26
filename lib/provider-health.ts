@@ -25,7 +25,7 @@ export interface ProviderHealth {
   status: HealthStatus;
   detail: string;
   baseUrl?: string;
-  balance?: { limitUsd?: number; usedUsd?: number; remainingUsd?: number };
+  balance?: { limitUsd?: number; usedUsd?: number; remainingUsd?: number; tripoCredits?: number };
   latencyMs?: number;
 }
 
