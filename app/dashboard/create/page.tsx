@@ -99,6 +99,20 @@ export default function DashboardCreatePage() {
   const [urlInput, setUrlInput] = useState('');
   const [urlExtracting, setUrlExtracting] = useState(false);
   const [urlHint, setUrlHint] = useState<string | null>(null);
+  const [videoPriority, setVideoPriority] = useState('');
+  const [videoOrder, setVideoOrder] = useState<string[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/runtime/readiness', { signal: controller.signal, cache: 'no-store' })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (controller.signal.aborted) return;
+        setVideoPriority(d?.videoPriority || '');
+        setVideoOrder(Array.isArray(d?.videoOrder) ? d.videoOrder : []);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
   const [videoProvider, setVideoProvider] = useState('veo');
   const [style, setStyle] = useState(stylePresets[0].en);
   const [selectedTemplate, setSelectedTemplate] = useState<StoryTemplate | null>(null);
@@ -1106,11 +1120,17 @@ export default function DashboardCreatePage() {
 
           {createMode === 'pro' && <div>
             <Eyebrow>Engine · 视频引擎</Eyebrow>
+            <p className="mt-2 text-xs leading-relaxed opacity-80" role="status">
+              {videoPriority === 'demo' ? '已开启演示模式。'
+                : videoOrder.length ? `普通首帧镜头的候选顺序为 ${videoOrder.join(' → ')}。额度不足或生成失败时尝试后续可用引擎。时长、角色参考和首尾帧会影响选择。下方选择用于传统引擎兜底。`
+                : videoPriority === 'registry' ? '当前没有可列出的首帧插件，实际引擎取决于镜头要求与服务端配置。'
+                : '实际使用的引擎取决于服务端配置和镜头要求。'}
+            </p>
             <div className="grid grid-cols-3 gap-2 mt-2">
               {[
                 { id: 'veo', label: 'Veo 3.1', sub: 'cinematic · slow' },
                 { id: 'minimax', label: 'Minimax', sub: 'balanced · fast' },
-                { id: 'keling', label: '可灵 AI', sub: '官方API · 已接入' }, // v12.157:key 已接,别名在 engine-order 归一
+                { id: 'keling', label: '可灵 AI', sub: '官方 API' }, // v12.157:key 已接,别名在 engine-order 归一
               ].map((v) => (
                 <button
                   key={v.id}
