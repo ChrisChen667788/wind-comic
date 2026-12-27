@@ -20,7 +20,7 @@ const MAX_SCAN = 2 * 1024 ** 3;
 const needsMedia = new Set(['storyboard','storyboard-sketch','video','final_video','audio','shot-audio','voice','music','sfx','cover']);
 export class InventoryTooLarge extends Error {}
 
-function sources(row: AssetRow): (string | null)[] {
+export function inventorySources(row: AssetRow): (string | null)[] {
   let media:unknown;
   try { media=JSON.parse(row.media_urls || '[]'); } catch { media=null; }
   const list = Array.isArray(media) ? media.map(url=>typeof url==='string' && url ? url : null) : [null];
@@ -28,6 +28,10 @@ function sources(row: AssetRow): (string | null)[] {
   if (row.persistent_url) list[0]=row.persistent_url;
   if (!list.length && needsMedia.has(row.type)) list.push(null);
   return list;
+}
+
+export function inventoryAssetId(projectId:string, assetId:string) {
+  return createHash('sha256').update(JSON.stringify([projectId,assetId])).digest('hex');
 }
 
 export async function buildProjectInventory(projectId:string, input:AssetRow[], signal?:AbortSignal):Promise<ProjectManifest> {
@@ -80,14 +84,14 @@ export async function buildProjectInventory(projectId:string, input:AssetRow[], 
   for (const row of selected) {
     signal?.throwIfAborted();
     const files: FileRecord[]=[];
-    for (const url of sources(row)) {
+    for (const url of inventorySources(row)) {
       if (++count>maxManifestRows) throw new InventoryTooLarge();
       signal?.throwIfAborted();
       files.push(await inspect(url));
     }
     const shot=row.shot_number;
     assets.push({
-      asset:createHash('sha256').update(JSON.stringify([projectId,row.id])).digest('hex'),
+      asset:inventoryAssetId(projectId,row.id),
       kind:publicAssetKind(row.type),shot:shot!=null && Number.isSafeInteger(shot) && shot>0 ? shot : null, files,
     });
   }

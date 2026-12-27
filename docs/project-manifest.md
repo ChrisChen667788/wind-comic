@@ -24,3 +24,16 @@
 ## Read-only inventory
 
 Choose the project export menu, preview the inventory and download its JSON file. Local inspection stays in your browser. It checks the format, without fetching assets, uploading the file or importing a project. Keep your original media and database backups.
+
+## 搬迁后找回本地媒体
+
+在「导出与交接」中选择「找回本地媒体」。需要项目编辑权限。这个入口只处理工作室的本机存储，不访问供应商外链或远端对象存储。
+
+1. 搬迁前点「搬迁前记录摘要」，再分别备份数据库和原片。登记只保存对应引用的摘要和文件大小。原地址的内容变了，重复登记会保留第一次的摘要。
+2. 重新打开项目，点「查找缺失媒体」。有记录的原片用完整 SHA-256 和大小匹配。已按内容持久化的素材即使没有登记，也可用存储地址中保留的前 32 位十六进制摘要来匹配。缺少摘要的旧路径无法仅靠文件名确认。
+3. 点「选择本机原片」，可以多选。浏览器只在本机核对内容，改名不影响匹配。预览候选画面，核对镜头号、素材版本和文件序号，再点「确认恢复原片」。仅在这一步上传所选媒体。工作室会复查权限、文件内容和当前引用。同名不同内容的文件不能通过。
+4. 重新打开项目核对播放效果。相同存储地址的引用会一起恢复。恢复原片保留原素材版本和渲染计时。旧签名路径会改用工作室持久副本，原路径不被写入。已经恢复、被替换或已失效的引用需要重新扫描。
+
+支持单文件不超过 128 MiB 的 JPG、PNG、静态 WebP、MP4、MP3 和 WAV。浏览器需支持 Web Crypto，请通过 HTTPS 或 localhost 使用。音视频检查使用 FFprobe。文件存储所在卷需要支持硬链接。单次登记沿用清单的 2 GiB 累计读取上限。找回范围是项目素材，时间线正文中的独立地址、外部链接和没有登记的旧签名路径不自动改写。
+
+SQLite 启动时创建 `project_media_index`。PostgreSQL 部署请先备份并按[升级说明](postgres-migration.md)运行 `npm run pg:migrate`。回退应用时保留摘要表和已恢复的媒体。已恢复素材使用旧版支持的持久化地址。提交时出现并发修改，可能留下未引用的文件，供后续复用。

@@ -31,6 +31,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Inspect a handoff · 本机验包 | [v13.100.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.100.0) | [Check an original ZIP](docs/project-handoff.md#接收时检查) in your browser. See which media is missing or damaged without uploading the file or creating a project. |
 | Import a copy · 导入独立副本 | [v13.101.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.101.0) | In My Projects, [preview the ZIP and confirm import](docs/project-handoff.md#另存为新项目). Verify the new draft and its media. The source project stays unchanged. Long scripts also avoid repeated scans during input validation. |
 | Resume an import · 断点导入 | [v13.102.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.102.0) | [Reopen the original ZIP](docs/project-handoff.md#中断后继续导入) within 24 hours in the same browser and account. Retry missing files or recover a draft after losing the final response. |
+| Recover moved originals · 找回本地原片 | [v13.103.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.103.0) | [Record checksums before moving files](docs/project-manifest.md#搬迁后找回本地媒体), then preview a match and confirm the upload. Local storage only, up to 128 MiB per file. PostgreSQL users should [migrate](docs/postgres-migration.md) before upgrading. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

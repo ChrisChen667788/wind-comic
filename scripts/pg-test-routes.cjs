@@ -255,6 +255,38 @@ async function main() {
     assert.deepEqual(await listProjectAssets(id), original);
     console.log('OK handoff checkpoint replay returns one draft');
   }
+  {
+    const f = require('node:fs');
+    const path = require('node:path');
+    const folder = f.mkdtempSync(path.join(require('node:os').tmpdir(),'pg-media-index-'));
+    const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
+    const copy = await createProject({userId:u.id,title:'media index'});
+    const context = {params:Promise.resolve({id:copy.id})};
+    const routes = requireLocal('./app/api/projects/[id]/media-relink/route.ts');
+    const signed = requireLocal('./lib/serve-file-sign.ts').serveFilePathUrl;
+    try {
+      const original = path.join(folder,'frame.png');
+      f.writeFileSync(original,Buffer.from('local inventory example'));
+      await requireLocal('./lib/repos/asset-repo.ts').createAsset({
+        projectId:copy.id,type:'cover',name:'frame',persistentUrl:signed(original),
+      });
+      for (let i=0;i<2;i++) {
+        const capture = req('POST');
+        capture.headers.set('x-wind-relink','remember');
+        assert.equal((await (await routes.POST(capture,context)).json()).recorded,1);
+      }
+      f.unlinkSync(original);
+      const missing=await (await routes.GET(req(),context)).json();
+      assert.equal(missing.missing.length,1);
+      assert.equal(missing.missing[0].full,true);
+      assert(!JSON.stringify(missing).includes(folder));
+      assert(await deleteProjectCascade(copy.id,u.id));
+      assert.equal(await db.get('SELECT project_id FROM project_media_index WHERE project_id=?',[copy.id]),null);
+      console.log('OK media index, missing file and project cleanup');
+    } finally {
+      f.rmSync(folder,{recursive:true,force:true});
+    }
+  }
 
   const summary = await (await requireLocal('./app/api/metrics/route.ts').GET(req())).json();
   assert.equal(typeof summary.projects, 'number');

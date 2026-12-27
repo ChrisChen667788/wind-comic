@@ -19,6 +19,7 @@
  */
 
 import { useState } from 'react';
+import { MediaRelink } from './media-relink';
 import { HandoffDownload } from './handoff-download';
 import { ProjectManifestPanel } from './project-manifest-panel';
 import { Download, Lock, CaretDown as ChevronDown } from '@phosphor-icons/react';
@@ -60,6 +61,7 @@ export function ExportResolutionDropdown({
   projectId, userTier, className = '',
 }: ExportResolutionDropdownProps) {
   const [open, setOpen] = useState(false);
+  const [relink, setRelink] = useState(false);
   // v12.258: 含片头片尾 —— 勾选后出口 URL 带 &intro=1,路由会前后包上 Wind Comic 品牌片头/片尾。
   const [withIntro, setWithIntro] = useState(false);
   const userRank = userTier ? (TIER_RANK[userTier] ?? 0) : -1;
@@ -86,6 +88,7 @@ export function ExportResolutionDropdown({
   };
 
   return (
+    <>
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <button
@@ -146,8 +149,12 @@ export function ExportResolutionDropdown({
           锁标项 → 跳转账户升级页
         </div>
         <ProjectManifestPanel key={projectId} projectId={projectId} />
+        <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
+          onClick={() => { setOpen(false); setRelink(true); }}>找回本地媒体</button>
         <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />
       </PopoverContent>
     </Popover>
+    {relink && <MediaRelink key={projectId} projectId={projectId} close={() => setRelink(false)} />}
+    </>
   );
 }

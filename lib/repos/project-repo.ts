@@ -108,6 +108,7 @@ export async function deleteProject(id: string, userId: string): Promise<boolean
 
 /** v11.2.0: 项目级联表(删项目时一并清空,事务内执行)。 */
 const PROJECT_CHILD_TABLES = [
+  'project_media_index',
   'project_assets', 'project_quality_scores', 'shot_vision_audits', 'cost_log',
   'api_usage_events', 'generations', 'chat_messages', 'comments', 'notifications',
   'project_review_status', 'project_track_edits', 'project_share_tokens',
