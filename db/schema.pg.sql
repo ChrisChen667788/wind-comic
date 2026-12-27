@@ -407,6 +407,13 @@ CREATE TABLE IF NOT EXISTS series_anchors (
   data TEXT NOT NULL DEFAULT '{}',
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS series_facts (
+    user_id TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (user_id, series_id)
+  );
 CREATE TABLE IF NOT EXISTS shot_vision_audits (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -878,6 +885,8 @@ ALTER TABLE "scheduled_publishes" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "scheduled_publishes" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "series_anchors" ADD COLUMN IF NOT EXISTS "data" TEXT DEFAULT '{}' NOT NULL;
 ALTER TABLE "series_anchors" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "series_facts" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "series_facts" ADD COLUMN IF NOT EXISTS "data" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "shot_number" INTEGER;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "score" INTEGER;

@@ -283,6 +283,25 @@ async function main() {
     console.log('OK polish history preserves shots and rejects stale saves');
   }
   {
+    const {deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const series=requireLocal('./app/api/series/route.ts');
+    const cards=requireLocal('./app/api/series/[id]/facts/route.ts');
+    const body={seriesTitle:'Timeline',episodes:[1,2,3].map(n=>({premise:'episode '+n}))};
+    const {seriesId}=await (await series.POST(req('POST',body))).json();
+    assert(seriesId);
+    const ctx={params:Promise.resolve({id:seriesId})};
+    const set=(revision,from,value)=>cards.PATCH(req('PATCH',{revision,action:'set',fact:{kind:'人物关系',key:'lead',value,from,to:3}}),ctx);
+    assert.equal((await set(0,1,'A')).status,200);
+    assert.equal((await set(0,2,'stale')).status,409);
+    assert.equal((await set(1,2,'B')).status,200);
+    const result=await (await cards.GET(req(),ctx)).json();
+    assert.deepEqual(result.facts.map(f=>[f.from,f.to,f.value]),[[1,1,'A'],[2,3,'B']]);
+    for(const ep of await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id))
+      assert(await deleteProjectCascade(ep.id,u.id));
+    assert.equal((await db.query('SELECT series_id FROM series_facts WHERE series_id=?',[seriesId])).length,0);
+    console.log('OK episode fact ranges, stale writes and final episode deletion');
+  }
+  {
     const {buildHandoff}=requireLocal('./lib/project-handoff.ts');
     const {restoreHandoff}=requireLocal('./lib/handoff-restore.ts');
     const {listProjectAssets}=requireLocal('./lib/repos/asset-repo.ts');

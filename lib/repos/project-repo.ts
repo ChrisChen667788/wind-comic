@@ -102,8 +102,20 @@ export async function updateProjectMeta(
 
 /** 删项目. 仅 owner. (关联资产由调用方/级联另处理). */
 export async function deleteProject(id: string, userId: string): Promise<boolean> {
-  const r = await getDbDriver().run(`DELETE FROM projects WHERE id = ? AND user_id = ?`, [id, userId]);
-  return r.changes > 0;
+  return getDbDriver().transaction(async tx => {
+    const owner = await tx.get<SeriesOwner>('SELECT user_id, series_id FROM projects WHERE id = ? AND user_id = ?', [id,userId]);
+    if (!owner) return false;
+    const r = await tx.run('DELETE FROM projects WHERE id = ? AND user_id = ?', [id, userId]);
+    if (r.changes) await clearSeriesFacts(tx,owner);
+    return r.changes > 0;
+  });
+}
+
+type SeriesOwner = { user_id:string; series_id:string | null };
+async function clearSeriesFacts(tx:DbExecutor, owner:SeriesOwner) {
+  if (!owner.series_id) return;
+  const pair=[owner.user_id,owner.series_id];
+  await tx.run('DELETE FROM series_facts WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
 }
 
 /** v11.2.0: 项目级联表(删项目时一并清空,事务内执行)。 */
@@ -125,14 +137,13 @@ const PROJECT_CHILD_TABLES = [
  */
 export async function deleteProjectCascade(id: string, userId?: string): Promise<boolean> {
   return getDbDriver().transaction(async (tx) => {
-    if (userId) {
-      const owned = await tx.get<{ id: string }>('SELECT id FROM projects WHERE id = ? AND user_id = ?', [id, userId]);
-      if (!owned) return false;
-    }
+    const owner = await tx.get<SeriesOwner>('SELECT user_id, series_id FROM projects WHERE id = ?', [id]);
+    if (userId && owner?.user_id !== userId) return false;
     for (const t of PROJECT_CHILD_TABLES) {
       await tx.run(`DELETE FROM ${t} WHERE project_id = ?`, [id]);
     }
     const r = await tx.run('DELETE FROM projects WHERE id = ?', [id]);
+    if (r.changes && owner) await clearSeriesFacts(tx,owner);
     return r.changes > 0;
   });
 }

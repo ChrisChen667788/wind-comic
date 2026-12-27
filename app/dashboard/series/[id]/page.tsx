@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
+import { SeriesFacts } from '@/components/series/SeriesFacts';
 import { DramaPackageButton } from '@/components/project/drama-package-button';
 
 interface Episode { id: string; title: string; status: string; episode_number: number | null; aspect: string | null }
@@ -269,6 +270,8 @@ export default function SeriesPanel() {
           </button>
         </div>
       )}
+      {episodes.length > 0 && <SeriesFacts key={seriesId} seriesId={seriesId} auth={authHeaders}
+        numbers={episodes.flatMap(e => e.episode_number ? [e.episode_number] : [])} />}
       {loading ? (
         <div className="text-center py-12 text-gray-500 text-sm"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />{t.seriesDetail.loading}</div>
       ) : episodes.length === 0 ? (
