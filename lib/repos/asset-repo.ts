@@ -129,10 +129,11 @@ export async function updateAsset(
 }
 
 /** v9.0.1: 带 project 守卫的 data 更新 (WHERE id AND project_id). */
-export async function updateAssetDataInProject(id: string, projectId: string, data: unknown): Promise<boolean> {
+export async function updateAssetDataInProject(id: string, projectId: string, data: unknown, expectedData?:string): Promise<boolean> {
   const r = await getDbDriver().run(
-    `UPDATE project_assets SET data = ?, updated_at = ? WHERE id = ? AND project_id = ?`,
-    [JSON.stringify(data), new Date().toISOString(), id, projectId],
+    'UPDATE project_assets SET data = ?, updated_at = ? WHERE id = ? AND project_id = ?' +
+      (expectedData === undefined ? '' : ' AND data = ?'),
+    [JSON.stringify(data), new Date().toISOString(), id, projectId, ...(expectedData===undefined?[]:[expectedData])],
   );
   return r.changes > 0;
 }

@@ -244,6 +244,30 @@ async function main() {
     console.log('OK source locations survive reordering identical dialogue');
   }
   {
+    const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
+    const {PATCH} = requireLocal('./app/api/projects/[id]/route.ts');
+    const p = await createProject({userId:u.id,title:'polish edition'});
+    const context = {params:Promise.resolve({id:p.id})};
+    const shots = [{shotNumber:1,dialogue:'original'}];
+    const asset = await createAsset({projectId:p.id,type:'script',name:'剧本',data:{shots}});
+    const read = async () => {
+      const get=req();
+      get.nextUrl=new URL('http://localhost/api/assets?type=script&projectId='+p.id);
+      return (await (await library.GET(get)).json())[0];
+    };
+    const base=await read();
+    const payload = {assetId:asset.id,polishRevision:base.scriptRevision,polishEntry:{polished:'one\\nB\\nthree'}};
+    assert.equal((await PATCH(req('PATCH',payload),context)).status,200);
+    assert.equal((await PATCH(req('PATCH',payload),context)).status,409);
+    const result=await read();
+    assert.deepEqual(result.data.shots,shots);
+    assert.deepEqual(result.data.polishHistory,[payload.polishEntry]);
+    assert.notEqual(result.scriptRevision,base.scriptRevision);
+    assert(await deleteProjectCascade(p.id,u.id));
+    console.log('OK polish history preserves shots and rejects stale saves');
+  }
+  {
     const {buildHandoff}=requireLocal('./lib/project-handoff.ts');
     const {restoreHandoff}=requireLocal('./lib/handoff-restore.ts');
     const {listProjectAssets}=requireLocal('./lib/repos/asset-repo.ts');

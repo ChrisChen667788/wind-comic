@@ -134,3 +134,26 @@ export function diffStats(rows: DiffRow[]): DiffStats {
 function normalize(s: string): string {
   return s.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 }
+
+/** Selection keys are review rows, so identical dialogue at other positions stays untouched. */
+export function acceptChanges(rows: DiffRow[], selected: ReadonlySet<number>, original: string): string {
+  const endings = original.match(/\r\n?|\n/g) || [];
+  const fallback = endings[0] || '\n';
+  let sourceLine = 0;
+  const lines: { text: string; eol: string }[] = [];
+  for (const [index, row] of rows.entries()) {
+    const eol = row.kind === 'add' ? fallback : endings[sourceLine++] || fallback;
+    if (row.kind === 'same') lines.push({ text: row.text, eol });
+    if (row.kind === 'mod') lines.push({ text: selected.has(index) ? row.right : row.left, eol });
+    if ((row.kind === 'add' && selected.has(index)) || (row.kind === 'del' && !selected.has(index)))
+      lines.push({ text: row.text, eol });
+  }
+  return lines.map(({text,eol},i)=>text+(i+1<lines.length?eol:'')).join('');
+}
+
+/** Avoid quadratic LCS allocations when someone pastes thousands of short lines. */
+export function reviewFits(before:string, after:string) {
+  const size=(s:string)=>1+(s.match(/\r\n?|\n/g)||[]).length;
+  const a=size(before),b=size(after);
+  return a+b<=6000 && a*b<=2000000;
+}

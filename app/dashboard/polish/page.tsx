@@ -26,6 +26,7 @@ import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { Sparkle as Sparkles, Copy, Check, ArrowCounterClockwise as RotateCcw, ArrowsLeftRight as ArrowRightLeft, MagicWand as Wand2, FileText, WarningCircle as AlertCircle, CircleNotch as Loader2, Download, Stethoscope, Gauge, FloppyDisk as Save, X, GitDiff as FileDiff, TextAlignJustify as AlignJustify, FileArrowDown as FileDown, ClockCounterClockwise as History, StopCircle, Books as Library } from '@phosphor-icons/react';
 import IndustryAuditCard, { type PolishAudit } from '@/components/polish/IndustryAuditCard';
+import { isPrimaryScript } from '@/lib/script-asset';
 import DiffPanel from '@/components/polish/DiffPanel';
 import PolishHistoryPanel, { type PolishHistoryEntry } from '@/components/polish/PolishHistoryPanel';
 import { auditToMarkdown } from '@/lib/audit-markdown';
@@ -65,6 +66,10 @@ interface PolishResult {
 export default function PolishPage() {
   const search = useSearchParams();
   const projectId = search.get('projectId') || '';
+  return <PolishEditor key={projectId} projectId={projectId} />;
+}
+
+function PolishEditor({projectId}:{projectId:string}) {
 
   const [source, setSource] = useState('');
   const [mode, setMode] = useState<Mode>('basic');
@@ -72,7 +77,28 @@ export default function PolishPage() {
   const [intensity, setIntensity] = useState<Intensity>('moderate');
   const [focus, setFocus] = useState('');
   const [loading, setLoading] = useState(false);
-  const [result, setResult] = useState<PolishResult | null>(null);
+  const [result, showResult] = useState<PolishResult | null>(null);
+  const [revision, setRevision] = useState('');
+  const [selected, select] = useState<Set<number>>(new Set());
+  const [proposal, keepProposal] = useState<PolishResult | null>(null);
+  const [reviewSource, setReviewSource] = useState('');
+  const [originChanged, setOriginChanged] = useState(false);
+  const setResult = (value:PolishResult|null) => {
+    select(new Set());
+    keepProposal(null);
+    setReviewSource(source);
+    setOriginChanged(false);
+    showResult(value);
+    setSaved(null);
+    setSavedToLib(null);
+    setCopied(false);
+  };
+  const changeSource = (text:string) => {
+    setSource(text);
+    select(new Set());
+    setOriginChanged(true);
+  };
+  const canReview = !originChanged && source===reviewSource;
   const [error, setError] = useState<string | null>(null);
   const [upgradeUrl, setUpgradeUrl] = useState<string | null>(null); // v12.3.3: 计费 gate 拒绝时的升级链接
   const [copied, setCopied] = useState(false);
@@ -107,10 +133,12 @@ export default function PolishPage() {
         const res = await fetch(`/api/assets?projectId=${encodeURIComponent(projectId)}&type=script`);
         const arr = await res.json();
         if (!Array.isArray(arr) || arr.length === 0) return;
-        const scriptAsset = arr[0];
+        const scriptAsset = arr.find(row => row && isPrimaryScript(row.name));
+        if (!scriptAsset) return;
         const seed = assembleScript(scriptAsset.data);
         if (seed) {
-          setSource(seed);
+          setSource((current) => current || seed);
+          setRevision(scriptAsset.scriptRevision || '');
           setProjectScriptName(scriptAsset.name || scriptAsset.data?.title || '项目剧本');
           setProjectScriptAssetId(scriptAsset.id);
           setProjectScriptAssetData(scriptAsset.data || {});
@@ -125,8 +153,8 @@ export default function PolishPage() {
   const overLimit = charCount > 32000;
 
   const canRun = useMemo(
-    () => source.trim().length >= 20 && !loading && !overLimit,
-    [source, loading, overLimit],
+    () => source.trim().length >= 20 && !loading && !saving && !overLimit,
+    [source, loading, saving, overLimit],
   );
 
   const handlePolish = async () => {
@@ -352,7 +380,7 @@ export default function PolishPage() {
    * 最新一条指到 data.latestPolish, 项目详情页可按需消费。
    */
   const handleSaveToProject = async () => {
-    if (!result?.polished || !projectId || !projectScriptAssetId) return;
+    if (!result?.polished || !projectId || !projectScriptAssetId || selected.size || saving) return;
     setSaving(true);
     setSaved(null);
     setSaveMsg('');
@@ -383,7 +411,7 @@ export default function PolishPage() {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assetId: projectScriptAssetId, data: newData }),
+        body: JSON.stringify({ assetId: projectScriptAssetId, polishRevision:revision, polishEntry:entry }),
       });
 
       if (!res.ok) {
@@ -391,6 +419,8 @@ export default function PolishPage() {
         throw new Error(err?.message || `写入失败 (${res.status})`);
       }
 
+      const receipt = await res.json();
+      setRevision(receipt.scriptRevision || '');
       setProjectScriptAssetData(newData);
       setSaved('ok');
       setSaveMsg(
@@ -445,7 +475,7 @@ export default function PolishPage() {
    * 用户可以在这里看完旧版本后决定要不要再润一次, 或者替换原文继续迭代。
    */
   const handleViewHistory = (entry: PolishHistoryEntry) => {
-    if (!entry.polished) return;
+    if (saving || loading || !entry.polished) return;
     setResult({
       polished: entry.polished,
       summary: entry.summary,
@@ -652,7 +682,8 @@ export default function PolishPage() {
             </div>
             {source ? (
               <button
-                onClick={() => setSource('')}
+                disabled={loading || saving}
+                onClick={() => changeSource('')}
                 className="text-[11px] text-[var(--muted)] hover:text-white transition-colors"
               >
                 清空
@@ -661,7 +692,8 @@ export default function PolishPage() {
           </div>
           <textarea
             value={source}
-            onChange={(e) => setSource(e.target.value)}
+            readOnly={loading || saving}
+            onChange={(e) => changeSource(e.target.value)}
             placeholder={`在此粘贴剧本原文 (至少 20 字)…\n\n支持:\n  · 纯文本故事/大纲\n  · 带 "Shot N / 场景 / 对白" 等标签的分镜格式\n  · McKee 三幕结构\n\n润色会保留所有结构标签,只优化内文。`}
             className="flex-1 w-full resize-none p-4 bg-transparent text-sm text-white/90 placeholder:text-white/25 leading-relaxed focus:outline-none font-[ui-monospace,SFMono-Regular,Menlo,monospace]"
             spellCheck={false}
@@ -708,7 +740,7 @@ export default function PolishPage() {
 
         {/* 右:结果 — v2.13.2 fix: 用 max-h 让内层 overflow-y-auto 真正触发 */}
         <div className="flex flex-col rounded-2xl bg-[var(--surface)] border border-[var(--border)] overflow-hidden h-[calc(100vh-220px)] min-h-[520px] max-h-[calc(100vh-220px)]">
-          <div className="px-4 py-3 border-b border-[var(--border)] bg-black/20 flex items-center justify-between">
+          <div className="px-4 py-3 border-b border-[var(--border)] bg-black/20 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#E8C547]" />
               <span className="text-sm font-medium text-white">润色结果</span>
@@ -718,8 +750,12 @@ export default function PolishPage() {
                 </span>
               ) : null}
             </div>
-            {result ? (
-              <div className="flex items-center gap-1 flex-wrap">
+            {result && selected.size ? (
+              <button type="button" className="text-xs text-amber-200 underline" onClick={()=>setResultView('diff')}>
+                请先采用或取消所选改动
+              </button>
+            ) : result ? (
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {/* 回写项目 — 仅当从项目导入时可见 */}
                 {projectId && projectScriptAssetId ? (
                   <button
@@ -973,7 +1009,31 @@ export default function PolishPage() {
                     </div>
                   ) : null}
                   {resultView === 'diff' ? (
-                    <DiffPanel before={source} after={result.polished} maxHeight="55vh" />
+                    <>
+                      {proposal && <button type="button" className="mb-2 text-xs text-amber-200 underline"
+                        disabled={saving || savingToLib} onClick={()=>{
+                          showResult(proposal);
+                          keepProposal(null);
+                          select(new Set());
+                          setSaved(null);
+                          setSavedToLib(null);
+                        }}>撤销手选，恢复全部建议</button>}
+                      {!canReview && <p role="alert" className="mb-2 text-xs text-amber-200">原文已变化。请重新载入历史或重新润色，再逐行采用。</p>}
+                      <DiffPanel before={source} after={result.polished} maxHeight="55vh"
+                        review={canReview ? {
+                          selected, select, disabled:saving || savingToLib,
+                          apply: (polished)=>{
+                            keepProposal(proposal || result);
+                            showResult({polished,mode:result.mode,summary:'手动采用 '+selected.size+' 处改动，其余沿用原文。原诊断仅适用于完整润色稿。'});
+                            setHighlightKeyword('');
+                            setViewingHistoryAt(null);
+                            setCopied(false);
+                            setSaved(null);
+                            setSavedToLib(null);
+                            select(new Set());
+                          },
+                        } : undefined} />
+                    </>
                   ) : (
                     <pre
                       id="polish-result-body"

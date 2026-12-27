@@ -1,3 +1,4 @@
+import { scriptAssetRevision } from '@/lib/polish-revision';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { normalizeAssetRow } from '@/lib/asset-storage';
@@ -81,6 +82,7 @@ export async function GET(request: NextRequest) {
           type: a.type,
           name: a.name,
           data: JSON.parse(a.data || '{}'),
+          ...(a.type === 'script' && type === 'script' && typeof a.data === 'string' ? { scriptRevision: scriptAssetRevision(a.data) } : {}),
           mediaUrls,
           persistentUrl,
           shotNumber: a.shot_number,

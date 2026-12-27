@@ -1,3 +1,5 @@
+import { isPrimaryScript } from '@/lib/script-asset';
+import { scriptAssetRevision } from '@/lib/polish-revision';
 import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 import { isPlaceholderAsset } from '@/lib/placeholder-provenance';
@@ -102,7 +104,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const { assetId, data } = body;
 
-  if (!assetId || data === undefined) {
+  if (!assetId || (data === undefined && body.polishRevision === undefined)) {
     return NextResponse.json({ message: 'assetId and data are required' }, { status: 400 });
   }
 
@@ -112,6 +114,24 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const asset = await getAsset(assetId);
   if (!asset || asset.project_id !== id) return NextResponse.json({ message: 'Asset not found' }, { status: 404 });
+
+  if (body.polishRevision !== undefined) {
+    if (asset.type === 'script' && !isPrimaryScript(asset.name))
+      return NextResponse.json({ message: '润色记录仅可写入主稿。' }, { status: 409 });
+    const entry = body.polishEntry;
+    if (asset.type !== 'script' || typeof asset.data !== 'string' || typeof entry?.polished !== 'string' ||
+        !entry.polished.trim() || entry.polished.length > 32000)
+      return NextResponse.json({ message: '润色稿须有正文且不超过 32,000 字符。' }, { status: 400 });
+    const conflict = () => NextResponse.json({ message: '项目剧本已更新，请先下载本次结果，再刷新核对。' }, { status: 409 });
+    if (scriptAssetRevision(asset.data) !== body.polishRevision) return conflict();
+    const stored = safeJsonParse<Record<string,unknown> | null>(asset.data, null, { context: 'polish' });
+    if (!stored || Array.isArray(stored) || typeof stored !== 'object') return conflict();
+    const history = Array.isArray(stored.polishHistory) ? stored.polishHistory : [];
+    const updated = { ...stored, latestPolish: entry, polishHistory:[entry, ...history].slice(0,10) };
+    const saved = await updateAssetDataInProject(assetId,id,updated,asset.data);
+    if (!saved) return conflict();
+    return NextResponse.json({ success:true, scriptRevision:scriptAssetRevision(JSON.stringify(updated)) });
+  }
 
   await updateAssetDataInProject(assetId, id, data);
 
