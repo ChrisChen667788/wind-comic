@@ -109,6 +109,16 @@ node scripts/release-evidence.mjs "$TAG"
 
 在目标版本的完整工作目录根部运行 `node scripts/release-evidence.mjs "$TAG" --media --json` 可逐个核对本地视频。脚本会读取该提交中的 MP4 大文件指针，核对实际文件头、字节数和 SHA-256，遇到未展开的指针、空文件、HTML 错页或摘要不符就列出失败文件并以非零状态退出。请先用 Git LFS 取回媒体，历史版本在相应的独立目录核对。这个检查没有测试远端下载、视频解码或画面质量。
 
+如需对照三个远端，先把 ModelScope 仓库的 `master` 快进到最新提交。仅核对 Git 对象时可跳过下载 LFS 实体。以下命令在 Wind Comic 主库中执行，`MODEL_REPO` 指向本地 ModelScope 克隆的根目录。
+
+```bash
+node scripts/release-evidence.mjs "$TAG" --mirrors="$MODEL_REPO" --json
+```
+
+脚本同时核对 GitHub 与 AtomGit 的主线和当前标签。报告中的 `atomGit.relation` 表明主线一致、落后、超前、分叉、缺失或关系未知。若本机有镜像提交，`atomGit.changes` 会列出两个提交之间的文件差异。缺少相应 Git 对象时该字段为 `null`。脚本不会自动拉取对象。标签单独核对，主线一致但标签缺失也会报错。
+
+脚本逐文件比较 ModelScope 和源提交的内容及可执行权限。接受与介绍页一致的模型卡、指向已有 LFS 文件的单文件规则和内容摘要相同的 LFS 指针。远端独有文件列入 `remoteOnly`，缺件列入 `missing`，其他差异列入 `different`。出现差异会返回非零状态，命令不推送或删除文件。报告可能含远端独有路径，请先审阅再分享。
+
 脚本按提交、推送事件和分支核对 6 个 CI 任务，以及 main 和 tag 各自的 amd64、arm64 构建和合并任务。远端 main 前进、运行未结束或任务跳过都会返回非零退出码。用 `--json` 可保存包含运行链接的记录。复核旧版时先拉取完整历史和标签，加 `--historical` 允许 main 前进，但仍要求目标提交在 main 历史中。该检查适用于当前工作流，不核验镜像仓库的实时下载状态。
 
 

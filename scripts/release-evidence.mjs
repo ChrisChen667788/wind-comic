@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 发布后只读核对，不创建 tag、不重跑工作流，也不读取运行日志。
 import { execFileSync } from 'node:child_process';
+import { inspectMirrors } from './lib/release-mirrors.mjs';
 import { auditReleaseVideos } from './lib/release-media.mjs';
 import { isMain } from './lib/is-main.mjs';
 import { mainTable, subjectMatchesVersion } from './release.mjs';
@@ -94,8 +95,17 @@ export function auditRelease(tag, historical = false) {
 if (isMain(import.meta.url)) {
   try {
     const [tag, ...flags] = process.argv.slice(2);
-    requireCheck(flags.every(f => ['--json', '--historical', '--media'].includes(f)), '仅支持 --historical、--media 及 --json');
+    const mirrors = flags.filter(f => f.startsWith('--mirrors='));
+    requireCheck(mirrors.length <= 1 && flags.every(f => ['--json', '--historical', '--media', ...mirrors].includes(f)),
+      '仅支持 --historical、--media、--mirrors=目录 及 --json');
+    requireCheck(!mirrors.length || !flags.includes('--historical'), '镜像比较只适用于当前主线');
     const result = auditRelease(tag, flags.includes('--historical'));
+    if (mirrors.length) {
+      result.mirrors = inspectMirrors(process.cwd(), tag, result.sha, mirrors[0].slice('--mirrors='.length));
+      const ref='refs/tags/'+tag;
+      checkRemoteRefs(git('ls-remote','origin','refs/heads/main',ref,ref+'^{}'),tag,result.sha);
+      if (!result.mirrors.ok) process.exitCode = 1;
+    }
     if (flags.includes('--media')) {
       result.media = await auditReleaseVideos(result.sha);
       if (result.media.failures.length) process.exitCode = 1;
@@ -103,6 +113,7 @@ if (isMain(import.meta.url)) {
     if (flags.includes('--json')) console.log(JSON.stringify(result, null, 2));
     else {
       console.log(`${tag} ${result.sha} 工作流已通过核对`);
+      if (result.mirrors) console.log(JSON.stringify(result.mirrors, null, 2));
       if (result.media) {
         console.log(`本地 MP4 已核对 ${result.media.verified.length}/${result.media.count}`);
         for (const item of result.media.failures) console.error(JSON.stringify(item));

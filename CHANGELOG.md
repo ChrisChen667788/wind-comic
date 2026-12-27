@@ -21,6 +21,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Review charges · 核对积分 | [v13.90.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.90.0) | [Compare receipts, estimates and reuse](docs/stage-models.md#核对建模积分) separately for each channel. Earlier charges stay in the old ledger. |
 | Resume a model task · 恢复建模 | [v13.91.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.91.0) | [Check the existing job](docs/stage-models.md#断线后核对原任务) before starting another paid request. |
 | Verify local videos · 核对本地视频 | [v13.92.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.92.0) | Fetch the Git LFS files, then [run the release check](docs/RELEASING.md) with `--media --json` to list missing or mismatched MP4s. |
+| Preview mirror changes · 预览镜像差异 | [v13.93.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.93.0) | [Compare the three repositories](docs/RELEASING.md) with `--mirrors="$MODEL_REPO" --json`. Review remote-only files and branch divergence before syncing. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
