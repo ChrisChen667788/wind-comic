@@ -224,6 +224,21 @@ async function main() {
     assert.equal((await timeline.POST(req('POST', update), ctx)).status, 409);
     console.log('OK timeline insertion and stale writer');
   }
+  {
+    const {buildHandoff}=requireLocal('./lib/project-handoff.ts');
+    const {restoreHandoff}=requireLocal('./lib/handoff-restore.ts');
+    const {listProjectAssets}=requireLocal('./lib/repos/asset-repo.ts');
+    const original=await listProjectAssets(id);
+    const {zip}=await buildHandoff(id,original,false);
+    const first=await restoreHandoff(Buffer.from(zip),u.id);
+    const second=await restoreHandoff(Buffer.from(zip),u.id);
+    assert.notEqual(first.projectId,second.projectId);
+    assert.equal(first.missing,1);
+    assert.deepEqual(await listProjectAssets(id),original);
+    assert.equal((await listProjectAssets(second.projectId))[0].type,'script');
+    console.log('OK handoff restores independent copies and leaves the source alone');
+  }
+
   const summary = await (await requireLocal('./app/api/metrics/route.ts').GET(req())).json();
   assert.equal(typeof summary.projects, 'number');
   assert(summary.projects >= 1);

@@ -10,7 +10,7 @@
  */
 
 import { nanoid } from 'nanoid';
-import { getDbDriver } from '../db-driver';
+import { getDbDriver, type DbExecutor } from '../db-driver';
 
 export interface ProjectRow {
   style_id?: string | null;
@@ -55,8 +55,7 @@ export interface CreateProjectInput {
   status?: string;
 }
 
-export async function createProject(input: CreateProjectInput): Promise<ProjectRow> {
-  const driver = getDbDriver();
+export async function createProject(input: CreateProjectInput, driver: DbExecutor = getDbDriver()): Promise<ProjectRow> {
   const id = 'proj-' + Date.now() + '-' + nanoid(6);
   const ts = new Date().toISOString();
   await driver.run(
@@ -67,7 +66,7 @@ export async function createProject(input: CreateProjectInput): Promise<ProjectR
       JSON.stringify(input.coverUrls ?? []), input.status || 'draft', ts, ts,
     ],
   );
-  const row = await getProject(id);
+  const row = await driver.get<ProjectRow>(`SELECT ${COLS}, style_id FROM projects WHERE id = ?`, [id]);
   if (!row) throw new Error('createProject: 插入后读取失败');
   return row;
 }

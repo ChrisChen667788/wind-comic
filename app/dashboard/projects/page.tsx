@@ -8,6 +8,7 @@ import { nextCoverIndex } from '@/lib/project-cover';
 import { PLACEHOLDER_HINT } from '@/lib/placeholder-provenance';
 import { useRouter } from 'next/navigation';
 import { Kanban as FolderKanban, Clock, CheckCircle as CheckCircle2, Play, FilmStrip as Film, Plus, Sparkle as Sparkles, MagnifyingGlass as Search, MagicWand as Wand2, Trash as Trash2, Archive, ArrowCounterClockwise as Restore, Warning as AlertTriangle } from '@phosphor-icons/react';
+import { HandoffImport } from '@/components/project/handoff-import';
 import { getToken } from '@/lib/auth';
 import { FilmStripDivider } from '@/components/cinema/primitives';
 import { NumberTicker, AnimatedShinyText } from '@/components/cinema/effects';
@@ -136,6 +137,7 @@ export default function ProjectsPage() {
         </Link>
       </div>
 
+      <HandoffImport onCreated={id => router.push(`/projects/${encodeURIComponent(id)}`)} />
       <FilmStripDivider />
 
       {/* Filter Bar — cinema chip 风 */}

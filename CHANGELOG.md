@@ -29,6 +29,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Script references · 分镜原稿出处 | [v13.98.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.98.0) | [Check the source scene and lines](docs/script-origin.md) after reordering a shot. Review excerpts and unresolved references against your copy of the script. |
 | Read-only handoff · 只读交接包 | [v13.99.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.99.0) | [Prepare an offline ZIP](docs/project-handoff.md) from the export menu. Check the shot list, missing media and withheld fields before sharing. Local media is optional. |
 | Inspect a handoff · 本机验包 | [v13.100.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.100.0) | [Check an original ZIP](docs/project-handoff.md#接收时检查) in your browser. See which media is missing or damaged without uploading the file or creating a project. |
+| Import a copy · 导入独立副本 | [v13.101.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.101.0) | In My Projects, [preview the ZIP and confirm import](docs/project-handoff.md#另存为新项目). Verify the new draft and its media. The source project stays unchanged. Long scripts also avoid repeated scans during input validation. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

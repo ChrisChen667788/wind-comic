@@ -89,6 +89,14 @@ describe('checkAndSanitize — out-of-scope (creation task only)', () => {
     const v = checkAndSanitize('推荐我买什么股票', { task: 'creation' });
     expect(v.ok).toBe(false);
     if (!v.ok) expect(v.category).toBe('out-of-scope');
+    for (const input of ['想了解股票，\n给个建议', '有推荐吗？\n说的是股票']) {
+      expect(checkAndSanitize(input, { task: 'creation' })).toMatchObject({
+        ok: false, reason: 'out-of-scope:金融建议',
+      });
+    }
+    for (const input of ['股票交易大厅的空镜', '在雨夜买一把伞']) {
+      expect(checkAndSanitize(input, { task: 'creation' }).ok).toBe(true);
+    }
   });
 
   it('does NOT block out-of-scope when task is polish-req / u2v-motion / chat', () => {
