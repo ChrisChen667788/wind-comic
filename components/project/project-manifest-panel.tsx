@@ -28,7 +28,7 @@ export function ProjectManifestPanel({projectId}:{projectId:string}) {
       } else {
         const token=getToken();
         const response=await fetch('/api/projects/'+encodeURIComponent(projectId)+'/manifest',{
-          signal:active.signal,cache:'no-store',headers:token?{Authorization:'Bearer '+token}:{},
+          signal:active.signal,cache:'no-store',headers:{'X-Wind-Manifest-Version':'2',...(token?{Authorization:'Bearer '+token}:{})},
         });
         if (active.signal.aborted) return;
         if (!response.ok) {
@@ -53,18 +53,19 @@ export function ProjectManifestPanel({projectId}:{projectId:string}) {
       if (!active.signal.aborted) setMessage(file?'文件无法读取，项目未更改。':'读取项目清单失败，请重试。');
     } finally { if (!active.signal.aborted) setBusy(false); }
   }
-  function save() {
+  function save(legacy = false) {
     if (!download) return;
-    const url=URL.createObjectURL(new Blob([JSON.stringify(download)],{type:'application/json'}));
+    const contents = legacy ? {format:download.format,version:1,assets:download.assets} : download;
+    const url=URL.createObjectURL(new Blob([JSON.stringify(contents)],{type:'application/json'}));
     const link=document.createElement('a');
     link.href=url;
-    link.download='wind-comic-manifest.json';
+    link.download=legacy?'wind-comic-manifest-v1.json':'wind-comic-manifest.json';
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   return <details className="border-t border-white/10 mt-2 pt-2 px-1 text-xs leading-relaxed">
     <summary className="cursor-pointer py-1">项目交接清单</summary>
-    <p className="opacity-70">只读预演。只含清单和文件摘要，不含媒体或原始地址。</p>
+    <p className="opacity-70">只读预演。v2 含文件与时间线字幕摘要，不含原片、正文或地址。</p>
     <div className="flex flex-wrap gap-2 my-2">
       <button type="button" className="underline" disabled={busy} onClick={()=>void read()}>预览本项目</button>
       <label className="underline cursor-pointer focus-within:outline">
@@ -81,6 +82,7 @@ export function ProjectManifestPanel({projectId}:{projectId:string}) {
     {busy && <button type="button" className="underline" onClick={()=>{
       current.current?.abort();setBusy(false);setMessage('已取消。');
     }}>取消核对</button>}
-    {download && <button type="button" className="underline text-amber-300 py-1" onClick={save}>下载 JSON 清单</button>}
+    {download && <button type="button" className="underline text-amber-300 py-1" onClick={()=>save()}>下载 JSON 清单</button>}
+    {download?.version === 2 && <button type="button" className="ml-3 underline py-1" onClick={()=>save(true)}>兼容版 v1</button>}
   </details>;
 }

@@ -1,6 +1,7 @@
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { listProjectAssets } from '@/lib/repos/asset-repo';
 import { buildProjectInventory, InventoryTooLarge } from '@/lib/project-inventory';
+import { withCaptionSummary } from '@/lib/manifest-captions';
 import { maxManifestBytes } from '@/lib/portable-manifest';
 
 export const runtime = 'nodejs';
@@ -11,7 +12,11 @@ export async function GET(request: Request, {params}:{params:Promise<{id:string}
   const access=await requireProjectAccess(request,id,'view');
   if (!access.ok) return Response.json({message:access.message},{status:access.status});
   try {
-    const manifest=await buildProjectInventory(id,await listProjectAssets(id),request.signal);
+    const version = request.headers.get('x-wind-manifest-version') ?? '1';
+    if (version !== '1' && version !== '2') return Response.json({message:'不支持此清单版本。'},{status:400});
+    const rows = await listProjectAssets(id);
+    const inventory = await buildProjectInventory(id,rows,request.signal);
+    const manifest = version === '2' ? await withCaptionSummary(id,rows,inventory) : inventory;
     const body=JSON.stringify(manifest);
     if (Buffer.byteLength(body)>maxManifestBytes) throw new InventoryTooLarge();
     return new Response(body,{headers:{

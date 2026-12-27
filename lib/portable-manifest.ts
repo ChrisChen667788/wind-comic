@@ -18,11 +18,11 @@ export type ManifestRow = {
   shot: number | null;
   files: FileRecord[];
 };
+export type CaptionSummary = { count:number; text:string; timing:string };
 export type ProjectManifest = {
   format: typeof projectManifestFormat;
-  version: typeof projectManifestVersion;
   assets: ManifestRow[];
-};
+} & ({ version: typeof projectManifestVersion } | { version: 2; scope: string; captions: CaptionSummary | null });
 
 const digest = (s: unknown) => typeof s === 'string' && /^[0-9a-f]{64}$/.test(s);
 const exact = (obj: object, keys: string[]) => Object.keys(obj).length === keys.length &&
@@ -32,8 +32,18 @@ export function previewManifest(value: unknown) {
   const invalid = { status: 'invalid' } as const;
   if (!value || typeof value !== 'object' || !('format' in value) || value.format !== projectManifestFormat) return invalid;
   if (!('version' in value) || !Number.isSafeInteger(value.version)) return invalid;
-  if (value.version !== projectManifestVersion) return { status:'unsupported' } as const;
-  if (!exact(value,['format','version','assets']) || !('assets' in value) ||
+  if (value.version !== projectManifestVersion && value.version !== 2) return { status:'unsupported' } as const;
+  const fields = ['format','version','assets'];
+  if (value.version === 2) {
+    fields.push('scope','captions');
+    if (!('scope' in value) || !digest(value.scope) || !('captions' in value)) return invalid;
+    const c = value.captions;
+    if (c !== null && (!c || typeof c !== 'object' || !exact(c,['count','text','timing']) ||
+      !('text' in c) || !digest(c.text) || !('timing' in c) || !digest(c.timing) ||
+      !('count' in c) || typeof c.count !== 'number' || !Number.isSafeInteger(c.count) ||
+      c.count < 0 || c.count > maxManifestRows)) return invalid;
+  }
+  if (!exact(value,fields) || !('assets' in value) ||
       !Array.isArray(value.assets) || value.assets.length > maxManifestRows) return invalid;
   const seen = new Set<string>();
   const counts = {ready:0,external:0,unavailable:0,deferred:0,invalid:0};
@@ -58,5 +68,5 @@ export function previewManifest(value: unknown) {
       counts[file.state as keyof typeof counts]++;
     }
   }
-  return {status:'supported', version:projectManifestVersion, assets:seen.size, files:totalFiles, counts, bytes} as const;
+  return {status:'supported', version:value.version, assets:seen.size, files:totalFiles, counts, bytes} as const;
 }

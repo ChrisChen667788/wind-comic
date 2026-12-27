@@ -169,3 +169,33 @@ it('does not process another project or continue a cancelled read',async()=>{
   controller.abort();
   await expect(buildProjectInventory(id,input,controller.signal)).rejects.toThrow();
 });
+
+it('v2 follows the primary timeline and caption overrides, v1 remains the default wire format',async()=>{
+  const {applyTrackEdits}=await import('@/lib/timeline-tracks');
+  const {compareManifests}=await import('@/lib/manifest-diff');
+  const project=async(v='2')=>GET(new Request('http://localhost/api/projects/'+id+'/manifest',{headers:{'X-Wind-Manifest-Version':v}}),{params:Promise.resolve({id})});
+  const snapshot=async()=> (await project()).json();
+  await createAsset({projectId:id,type:'script',name:'剧本',data:{shots:[{shotNumber:1,duration:5,dialogue:'private line'}]}});
+  await createAsset({projectId:id,type:'script',name:'script-en',data:{shots:[{shotNumber:1,duration:5,dialogue:'other text'}]}});
+  expect((await (await access()).json()).version).toBe(1);
+  expect((await project('3')).status).toBe(400);
+  const a=await snapshot();
+  expect(a.version).toBe(2);
+  expect(a.captions.count).toBe(1);
+  expect(await snapshot()).toEqual(a);
+  const edit={trackType:'subtitle' as const,segmentKey:'subtitle-shot-1'};
+  await applyTrackEdits(id,[{...edit,customText:'new private line'}]);
+  const b=await snapshot();
+  expect(compareManifests(a,b)).toMatchObject({counts:{changed:0},captions:{textChanged:true,timingChanged:false}});
+  await applyTrackEdits(id,[{...edit,startOffsetSec:0.35,muted:true}]);
+  const c=await snapshot();
+  expect(compareManifests(b,c)).toMatchObject({counts:{changed:0},captions:{textChanged:false,timingChanged:true}});
+  expect(JSON.stringify([a,b,c])).not.toMatch(/private|other text|subtitle-shot|script-en|manifest-owner/);
+  session.sub='outside';
+  expect((await project()).status).toBe(403);
+});
+it('unreadable scripts do not masquerade as confirmed empty subtitles',async()=>{
+  await createAsset({projectId:id,type:'script',name:'剧本',data:{invalid:true}});
+  const response=await GET(new Request('http://localhost',{headers:{'X-Wind-Manifest-Version':'2'}}),{params:Promise.resolve({id})});
+  expect(await response.json()).toMatchObject({version:2,captions:null});
+});

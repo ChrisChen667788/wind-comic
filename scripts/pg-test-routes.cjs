@@ -288,6 +288,34 @@ async function main() {
     }
   }
 
+  {
+    const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
+    const {GET} = requireLocal('./app/api/projects/[id]/manifest/route.ts');
+    const {applyTrackEdits} = requireLocal('./lib/timeline-tracks.ts');
+    const {compareManifests} = requireLocal('./lib/manifest-diff.ts');
+    const copy = await createProject({userId:u.id,title:'inventory comparison'});
+    await createAsset({projectId:copy.id,type:'script',name:'剧本',
+      data:{shots:[{shotNumber:1,dialogue:'original text',duration:3}]}});
+    const snapshot = async () => {
+      const request=req();
+      request.headers.set('x-wind-manifest-version','2');
+      const response=await GET(request,{params:Promise.resolve({id:copy.id})});
+      assert.equal(response.status,200);
+      return response.json();
+    };
+    const original=await snapshot();
+    await applyTrackEdits(copy.id,[{trackType:'subtitle',segmentKey:'subtitle-shot-1',customText:'changed text'}]);
+    const current=await snapshot();
+    const delta=compareManifests(original,current);
+    assert.equal(delta.captions.textChanged,true);
+    assert.equal(delta.captions.timingChanged,false);
+    assert.equal(delta.counts.changed,0);
+    assert(!JSON.stringify([original,current,delta]).includes('changed text'));
+    assert(await deleteProjectCascade(copy.id,u.id));
+    console.log('OK inventory diff, subtitle override without media replacement');
+  }
+
   const summary = await (await requireLocal('./app/api/metrics/route.ts').GET(req())).json();
   assert.equal(typeof summary.projects, 'number');
   assert(summary.projects >= 1);

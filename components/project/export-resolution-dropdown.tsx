@@ -19,6 +19,7 @@
  */
 
 import { useState } from 'react';
+import { ManifestComparison } from './manifest-comparison';
 import { MediaRelink } from './media-relink';
 import { HandoffDownload } from './handoff-download';
 import { ProjectManifestPanel } from './project-manifest-panel';
@@ -61,6 +62,7 @@ export function ExportResolutionDropdown({
   projectId, userTier, className = '',
 }: ExportResolutionDropdownProps) {
   const [open, setOpen] = useState(false);
+  const [comparing, setComparing] = useState(false);
   const [relink, setRelink] = useState(false);
   // v12.258: 含片头片尾 —— 勾选后出口 URL 带 &intro=1,路由会前后包上 Wind Comic 品牌片头/片尾。
   const [withIntro, setWithIntro] = useState(false);
@@ -150,10 +152,13 @@ export function ExportResolutionDropdown({
         </div>
         <ProjectManifestPanel key={projectId} projectId={projectId} />
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
+          onClick={() => { setOpen(false); setComparing(true); }}>比较交接清单</button>
+        <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
           onClick={() => { setOpen(false); setRelink(true); }}>找回本地媒体</button>
         <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />
       </PopoverContent>
     </Popover>
+    {comparing && <ManifestComparison key={projectId} close={() => setComparing(false)} />}
     {relink && <MediaRelink key={projectId} projectId={projectId} close={() => setRelink(false)} />}
     </>
   );
