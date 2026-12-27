@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { readTrackEdits } from './timeline-tracks';
 import { zipSync } from 'fflate';
 import { pickScriptAsset } from './script-asset';
 import { currentProjectAssets } from './storyboard-latest';
@@ -9,12 +10,15 @@ import {
   handoffKinds,
   handoffLimits,
   handoffVersion,
+  subtitleHandoffVersion,
+  validSubtitleTiming,
   type HandoffIndex,
   type HandoffKind,
 } from './handoff-format';
 
 export class PackageLimit extends Error {}
 export class InvalidShotList extends Error {}
+export class InvalidCaptionEdit extends Error {}
 const secretLike =
   /(?:[a-z][a-z\d+.-]{0,15}:\/\/|www\.|\b(?:api[_ -]?key|access[_ -]?key|secret|token|bearer|password|authorization|cookie)\b|(?:sk|ms|ghp|gho|github_pat)[_-][a-z\d_-]{5,}|(?:密钥|密码|令牌)|[a-z\d_-]{28,}|\b\d{1,3}(?:\.\d{1,3}){3}\b|[a-z\d.-]+\.[a-z]{2,}(?:\b|\/)|[\w.-]+@[\w.-]+|(?:^|\s)\/[\w.~-]+\/|[a-z]:\\|data:|\/api\/)/iu;
 const parse = (raw: string | null | undefined) => {
@@ -29,6 +33,7 @@ export async function buildHandoff(
   input: AssetRow[],
   includeMedia: boolean,
   signal?: AbortSignal,
+  includeSubtitles = false,
 ) {
   const rows = currentProjectAssets(input.filter((r) => r.project_id === projectId));
   const script = parse(
@@ -38,7 +43,9 @@ export async function buildHandoff(
   );
   const index: HandoffIndex = {
     format: handoffFormat,
-    version: handoffVersion,
+    ...(includeSubtitles
+      ? { version: subtitleHandoffVersion, subtitleEdits: [] }
+      : { version: handoffVersion }),
     title: '',
     synopsis: '',
     shots: [],
@@ -88,6 +95,28 @@ export async function buildHandoff(
               .map((x: unknown) => text(x, 160))
               .filter(Boolean)
           : [],
+      });
+    }
+  }
+  if (index.version === subtitleHandoffVersion) {
+    signal?.throwIfAborted();
+    const edits = await readTrackEdits(projectId);
+    for (const shot of index.shots) {
+      // Only the current primary dialogue track can be matched without project-specific identifiers.
+      const edit = edits.get('subtitle:subtitle-shot-' + shot.number);
+      if (!edit) continue;
+      if (!shot.dialogue.trim()) {
+        index.withheld++;
+        continue;
+      }
+      if (!validSubtitleTiming(edit.start_offset_sec, edit.duration_override_sec))
+        throw new InvalidCaptionEdit();
+      index.subtitleEdits.push({
+        shot: shot.number,
+        offset: edit.start_offset_sec,
+        duration: edit.duration_override_sec,
+        muted: edit.muted === 1,
+        text: text(edit.custom_text) || null,
       });
     }
   }

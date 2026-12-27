@@ -32,6 +32,7 @@ export function LocalHandoffCheck() {
             ' 镜 · 已核对 ' +
             files.size +
             ' 个媒体文件。',
+          index.version === 2 ? '附 ' + index.subtitleEdits.length + ' 条时间线字幕修订。' : '',
           index.shots.length ? '' : '当前无分镜，请核对来源项目。',
           m.excluded ? '未勾选媒体 ' + m.excluded + ' 条，需要媒体时请勾选后重新导出。' : '',
           m.external ? '外链 ' + m.external + ' 条，请先在来源项目中保存到本地。' : '',

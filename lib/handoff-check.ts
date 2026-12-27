@@ -3,6 +3,8 @@ import {
   handoffKinds,
   handoffLimits,
   handoffVersion,
+  subtitleHandoffVersion,
+  validSubtitleTiming,
   type HandoffIndex,
 } from './handoff-format';
 
@@ -124,9 +126,19 @@ export function parseHandoffIndex(input: Uint8Array | undefined): HandoffIndex {
   } catch {
     return reject('index');
   }
-  check(index?.format === handoffFormat && index?.version === handoffVersion, 'version');
+  const revised = index?.version === subtitleHandoffVersion;
+  check(index?.format === handoffFormat && (index?.version === handoffVersion || revised), 'version');
   check(
-    exact(index, ['format', 'version', 'title', 'synopsis', 'shots', 'media', 'withheld']) &&
+    exact(index, [
+      'format',
+      'version',
+      'title',
+      'synopsis',
+      'shots',
+      'media',
+      'withheld',
+      ...(revised ? ['subtitleEdits'] : []),
+    ]) &&
       text(index.title, 200) &&
       text(index.synopsis, 12000) &&
       Number.isSafeInteger(index.withheld) &&
@@ -155,6 +167,21 @@ export function parseHandoffIndex(input: Uint8Array | undefined): HandoffIndex {
       'index',
     );
     seen.add(s.number);
+  }
+  if (revised) {
+    check(Array.isArray(index.subtitleEdits) && index.subtitleEdits.length <= index.shots.length, 'index');
+    const available = new Set<number>();
+    for (const shot of index.shots) if (shot.dialogue.trim()) available.add(shot.number);
+    for (const edit of index.subtitleEdits) {
+      check(
+        exact(edit, ['shot', 'offset', 'duration', 'muted', 'text']) &&
+          available.delete(edit.shot) &&
+          typeof edit.muted === 'boolean' &&
+          (edit.text === null || text(edit.text)) &&
+          validSubtitleTiming(edit.offset, edit.duration),
+        'index',
+      );
+    }
   }
   const sizes = new Map<string, number>();
   let total = 0;

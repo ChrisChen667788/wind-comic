@@ -175,3 +175,33 @@ it('does not overwrite shared content on a corrupt stored object', async () => {
   expect(state.put).toHaveBeenCalledTimes(1);
   expect(count()).toBe(0);
 });
+
+it('restores v2 caption edits once through the resumable import transaction', async () => {
+  body = JSON.stringify({
+    ...JSON.parse(body),
+    version: 2,
+    shots: [{ number: 8, duration: 4, description: '', dialogue: '原对白', action: '', characters: [] }],
+    subtitleEdits: [{ shot: 8, offset: 0.25, duration: 1, muted: true, text: '修订字幕' }],
+  });
+  expect((await send('POST')).ok).toBe(true);
+  expect((await send('PUT')).ok).toBe(true);
+  expect((await send('POST')).ok).toBe(true);
+  const copy = await (await send('PATCH')).json();
+  expect(copy.projectId).toBeTruthy();
+  expect(await (await send('PATCH')).json()).toEqual(copy);
+  expect(
+    db
+      .prepare(
+        'SELECT segment_key,muted,start_offset_sec,duration_override_sec,custom_text FROM project_track_edits WHERE project_id=?',
+      )
+      .all(copy.projectId),
+  ).toEqual([
+    {
+      segment_key: 'subtitle-shot-8',
+      muted: 1,
+      start_offset_sec: 0.25,
+      duration_override_sec: 1,
+      custom_text: '修订字幕',
+    },
+  ]);
+});

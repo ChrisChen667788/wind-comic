@@ -26,9 +26,26 @@ export type HandoffFile = { kind: HandoffKind; shot: number | null; name: string
   | { state: 'ready'; file: string; bytes: number; sha256: string }
   | { state: 'external' | 'missing' | 'unsupported' | 'too-large' | 'excluded' }
 );
-export interface HandoffIndex {
+export const subtitleHandoffVersion = 2;
+export interface HandoffSubtitleEdit {
+  shot: number;
+  offset: number | null;
+  duration: number | null;
+  muted: boolean;
+  text: string | null;
+}
+export function validSubtitleTiming(offset: unknown, duration: unknown): boolean {
+  return (
+    (offset === null ||
+      (typeof offset === 'number' &&
+        Number.isFinite(offset) &&
+        Math.abs(offset) <= 3600 * handoffLimits.shots)) &&
+    (duration === null || (typeof duration === 'number' && duration > 0 && duration <= 3600))
+  );
+}
+
+export type HandoffIndex = {
   format: typeof handoffFormat;
-  version: typeof handoffVersion;
   title: string;
   synopsis: string;
   shots: {
@@ -41,4 +58,7 @@ export interface HandoffIndex {
   }[];
   media: HandoffFile[];
   withheld: number;
-}
+} & (
+  | { version: typeof handoffVersion }
+  | { version: typeof subtitleHandoffVersion; subtitleEdits: HandoffSubtitleEdit[] }
+);

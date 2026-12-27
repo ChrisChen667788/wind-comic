@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import sharp from 'sharp';
 import { resolveFFprobePath } from './ffmpeg-bin';
+import { applyTrackEdits } from './timeline-tracks';
 import type { HandoffIndex } from './handoff-format';
 import { getDbDriver, type DbExecutor } from './db-driver';
 import { storagePut, type StoragePutResult } from './storage';
@@ -117,6 +118,20 @@ export async function createHandoffCopy(
     { projectId, type: 'script', name: '剧本', data: { title, synopsis: index.synopsis, shots } },
     tx,
   );
+  if (index.version === 2) {
+    await applyTrackEdits(
+      projectId,
+      index.subtitleEdits.map((edit) => ({
+        trackType: 'subtitle' as const,
+        segmentKey: 'subtitle-shot-' + edit.shot,
+        muted: edit.muted,
+        startOffsetSec: edit.offset ?? undefined,
+        durationOverrideSec: edit.duration ?? undefined,
+        customText: edit.text ?? undefined,
+      })),
+      tx,
+    );
+  }
   let missing = 0;
   for (const m of index.media) {
     signal?.throwIfAborted();

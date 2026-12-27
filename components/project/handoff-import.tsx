@@ -77,6 +77,7 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
           ' 条引用，已隐去 ' +
           index.withheld +
           ' 个文本字段。' +
+          (index.version === 2 ? ' 将恢复 ' + index.subtitleEdits.length + ' 条时间线字幕修订。' : '') +
           (old ? ' 找到未确认的导入记录，继续时会先核对已保存的文件和项目回执。' : ''),
       );
       setSelected({

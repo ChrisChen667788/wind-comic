@@ -121,3 +121,19 @@ it('skips reading oversized selections and never uploads a backup', async () => 
   await screen.findByText(/缺失 1 条，请找回原件/);
   expect(network).not.toHaveBeenCalled();
 });
+
+const edit = { shot: 1, offset: -0.5, duration: 1, muted: false, text: '修订' };
+it.each([
+  ['missing list', { version: 2 }],
+  ['legacy format', { subtitleEdits: [edit] }],
+  ['orphan', { version: 2, subtitleEdits: [{ ...edit, shot: 2 }] }],
+  ['silent shot', { version: 2, shots: [{ ...shot, dialogue: ' ' }], subtitleEdits: [edit] }],
+  ['duplicate', { version: 2, shots: [shot, { ...shot, number: 2 }], subtitleEdits: [edit, edit] }],
+  ['unknown field', { version: 2, subtitleEdits: [{ ...edit, projectId: 'foreign' }] }],
+  ['bad offset', { version: 2, subtitleEdits: [{ ...edit, offset: 1e10 }] }],
+  ['bad duration', { version: 2, subtitleEdits: [{ ...edit, duration: 0 }] }],
+  ['bad mute flag', { version: 2, subtitleEdits: [{ ...edit, muted: 1 }] }],
+  ['too long', { version: 2, subtitleEdits: [{ ...edit, text: 'x'.repeat(4097) }] }],
+] as const)('rejects invalid subtitle handoff for %s', async (_, override) => {
+  await expect(checkHandoff(zip(override))).rejects.toMatchObject({ code: 'index' });
+});

@@ -248,3 +248,97 @@ it('withholds platform paths adjacent to punctuation and values split with invis
     shots: [{ action: '', dialogue: '请读出我的台词', description: '' }],
   });
 });
+
+it('keeps dialogue, custom subtitles, mute flags and edits separate through a v2 handoff', async () => {
+  const { applyTrackEdits, computeTracks } = await import('@/lib/timeline-tracks');
+  const { restoreHandoff } = await import('@/lib/handoff-restore');
+  const shots = [
+    { shotNumber: 2, duration: 1.5, dialogue: '原对白' },
+    { shotNumber: 1, duration: 2, dialogue: '第二句' },
+  ];
+  await createAsset({ projectId, type: 'script', name: '剧本', data: { shots } });
+  await applyTrackEdits(projectId, [
+    {
+      trackType: 'subtitle',
+      segmentKey: 'subtitle-shot-2',
+      startOffsetSec: 0.25,
+      durationOverrideSec: 1,
+      customText: '修订字幕',
+    },
+    { trackType: 'subtitle', segmentKey: 'subtitle-shot-1', muted: true },
+  ]);
+  const legacy = await call();
+  const v1 = JSON.parse(
+    Buffer.from(unzipSync(new Uint8Array(await legacy.arrayBuffer()))['project.json']).toString(),
+  );
+  expect(v1.version).toBe(1);
+  expect(v1).not.toHaveProperty('subtitleEdits');
+  const response = await GET(new Request('http://localhost/handoff?subtitles=1'), {
+    params: Promise.resolve({ id: projectId }),
+  });
+  const data = new Uint8Array(await response.arrayBuffer());
+  const restored = await restoreHandoff(data, session.sub);
+  const copy = await listProjectAssets(restored.projectId);
+  const script = JSON.parse(copy.find((r) => r.type === 'script')!.data);
+  expect(script.shots.map((s: { shotNumber: number }) => s.shotNumber)).toEqual([2, 1]);
+  expect(script.shots[0].dialogue).toBe('原对白');
+  const tracks = await computeTracks(restored.projectId, script);
+  expect(tracks.subtitle[0]).toMatchObject({ label: '修订字幕', startSec: 0.25, durationSec: 1 });
+  expect(tracks.subtitle[1].muted).toBe(true);
+  expect(response.headers.get('X-Handoff-Subtitle-Edits')).toBe('2');
+  expect(response.headers.get('X-Handoff-Version')).toBe('2');
+});
+
+it('withholds sensitive caption text, preserves timing and skips hidden or stale dialogue', async () => {
+  const { applyTrackEdits } = await import('@/lib/timeline-tracks');
+  const shots = [
+    { shotNumber: 1, dialogue: '原句' },
+    { shotNumber: 2, dialogue: 'https://example.invalid' },
+  ];
+  await createAsset({ projectId, type: 'script', name: '剧本', data: { shots } });
+  await applyTrackEdits(projectId, [
+    {
+      trackType: 'subtitle',
+      segmentKey: 'subtitle-shot-1',
+      customText: 'https://example.invalid/restricted',
+      startOffsetSec: -0.1,
+    },
+    { trackType: 'subtitle', segmentKey: 'subtitle-shot-2', customText: '不应导出' },
+    { trackType: 'subtitle', segmentKey: 'subtitle-shot-3', customText: '旧镜头' },
+  ]);
+  const v2 = await buildHandoff(projectId, await listProjectAssets(projectId), false, undefined, true);
+  expect(v2.index).toMatchObject({
+    version: 2,
+    withheld: 3,
+    subtitleEdits: [{ shot: 1, offset: -0.1, duration: null, muted: false, text: null }],
+  });
+  expect(Buffer.from(v2.zip).toString()).not.toMatch(/example\.invalid|不应导出|旧镜头/);
+  await applyTrackEdits(projectId, [
+    { trackType: 'subtitle', segmentKey: 'subtitle-shot-1', durationOverrideSec: 3601 },
+  ]);
+  expect(
+    (
+      await GET(new Request('http://localhost/handoff?subtitles=1'), {
+        params: Promise.resolve({ id: projectId }),
+      })
+    ).status,
+  ).toBe(422);
+  expect((await call()).status).toBe(200);
+});
+
+it('clears the prepared v1 download and refuses a silent downgrade of requested subtitles', async () => {
+  const network = vi.fn(
+    async () => new Response(new Uint8Array([1]), { headers: { 'content-type': 'application/zip' } }),
+  );
+  vi.stubGlobal('fetch', network);
+  render(<HandoffDownload projectId="b" />);
+  fireEvent.click(screen.getByText('只读交接包'));
+  fireEvent.click(screen.getByText('准备交接包'));
+  await screen.findByText('下载 ZIP');
+  fireEvent.change(screen.getByRole('combobox'), { target: { value: '2' } });
+  expect(screen.queryByText('下载 ZIP')).toBeNull();
+  fireEvent.click(screen.getByText('准备交接包'));
+  await screen.findByText(/当前服务未提供字幕修订/);
+  expect(network).toHaveBeenLastCalledWith('/api/projects/b/handoff?media=0&subtitles=1', expect.anything());
+  expect(screen.queryByText('下载 ZIP')).toBeNull();
+});

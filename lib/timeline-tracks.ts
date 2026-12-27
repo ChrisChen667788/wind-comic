@@ -55,7 +55,7 @@ interface TrackEditRow {
   updated_at: string;
 }
 
-async function readEdits(projectId: string): Promise<Map<string, TrackEditRow>> {
+export async function readTrackEdits(projectId: string): Promise<Map<string, TrackEditRow>> {
   const rows = await getDbDriver().query<TrackEditRow>(
     `SELECT * FROM project_track_edits WHERE project_id = ?`, [projectId]);
   const out = new Map<string, TrackEditRow>();
@@ -207,7 +207,7 @@ export async function computeTracks(
   script: Script,
 ): Promise<{ bgm: TrackSegment[]; subtitle: TrackSegment[]; narration: TrackSegment[] }> {
   const shots = Array.isArray(script.shots) ? script.shots : [];
-  const edits = await readEdits(projectId);
+  const edits = await readTrackEdits(projectId);
   const bgmDerived = deriveBgmSegments(shots);
   const subDerived = deriveSubtitleSegments(shots);
   const bgmSegments = applyOverrides('bgm', bgmDerived, edits);
