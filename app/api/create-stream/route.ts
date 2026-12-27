@@ -1,3 +1,5 @@
+import { intentNames, lockedIntent, scriptBudget } from '@/lib/script-intent';
+import { reviewedScript } from '@/lib/script-intent-server';
 import { checkBrief } from '@/lib/creative-brief-guard';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
@@ -17,12 +19,16 @@ export async function POST(request: NextRequest) {
 }
 
 async function postWithBudget(request: NextRequest, hold: BudgetHold) {
-  const { idea: rawIdea, creativeBrief, videoProvider, videoPreflight, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
+  const { idea: rawIdea, scriptIntent, creativeBrief, videoProvider, videoPreflight, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
 
-  if (!rawIdea || !rawIdea.trim()) {
+  if (typeof rawIdea !== 'string' || !rawIdea.trim()) {
     return new Response(JSON.stringify({ error: '请提供故事创意' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
   }
 
+  if (scriptIntent !== undefined && (typeof scriptIntent !== 'string' || !Object.hasOwn(intentNames,scriptIntent))) {
+    return Response.json({error:'请选择原稿处理方式。', code:'invalid_script_intent'}, {status:400});
+  }
+  const locked = lockedIntent(scriptIntent);
   const brief = checkBrief(creativeBrief);
   if (!brief.ok) return Response.json({ error: brief.error, code: 'invalid_brief' }, { status: 400 });
 
@@ -59,7 +65,10 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
     // v12.172:动态估算(镜数×引擎秒单价;创建时剧本未出按 8 镜保守)—— 固定 ¥6 对 Kling 20 镜低估 5-10 倍
     // v13.6:零 key 演示(mock 在主路且没有任何可用真引擎)预估就是 0 —— 否则 ¥18.8 估价撞 ¥5 免费档,第一次创作就 402
     const { pipelineCostForBudget } = await import('@/lib/mock-cost');
-    const b = await assertBudget({ userId: uid, pendingCostCny: pipelineCostForBudget({ videoProvider }), hold: process.env.PIPELINE_QUEUE === '1' ? undefined : hold });
+    const pendingCostCny = locked
+      ? pipelineCostForBudget({ videoProvider, ...scriptBudget(rawIdea, scriptIntent, readCreationRequirements(rawIdea, duration).defaultShotSeconds) })
+      : pipelineCostForBudget({ videoProvider });
+    const b = await assertBudget({ userId: uid, pendingCostCny, hold: process.env.PIPELINE_QUEUE === '1' ? undefined : hold });
     if (!b.allow) {
       return new Response(JSON.stringify({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }), { status: 402, headers: { 'Content-Type': 'application/json' } });
     }
@@ -83,7 +92,8 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // 这一步在安全闸门之前, 让闸门看到的是已清洗 + 已扩写的版本 (规则更准, 扩写不引入有害词)
   // v10.4.0: MOCK_ENGINES=1 全封闭(hermetic)— 跳过 LLM 扩写,只走规则清洗(零外部调用、确定性)
   const { normalizeIdea } = await import('@/lib/idea-normalizer');
-  const normalized = await normalizeIdea(rawIdea, { ruleOnly: process.env.MOCK_ENGINES === '1' });
+  const normalized = locked || scriptIntent==='adapt' ? {normalized:rawIdea.trim(),didLlmExpand:false,detectedGenres:[],hint:locked?'locked':'adapt'}
+    : await normalizeIdea(rawIdea, { ruleOnly: process.env.MOCK_ENGINES === '1' });
   if (normalized.didLlmExpand) {
     console.log(`[create-stream] idea LLM-expanded: "${rawIdea.slice(0, 60)}..." → "${normalized.normalized.slice(0, 60)}..."`);
   }
@@ -95,7 +105,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const finalIdea = (normalized.normalized || rawIdea).trim();
   const hardTooShort = finalIdea.length < 10;
   const softThin = finalIdea.length < 30 && normalized.detectedGenres.length === 0;
-  if (hardTooShort || softThin) {
+  if (hardTooShort || (!locked && softThin)) {
     const reason = hardTooShort
       ? `创意只有 ${finalIdea.length} 字 — 即使是题材关键词也至少需要 10 字才能构成完整意图`
       : `创意 ${finalIdea.length} 字且没识别出题材线索, 直接生成会得到占位内容`;
@@ -132,12 +142,20 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const { enhancedIdea, hint } = enhanceIdeaForCreation(verdict.sanitized);
   if (verdict.warnings.length > 0) console.log(`[create-stream] sanitize warnings: ${verdict.warnings.join(' | ')}`);
   console.log(`[create-stream] prompt-engineering applied: ${hint} | normalize-hint: ${normalized.hint}`);
-  const idea = enhancedIdea;
+  if (locked) {
+    if (verdict.sanitized !== rawIdea.trim()) {
+      return Response.json({error:'原稿需脱敏或缩短，请先处理，锁定模式不会自动改词。',code:'script_requires_edit'}, {status:400});
+    }
+    const review=reviewedScript(verdict.sanitized,scriptIntent,undefined,brief.value?.kind==='ad');
+    if (review && !review.ok) return Response.json({error:review.reason,code:'script_requires_edit'}, {status:400});
+  }
+  const idea = locked ? verdict.sanitized : enhancedIdea;
 
   const projectId = clientProjectId || nanoid();
   const input: CreatePipelineInput = {
     actorId: ownerUserId,
     requirements: { ...readCreationRequirements(rawIdea, duration), ...(brief.value && { creativeBrief: brief.value }) },
+    ...((locked || scriptIntent==='adapt') && { scriptIntent }),
     idea, projectId, videoProvider, style, aspect, enableGates, templateId,
     primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references,
     editStyle, // v12.0.4 一句指令调剪辑风格

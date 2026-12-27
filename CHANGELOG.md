@@ -35,6 +35,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Compare deliveries · 比较交接清单 | [v13.104.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.104.0) | [Compare two inventories locally](docs/project-manifest.md#比较交接清单). Review changed files and timeline captions separately. Older inventories may lack caption data. |
 | Transfer edited captions · 交接校对过的字幕 | [v14.0.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.0.0) | [Check compatibility and rollback](docs/project-handoff.md). Select v2 on compatible installations to keep timing, edits and mute settings. Keep the default v1 for older readers. Test an isolated SQLite and PostgreSQL round trip with `npm run handoff:replay`. |
 | Creative briefs · 五类创作简报 | [v14.1.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.1.0) | [填写和核对简报](docs/creator-guide.md#在创作页填写简报). Select a workflow in Create. Only the active brief is submitted. Preview omits the audience, channel and total duration. Unsubmitted notes last until you leave or reload the page. |
+| Original script intake · 原稿分流 | [v14.2.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.2.0) | [保留原稿和对白](docs/creator-guide.md#有原稿时保留对白). Choose whether to keep the whole script, split it into shots or allow rewriting. Check speakers and line order before dubbing. Generating images, video and audio may still incur charges. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

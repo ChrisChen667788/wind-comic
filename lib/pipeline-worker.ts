@@ -117,7 +117,13 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
       if (job.userId) {
         const { assertBudget } = await import('./budget-enforce');
         const { pipelineCostForBudget } = await import('./mock-cost'); // v13.6:与 create-stream 同一判据
-        const b = await assertBudget({ userId: job.userId, pendingCostCny: job.attempts <= 1 || !job.step ? pipelineCostForBudget({ videoProvider: job.payload?.videoProvider }) : 0, hold });
+        const { scriptBudget } = await import('./script-intent');
+        const spec = job.payload as CreatePipelineInput;
+        const pendingCostCny = job.attempts <= 1 || !job.step ? pipelineCostForBudget({
+          videoProvider: job.payload?.videoProvider,
+          ...scriptBudget(spec?.idea, spec?.scriptIntent, spec?.requirements?.defaultShotSeconds),
+        }) : 0;
+        const b = await assertBudget({ userId: job.userId, pendingCostCny, hold });
         if (!b.allow) {
           fatalTerminal = true;
           throw new Error(`预算超限,任务拦截:${b.guard.message}`);

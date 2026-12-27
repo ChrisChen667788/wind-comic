@@ -119,7 +119,9 @@ describe('v12.435 · 接线:价要摆在按下去之前', () => {
     expect(chipAt).toBeLessThan(rollAt);
     // 锁**门条件**,不只锁组件在不在:把门改成 `{false && (` 时组件字面量仍在、顺序也不变,
     // 只断言存在就测不出「估价永远不显示」(第一版就是这么漏的)。
-    expect(code).toMatch(/\{isReady && \(\s*<CostChip/);
+    expect(code).toMatch(/\{isReady && !scriptError && \(\s*<CostChip/);
+    expect(code).toContain('const scriptError=breakdown && !breakdown.ok ? breakdown.reason : undefined;');
+    expect(code).toContain('shotCount:breakdown.shots.length');
     expect(code).not.toMatch(/\{(false|0|null|undefined) && \(\s*<CostChip/);
   });
 

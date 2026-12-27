@@ -1,7 +1,7 @@
 'use client';
 
 import { shotDurations, defaultShotDuration, shotChainPreview, hasShotSubject, shotSelection, type VideoReadiness } from '@/lib/shot-video-capabilities';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { CreationWorkspace } from '@/components/creation-workspace';
@@ -43,6 +43,8 @@ import { LanguagePicker } from '@/components/create/language-picker';
 import { getSystemLanguage } from '@/lib/system-language';
 import { CostChip } from '@/components/ui/cost-chip';
 import { previewCost, confirmSpendText } from '@/lib/action-cost';
+import { ScriptIntentPicker } from '@/components/create/script-intent-picker';
+import { breakDown, lockedIntent, type ScriptIntent } from '@/lib/script-intent';
 import { CreativeBriefEditor } from '@/components/create/creative-brief-editor';
 import { validBriefTime, type CreativeBrief } from '@/lib/creative-brief';
 import { ideaReady } from '@/lib/idea-gate';
@@ -99,6 +101,9 @@ const exampleIdeas = [
 export default function DashboardCreatePage() {
   const searchParams = useSearchParams();
   const [idea, setIdea] = useState('');
+  const [scriptIntent,setScriptIntent]=useState<ScriptIntent>('auto');
+  const breakdown=useMemo(()=>lockedIntent(scriptIntent)?breakDown(idea,scriptIntent):undefined,[idea,scriptIntent]);
+  const scriptError=breakdown && !breakdown.ok ? breakdown.reason : undefined;
   const [creativeBrief, setCreativeBrief] = useState<CreativeBrief>();
   const briefInvalid = !validBriefTime(creativeBrief?.fields.seconds || '');
   const [urlInput, setUrlInput] = useState('');
@@ -204,7 +209,7 @@ export default function DashboardCreatePage() {
   const [draftCount, setDraftCount] = useState<1 | 2 | 3>(1);
   // v10.5.3: 简易/专业开关 —— 默认 pro(与既有 UI 逐像素一致,验收条款);localStorage 记忆
   const [createMode, setCreateMode] = useState<'simple' | 'pro'>('pro');
-  useEffect(() => { revision.current++; }, [createMode, duration, videoProvider, lockedCharacters, references, idea, creativeBrief, style, aspect, cameraDefault, editStyle, scriptLanguage, sketchLock, selectedTemplate, draftCount]);
+  useEffect(() => { revision.current++; }, [createMode, duration, videoProvider, lockedCharacters, references, idea, creativeBrief, scriptIntent, style, aspect, cameraDefault, editStyle, scriptLanguage, sketchLock, selectedTemplate, draftCount]);
   useEffect(() => {
     try {
       const m = localStorage.getItem('qfmj-create-mode');
@@ -284,7 +289,7 @@ export default function DashboardCreatePage() {
   };
 
   const handleStartCreation = async () => {
-    if (briefInvalid) return;
+    if (briefInvalid || scriptError) return;
     const validation = validateIdea(idea);
     if (!validation.valid) {
       showToast({ title: validation.error || '输入无效', type: 'error' });
@@ -292,7 +297,7 @@ export default function DashboardCreatePage() {
     }
 
     // v2.15 G9: draftCount > 1 → 先弹草稿对比 modal, 用户选完再走完整流程
-    if (draftCount > 1) {
+    if (!breakdown && draftCount > 1) {
       setShowDraftCompare(true);
       return;
     }
@@ -330,7 +335,7 @@ export default function DashboardCreatePage() {
   // /api/create-stream 收到后 setPreviewSeedImage 注入到 orchestrator,
   // 第 1 镜的 storyboard 渲染会直接复用它, 跳过对应 MJ 调用。
   const runFullPipeline = async (rawIdea: string, opts?: { previewSeedImage?: string }) => {
-    if (briefInvalid) return;
+    if (briefInvalid || scriptError) return;
     let videoPreflight: string | undefined;
     if (createMode === 'pro') {
       if (checking.current) return;
@@ -361,6 +366,7 @@ export default function DashboardCreatePage() {
         return;
       } finally { checking.current = false; setReviewing(false); }
     }
+    if (breakdown && rawIdea !== idea) return;
     const sanitizedIdea = sanitizeInput(rawIdea);
     const projectId = `proj-${Date.now()}`;
     const project: Project = {
@@ -397,6 +403,7 @@ export default function DashboardCreatePage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           idea: sanitizedIdea, videoProvider, style, duration, aspect, projectId, videoPreflight, creativeBrief,
+          ...(scriptIntent!=='auto' && {scriptIntent}),
           templateId: selectedTemplate?.id,
           // v2.12 Phase 1: 携带 1-3 角色锁脸;create-stream 会持久化到 projects.locked_characters,
           // 并把第一个角色 imageUrl 同步到 projects.primary_character_ref(兜底现有单角色编排链路)
@@ -833,7 +840,7 @@ export default function DashboardCreatePage() {
   // 影院仪表盘 + 工作室软件密度 — 不抄 oiioii 的粉色 / blob mascot / 点阵画布
   const ideaCharCount = idea.trim().length;
   const isReady = ideaReady(idea); // v12.436:门槛收进 lib/idea-gate,案例库送来的创意与之同源
-  const totalDurationSec = parseFloat(duration.replace(/[^\d.]/g, '')) * 6; // 估 6 镜
+  const totalDurationSec = parseFloat(duration.replace(/[^\d.]/g, '')) * (breakdown?.ok ? breakdown.shots.length : 6); // 估 6 镜
   return (
     <div className="cinema-page -mx-[5vw] -my-6 px-[5vw] py-6">
       {/* v2.15 G9: 草稿对比 modal — draftCount > 1 且用户点 ROLL 时弹出 */}
@@ -909,21 +916,22 @@ export default function DashboardCreatePage() {
           {/* v2.18 P1.3: 试拍按钮 — 30-60s 出 1 镜让用户先看 vibe 再决定走全流程 */}
           <button
             onClick={() => setShowPreview(true)}
-            disabled={!isReady || briefInvalid}
+            disabled={!isReady || briefInvalid || !!scriptError}
             className="cinema-btn !px-4 !py-2 !text-[12px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
-            title={briefInvalid ? '请检查简报时长' : isReady ? '生成 1 张图 + 5s 视频, 30-60s, 不消耗完整 pipeline 算力' : '至少输入 10 个字符'}
+            title={scriptError ?? (briefInvalid ? '请检查简报时长' : isReady ? '生成 1 张图 + 5s 视频, 30-60s, 不消耗完整 pipeline 算力' : '至少输入 10 个字符')}
           >
             <FilmSlate className="w-3.5 h-3.5" weight="duotone" />
             试拍 1 镜
           </button>
           {/* v12.435:把代价摆到按下去之前。估算逻辑 v12.172 就有了,一直只用于服务端
               超预算拦截 —— 没超就一声不吭,于是用户点完才知道花了多少。 */}
-          {isReady && (
+          {isReady && !scriptError && (
             <CostChip
               action={{
                 kind: 'pipeline',
                 videoProvider,
                 secondsPerShot: parseInt(String(duration), 10) || 5,
+                ...(breakdown?.ok && {shotCount:breakdown.shots.length}),
                 // 开机时剧本还没出,镜数未知 —— 交给估算器的保守默认(8 镜),
                 // 并在 title 里说清这一点,不假装精确
               }}
@@ -934,7 +942,7 @@ export default function DashboardCreatePage() {
           <MovingBorderButton
             data-guide="roll"
             onClick={handleStartCreation}
-            disabled={!isReady || reviewing || briefInvalid}
+            disabled={!isReady || reviewing || briefInvalid || !!scriptError}
             duration={3000}
             containerClassName={`whitespace-nowrap ${
               isReady
@@ -944,10 +952,10 @@ export default function DashboardCreatePage() {
             className={`cinema-btn cinema-btn-primary !px-6 !py-3 !text-[13px] whitespace-nowrap ${
               !isReady ? 'opacity-100' : ''
             }`}
-            title={briefInvalid ? '请检查简报时长' : isReady ? '进入创作工坊' : '至少输入 10 个字符'}
+            title={scriptError ?? (briefInvalid ? '请检查简报时长' : isReady ? '进入创作工坊' : '至少输入 10 个字符')}
           >
             <span className="inline-flex items-center gap-1.5">
-              {briefInvalid ? '请检查简报时长' : reviewing ? '核对引擎中…' : isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
+              {scriptError && idea.trim() ? '请检查原稿' : briefInvalid ? '请检查简报时长' : reviewing ? '核对引擎中…' : isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
             </span>
           </MovingBorderButton>
           {/* v8.3 P5: 创意生成器并入此处 (不再独立 nav 模块) — 结构化导演级提示词 + 影片/LUT/导演预设 */}
@@ -1010,6 +1018,8 @@ export default function DashboardCreatePage() {
             />
           </label>
 
+          <ScriptIntentPicker mode={scriptIntent} change={setScriptIntent} preview={breakdown}
+            seconds={parseInt(duration,10)||5} drafts={draftCount} />
           <CreativeBriefEditor onChange={setCreativeBrief} />
 
           {/* v2.18 P1: 模板库 — 搜索 / tag 筛选 / 个人模板 / 克隆 / 保存当前 集中入口 */}
@@ -1266,7 +1276,7 @@ export default function DashboardCreatePage() {
           </div>}
 
           {/* v2.15 G9: 草稿数 — 1=直跑, 2/3=先弹对比卡 */}
-          {createMode === 'pro' && <div>
+          {createMode === 'pro' && !breakdown && <div>
             <Eyebrow>Drafts · 草稿对比</Eyebrow>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {([1, 2, 3] as const).map((n) => (
@@ -1298,7 +1308,7 @@ export default function DashboardCreatePage() {
                 ['aspect', aspect],
                 ['engine', videoProvider],
                 ['camera', cameraDefault || 'auto'],
-                ['drafts', String(draftCount)],
+                ['drafts', breakdown ? '0' : String(draftCount)],
                 ['est_total', `~${(totalDurationSec).toFixed(0)}s`],
               ]} />
             </div>

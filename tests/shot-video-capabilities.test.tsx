@@ -178,3 +178,31 @@ it('waits for the active creative brief when a previously reviewed request goes 
  expect(requests[0].idea).toBe(idea);
  expect(requests[0].creativeBrief).toEqual({kind:'film',fields:{seconds:'45',camera:'留白'}});
 });
+
+it('uses the exact two-line script without submitting alternate draft jobs', async () => {
+ const requests:Record<string,unknown>[]=[];
+ const urls:string[]=[];
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  urls.push(url);
+  if(url==='/api/runtime/readiness') return Response.json({videoPriority:'demo',storage:{driver:'local'},videoOrder:[]});
+  if(url==='/api/create-stream'){
+   requests.push(JSON.parse(String(init?.body)));
+   return Response.json({error:'fixture'},{status:400});
+  }
+  return Response.json({});
+ }));
+ const {default:Page}=await import('@/app/dashboard/create/page');
+ const {ToastProvider}=await import('@/components/ui/toast-provider');
+ const {container}=render(<ToastProvider><Page/></ToastProvider>);
+ const edit=(value:string)=>fireEvent.change(container.querySelector('textarea')!,{target:{value}});
+ edit('缺说话人的一段话，不能发起制作。');
+ fireEvent.click(screen.getByLabelText('只拆分镜'));
+ expect(screen.getByText('请检查原稿').closest('button')?.disabled).toBe(true);
+ const idea='小兰：我到了。\n小明：我们走吧。';
+ edit(idea);
+ expect(screen.getByText(/2 镜 · 2 段台词/)).toBeInTheDocument();
+ fireEvent.click(screen.getByText(/开机 · ROLL/));
+ await waitFor(()=>expect(requests).toHaveLength(1));
+ expect(requests[0]).toMatchObject({idea,scriptIntent:'split'});
+ expect(urls).not.toContain('/api/script-drafts');
+});

@@ -10,7 +10,7 @@
  */
 import { describe, it, expect, vi, afterAll } from 'vitest';
 
-const h = vi.hoisted(() => ({ payloadKind: {} as Record<string, 'terminal' | 'plain'>, lastInput: null as any }));
+const h = vi.hoisted(() => ({ estimates: [] as number[], payloadKind: {} as Record<string, 'terminal' | 'plain'>, lastInput: null as any }));
 
 vi.mock('@/lib/create-pipeline', () => ({
   runCreatePipeline: async (input: { projectId: string }, emit: (t: string, d: unknown) => void) => {
@@ -23,7 +23,10 @@ vi.mock('@/lib/create-pipeline', () => ({
 }));
 
 vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => ({ sub: 'u-pg455' }) }));
-vi.mock('@/lib/budget-enforce', () => ({ assertBudget: async ({ userId }: { userId: string }) => ({ allow: userId !== 'over-budget', guard: { message: 'budget' } }) }));
+vi.mock('@/lib/budget-enforce', () => ({ assertBudget: async ({ userId, pendingCostCny }: { userId: string; pendingCostCny:number }) => {
+  if (userId==='script-owner') h.estimates.push(pendingCostCny);
+  return { allow: userId !== 'over-budget', guard: { message: 'budget' } };
+} }));
 
 import { enqueuePipelineJob, getPipelineJob, failJob } from '@/lib/repos/pipeline-job-repo';
 import { POST as createStream } from '@/app/api/create-stream/route';
@@ -115,3 +118,21 @@ it('预算拒绝后直接终止，不能靠重试绕过', async () => {
   expect(done?.attempts).toBe(1);
   expect(done?.lastError).toContain('预算超限');
 }, 20000);
+
+it('estimates a queued original from every source shot including silent shots',async()=>{
+ const prior=process.env.MOCK_ENGINES;
+ try{
+  vi.stubEnv('MOCK_ENGINES','0');
+  const { estimatePipelineCostCny }=await import('@/lib/budget-estimate');
+  const idea='场景：火车站\n小宋：火车今天会来吗？\n△ 车灯亮起。\n小安：来了。';
+  const job=await enqueuePipelineJob({type:'create',projectId:'script-budget',userId:'script-owner',
+   payload:{projectId:'script-budget',idea,scriptIntent:'split',requirements:{defaultShotSeconds:5},videoProvider:'minimax'}});
+  ensurePipelineWorker();
+  const done=await waitFor(()=>getPipelineJob(job.id),j=>j?.state==='done');
+  expect(done?.attempts).toBe(1);
+  expect(h.estimates).toEqual([estimatePipelineCostCny({shotCount:3,secondsPerShot:5,videoProvider:'minimax'})]);
+ }finally{
+  vi.unstubAllEnvs();
+  if(prior===undefined)delete process.env.MOCK_ENGINES;else process.env.MOCK_ENGINES=prior;
+ }
+},20000);

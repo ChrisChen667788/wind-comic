@@ -29,6 +29,8 @@ import { loadCheckpoints, emptyCheckpoints, checkpointSummary, type PipelineChec
 import { StageTimer, summarizeTiming } from '@/lib/stage-timing'; // v12.32.0 阶段耗时归因
 import { parseRequestedAspect, isProjectAspect } from '@/lib/video-aspect';
 import { deliveryRequirements, hasStoryboardImage, readCreationRequirements, scriptRequirements, writerRequirements, type CreationRequirements } from './creation-requirements';
+import { reviewedScript } from './script-intent-server';
+import type { LockedIntent } from './script-intent';
 import { judgePipelineOutcome } from './pipeline-outcome';
 
 // 活跃编排器注册表 — gate 路由 / rerun / regenerate 据此找到运行中的编排器
@@ -36,6 +38,7 @@ import { judgePipelineOutcome } from './pipeline-outcome';
 export const activeOrchestrators: Map<string, HybridOrchestrator> = new Map();
 
 export interface CreatePipelineInput {
+  scriptIntent?: LockedIntent | 'adapt';
   /** 已过 normalize + 安全闸门 + prompt 增强的最终创意 */
   idea: string;
   requirements?: CreationRequirements;
@@ -109,6 +112,12 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
   }
 
   try {
+    const sourceReview=reviewedScript(idea,input.scriptIntent,requirements.defaultShotSeconds,requirements.creativeBrief?.kind==='ad');
+    if (sourceReview && !sourceReview.ok) {
+      send('error',{message:sourceReview.reason,code:'script_requires_edit',terminal:true});
+      return;
+    }
+    const prepared=sourceReview?.script ?? replicaScript;
     const orchestrator = new HybridOrchestrator();
     orchestrator.creationRequirements = requirements;
     orchestrator.onProgress = (type, data) => {
@@ -216,7 +225,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     // 按文字判时只看用户写的创意(idea),不看交给导演的那一份(directorIdea)。后者末尾拼着我们自己写的
     // 中文要求(「默认单镜 5 秒。」之类,v13.20 起),编排器原来拿它判 —— 创建页每次都带单镜时长,
     // 于是不超过 20 个字母的英文创意(A cat wakes up)被这几个汉字压成了中文。
-    const directorIdea = [idea, writerRequirements(requirements)].filter(Boolean).join('\n');
+    const directorIdea = [idea, writerRequirements(requirements), input.scriptIntent==='adapt' ? '依据这份原稿改编，可以调整对白、动作与场景，保留核心角色和主线。' : ''].filter(Boolean).join('\n');
     const productionLanguage = resolveProductionLanguage({
       requested: language,
       stored: await getProjectLanguage(projectId),
@@ -467,16 +476,16 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       send('step', { step: 'director' });
       send('status', { message: '[续跑] 导演计划已就绪,跳过' });
       send('plan', plan);
-    } else if (replicaScript && Array.isArray(replicaScript.shots) && replicaScript.shots.length) {
+    } else if (prepared && Array.isArray(prepared.shots) && prepared.shots.length) {
       // v11.1.2 拉片复刻:从替换后的 shots 合成 plan(角色/场景取真实替换值),
       // 跳过 Director —— 它只拿到「基于拉片结构复刻」synopsis 会回退占位角色,渲染错主体
       const { buildReplicaPlan } = await import('./pull-sheet-replace');
       plan = buildReplicaPlan(
-        (replicaScript.shots as any[]).map((sh) => ({ characters: sh.characters || [], scene: sh.sceneDescription || '' })),
-        { style: effectiveStyle || '' },
+        (prepared.shots as any[]).map((sh) => ({ characters: sh.characters || [], scene: sh.sceneDescription || '' })),
+        { style: effectiveStyle || '', ...(sourceReview && { genre: '原稿' }) },
       );
       send('step', { step: 'director' });
-      send('status', { message: '拉片复刻:按原片结构合成导演计划(跳过创意导演)...' });
+      send('status', { message: sourceReview ? '按原稿建立场次和角色，跳过创意扩写。' : '拉片复刻:按原片结构合成导演计划(跳过创意导演)...' });
       send('plan', plan);
       await saveAsset(projectId, 'plan', '导演计划', plan);
     } else try {
@@ -535,11 +544,11 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       send('status', { message: '[续跑] 剧本已就绪,跳过' });
       send('script', script);
       orchestrator.setWriterScript(script);
-    } else if (replicaScript && Array.isArray(replicaScript.shots) && replicaScript.shots.length) {
+    } else if (prepared && Array.isArray(prepared.shots) && prepared.shots.length) {
       // v11.1.2 拉片复刻:用预构脚本,跳过 Writer 创意(保原片镜头结构/时长)
-      script = replicaScript;
+      script = prepared;
       send('step', { step: 'writer' });
-      send('status', { message: '拉片复刻:按原片结构构建脚本(跳过创意编剧)...' });
+      send('status', { message: sourceReview ? '按原稿拆镜，保留说话人和对白。' : '拉片复刻:按原片结构构建脚本(跳过创意编剧)...' });
       send('script', script);
       // v12.278:必须带上 pacingReport —— 此前只存 {synopsis,title,shots,theme},
       // 节奏审计结果**从不落库**:它只经 SSE 推给前端、再被 store.updateAsset 写进
@@ -589,10 +598,22 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     if (!script) { send('error', { message: '剧本生成失败' }); return; }
 
     // ── Gate: after-script ──
+    const checkOriginal = async () => {
+      const problem=sourceReview?.check(script);
+      if (!problem) return true;
+      await blockProduction('writer',[problem]);
+      return false;
+    };
+    if (!await checkOriginal()) return;
     if (enableGates) {
       const gateResult = await orchestrator.waitForGate('after-script', { script, plan });
       if (gateResult?.action === 'edit' && gateResult.editedData) {
+        const issue = sourceReview?.check(gateResult.editedData);
+        if (issue) { await blockProduction('writer',[issue]); return; }
         script = gateResult.editedData;
+        if (sourceReview) {
+          for (const [i,shot] of script.shots.entries()) shot.scriptSource=sourceReview.script.shots[i].scriptSource;
+        }
         send('script', script);
       }
     }
@@ -918,6 +939,8 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       clearInterval(heartbeatInterval);
     }
 
+    // Guard resumed and edited scripts at the last boundary before voice and subtitle work.
+    if (!await checkOriginal()) return;
     if (requirements.animation) {
       const motion = new Set(videos.filter(v => v.videoUrl && !v.isAnimatic && hasStoryboardImage(v.videoUrl)).map(v => v.shotNumber));
       const missing = script.shots.filter((s: { shotNumber: number }) => !motion.has(s.shotNumber));

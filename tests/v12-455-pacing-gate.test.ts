@@ -363,3 +363,29 @@ describe('v12.455 · startProduction 也守同一道门', { timeout: 60_000 }, (
     expect(called).toContain('runVideoProducer');
   });
 });
+
+describe('原稿拆镜与节奏审阅', {timeout:60000},()=>{
+ const input={scriptIntent:'split',idea:'场景：街角\n小明：终于到了。\n场景：山顶\n小兰：终于到了。'};
+ const saved=process.env.PACING_GATE;
+ afterEach(()=>{if(saved===undefined)delete process.env.PACING_GATE;else process.env.PACING_GATE=saved});
+ it('persists exact dialogue and speaker pairs instead of a rewritten draft',async()=>{
+  const r=await run({script:WEAK,input});
+  expect(h.calls).not.toContain('runWriter');
+  expect(r.downstream).toContain('runCharacterDesigner');
+  const [row]=await listAssetsByType(r.projectId,'script');
+  const s=JSON.parse(String(row.data));
+  expect(s.shots).toMatchObject([{characters:['小明'],dialogue:'终于到了。',scriptSource:{scene:1}},{characters:['小兰'],dialogue:'终于到了。',scriptSource:{scene:2}}]);
+ });
+ it('stops edited lines before character, image and speech calls',async()=>{
+  const r=await run({script:WEAK,input:{...input,enableGates:true},gate:{action:'edit',editedData:{shots:[
+    {shotNumber:1,characters:['小明'],dialogue:'终于到了。'},{shotNumber:2,characters:['小兰'],dialogue:'早到了。'}
+  ]}}});
+  expect(r.downstream).toEqual([]);
+  expect(r.errors[0].message).toContain('第 4 行（镜 2）的对白');
+ });
+ it('revalidates a stale checkpoint even when no manual gate is configured',async()=>{
+  const r=await run({script:WEAK,input,resume:true,cpScript:WEAK});
+  expect(r.downstream).toEqual([]);
+  expect(r.errors[0].code).toBe('CREATION_REQUIREMENTS_UNMET');
+ });
+});
