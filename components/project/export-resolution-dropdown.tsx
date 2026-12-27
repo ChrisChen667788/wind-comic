@@ -19,6 +19,7 @@
  */
 
 import { useState } from 'react';
+import { HandoffDownload } from './handoff-download';
 import { ProjectManifestPanel } from './project-manifest-panel';
 import { Download, Lock, CaretDown as ChevronDown } from '@phosphor-icons/react';
 import {
@@ -145,6 +146,7 @@ export function ExportResolutionDropdown({
           锁标项 → 跳转账户升级页
         </div>
         <ProjectManifestPanel key={projectId} projectId={projectId} />
+        <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />
       </PopoverContent>
     </Popover>
   );
