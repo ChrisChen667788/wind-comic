@@ -1,3 +1,4 @@
+import { isShotDuration } from './shot-video-capabilities';
 import { nameKey } from './name-key';
 import { isPlaceholderUrl } from './placeholder-provenance';
 import { stripNonDialogueBrackets } from './text-control';
@@ -26,7 +27,7 @@ export function readCreationRequirements(brief: string, duration?: unknown): Cre
   return {
     animation, lead, mandarinVoice,
     minSeconds: Number.isFinite(seconds) && seconds > 0 ? seconds : undefined,
-    defaultShotSeconds: typeof duration === 'string' && /^(3|5|8)s$/.test(duration) ? parseInt(duration, 10) : undefined,
+    defaultShotSeconds: isShotDuration(duration) ? parseInt(duration, 10) : undefined,
   };
 }
 

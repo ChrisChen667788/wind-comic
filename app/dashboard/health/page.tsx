@@ -9,6 +9,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { Pulse as Activity, ArrowsClockwise as RefreshCw, CircleNotch as Loader2, CheckCircle as CheckCircle2, Warning as AlertTriangle, XCircle, CircleDashed, Wallet, Broadcast as Radar, ArrowUp, ArrowCounterClockwise } from '@phosphor-icons/react';
 import { STATUS_META, type ProviderHealth, type HealthStatus } from '@/lib/provider-health';
 import { TripoCredits } from './tripo-credits';
+import { ShotCapabilitiesPanel } from './shot-capabilities';
 import { ArkSettingsPanel } from './ark-settings';
 import { getToken } from '@/lib/auth';
 import { useLocale } from '@/hooks/use-locale';
@@ -172,6 +173,7 @@ export default function HealthPage() {
         </div>
       </div>
 
+      {data && <ShotCapabilitiesPanel locale={locale} refresh={data} />}
       {data?.admin && <ArkSettingsPanel onChange={() => void load(true)} />}
       {data && <p className="mb-3 text-xs text-[var(--muted)]">{t.healthPage.readOnly}</p>}
       {loading && !data ? (

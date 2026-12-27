@@ -1,51 +1,19 @@
-# 🎬 Video Provider Plugin
+# 视频引擎与镜头参考
 
-> v3.2 P2 — 让你写 1 个 `.ts` 文件就能接入新的视频生成引擎.
+## 开机前核对
 
-设计目标和 [image-providers.md](./image-providers.md) 完全一致, 只是这里管的是 video. 因为不同视频 API 形态差异巨大 (Veo: T2V/I2V/multi-ref, Kling: FLF, Minimax: subject-ref, Vidu: I2V-only, Runway: image_to_video, Pika: …) 我们没法纯 env 切换, 必须给个 plugin 接口.
+在工作室的[健康页](../app/dashboard/health/page.tsx)展开「视频镜头候选引擎」，查看当前配置下的候选顺序。列表按 3 秒、5 秒、8 秒分组，默认 5 秒。选择与本镜匹配的一列，检查「首帧」「角色和首帧」「首尾帧」「角色和首尾帧」四种输入。查看此面板只读取配置，不调用生成，也不代表已验证供应商余额、配额或成片质量。
 
----
+1. 在专业创作页选择时长，添加有图片的角色或角色参考，观察候选顺序。使用本机存储时，先确认引擎接收内嵌图。只支持首帧的插件可能不会出现在带角色图的列表中。
+2. 点击开机时，页面重新获取配置。候选变化、刚从演示模式切换到真实模式、首屏未能预览、当前组合没有候选时，会提示用户核对风险。取消后不会提交本次开机请求。配置读取失败时，请稍后重试。若选择继续使用兜底，可能付费且部分参考不会生效。
+3. 服务器在预算检查和生成前复核专业页送来的候选记录。顺序、时长、参考条件或存储方式发生变化时，可能返回 `409 video_profile_changed`。重新核对后再提交。旧客户端若没有传送这份记录，仍按原有流程逐镜调度。
+4. 候选基于此刻的可用性和输入要求。剧本拆分后每镜的时长与参考可以不同。验收时请查看单镜实际使用的引擎、参考缺失提示与用量记录。
 
-## 1-minute 接入: 加个 Runway 引擎
+演示模式显示演示状态。传统引擎模式只显示当前模式。注册表模式使用 [selectProviders](../lib/video-providers/registry.ts) 筛选候选。同一公开名称可对应多个内部插件，面板隐藏私有名称，服务端可识别列表中的插件换序。版本标记反映插件标识及顺序，无法识别同一个插件内部换模型或改价格。
 
-把下面文件丢到 `lib/video-providers/example-runway.ts` (已经在仓库里, 这只是说明这文件本身长啥样):
+## 接入视频插件
 
-```ts
-import { registerVideoProvider } from './registry';
-import type { VideoGenerateInput } from './types';
-
-if (process.env.ENABLE_RUNWAY === '1' && process.env.RUNWAY_API_KEY) {
-  registerVideoProvider({
-    id: 'runway-gen3',
-    name: 'Runway Gen-3 Alpha',
-    priority: 65,
-    supportsImage2Video: true,
-    supportsText2Video: true,
-    supportsLastFrame: false,
-    supportsSubjectReference: false,
-    maxDurationSec: 10,
-    available: () => !!process.env.RUNWAY_API_KEY,
-    async generate(input: VideoGenerateInput) {
-      // POST /v1/image_to_video → poll task → return videoUrl
-      // 见 example-runway.ts 完整版.
-      return { videoUrl: '<URL from runway>', provider: 'runway-gen3' };
-    },
-  });
-}
-```
-
-然后:
-
-```bash
-# .env.local
-ENABLE_RUNWAY=1
-RUNWAY_API_KEY=key_xxx
-```
-
-启动后 `orchestrator` 自动注册. 你的视频生成请求会按 priority 顺序在
-`Veo (60) → Runway (65) → Kling (70) → Minimax-Video (80) → Vidu (90)` 链上跑.
-
----
+在服务端调用 `registerVideoProvider` 注册实现。参考[内置适配器](../lib/video-providers/builtins.ts)与[类型定义](../lib/video-providers/types.ts)。优先级数字越小越靠前。请如实声明时长上限、输入形式和参考能力。`available()` 只检查本地条件，避免在打开页面时发起外部请求。将密钥保存在部署环境中，插件标识、日志、错误和示例均不应包含凭据。
 
 ## API contract
 
@@ -83,7 +51,7 @@ interface VideoGenerateInput {
   mode?: 'standard' | 'professional';          // Kling
   style?: string;                              // Vidu
   subjectReferences?: { imageUrl: string; name?: string }[];   // Minimax S2V
-  referenceImages?: string[];                  // 通用 (Veo, Sora)
+  referenceImages?: string[];                  // 通用参考图
   label?: string;
   onProgress?: (pct: number, msg?: string) => void;
 }
@@ -125,7 +93,7 @@ interface VideoGenerateResult {
 ## 调度规则 (selectProviders)
 
 ```
-1. 过滤 available() === true
+1. 过滤 available() === true，并跳过处于熔断冷却期的引擎
 2. 过滤 capability:
    - hasFirstFrame   → supportsImage2Video
    - !hasFirstFrame  → supportsText2Video
@@ -142,19 +110,9 @@ interface VideoGenerateResult {
 
 ---
 
-## 内置 4 个 provider
+## 方舟 Seedance 与其他引擎
 
-| id              | priority | I2V | T2V | FLF | S2V | maxSec | 说明 |
-|-----------------|---------:|----:|----:|----:|----:|-------:|------|
-| `veo`           | 60       | ✓   | ✓   | ✗   | ✗   | 10     | Veo 3.1 / Sora-2 via qingyuntop, multi-ref |
-| `kling`         | 70       | ✓   | ✓   | ✓   | ✗   | 10     | Kling v1 + 首尾帧融合 + 4K Master |
-| `minimax-video` | 80       | ✓   | ✓   | ✗   | ✓   | 10     | Hailuo-2.3 + S2V-01 多主体一致性 |
-| `vidu`          | 90       | ✓   | ✗   | ✗   | ✗   | 8      | Vidu I2V only — 最后兜底 |
-| `seedance-ark`  | 45       | ✓   | ✓   | ✗   | ✓   | 30(2.0 系 15) | Seedance 2.x · 火山方舟接口(或同格式网关),默认 2.5 标准版;收内嵌图;有角色图时走参考图模式 |
-
-**方舟 Seedance(`seedance-ark`)配了就会被用到**:默认 `PLUGIN_CHAIN_MODE=off` 时整片视频不走注册表,
-但只要配了 `SEEDANCE_ARK_API_KEY`(且没显式设 `PLUGIN_CHAIN_MODE`),视频这一路会自动按 primary 走注册表,
-它排在前面;失败仍落回编排器的引擎链。单镜重生(重拍按钮 / 自动修复)和单镜 4K 重渲也优先用它(带这一镜每个人的图),见 `.env.example`。
+未显式设置 `PLUGIN_CHAIN_MODE` 且配置了方舟 Seedance 时，视频生成默认优先尝试注册表。显式设置 `off`、`shadow` 或 `primary` 时，以该设置为准。方舟插件的优先级为 45，MiniMax 为 80。两者均能处理某个镜头时，方舟排在 MiniMax 前。自托管服务和自定义插件可能排得更靠前。首尾帧、内嵌图、时长限制以及引擎冷却状态都会影响候选，当前排列请在健康页查看。注册表失败后仍可能走传统引擎兜底。
 
 **角色图里有真人脸**:方舟官方不收含真人人脸的参考图(错误码 `InputImageSensitiveContentDetected.PrivacyInformation`)。
 被拒时这一镜去掉角色图、只用分镜图作首帧再出一次,页面上会说明;想带上角色图,换成插画 / 非写实风格。
@@ -169,16 +127,7 @@ Seedream 5.5 / 5.0 文生图的含人脸图片(压缩或转发后可能失效;�
 
 ## 自动发现自定义目录
 
-环境变量 `VIDEO_PROVIDERS_DIR` 指向一个目录, orchestrator 启动时扫一遍, 把每个 `.ts/.mjs/.js/.cjs` 文件 dynamic import:
-
-```bash
-# .env.local
-VIDEO_PROVIDERS_DIR=/Users/me/my-video-plugins
-```
-
-文件里只需自己调 `registerVideoProvider(...)`, 我们只触发副作用. 适合公司内部魔改但不想 fork repo 的场景.
-
----
+将 `VIDEO_PROVIDERS_DIR` 指向仅管理员可写的可信服务端插件目录。目录内的 `.ts`、`.mjs`、`.js`、`.cjs` 模块需要在加载时调用 `registerVideoProvider(...)`，并与运行环境共用注册表。除编排器启动外，视频优先使用注册表时，首次读取健康信息也会触发发现。不要在模块加载时启动任务或扣费。演示模式的候选检查跳过目录发现。部署插件后重启服务，核对加载结果和不同输入的候选列表。
 
 ## 故障排查
 
@@ -187,14 +136,14 @@ VIDEO_PROVIDERS_DIR=/Users/me/my-video-plugins
 | 你的 provider 一直没被选                              | `available()` 同步返回 false / capability flag 不匹配请求 |
 | `tried` 里看到 "invalid videoUrl"                     | `generate()` 返回的 url 不是 http/data: 开头      |
 | `tried` 全是 timeout                                  | 上游 poll 太慢, 把 `TIMEOUT_MS` 调大              |
-| FLF 总命中 kling 但失败                               | Kling FLF 不接受 data: URI, 先把首尾帧落盘成 http URL |
+| FLF 总命中 kling 但失败                               | 按实际适配器检查首尾帧组合、图片格式、时长和上游错误。不要把私有原图直接改为公开链接。 |
 
 ---
 
 ## 测试
 
 ```bash
-npx vitest run tests/v3-2-video-provider-registry.test.ts
+npx vitest run tests/v3-2-video-provider-registry.test.ts tests/video-priority-readiness.test.ts tests/shot-video-capabilities.test.tsx tests/shot-video-discovery.test.ts tests/video-preflight.test.ts
 ```
 
-19 个 unit 全 mock provider 覆盖 register / select 的 5 个 capability filter / dispatch 的 4 种 fallback 路径.
+这些测试使用本地样例和替身，覆盖筛选、首次加载、同名插件换序、专业模式确认和服务端复核。接入实际供应商时需另行确认计费与输入限制。

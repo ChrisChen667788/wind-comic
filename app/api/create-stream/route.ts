@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
 }
 
 async function postWithBudget(request: NextRequest, hold: BudgetHold) {
-  const { idea: rawIdea, videoProvider, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
+  const { idea: rawIdea, videoProvider, videoPreflight, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
 
   if (!rawIdea || !rawIdea.trim()) {
     return new Response(JSON.stringify({ error: '请提供故事创意' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
@@ -34,6 +34,22 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
     const uid = getUserFromRequest(request)?.sub;
     if (!uid) {
       return new Response(JSON.stringify({ error: '创作需要登录', code: 'unauthorized' }), { status: 401, headers: { 'Content-Type': 'application/json' } });
+    }
+    // Professional clients send the reviewed public candidate list. Recheck before any paid work.
+    // Older clients omit the field and retain the existing per-shot dispatch behavior.
+    if (videoPreflight !== undefined) {
+      const { videoReadiness } = await import('@/lib/shot-video-runtime');
+      const { hasShotSubject, shotSelection } = await import('@/lib/shot-video-capabilities');
+      let current: string | null;
+      try {
+        const subject = hasShotSubject(lockedCharacters, references, primaryCharacterRef);
+        current = shotSelection(await videoReadiness(), duration, subject);
+      } catch {
+        return Response.json({ error: '暂时无法核对视频引擎，请重试。', code: 'video_profile_unavailable' }, { status: 503 });
+      }
+      if (!current || current !== videoPreflight) {
+        return Response.json({ error: '视频引擎或参考条件已变化，请重新核对后再开机。', code: 'video_profile_changed' }, { status: 409 });
+      }
     }
     const { assertBudget } = await import('@/lib/budget-enforce');
     // v12.172:动态估算(镜数×引擎秒单价;创建时剧本未出按 8 镜保守)—— 固定 ¥6 对 Kling 20 镜低估 5-10 倍

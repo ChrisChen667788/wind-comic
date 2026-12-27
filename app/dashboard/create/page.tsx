@@ -1,5 +1,6 @@
 'use client';
 
+import { shotDurations, defaultShotDuration, shotChainPreview, hasShotSubject, shotSelection, type VideoReadiness } from '@/lib/shot-video-capabilities';
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -74,7 +75,7 @@ function useStylePreviews() {
   }, []);
   return previews;
 }
-const durationOptions = ['3s', '5s', '8s']; // 调整为适配当前API能力的时长选项
+const durationOptions: readonly string[] = shotDurations;
 // v10.6.0 竖屏优先:9:16 置首 = 新项目默认竖屏(2026 短剧主战场);横屏仍一键可选
 // v12.468:只给视频引擎出得了的三种。修前多一个 2.35:1,选了被编排器拒掉、按 16:9 或题材翻成 9:16 出片,项目行却记 2.35:1
 const aspectOptions = PROJECT_ASPECTS;
@@ -99,19 +100,22 @@ export default function DashboardCreatePage() {
   const [urlInput, setUrlInput] = useState('');
   const [urlExtracting, setUrlExtracting] = useState(false);
   const [urlHint, setUrlHint] = useState<string | null>(null);
-  const [videoPriority, setVideoPriority] = useState('');
-  const [videoOrder, setVideoOrder] = useState<string[]>([]);
+  const [readiness, setReadiness] = useState<VideoReadiness | null>(null);
+  const checking = useRef(false);
+  const [reviewing, setReviewing] = useState(false);
+  const revision = useRef(0);
+  const readinessChecked = useRef(false);
   useEffect(() => {
     const controller = new AbortController();
+
     fetch('/api/runtime/readiness', { signal: controller.signal, cache: 'no-store' })
       .then(r => r.ok ? r.json() : null)
       .then(d => {
-        if (controller.signal.aborted) return;
-        setVideoPriority(d?.videoPriority || '');
-        setVideoOrder(Array.isArray(d?.videoOrder) ? d.videoOrder : []);
+        if (controller.signal.aborted || readinessChecked.current) return;
+        setReadiness(d);
       })
       .catch(() => {});
-    return () => controller.abort();
+    return () => { revision.current++; controller.abort(); };
   }, []);
   const [videoProvider, setVideoProvider] = useState('veo');
   const [style, setStyle] = useState(stylePresets[0].en);
@@ -162,11 +166,14 @@ export default function DashboardCreatePage() {
       }
     } catch { /* ignore */ }
   }, [searchParams]);
-  const [duration, setDuration] = useState(durationOptions[1]); // 默认5秒
+  const [duration, setDuration] = useState<string>(defaultShotDuration); // 默认5秒
   const [aspect, setAspect] = useState<string>(aspectOptions[0]);
   // v2.12 Phase 1: 多角色锁脸 (1-3 人,前置在创作管线里)
   const [lockedCharacters, setLockedCharacters] = useState<LockedCharacter[]>([]);
   const [references, setReferences] = useState<ReferenceAsset[]>([]); // v9.5.6: 多参元素(对标可灵 Elements)
+  const subject = hasShotSubject(lockedCharacters, references);
+  const chain = shotChainPreview(readiness, duration, subject);
+  const endOrder = readiness?.shotCapabilities?.[duration]?.[subject ? 'subjectLast' : 'last'];
   // v2.14 P1.1: 全局默认镜头语言 — 选了之后所有镜头都默认走这个运镜, 单镜可在分镜调整时覆盖
   const [cameraDefault, setCameraDefault] = useState<string | null>(null);
   // v12.0.4: 一句指令调剪辑风格(''=默认中速 / preset / 自由文本)→ 智能剪辑管线 pacing+转场
@@ -193,6 +200,7 @@ export default function DashboardCreatePage() {
   const [draftCount, setDraftCount] = useState<1 | 2 | 3>(1);
   // v10.5.3: 简易/专业开关 —— 默认 pro(与既有 UI 逐像素一致,验收条款);localStorage 记忆
   const [createMode, setCreateMode] = useState<'simple' | 'pro'>('pro');
+  useEffect(() => { revision.current++; }, [createMode, duration, videoProvider, lockedCharacters, references, idea, style, aspect, cameraDefault, editStyle, scriptLanguage, sketchLock, selectedTemplate, draftCount]);
   useEffect(() => {
     try {
       const m = localStorage.getItem('qfmj-create-mode');
@@ -317,6 +325,36 @@ export default function DashboardCreatePage() {
   // /api/create-stream 收到后 setPreviewSeedImage 注入到 orchestrator,
   // 第 1 镜的 storyboard 渲染会直接复用它, 跳过对应 MJ 调用。
   const runFullPipeline = async (rawIdea: string, opts?: { previewSeedImage?: string }) => {
+    let videoPreflight: string | undefined;
+    if (createMode === 'pro') {
+      if (checking.current) return;
+      checking.current = true;
+      setReviewing(true);
+      const requested = ++revision.current;
+      try {
+        const r = await fetch('/api/runtime/readiness', {cache:'no-store',signal:AbortSignal.timeout(8000)});
+        if (!r.ok) throw Error('unknown');
+        const live: VideoReadiness = await r.json();
+        if (!live?.videoPriority) throw Error('unknown');
+        if (revision.current !== requested) return;
+        readinessChecked.current = true;
+        setReadiness(live);
+        const selection = shotSelection(live, duration, subject);
+        if (!selection) throw Error('missing profile');
+        videoPreflight = selection;
+        const preview = shotChainPreview(live, duration, subject);
+        const previous = readiness && shotSelection(readiness, duration, subject);
+        const reason = live.videoPriority === 'demo' ? ''
+          : readiness?.videoPriority === 'demo' ? '服务已关闭演示模式，真实生成可能收费。'
+          : !previous ? '此前未能核对视频引擎，真实生成可能收费。'
+          : selection !== previous ? '视频引擎配置已变更，真实生成可能收费。'
+          : '';
+        if ((reason || preview.confirm) && !window.confirm(reason + preview.text + ' 确认继续创作吗？')) return;
+      } catch {
+        showToast({title:'无法核对视频引擎，请稍后重试。尚未提交创作。',type:'error'});
+        return;
+      } finally { checking.current = false; setReviewing(false); }
+    }
     const sanitizedIdea = sanitizeInput(rawIdea);
     const projectId = `proj-${Date.now()}`;
     const project: Project = {
@@ -352,7 +390,7 @@ export default function DashboardCreatePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          idea: sanitizedIdea, videoProvider, style, duration, aspect, projectId,
+          idea: sanitizedIdea, videoProvider, style, duration, aspect, projectId, videoPreflight,
           templateId: selectedTemplate?.id,
           // v2.12 Phase 1: 携带 1-3 角色锁脸;create-stream 会持久化到 projects.locked_characters,
           // 并把第一个角色 imageUrl 同步到 projects.primary_character_ref(兜底现有单角色编排链路)
@@ -888,7 +926,7 @@ export default function DashboardCreatePage() {
           <MovingBorderButton
             data-guide="roll"
             onClick={handleStartCreation}
-            disabled={!isReady}
+            disabled={!isReady || reviewing}
             duration={3000}
             containerClassName={`whitespace-nowrap ${
               isReady
@@ -901,7 +939,7 @@ export default function DashboardCreatePage() {
             title={isReady ? '进入创作工坊' : '至少输入 10 个字符'}
           >
             <span className="inline-flex items-center gap-1.5">
-              {isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
+              {reviewing ? '核对引擎中…' : isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
             </span>
           </MovingBorderButton>
           {/* v8.3 P5: 创意生成器并入此处 (不再独立 nav 模块) — 结构化导演级提示词 + 影片/LUT/导演预设 */}
@@ -1121,10 +1159,10 @@ export default function DashboardCreatePage() {
           {createMode === 'pro' && <div>
             <Eyebrow>Engine · 视频引擎</Eyebrow>
             <p className="mt-2 text-xs leading-relaxed opacity-80" role="status">
-              {videoPriority === 'demo' ? '已开启演示模式。'
-                : videoOrder.length ? `普通首帧镜头的候选顺序为 ${videoOrder.join(' → ')}。额度不足或生成失败时尝试后续可用引擎。时长、角色参考和首尾帧会影响选择。下方选择用于传统引擎兜底。`
-                : videoPriority === 'registry' ? '当前没有可列出的首帧插件，实际引擎取决于镜头要求与服务端配置。'
-                : '实际使用的引擎取决于服务端配置和镜头要求。'}
+              {chain.text}
+              {endOrder && (
+                <span className="block">若指定首尾帧，候选为 {endOrder.join(' → ') || '暂无匹配插件'}。</span>
+              )}
             </p>
             <div className="grid grid-cols-3 gap-2 mt-2">
               {[
