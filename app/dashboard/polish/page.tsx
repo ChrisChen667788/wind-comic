@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { Sparkle as Sparkles, Copy, Check, ArrowCounterClockwise as RotateCcw, ArrowsLeftRight as ArrowRightLeft, MagicWand as Wand2, FileText, WarningCircle as AlertCircle, CircleNotch as Loader2, Download, Stethoscope, Gauge, FloppyDisk as Save, X, GitDiff as FileDiff, TextAlignJustify as AlignJustify, FileArrowDown as FileDown, ClockCounterClockwise as History, StopCircle, Books as Library } from '@phosphor-icons/react';
 import IndustryAuditCard, { type PolishAudit } from '@/components/polish/IndustryAuditCard';
 import { isPrimaryScript } from '@/lib/script-asset';
+import ScriptNotes from '@/components/polish/ScriptNotes';
 import DiffPanel from '@/components/polish/DiffPanel';
 import PolishHistoryPanel, { type PolishHistoryEntry } from '@/components/polish/PolishHistoryPanel';
 import { auditToMarkdown } from '@/lib/audit-markdown';
@@ -667,6 +668,10 @@ function PolishEditor({projectId}:{projectId:string}) {
           />
         </div>
       </div>
+
+      {projectId && projectScriptAssetId && revision && typeof projectScriptAssetData?.latestPolish?.polished === 'string' &&
+        <ScriptNotes key={projectScriptAssetId} projectId={projectId} assetId={projectScriptAssetId} revision={revision}
+          text={projectScriptAssetData.latestPolish.polished} />}
 
       {/* 对比面板 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

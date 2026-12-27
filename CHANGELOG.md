@@ -40,6 +40,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Duration planning · 时长试排 | [v14.4.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.4.0) | [按成片时长试排](docs/script-timing.md). Fit a locked script to a target length while keeping dialogue and end cards. Check the first overrun and export the estimates without script text. |
 | Speaker review · 角色消歧 | [v14.5.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.5.0) | [按场次核对说话人](docs/script-origin.md#处理同名角色别名与称谓). Review possible aliases by scene and line. Confirm a merge or split without rewriting dialogue and undo up to ten consecutive edits. |
 | Selective edits · 局部改稿 | [v14.6.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.6.0) | [仅采用部分润色建议](docs/selective-polish.md). Accept changes by line and reopen a saved revision. Conflicting saves stop before writing. |
+| Review notes · 审稿批注 | [v14.7.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.7.0) | [给最新保存稿加批注](docs/selective-polish.md#给最新保存的稿件加批注). Discuss a line, resolve or reopen notes, and flag outdated references after a revision. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

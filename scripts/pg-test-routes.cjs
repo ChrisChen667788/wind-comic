@@ -257,13 +257,28 @@ async function main() {
       return (await (await library.GET(get)).json())[0];
     };
     const base=await read();
-    const payload = {assetId:asset.id,polishRevision:base.scriptRevision,polishEntry:{polished:'one\\nB\\nthree'}};
+    const payload = {assetId:asset.id,polishRevision:base.scriptRevision,polishEntry:{polished:'one\nB\nthree'}};
     assert.equal((await PATCH(req('PATCH',payload),context)).status,200);
     assert.equal((await PATCH(req('PATCH',payload),context)).status,409);
     const result=await read();
     assert.deepEqual(result.data.shots,shots);
     assert.deepEqual(result.data.polishHistory,[payload.polishEntry]);
     assert.notEqual(result.scriptRevision,base.scriptRevision);
+    const notes=requireLocal('./app/api/projects/[id]/script-notes/route.ts');
+    const noteRequest=(method,body)=>new Request('http://localhost/script-notes?assetId='+asset.id, {
+      method,headers:req().headers,body:JSON.stringify(body)
+    });
+    const noteList=async()=> (await (await notes.GET(noteRequest('GET'),context)).json()).notes;
+    assert.equal((await notes.POST(noteRequest('POST',{line:2,text:'verify',scriptRevision:result.scriptRevision}),context)).status,200);
+    const [point]=await noteList();
+    assert.equal(point.line,2);
+    assert.equal((await notes.PATCH(noteRequest('PATCH',{id:point.id,version:1,done:true}),context)).status,200);
+    assert.equal((await noteList())[0].done,true);
+    assert.equal((await PATCH(req('PATCH',{...payload,polishRevision:result.scriptRevision,polishEntry:{polished:'one'}}),context)).status,200);
+    assert.equal((await noteList())[0].line,null);
+    assert.equal((await notes.DELETE(noteRequest('DELETE',{id:point.id,version:2}),context)).status,200);
+    assert.equal((await noteList()).length,0);
+    console.log('OK script review notes expire on revision and retain resolution status');
     assert(await deleteProjectCascade(p.id,u.id));
     console.log('OK polish history preserves shots and rejects stale saves');
   }
