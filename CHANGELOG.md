@@ -37,6 +37,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Creative briefs · 五类创作简报 | [v14.1.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.1.0) | [填写和核对简报](docs/creator-guide.md#在创作页填写简报). Select a workflow in Create. Only the active brief is submitted. Preview omits the audience, channel and total duration. Unsubmitted notes last until you leave or reload the page. |
 | Original script intake · 原稿分流 | [v14.2.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.2.0) | [保留原稿和对白](docs/creator-guide.md#有原稿时保留对白). Choose whether to keep the whole script, split it into shots or allow rewriting. Check speakers and line order before dubbing. Generating images, video and audio may still incur charges. |
 | Manuscript lookup · 原稿定位 | [v14.3.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.3.0) | [从文件定位到原段](docs/script-origin.md#从文件定位到原段). Preview a local text file before replacing the editor. Reopen the matching revision to verify a paragraph, including repeated lines across explicit page breaks. |
+| Duration planning · 时长试排 | [v14.4.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.4.0) | [按成片时长试排](docs/script-timing.md). Fit a locked script to a target length while keeping dialogue and end cards. Check the first overrun and export the estimates without script text. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

@@ -43,6 +43,7 @@ import { LanguagePicker } from '@/components/create/language-picker';
 import { getSystemLanguage } from '@/lib/system-language';
 import { CostChip } from '@/components/ui/cost-chip';
 import { previewCost, confirmSpendText } from '@/lib/action-cost';
+import { ScriptTimingPanel } from '@/components/create/script-timing-panel';
 import { ScriptDocumentInput } from '@/components/create/script-document-input';
 import { ScriptIntentPicker } from '@/components/create/script-intent-picker';
 import { breakDown, lockedIntent, type ScriptIntent } from '@/lib/script-intent';
@@ -1023,6 +1024,8 @@ export default function DashboardCreatePage() {
           <ScriptIntentPicker mode={scriptIntent} change={setScriptIntent} preview={breakdown}
             seconds={parseInt(duration,10)||5} drafts={draftCount} />
           <CreativeBriefEditor onChange={setCreativeBrief} />
+          {breakdown?.ok && <ScriptTimingPanel script={breakdown} seconds={parseInt(duration,10)||5}
+            briefSeconds={creativeBrief?.fields.seconds} />}
 
           {/* v2.18 P1: 模板库 — 搜索 / tag 筛选 / 个人模板 / 克隆 / 保存当前 集中入口 */}
           {createMode === 'pro' && <TemplateLibraryPicker
