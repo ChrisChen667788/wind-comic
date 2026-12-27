@@ -25,10 +25,12 @@ export default function DiffPanel({
   after,
   maxHeight = '60vh',
   review,
+  labels = ['原文', '润色后'],
 }: {
   before: string;
   after: string;
   maxHeight?: string;
+  labels?: [string, string];
   review?: {
     selected: ReadonlySet<number>;
     select: (value: Set<number>) => void;
@@ -107,10 +109,10 @@ export default function DiffPanel({
         <div className="grid grid-cols-2 min-w-full">
           {/* 顶部表头(sticky) */}
           <div className="sticky top-0 z-10 px-3 py-1.5 bg-black/50 backdrop-blur border-b border-white/10 text-[10px] tracking-widest uppercase text-white/45">
-            原文
+            {labels[0]}
           </div>
           <div className="sticky top-0 z-10 px-3 py-1.5 bg-black/50 backdrop-blur border-b border-white/10 border-l border-l-white/10 text-[10px] tracking-widest uppercase text-white/45">
-            润色后
+            {labels[1]}
           </div>
 
           {rows.map((r, idx) => (

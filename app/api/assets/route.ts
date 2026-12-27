@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
           type: a.type,
           name: a.name,
           data: JSON.parse(a.data || '{}'),
-          ...(a.type === 'script' && type === 'script' && typeof a.data === 'string' ? { scriptRevision: scriptAssetRevision(a.data) } : {}),
+          ...(a.type === 'script' && type === 'script' && typeof a.data === 'string' ? { scriptRevision: scriptAssetRevision(a.data), readerId: g.userId } : {}),
           mediaUrls,
           persistentUrl,
           shotNumber: a.shot_number,

@@ -27,6 +27,7 @@ import Link from 'next/link';
 import { Sparkle as Sparkles, Copy, Check, ArrowCounterClockwise as RotateCcw, ArrowsLeftRight as ArrowRightLeft, MagicWand as Wand2, FileText, WarningCircle as AlertCircle, CircleNotch as Loader2, Download, Stethoscope, Gauge, FloppyDisk as Save, X, GitDiff as FileDiff, TextAlignJustify as AlignJustify, FileArrowDown as FileDown, ClockCounterClockwise as History, StopCircle, Books as Library } from '@phosphor-icons/react';
 import IndustryAuditCard, { type PolishAudit } from '@/components/polish/IndustryAuditCard';
 import { isPrimaryScript } from '@/lib/script-asset';
+import PolishDraftRecovery from '@/components/polish/PolishDraftRecovery';
 import ScriptNotes from '@/components/polish/ScriptNotes';
 import DiffPanel from '@/components/polish/DiffPanel';
 import PolishHistoryPanel, { type PolishHistoryEntry } from '@/components/polish/PolishHistoryPanel';
@@ -79,6 +80,7 @@ function PolishEditor({projectId}:{projectId:string}) {
   const [focus, setFocus] = useState('');
   const [loading, setLoading] = useState(false);
   const [result, showResult] = useState<PolishResult | null>(null);
+  const [reader, setReader] = useState('');
   const [revision, setRevision] = useState('');
   const [selected, select] = useState<Set<number>>(new Set());
   const [proposal, keepProposal] = useState<PolishResult | null>(null);
@@ -139,6 +141,7 @@ function PolishEditor({projectId}:{projectId:string}) {
         const seed = assembleScript(scriptAsset.data);
         if (seed) {
           setSource((current) => current || seed);
+          setReader(scriptAsset.readerId || '');
           setRevision(scriptAsset.scriptRevision || '');
           setProjectScriptName(scriptAsset.name || scriptAsset.data?.title || '项目剧本');
           setProjectScriptAssetId(scriptAsset.id);
@@ -669,6 +672,18 @@ function PolishEditor({projectId}:{projectId:string}) {
         </div>
       </div>
 
+      {reader && projectId && projectScriptAssetId && revision && (
+        <PolishDraftRecovery
+          key={JSON.stringify([reader, projectId])}
+          reader={reader}
+          projectId={projectId}
+          current={{ assetId: projectScriptAssetId, revision, text: assembleScript(projectScriptAssetData) }}
+          text={source}
+          assemble={assembleScript}
+          restore={changeSource}
+          disabled={loading || saving}
+        />
+      )}
       {projectId && projectScriptAssetId && revision && typeof projectScriptAssetData?.latestPolish?.polished === 'string' &&
         <ScriptNotes key={projectScriptAssetId} projectId={projectId} assetId={projectScriptAssetId} revision={revision}
           text={projectScriptAssetData.latestPolish.polished} />}

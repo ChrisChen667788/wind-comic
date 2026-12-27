@@ -42,6 +42,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Selective edits · 局部改稿 | [v14.6.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.6.0) | [仅采用部分润色建议](docs/selective-polish.md). Accept changes by line and reopen a saved revision. Conflicting saves stop before writing. |
 | Review notes · 审稿批注 | [v14.7.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.7.0) | [给最新保存稿加批注](docs/selective-polish.md#给最新保存的稿件加批注). Discuss a line, resolve or reopen notes, and flag outdated references after a revision. |
 | Script continuity · 剧本连戏 | [v14.8.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.8.0) | [送审前核对连戏](docs/script-origin.md#送审前核对连戏). Check handoffs, exits and continuous scenes in Chinese scripts. Follow both lines of evidence and recheck locally as you edit. |
+| Script draft recovery · 原文暂存 | [v14.9.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.9.0) | [刷新后找回尚未保存的原文](docs/selective-polish.md#刷新后找回尚未保存的原文). Opt in on a private device to keep the current tab’s source text for up to 24 hours. Review changed versions before restoring. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

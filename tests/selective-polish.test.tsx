@@ -94,6 +94,7 @@ it('saves a selective version through the real project API, reopens on SQLite, a
     ).find((row: { name: string }) => isPrimaryScript(row.name));
   const ctx = { params: Promise.resolve({ id }) };
   const base = await read();
+  expect(base.readerId).toBe(u);
   const polished = acceptChanges(diffLines('一\n二\n三', '甲\n乙\n丙'), new Set([0, 2]), '一\n二\n三');
   const patch = (user: string, polishRevision: string, body = polished, assetId = asset.id) =>
     PATCH(
