@@ -43,6 +43,7 @@ import { LanguagePicker } from '@/components/create/language-picker';
 import { getSystemLanguage } from '@/lib/system-language';
 import { CostChip } from '@/components/ui/cost-chip';
 import { previewCost, confirmSpendText } from '@/lib/action-cost';
+import { SceneChecklist } from '@/components/create/scene-checklist';
 import { StoryContinuityPanel } from '@/components/create/story-continuity-panel';
 import { sourceRange } from '@/lib/story-continuity';
 import { ScriptSpeakers } from '@/components/create/script-speakers';
@@ -108,6 +109,14 @@ export default function DashboardCreatePage() {
   const [idea, setIdea] = useState('');
   const scriptField=useRef<HTMLTextAreaElement>(null);
   const [scriptIntent,setScriptIntent]=useState<ScriptIntent>('auto');
+  function locateScriptLine(line: number) {
+    const field = scriptField.current;
+    if (!field) return;
+    const range = sourceRange(field.value, line);
+    if (!range) return;
+    field.focus();
+    field.setSelectionRange(...range);
+  }
   const breakdown=useMemo(()=>lockedIntent(scriptIntent)?breakDown(idea,scriptIntent):undefined,[idea,scriptIntent]);
   const scriptError=breakdown && !breakdown.ok ? breakdown.reason : undefined;
   const [creativeBrief, setCreativeBrief] = useState<CreativeBrief>();
@@ -1029,14 +1038,10 @@ export default function DashboardCreatePage() {
           <ScriptIntentPicker mode={scriptIntent} change={setScriptIntent} preview={breakdown}
             seconds={parseInt(duration,10)||5} drafts={draftCount} />
           {breakdown?.ok && lockedIntent(scriptIntent) && <ScriptSpeakers text={idea} draft={breakdown} mode={scriptIntent} update={setIdea} />}
-          {breakdown?.ok && <StoryContinuityPanel draft={breakdown} locate={line=>{
-            const field=scriptField.current;
-            if(!field)return;
-            const range=sourceRange(field.value,line);
-            if(!range)return;
-            field.focus();
-            field.setSelectionRange(...range);
-          }} />}
+          {breakdown?.ok && <>
+            <StoryContinuityPanel draft={breakdown} locate={locateScriptLine} />
+            <SceneChecklist draft={breakdown} locate={locateScriptLine} />
+          </>}
           <CreativeBriefEditor onChange={setCreativeBrief} />
           {breakdown?.ok && <ScriptTimingPanel script={breakdown} seconds={parseInt(duration,10)||5}
             briefSeconds={creativeBrief?.fields.seconds} />}
