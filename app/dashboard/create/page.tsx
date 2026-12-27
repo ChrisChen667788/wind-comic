@@ -43,6 +43,8 @@ import { LanguagePicker } from '@/components/create/language-picker';
 import { getSystemLanguage } from '@/lib/system-language';
 import { CostChip } from '@/components/ui/cost-chip';
 import { previewCost, confirmSpendText } from '@/lib/action-cost';
+import { StoryContinuityPanel } from '@/components/create/story-continuity-panel';
+import { sourceRange } from '@/lib/story-continuity';
 import { ScriptSpeakers } from '@/components/create/script-speakers';
 import { ScriptTimingPanel } from '@/components/create/script-timing-panel';
 import { ScriptDocumentInput } from '@/components/create/script-document-input';
@@ -104,6 +106,7 @@ const exampleIdeas = [
 export default function DashboardCreatePage() {
   const searchParams = useSearchParams();
   const [idea, setIdea] = useState('');
+  const scriptField=useRef<HTMLTextAreaElement>(null);
   const [scriptIntent,setScriptIntent]=useState<ScriptIntent>('auto');
   const breakdown=useMemo(()=>lockedIntent(scriptIntent)?breakDown(idea,scriptIntent):undefined,[idea,scriptIntent]);
   const scriptError=breakdown && !breakdown.ok ? breakdown.reason : undefined;
@@ -1012,6 +1015,7 @@ export default function DashboardCreatePage() {
               </span>
             </div>
             <textarea
+              ref={scriptField}
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
               rows={10}
@@ -1025,6 +1029,14 @@ export default function DashboardCreatePage() {
           <ScriptIntentPicker mode={scriptIntent} change={setScriptIntent} preview={breakdown}
             seconds={parseInt(duration,10)||5} drafts={draftCount} />
           {breakdown?.ok && lockedIntent(scriptIntent) && <ScriptSpeakers text={idea} draft={breakdown} mode={scriptIntent} update={setIdea} />}
+          {breakdown?.ok && <StoryContinuityPanel draft={breakdown} locate={line=>{
+            const field=scriptField.current;
+            if(!field)return;
+            const range=sourceRange(field.value,line);
+            if(!range)return;
+            field.focus();
+            field.setSelectionRange(...range);
+          }} />}
           <CreativeBriefEditor onChange={setCreativeBrief} />
           {breakdown?.ok && <ScriptTimingPanel script={breakdown} seconds={parseInt(duration,10)||5}
             briefSeconds={creativeBrief?.fields.seconds} />}
