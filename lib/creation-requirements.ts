@@ -1,3 +1,4 @@
+import type { CreativeBrief } from './creative-brief';
 import { isShotDuration } from './shot-video-capabilities';
 import { nameKey } from './name-key';
 import { isPlaceholderUrl } from './placeholder-provenance';
@@ -5,6 +6,7 @@ import { stripNonDialogueBrackets } from './text-control';
 
 /** Explicit deliverables from the user's brief, before creative prompt expansion. */
 export interface CreationRequirements {
+  creativeBrief?: CreativeBrief;
   animation: boolean;
   lead?: string;
   minSeconds?: number;

@@ -15,6 +15,8 @@
  *   422 → { error } (OPENAI_API_KEY 未配置)
  */
 
+import { checkBrief } from '@/lib/creative-brief-guard';
+import { withBrief } from '@/lib/creative-brief';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
@@ -49,6 +51,8 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   let body: any = {};
   try { body = await request.json(); } catch { /* swallow */ }
 
+  const brief = checkBrief(body?.creativeBrief);
+  if (!brief.ok) return NextResponse.json({ error: brief.error, code: 'invalid_brief' }, { status: 400 });
   const rawIdea = typeof body?.idea === 'string' ? body.idea.trim() : '';
   const style = typeof body?.style === 'string' ? body.style.trim().slice(0, 80) : '';
   const count = body?.count === 1 || body?.count === 3 ? body.count : 2;
@@ -81,7 +85,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
     // 显式选的 > 按创意文字判)。原来不带语言,日 / 韩 / 俄创意的用户先看到的是中文草稿。
     const language = matchLanguage(body?.language) ?? detectLanguage(verdict.sanitized);
     const drafts = await generateScriptDrafts({
-      idea: verdict.sanitized,
+      idea: withBrief(verdict.sanitized, brief.value),
       style,
       count,
       language,

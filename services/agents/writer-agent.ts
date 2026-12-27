@@ -1,3 +1,4 @@
+import { withBrief } from '@/lib/creative-brief';
 import { writerRequirements, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
 import { buildDirectorShotSpecHint } from '@/lib/shot-spec-bridge';
@@ -219,6 +220,8 @@ export async function runWriter(ctx: WriterAgentCtx, plan: DirectorPlan): Promis
           ? buildDefaultSceneBudgets(plan.scenes, directorTotalShots || plan.scenes.length * 3)
           : undefined,
       });
+      // Reserve room for the approved brief before pass two trims a long screenplay.
+      userContext = withBrief(userContext, ctx.creationRequirements?.creativeBrief);
       if (enhanceBlock) userContext += enhanceBlock;
 
       // v2.11 #4: Writer-Editor 闭环 —— 把上一版的评分反馈注入本轮 prompt

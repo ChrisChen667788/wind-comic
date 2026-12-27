@@ -43,6 +43,8 @@ import { LanguagePicker } from '@/components/create/language-picker';
 import { getSystemLanguage } from '@/lib/system-language';
 import { CostChip } from '@/components/ui/cost-chip';
 import { previewCost, confirmSpendText } from '@/lib/action-cost';
+import { CreativeBriefEditor } from '@/components/create/creative-brief-editor';
+import { validBriefTime, type CreativeBrief } from '@/lib/creative-brief';
 import { ideaReady } from '@/lib/idea-gate';
 import { PROJECT_ASPECTS, isProjectAspect } from '@/lib/video-aspect';
 import { latestStoryboardByShot } from '@/lib/storyboard-latest';
@@ -97,6 +99,8 @@ const exampleIdeas = [
 export default function DashboardCreatePage() {
   const searchParams = useSearchParams();
   const [idea, setIdea] = useState('');
+  const [creativeBrief, setCreativeBrief] = useState<CreativeBrief>();
+  const briefInvalid = !validBriefTime(creativeBrief?.fields.seconds || '');
   const [urlInput, setUrlInput] = useState('');
   const [urlExtracting, setUrlExtracting] = useState(false);
   const [urlHint, setUrlHint] = useState<string | null>(null);
@@ -200,7 +204,7 @@ export default function DashboardCreatePage() {
   const [draftCount, setDraftCount] = useState<1 | 2 | 3>(1);
   // v10.5.3: 简易/专业开关 —— 默认 pro(与既有 UI 逐像素一致,验收条款);localStorage 记忆
   const [createMode, setCreateMode] = useState<'simple' | 'pro'>('pro');
-  useEffect(() => { revision.current++; }, [createMode, duration, videoProvider, lockedCharacters, references, idea, style, aspect, cameraDefault, editStyle, scriptLanguage, sketchLock, selectedTemplate, draftCount]);
+  useEffect(() => { revision.current++; }, [createMode, duration, videoProvider, lockedCharacters, references, idea, creativeBrief, style, aspect, cameraDefault, editStyle, scriptLanguage, sketchLock, selectedTemplate, draftCount]);
   useEffect(() => {
     try {
       const m = localStorage.getItem('qfmj-create-mode');
@@ -280,6 +284,7 @@ export default function DashboardCreatePage() {
   };
 
   const handleStartCreation = async () => {
+    if (briefInvalid) return;
     const validation = validateIdea(idea);
     if (!validation.valid) {
       showToast({ title: validation.error || '输入无效', type: 'error' });
@@ -325,6 +330,7 @@ export default function DashboardCreatePage() {
   // /api/create-stream 收到后 setPreviewSeedImage 注入到 orchestrator,
   // 第 1 镜的 storyboard 渲染会直接复用它, 跳过对应 MJ 调用。
   const runFullPipeline = async (rawIdea: string, opts?: { previewSeedImage?: string }) => {
+    if (briefInvalid) return;
     let videoPreflight: string | undefined;
     if (createMode === 'pro') {
       if (checking.current) return;
@@ -390,7 +396,7 @@ export default function DashboardCreatePage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          idea: sanitizedIdea, videoProvider, style, duration, aspect, projectId, videoPreflight,
+          idea: sanitizedIdea, videoProvider, style, duration, aspect, projectId, videoPreflight, creativeBrief,
           templateId: selectedTemplate?.id,
           // v2.12 Phase 1: 携带 1-3 角色锁脸;create-stream 会持久化到 projects.locked_characters,
           // 并把第一个角色 imageUrl 同步到 projects.primary_character_ref(兜底现有单角色编排链路)
@@ -834,6 +840,7 @@ export default function DashboardCreatePage() {
       {showDraftCompare && (
         <ScriptDraftsCompare
           idea={idea}
+          creativeBrief={creativeBrief}
           style={style}
           language={scriptLanguage}
           count={draftCount}
@@ -849,6 +856,7 @@ export default function DashboardCreatePage() {
       {showPreview && (
         <PreviewShotModal
           idea={idea}
+          creativeBrief={creativeBrief}
           style={style}
           aspect={aspect}
           videoToo={true}
@@ -901,9 +909,9 @@ export default function DashboardCreatePage() {
           {/* v2.18 P1.3: 试拍按钮 — 30-60s 出 1 镜让用户先看 vibe 再决定走全流程 */}
           <button
             onClick={() => setShowPreview(true)}
-            disabled={!isReady}
+            disabled={!isReady || briefInvalid}
             className="cinema-btn !px-4 !py-2 !text-[12px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
-            title={isReady ? '生成 1 张图 + 5s 视频, 30-60s, 不消耗完整 pipeline 算力' : '至少输入 10 个字符'}
+            title={briefInvalid ? '请检查简报时长' : isReady ? '生成 1 张图 + 5s 视频, 30-60s, 不消耗完整 pipeline 算力' : '至少输入 10 个字符'}
           >
             <FilmSlate className="w-3.5 h-3.5" weight="duotone" />
             试拍 1 镜
@@ -926,7 +934,7 @@ export default function DashboardCreatePage() {
           <MovingBorderButton
             data-guide="roll"
             onClick={handleStartCreation}
-            disabled={!isReady || reviewing}
+            disabled={!isReady || reviewing || briefInvalid}
             duration={3000}
             containerClassName={`whitespace-nowrap ${
               isReady
@@ -936,10 +944,10 @@ export default function DashboardCreatePage() {
             className={`cinema-btn cinema-btn-primary !px-6 !py-3 !text-[13px] whitespace-nowrap ${
               !isReady ? 'opacity-100' : ''
             }`}
-            title={isReady ? '进入创作工坊' : '至少输入 10 个字符'}
+            title={briefInvalid ? '请检查简报时长' : isReady ? '进入创作工坊' : '至少输入 10 个字符'}
           >
             <span className="inline-flex items-center gap-1.5">
-              {reviewing ? '核对引擎中…' : isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
+              {briefInvalid ? '请检查简报时长' : reviewing ? '核对引擎中…' : isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
             </span>
           </MovingBorderButton>
           {/* v8.3 P5: 创意生成器并入此处 (不再独立 nav 模块) — 结构化导演级提示词 + 影片/LUT/导演预设 */}
@@ -1001,6 +1009,8 @@ export default function DashboardCreatePage() {
               className="cinema-textarea"
             />
           </label>
+
+          <CreativeBriefEditor onChange={setCreativeBrief} />
 
           {/* v2.18 P1: 模板库 — 搜索 / tag 筛选 / 个人模板 / 克隆 / 保存当前 集中入口 */}
           {createMode === 'pro' && <TemplateLibraryPicker

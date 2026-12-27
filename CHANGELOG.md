@@ -34,6 +34,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Recover moved originals · 找回本地原片 | [v13.103.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.103.0) | [Record checksums before moving files](docs/project-manifest.md#搬迁后找回本地媒体), then preview a match and confirm the upload. Local storage only, up to 128 MiB per file. PostgreSQL users should [migrate](docs/postgres-migration.md) before upgrading. |
 | Compare deliveries · 比较交接清单 | [v13.104.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.104.0) | [Compare two inventories locally](docs/project-manifest.md#比较交接清单). Review changed files and timeline captions separately. Older inventories may lack caption data. |
 | Transfer edited captions · 交接校对过的字幕 | [v14.0.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.0.0) | [Check compatibility and rollback](docs/project-handoff.md). Select v2 on compatible installations to keep timing, edits and mute settings. Keep the default v1 for older readers. Test an isolated SQLite and PostgreSQL round trip with `npm run handoff:replay`. |
+| Creative briefs · 五类创作简报 | [v14.1.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.1.0) | [填写和核对简报](docs/creator-guide.md#在创作页填写简报). Select a workflow in Create. Only the active brief is submitted. Preview omits the audience, channel and total duration. Unsubmitted notes last until you leave or reload the page. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

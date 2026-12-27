@@ -24,6 +24,8 @@
  * modal 显示结果 → "采用这个风格走全流程" / "调整再试" / "放弃"
  */
 
+import { checkBrief } from '@/lib/creative-brief-guard';
+import { briefText } from '@/lib/creative-brief';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '../auth/lib';
@@ -69,6 +71,8 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   let body: any = {};
   try { body = await request.json(); } catch { /* swallow */ }
 
+  const brief = checkBrief(body?.creativeBrief);
+  if (!brief.ok) return NextResponse.json({ error: brief.error, code: 'invalid_brief' }, { status: 400 });
   const rawIdea = typeof body?.idea === 'string' ? body.idea.trim() : '';
   const style = typeof body?.style === 'string' ? body.style.trim().slice(0, 80) : 'Cinematic';
   const aspectInput = typeof body?.aspect === 'string' ? body.aspect.trim() : '16:9';
@@ -115,11 +119,12 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const cleanedIdea = normalizeIdeaRule(verdict.sanitized);
 
   // 拼一个简短的视觉 prompt — 不调 LLM, 直接用 idea + 画风模板
-  // 故意保持 ≤ 200 字, 让上游 API 快速吃下不超 token
+  // 试拍只取视觉约束，不把受众、渠道或成片目标时长当成单镜提示。
   // v13.18 起视频那路先转纯文本;出图这路原来没转 —— idea 里的 `--ar 9:16` 夹在模板句子中间发给 MJ,会被读错。两路统一先转再拼
-  const visualPrompt = buildPreviewVisualPrompt(toPlainPrompt(cleanedIdea), toPlainPrompt(style), aspect);
+  const visualPrompt = buildPreviewVisualPrompt(toPlainPrompt(cleanedIdea), toPlainPrompt(style), aspect,
+    toPlainPrompt(briefText(brief.value, true)));
 
-  console.log(`[preview-shot] user=${userId} style=${style} aspect=${aspect} videoToo=${videoToo} prompt="${visualPrompt.slice(0, 80)}..."`);
+  console.log(`[preview-shot] user=${userId} style=${style} aspect=${aspect} videoToo=${videoToo} promptLength=${visualPrompt.length}`);
 
   // v9.3.4: 预算护栏硬拦截 — 到月度硬上限则拦 (试拍粗估: 图 ~¥0.3, +视频段 ~¥1.5)
   const { assertBudget } = await import('@/lib/budget-enforce');
@@ -221,11 +226,12 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
  * 把 idea + style + aspect 拼成一句"可直接喂 MJ"的视觉 prompt。
  * 故意省略 character / scene 多 reference 等高级特性 — 试拍重点是"风格 vibe", 不是"角色一致性"。
  */
-function buildPreviewVisualPrompt(idea: string, style: string, aspect: string): string {
+function buildPreviewVisualPrompt(idea: string, style: string, aspect: string, visual = ''): string {
   // 取 idea 第一句 / 前 100 字作为镜头主体
   const firstSentence = idea.split(/[。.!?！?\n]/)[0].slice(0, 120) || idea.slice(0, 120);
   const styleHint = style && style !== 'Cinematic' ? `, ${style} style` : ', cinematic style';
   const aspectHint = `, ${aspect} aspect ratio`;
-  return `A single key shot from a short drama: ${firstSentence}${styleHint}${aspectHint}, ` +
+  const subject = visual ? `A single key shot: ${firstSentence}\n${visual}\n` : `A single key shot from a short drama: ${firstSentence}`;
+  return `${subject}${styleHint}${aspectHint}, ` +
     `professional cinematography, dramatic lighting, high detail, masterpiece quality.`;
 }

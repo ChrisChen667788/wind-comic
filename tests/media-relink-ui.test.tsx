@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { createHash, webcrypto } from 'node:crypto';
 import { MediaRelink } from '@/components/project/media-relink';
 
@@ -63,14 +63,15 @@ it('matches renamed originals locally and sends only the selected bytes on expli
   const right = file('renamed.mp4', 'take');
   pick(wrong, right);
   await screen.findByText(/匹配到 1 条引用/);
-  expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:preview');
+  // A match renders first. Candidate sets the video URL in a subsequent effect.
+  await waitFor(() => expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:preview'));
   expect(calls.map((c) => c.method)).toEqual(['GET']);
   fireEvent.click(screen.getByText('确认恢复原片'));
   await screen.findByText(/原片已恢复/);
   expect(calls.map((c) => c.method)).toEqual(['GET', 'PUT', 'GET']);
   expect(calls[1].body).toBe(right);
   expect(new Headers(calls[1].headers).get('x-wind-reference')).toBe(target.ref);
-  expect(revoke).toHaveBeenCalledWith('blob:preview');
+  await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:preview'));
   expect(screen.queryByText('确认恢复原片')).toBeNull();
 });
 
@@ -90,8 +91,9 @@ it('closing a preview revokes the blob and makes no upload', async () => {
   const { calls, revoke, pick } = await setup('success');
   pick(file('moved.mp4', 'take'));
   await screen.findByText('确认恢复原片');
+  await waitFor(() => expect(document.querySelector('video')?.getAttribute('src')).toBe('blob:preview'));
   fireEvent.click(screen.getByRole('button', { name: '关闭' }));
-  expect(revoke).toHaveBeenCalledWith('blob:preview');
+  await waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:preview'));
   expect(calls.map((c) => c.method)).toEqual(['GET']);
 });
 

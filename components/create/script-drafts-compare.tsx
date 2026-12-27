@@ -18,11 +18,13 @@
  * UI 形态: 全屏 modal, 顶部进度, 中间 N 列卡, 底部 cancel + retry 按钮。
  */
 
+import type { CreativeBrief } from '@/lib/creative-brief';
 import { useEffect, useState } from 'react';
 import { X, CircleNotch as Loader2, Sparkle as Sparkles, ArrowsClockwise as RefreshCw, Check } from '@phosphor-icons/react';
 import type { ScriptDraft } from '@/lib/script-drafts';
 
 export interface ScriptDraftsCompareProps {
+  creativeBrief?: CreativeBrief;
   idea: string;
   style?: string;
   /** issue #2:创建页选的剧本语言('auto' 或不传 = 由服务端按创意文字判) */
@@ -33,7 +35,7 @@ export interface ScriptDraftsCompareProps {
 }
 
 export function ScriptDraftsCompare({
-  idea, style, language, count, onPick, onCancel,
+  idea, creativeBrief, style, language, count, onPick, onCancel,
 }: ScriptDraftsCompareProps) {
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<ScriptDraft[]>([]);
@@ -48,7 +50,7 @@ export function ScriptDraftsCompare({
       const res = await fetch('/api/script-drafts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idea, style, count, ...(language && language !== 'auto' ? { language } : {}) }),
+        body: JSON.stringify({ idea, creativeBrief, style, count, ...(language && language !== 'auto' ? { language } : {}) }),
       });
       const body = await res.json();
       if (!res.ok) {
@@ -68,7 +70,7 @@ export function ScriptDraftsCompare({
     load();
     // 按 idea / count / style 重新拉
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idea, count, style]);
+  }, [idea, creativeBrief, count, style]);
 
   return (
     <div

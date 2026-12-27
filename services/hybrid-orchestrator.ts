@@ -92,6 +92,7 @@ import { dialogueCharLimit } from '@/lib/project-language';
 // issue #2:每一镜用谁的参考图、参考图怎么变成引擎取得到的形式,全在这两个模块
 import { designedOf, designedSheetFor, fallbackCast, loadShotCast, lockedCastDirective, primaryAbsentFromShot, storyboardCrefs, subjectReferencesFor, subjectsForShot, userImageFor, type Cast } from '@/lib/character-refs';
 import { klingWithCharacters } from '@/lib/kling-elements';
+import { withBrief } from '@/lib/creative-brief';
 import { crefMissNotice, textOnlyNotice, toEngineRef, toEngineRefs } from '@/lib/engine-refs';
 import { isEngineFrame, lostRefsNotice, noFrameNotice, noRefsNotice, pluginVideoRefs, splitNoFrame } from '@/lib/video-plugin-refs';
 // v12.7.0:editor TTS 走注册表(默认 MiniMax;显式设了 VE_TTS_MODEL 时,OpenAI 兼容语音端点排在它前面)。
@@ -1471,6 +1472,8 @@ export class HybridOrchestrator {
         }
       }
 
+      // Keep production notes out of the screenplay parser and language detection.
+      userPrompt = withBrief(userPrompt, this.creationRequirements?.creativeBrief);
       userPrompt += lockedCastDirective(this.lockedCharacters);   // 导演原来不知道用户锁了谁、叫什么,剧本里的名字对不上
       // 注入用户选定画风到 Director 提示中
       if (this.userSelectedStyle) {

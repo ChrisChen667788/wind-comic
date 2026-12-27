@@ -1,3 +1,4 @@
+import { checkBrief } from '@/lib/creative-brief-guard';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextRequest } from 'next/server';
 import { nanoid } from 'nanoid';
@@ -16,11 +17,14 @@ export async function POST(request: NextRequest) {
 }
 
 async function postWithBudget(request: NextRequest, hold: BudgetHold) {
-  const { idea: rawIdea, videoProvider, videoPreflight, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
+  const { idea: rawIdea, creativeBrief, videoProvider, videoPreflight, style, duration, aspect, projectId: clientProjectId, isPreset, enableGates, templateId, primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references, editStyle, language, sketchLock, pacingGate, pacingOverride } = await request.json();
 
   if (!rawIdea || !rawIdea.trim()) {
     return new Response(JSON.stringify({ error: '请提供故事创意' }), { status: 400, headers: { 'Content-Type': 'application/json' } });
   }
+
+  const brief = checkBrief(creativeBrief);
+  if (!brief.ok) return Response.json({ error: brief.error, code: 'invalid_brief' }, { status: 400 });
 
   // v12.4.1: 预算硬上限护栏 —— 主创作链路接入(此前只 preview-shot 接,主管线零拦截)。
   // 放在任何 LLM 调用(下面 normalizeIdea 扩写)之前 → 超限前不发生任何费用(成本红线)。
@@ -133,7 +137,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const projectId = clientProjectId || nanoid();
   const input: CreatePipelineInput = {
     actorId: ownerUserId,
-    requirements: readCreationRequirements(rawIdea, duration),
+    requirements: { ...readCreationRequirements(rawIdea, duration), ...(brief.value && { creativeBrief: brief.value }) },
     idea, projectId, videoProvider, style, aspect, enableGates, templateId,
     primaryCharacterRef, lockedCharacters, cameraDefault, previewSeedImage, references,
     editStyle, // v12.0.4 一句指令调剪辑风格

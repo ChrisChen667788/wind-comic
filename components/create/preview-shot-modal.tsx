@@ -10,6 +10,7 @@
  *   → 用户决定: "用这个风格走全流程" / "再试一个" / "放弃"
  */
 
+import { visualBrief, type CreativeBrief } from '@/lib/creative-brief';
 import { useEffect, useState } from 'react';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { X, CircleNotch as Loader2, ArrowsClockwise as RefreshCw, Check, Sparkle as Sparkles, Warning as AlertTriangle, Clock, Trash as Trash2 } from '@phosphor-icons/react';
@@ -45,6 +46,7 @@ interface HistoryEntry {
 }
 
 export interface PreviewShotModalProps {
+  creativeBrief?: CreativeBrief;
   idea: string;
   style: string;
   aspect: string;
@@ -61,7 +63,7 @@ export interface PreviewShotModalProps {
 }
 
 export function PreviewShotModal({
-  idea, style, aspect, videoToo = true, onAccept, onCancel,
+  idea, creativeBrief, style, aspect, videoToo = true, onAccept, onCancel,
 }: PreviewShotModalProps) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,7 +95,7 @@ export function PreviewShotModal({
       const res = await fetch('/api/preview-shot', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idea, style, aspect, videoToo: withVideo }),
+        body: JSON.stringify({ idea, creativeBrief: visualBrief(creativeBrief), style, aspect, videoToo: withVideo }),
       });
       const body = await res.json();
       if (res.status === 429) {
@@ -131,7 +133,7 @@ export function PreviewShotModal({
     fetchPreview(tryWithVideo);
     refreshHistory();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [idea, style, aspect]);
+  }, [idea, creativeBrief, style, aspect]);
 
   // v10.3.6 a11y: Escape + 焦点陷阱 + 焦点归还(此前无任何键盘关闭路径)
   const dialogRef = useFocusTrap<HTMLDivElement>(true, onCancel);

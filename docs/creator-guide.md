@@ -12,6 +12,18 @@
 
 **First run.** Start the local demo, import the example from Projects, adjust one camera, save, and reopen. Compare the shots on either side of a single retake. Review the result with the sound on and off. Demo media are placeholders. Live engines can charge for generation even if a later download fails.
 
+## 在创作页填写简报
+
+在「创意 / 剧本」下方展开「创作简报」，按需选择短剧、漫剧、电影、广告或文旅宣传。输入受众、投放渠道、成片目标秒数、必须保留的信息，再补充当前类型的拍摄要求。选「不附简报」可沿用原来的创作流程。
+
+例如制作 30 秒的城市文旅片，先填「古城南门，秋季实景」，再限定「只有旧城墙使用历史复原，复原段标注示意」。在「核对本次提交」里看一遍。来回切换制作类型时，公共字段沿用，各类型的专属字段单独暂存。复用同一页面做其他客户的项目时，请先清空全部简报并检查剧本。
+
+- 成片目标时长给编剧规划节奏，单镜时长单独选择。最终片长和画面仍需人工确认。
+- 试拍会发送类型、必须保留的信息和当前类型的专属要求。比稿和正式创作会使用全部已填的当前简报。正文单独用于语言识别和剧本解析，简报不取代正文。
+- 编辑简报不会调用生成引擎。草稿只保留到离开或刷新页面。提交后，内容可能保存在任务、试拍历史或生成结果中，并交给已配置的模型。请勿填写密钥、联系方式或未获授权的客户资料。
+
+**Creative brief.** Choose a workflow below the story editor. Keep shared audience, channel, runtime and must-have notes when switching workflows. Only the active workflow's details are submitted. A test shot omits audience, channel and total runtime. Check the summary before submitting and clear all briefs between clients. Refreshing discards the unsent draft.
+
 ## 选一条最接近交付要求的流程
 
 这些是建议的操作与人工验收方法。每行最后一项都需要创作者判断。

@@ -200,3 +200,13 @@ describe('/api/preview-shot happy path', () => {
     expect(body.style).toBe('Cinematic');
   });
 });
+
+it('keeps only visual brief notes in the test-shot prompt', async () => {
+  const post = await importPost();
+  const creativeBrief = {kind:'ad',fields:{product:'保留蓝色瓶盖',channel:'渠道甲',audience:'客群乙',seconds:'65'}};
+  const res = await post(mkReq({idea:'一辆单车停在石桥上，车筐里有一瓶水。',creativeBrief,videoToo:false}));
+  expect(res.status).toBe(200);
+  const {prompt}=await res.json();
+  expect(prompt).toContain('保留蓝色瓶盖');
+  expect(prompt).not.toMatch(/渠道甲|客群乙|65 秒/);
+});

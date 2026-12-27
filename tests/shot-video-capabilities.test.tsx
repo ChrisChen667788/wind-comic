@@ -136,3 +136,45 @@ it('asks before using the live paid chain if the initial candidate preview could
   expect(confirm).toHaveBeenCalledWith(expect.stringMatching(/收费.*Seedance/));
   expect(work).not.toHaveBeenCalled();
 });
+
+it('waits for the active creative brief when a previously reviewed request goes stale',async()=>{
+ let release!:()=>void;
+ let hold=false;
+ const requests:Record<string,unknown>[]=[];
+ const ready={videoPriority:'demo',storage:{driver:'local'},videoOrder:[]};
+ vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
+  if(url==='/api/runtime/readiness'){
+   if(hold)await new Promise<void>(resolve=>{release=resolve});
+   return Response.json(ready);
+  }
+  if(url==='/api/create-stream'){
+    requests.push(JSON.parse(String(init?.body)));
+    return Response.json({error:'fixture'},{status:400});
+  }
+  return Response.json({});
+ }));
+ const {default:Page}=await import('@/app/dashboard/create/page');
+ const {ToastProvider}=await import('@/components/ui/toast-provider');
+ const {container}=render(<ToastProvider><Page/></ToastProvider>);
+ const idea='A street vendor watches the last ferry depart.';
+ fireEvent.change(container.querySelector('textarea')!,{target:{value:idea}});
+ const change=(label:string,value:string)=>fireEvent.change(screen.getByLabelText(label),{target:{value}});
+ fireEvent.click(screen.getByText('创作简报'));
+ change('制作类型','ad');
+ change('商品必露要素','保留包装文案');
+ change('成片目标时长（秒）','0');
+ expect(screen.getByText('请检查简报时长').closest('button')?.disabled).toBe(true);
+ change('成片目标时长（秒）','45');
+ hold=true;
+ fireEvent.click(screen.getByText(/开机 · ROLL/));
+ await waitFor(()=>expect(release).toBeTypeOf('function'));
+ change('制作类型','film');
+ change('镜头与调度','留白');
+ hold=false;release();
+ await screen.findByText(/开机 · ROLL/);
+ expect(requests).toHaveLength(0);
+ fireEvent.click(screen.getByText(/开机 · ROLL/));
+ await waitFor(()=>expect(requests).toHaveLength(1));
+ expect(requests[0].idea).toBe(idea);
+ expect(requests[0].creativeBrief).toEqual({kind:'film',fields:{seconds:'45',camera:'留白'}});
+});

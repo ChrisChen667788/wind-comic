@@ -130,3 +130,14 @@ describe('/api/script-drafts happy path', () => {
     expect(body.stats.requested).toBe(2);
   });
 });
+
+it('uses the brief for draft content while detecting language from the original story', async () => {
+  const post = await importPost();
+  const {generateScriptDrafts} = await import('@/lib/script-drafts');
+  const creativeBrief={kind:'drama',fields:{hook:'重逢之前先展示未寄出的信',seconds:'45'}};
+  const res=await post(mkReq({idea:'A cat wakes up',creativeBrief}));
+  expect(res.status).toBe(200);
+  expect(generateScriptDrafts).toHaveBeenCalledWith(expect.objectContaining({
+    idea:expect.stringContaining(creativeBrief.fields.hook),language:'en',
+  }));
+});
