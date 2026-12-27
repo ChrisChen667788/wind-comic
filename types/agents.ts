@@ -116,6 +116,8 @@ export interface MicroBeat {
 }
 
 export interface ScriptSource {
+  /** One-based coordinates in the submitted text. Page is absent without explicit breaks. */
+  document?: { line: number; paragraph: number; page?: number };
   revision: string;
   kind: 'exact' | 'excerpt' | 'scene' | 'unresolved';
   scene?: number;

@@ -225,6 +225,25 @@ async function main() {
     console.log('OK timeline insertion and stale writer');
   }
   {
+    const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
+    const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');
+    const timeline = requireLocal('./app/api/projects/[id]/timeline/route.ts');
+    const copy = await createProject({userId:u.id,title:'source pages'});
+    const context = {params:Promise.resolve({id:copy.id})};
+    const result = reviewedScript(['小雨：请进。','[[分页]]','[[分页]]','小雨：请进。'].join('\n'),'split',4);
+    assert.ok(result.ok);
+    await createAsset({projectId:copy.id,type:'script',name:'剧本',data:result.script});
+    const {revision} = await (await timeline.GET(req(), context)).json();
+    const saved = await timeline.POST(req('POST',{revision,shotOrder:[2,1]}),context);
+    assert.equal(saved.status,200);
+    const [asset] = await listAssetsByType(copy.id,'script');
+    const stored = JSON.parse(asset.data).shots.map(s=>s.scriptSource.document.page);
+    assert.deepEqual(stored,[3,1]);
+    assert(await deleteProjectCascade(copy.id,u.id));
+    console.log('OK source locations survive reordering identical dialogue');
+  }
+  {
     const {buildHandoff}=requireLocal('./lib/project-handoff.ts');
     const {restoreHandoff}=requireLocal('./lib/handoff-restore.ts');
     const {listProjectAssets}=requireLocal('./lib/repos/asset-repo.ts');

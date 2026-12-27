@@ -1,4 +1,5 @@
 import type { Script, ScriptShot } from '@/types/agents';
+import { documentLines } from './script-document';
 import { sanitizeInput } from './validation';
 
 export const intentNames = {
@@ -13,7 +14,12 @@ export function lockedIntent(mode: unknown): mode is LockedIntent {
   return mode === 'preserve' || mode === 'split';
 }
 
-type SourceShot = ScriptShot & { line: number; scene: number; ordinal: number };
+type SourceShot = ScriptShot & {
+  place: NonNullable<NonNullable<ScriptShot['scriptSource']>['document']>;
+  line: number;
+  scene: number;
+  ordinal: number;
+};
 export type Breakdown = { ok: true; shots: SourceShot[]; spoken: number } | { ok: false; reason: string };
 const speaker = /^([\p{L}·][\p{L}\p{N}· ._’'-]{0,39})\s*[:：]\s*(.*)$/u;
 const heading =
@@ -31,11 +37,8 @@ export function breakDown(text: string, mode: LockedIntent): Breakdown {
     location = '',
     headingLine = 0,
     spoken = 0;
-  const lines = source.split(/\r\n?|\n/);
-  for (let i = 0; i < lines.length; i++) {
-    const raw = lines[i].trim();
-    if (!raw) continue;
-    const line = i + 1;
+  for (const { raw, place } of documentLines(source).entries) {
+    const { line } = place;
     if (/^(?:场景|場景|场次|場次|scene)\s*[:：]$/i.test(raw))
       return { ok: false, reason: '第 ' + line + ' 行缺少场景名称。' };
     const title = heading.exec(raw);
@@ -62,6 +65,7 @@ export function breakDown(text: string, mode: LockedIntent): Breakdown {
       spoken++;
     }
     shots.push({
+      place,
       line,
       scene,
       ordinal,
@@ -85,10 +89,11 @@ export function sourceScript(
   return {
     title: data.shots[0].sceneDescription,
     synopsis: data.shots[0].action,
-    shots: data.shots.map(({ line, scene, ordinal, ...shot }) => ({
+    shots: data.shots.map(({ place, line, scene, ordinal, ...shot }) => ({
       ...shot,
       duration,
       scriptSource: {
+        document: { ...place },
         revision,
         scene,
         sceneId: 'scene-' + scene,
@@ -129,6 +134,10 @@ export function lockProblem(
       shot.scriptSource &&
       (shot.scriptSource.revision !== revision ||
         shot.scriptSource.scene !== source.scene ||
+        (shot.scriptSource.document &&
+          (shot.scriptSource.document.line !== source.line ||
+            shot.scriptSource.document.page !== source.place.page ||
+            shot.scriptSource.document.paragraph !== source.place.paragraph)) ||
         (source.dialogue && shot.scriptSource.start !== source.ordinal))
     )
       issue = '原稿出处';

@@ -43,6 +43,7 @@ import { LanguagePicker } from '@/components/create/language-picker';
 import { getSystemLanguage } from '@/lib/system-language';
 import { CostChip } from '@/components/ui/cost-chip';
 import { previewCost, confirmSpendText } from '@/lib/action-cost';
+import { ScriptDocumentInput } from '@/components/create/script-document-input';
 import { ScriptIntentPicker } from '@/components/create/script-intent-picker';
 import { breakDown, lockedIntent, type ScriptIntent } from '@/lib/script-intent';
 import { CreativeBriefEditor } from '@/components/create/creative-brief-editor';
@@ -1018,6 +1019,7 @@ export default function DashboardCreatePage() {
             />
           </label>
 
+          <ScriptDocumentInput current={idea} apply={(text) => { setIdea(text); setScriptIntent('preserve'); }} />
           <ScriptIntentPicker mode={scriptIntent} change={setScriptIntent} preview={breakdown}
             seconds={parseInt(duration,10)||5} drafts={draftCount} />
           <CreativeBriefEditor onChange={setCreativeBrief} />

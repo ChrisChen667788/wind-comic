@@ -1,5 +1,6 @@
 'use client';
 
+import { placeLabel } from '@/lib/script-document';
 import { intentNames, lockedIntent, type Breakdown, type ScriptIntent } from '@/lib/script-intent';
 
 type Props = {
@@ -58,7 +59,7 @@ export function ScriptIntentPicker({ mode, change, preview, seconds, drafts }: P
                   <ol className="max-h-48 overflow-y-auto">
                     {preview.shots.map((s) => (
                       <li key={s.shotNumber} className="border-t border-white/10 py-1">
-                        镜 {s.shotNumber} · {s.sceneDescription} ·{' '}
+                        镜 {s.shotNumber} · {placeLabel(s.place)} · {s.sceneDescription} ·{' '}
                         {s.dialogue ? s.characters[0] + '：' + s.dialogue : s.action}
                       </li>
                     ))}

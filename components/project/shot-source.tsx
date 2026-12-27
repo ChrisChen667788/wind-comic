@@ -1,3 +1,6 @@
+'use client';
+import { useRef, useState } from 'react';
+import { documentTypes, placeLabel, locateDocument } from '@/lib/script-document';
 import type { ScriptSource } from '@/types/agents';
 
 /** Coordinates describe the adaptation source, including when an editor later rewrites the line. */
@@ -12,6 +15,7 @@ export function ShotSource({ source }: { source?: ScriptSource }) {
     source.end! >= source.start!
       ? source.start
       : null;
+  const place = placeLabel(source.document);
   return (
     <div className="mt-1 break-words text-[11px] leading-5 opacity-80" aria-label="原稿出处">
       <span title={source.revision}>原稿 {source.revision.slice(0, 10)}</span>
@@ -23,16 +27,67 @@ export function ShotSource({ source }: { source?: ScriptSource }) {
       ) : (
         ' · 场次待核对'
       )}
+      {place ? ' · ' + place : source.document || source.kind === 'unresolved' ? ' · 原稿段落待核对' : null}
       {line ? (
         <>
           {' '}
           · 对白第 {line}
           {source.end !== line && <>–{source.end}</>} 句{source.kind === 'excerpt' && '（节选）'}
         </>
-      ) : scene ? (
+      ) : scene && !place ? (
         ' · 仅定位到场'
       ) : null}
       {source.edited && ' · 已改写，请复核原稿'}
+      {place && (
+        <LocalParagraph key={[source.revision, place, source.document?.line].join('/')} source={source} />
+      )}
     </div>
+  );
+}
+
+function LocalParagraph({ source }: { source: ScriptSource }) {
+  const token = useRef(0);
+  const [result, setResult] = useState<{ paragraph?: string; message?: string }>({});
+  async function locate(file?: File) {
+    const id = ++token.current;
+    if (!file) {
+      setResult({});
+      return;
+    }
+    setResult({ message: '正在核对版本…' });
+    try {
+      const paragraph = await locateDocument(file, source);
+      if (id === token.current) setResult({ paragraph });
+    } catch (error) {
+      if (id === token.current) setResult({ message: error instanceof Error ? error.message : '定位失败。' });
+    }
+  }
+  return (
+    <details
+      onToggle={(e) => {
+        if (!e.currentTarget.open) void locate();
+      }}
+      className="min-w-0"
+    >
+      <summary className="cursor-pointer underline">用本地原稿定位</summary>
+      <p>选择当时的文本文件，核对版本并显示原段。文件留在浏览器。</p>
+      <input
+        type="file"
+        aria-label="核对本地原稿"
+        accept={documentTypes}
+        className="block w-full min-w-0"
+        onChange={(e) => {
+          const file = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          void locate(file);
+        }}
+      />
+      <div role="status" className="[overflow-wrap:anywhere]">
+        {result.message}
+        {result.paragraph && (
+          <blockquote className="border-l-2 border-amber-300 pl-2">{result.paragraph}</blockquote>
+        )}
+      </div>
+    </details>
   );
 }
