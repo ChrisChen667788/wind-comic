@@ -1,5 +1,6 @@
 'use client';
 import { useState, useRef, useEffect } from 'react';
+import { LocalHandoffCheck } from './handoff-check';
 import { getToken } from '@/lib/auth';
 
 export function HandoffDownload({ projectId }: { projectId: string }) {
@@ -111,6 +112,7 @@ export function HandoffDownload({ projectId }: { projectId: string }) {
         )}
       </div>
       <p role="status">{busy ? '正在打包…' : info}</p>
+      <LocalHandoffCheck />
     </details>
   );
 }
