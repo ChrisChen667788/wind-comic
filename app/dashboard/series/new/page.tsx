@@ -9,6 +9,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { EpisodeBoundaries } from '@/components/series/EpisodeBoundaries';
 import { getToken } from '@/lib/auth';
 import { FilmSlate, CircleNotch as Loader2, Sparkle, Plus, Trash, ArrowLeft } from '@phosphor-icons/react';
 
@@ -138,6 +139,18 @@ export default function NewSeriesWizard() {
         </div>
       )}
 
+      <EpisodeBoundaries
+        disabled={creating || splitting}
+        filled={episodes.some((ep) => !!(ep.premise.trim() || ep.title.trim()))}
+        apply={(next) => {
+          setMode('manual');
+          setEpisodes(next);
+          setAutoGen(false);
+          setWarn('');
+          setErr('');
+        }}
+      />
+
       {/* 各集梗概(可编辑,AI 拆完或手动填)*/}
       {(episodes.length > 0 || mode === 'manual') && (
         <div className="space-y-2 mb-5">
@@ -168,7 +181,7 @@ export default function NewSeriesWizard() {
         <input type="checkbox" checked={autoGen} onChange={(e) => setAutoGen(e.target.checked)} /> 创建后立即批量生成
       </label>
 
-      <button onClick={create} disabled={creating || validEpisodes.length === 0}
+      <button onClick={create} disabled={creating || splitting || validEpisodes.length === 0}
         className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-sm font-medium disabled:opacity-40">
         {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilmSlate className="w-4 h-4" />}
         创建系列{validEpisodes.length > 0 ? `(${validEpisodes.length} 集)` : ''}
