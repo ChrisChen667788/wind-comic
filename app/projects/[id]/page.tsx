@@ -260,7 +260,7 @@ export default function ProjectDetailPage() {
     const scriptAsset: any = pickScriptAsset(assets.filter((a: any) => a.type === 'script') as any[]).row; // 主稿:第一条可能是翻译稿
     if (!scriptAsset) return;
 
-    const script = project.scriptData || scriptAsset?.data;
+    const script = scriptAsset?.data?.shots?.[0]?.shotId ? scriptAsset.data : project.scriptData || scriptAsset?.data;
     if (!script) return;
 
     const updatedShots = (script.shots || []).map((s: any, i: number) =>
@@ -389,7 +389,7 @@ export default function ProjectDetailPage() {
   // v12.425 导演评分可能只有壳没有分(旧项目/评审未跑完)——
   // 光判 review 存在就打印出「undefined/100」,截图里真出现过。以「有没有分」为准。
   const reviewScore = normalizeReviewScore(review?.overallScore);
-  const script = project.scriptData || scriptAsset?.data;
+  const script = scriptAsset?.data?.shots?.[0]?.shotId ? scriptAsset.data : project.scriptData || scriptAsset?.data;
 
   const tabs = [
     // v6.4: 导演台 — 全链路环节总览 + 跳转编辑
@@ -1047,7 +1047,20 @@ export default function ProjectDetailPage() {
           {/* v3.1 F: Cinema 时间线 MVP */}
           {activeTab === 'timeline' && (
             <CinemaTimeline
+              key={id}
               projectId={id}
+              canEdit={project.canEdit !== false}
+              onSaved={async () => {
+                // Tabs cache the project and shot indexes separately from CinemaTimeline.
+                const response = await fetch(`/api/projects/${id}`, { cache: 'no-store' });
+                const fresh = await response.json();
+                if (!response.ok || fresh?.id !== id) throw new Error('Project refresh failed');
+                setProject((prev: any) => prev?.id === id ? fresh : prev);
+                setEditingShot(null);
+                setPlayingIndex(-1);
+                setStagedShots({});
+                setHealthReport(null);
+              }}
               currentUser={user ? { id: user.id, name: user.name, avatarUrl: user.avatarUrl || null } : undefined}
             />
           )}

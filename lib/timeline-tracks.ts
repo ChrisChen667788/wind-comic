@@ -11,7 +11,7 @@
  * 输出统一 TrackSegment 形状, UI 直接渲染:
  *   { id, type, startSec, durationSec, label, muted, isEdited }
  */
-import { getDbDriver } from '@/lib/db-driver'; // v9.0.4c: 双驱动
+import { getDbDriver, type DbExecutor } from '@/lib/db-driver'; // v9.0.4c: 双驱动
 import { nanoid } from 'nanoid';
 import type { Script, ScriptShot } from '@/types/agents';
 
@@ -238,10 +238,10 @@ export interface SegmentOverride {
 /**
  * UPSERT 一组用户编辑. 透传所有提供的字段, undefined 字段不动 (合并语义).
  */
-export async function applyTrackEdits(projectId: string, edits: SegmentOverride[]): Promise<void> {
+export async function applyTrackEdits(projectId: string, edits: SegmentOverride[], executor?: DbExecutor): Promise<void> {
   if (!Array.isArray(edits) || edits.length === 0) return;
   // v9.0.4c: 批量 UPSERT 走 DbDriver.transaction (双驱动, 跨编辑原子)
-  await getDbDriver().transaction(async (tx) => {
+  const write = async (tx: DbExecutor) => {
     for (const e of edits) {
       if (e.trackType !== 'bgm' && e.trackType !== 'subtitle') continue;
       if (!e.segmentKey || typeof e.segmentKey !== 'string') continue;
@@ -264,12 +264,14 @@ export async function applyTrackEdits(projectId: string, edits: SegmentOverride[
           [nanoid(), projectId, e.trackType, e.segmentKey, muted, startOffset, durationOverride, customText, ts]);
       }
     }
-  });
+  };
+  if (executor) await write(executor);
+  else await getDbDriver().transaction(write);
 }
 
 /** 重置某段 (删 override 行, 回退到默认派生). */
-export async function resetTrackEdit(projectId: string, trackType: TrackType, segmentKey: string): Promise<boolean> {
-  const r = await getDbDriver().run(
+export async function resetTrackEdit(projectId: string, trackType: TrackType, segmentKey: string, executor: DbExecutor = getDbDriver()): Promise<boolean> {
+  const r = await executor.run(
     `DELETE FROM project_track_edits WHERE project_id = ? AND track_type = ? AND segment_key = ?`,
     [projectId, trackType, segmentKey]);
   return r.changes > 0;

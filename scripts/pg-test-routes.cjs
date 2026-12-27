@@ -205,6 +205,25 @@ async function main() {
   assert.equal(draft.status, 200);
   assert.equal((await draft.json()).materials.videos[0].width, 1920);
   console.log('OK assets + Jianying');
+  {
+    const timeline = requireLocal('./app/api/projects/[id]/timeline/route.ts');
+    await requireLocal('./lib/repos/asset-repo.ts').createAsset({
+      projectId: id, type: 'script', name: '剧本',
+      data: { shots: [1, 2].map(shotNumber => ({ shotNumber, duration: 4 })) },
+    });
+    const before = await (await timeline.GET(req(), ctx)).json();
+    assert.ok(before.revision);
+    const update = {
+      revision: before.revision, shotOrder: [2, -1, -2, 1],
+      insertions: [{ temp: -1, description: 'A' }, { temp: -2, description: 'B' }],
+    };
+    assert.equal((await timeline.POST(req('POST', update), ctx)).status, 200);
+    const after = await (await timeline.GET(req(), ctx)).json();
+    assert.equal(after.shots[3].shotId, before.shots[0].shotId);
+    assert.equal((await db.get('SELECT shot_number FROM project_assets WHERE id=?', [item.id])).shot_number, 4);
+    assert.equal((await timeline.POST(req('POST', update), ctx)).status, 409);
+    console.log('OK timeline insertion and stale writer');
+  }
   const summary = await (await requireLocal('./app/api/metrics/route.ts').GET(req())).json();
   assert.equal(typeof summary.projects, 'number');
   assert(summary.projects >= 1);

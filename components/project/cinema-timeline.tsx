@@ -29,6 +29,7 @@ import { TimelineHistory } from '@/lib/timeline-history';
 import { useSegmentLocks, type LockEntry } from '@/hooks/use-segment-locks';
 
 interface TimelineShot {
+  shotId?: string;
   shotNumber: number;
   duration: number;
   dialogue: string;
@@ -55,6 +56,7 @@ interface TrackSegment {
 }
 
 interface TimelineData {
+  revision?: string;
   shots: TimelineShot[];
   totalDuration: number;
   tracks: { bgm: TrackSegment[]; subtitle: TrackSegment[]; narration?: TrackSegment[] };
@@ -71,6 +73,8 @@ interface PendingTrackEdit {
 }
 
 export interface CinemaTimelineProps {
+  onSaved?: () => Promise<void>;
+  canEdit?: boolean;
   projectId: string;
   /** v3.1.2 P4: 当前用户信息 — Yjs cursor 标签 + skip 自身 cursor */
   currentUser?: { id: string; name: string; avatarUrl: string | null };
@@ -100,8 +104,10 @@ const SHOT_CARD_WIDTH = 160;
 const SHOT_CARD_GAP = 8;
 const VIRTUAL_THRESHOLD = 12;
 
-export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) {
+export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true }: CinemaTimelineProps) {
   const [data, setData] = useState<TimelineData | null>(null);
+  const [reloadReason, setReloadReason] = useState<'initial' | 'saved' | 'narration' | null>(null);
+  const readGeneration = useRef(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -133,6 +139,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
     mode: 'move' | 'resize-left' | 'resize-right';
   } | null>(null);
   /** Subtitle 文本编辑 modal — 简单内联编辑 */
+  const [insertion, setInsertion] = useState<{ after: number; text: string } | null>(null);
   const [editingSub, setEditingSub] = useState<{ segmentKey: string; text: string } | null>(null);
 
   /** v3.2 F.2: virtual scroll state */
@@ -203,44 +210,57 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
     if (next) { applySnapshot(next); setHistoryTick((t) => t + 1); }
   }, [snapshotNow, applySnapshot]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (reason: 'initial' | 'saved' | 'narration' = 'initial') => {
+    const ticket = ++readGeneration.current;
     try {
-      const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/timeline`);
+      const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/timeline`, { cache: 'no-store' });
       const body = await res.json();
-      if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
+      if (ticket !== readGeneration.current) return;
+      if (!res.ok || !Array.isArray(body?.shots)) throw new Error('timeline read failed');
+      setReloadReason(null);
       // tracks 兼容老版本 (没 tracks 字段时空)
       const tracks = body.tracks || { bgm: [], subtitle: [], narration: [] };
+      historyRef.current.clear();
+      setHistoryTick(t => t + 1);
+      setInsertion(null);
       setData({ ...body, tracks });
       setError(null);
       setDirty(false);
       setPendingEdits(new Map());
       setPendingResets(new Set());
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'fetch failed');
+    } catch {
+      if (ticket !== readGeneration.current) return;
+      // A committed edit must never be sent again just to restore the view.
+      setReloadReason(reason);
     } finally {
-      setLoading(false);
+      if (ticket === readGeneration.current) setLoading(false);
     }
   }, [projectId]);
 
-  useEffect(() => { refresh(); }, [refresh]);
+  useEffect(() => {
+    void refresh();
+    return () => { readGeneration.current++; };
+  }, [refresh]);
 
   // v6.2.4: 由分镜旁白文本真出解说音轨 → 落盘 + 串进时间线, 然后刷新
   const genNarration = useCallback(async () => {
-    if (!data) return;
+    if (!data || !canEdit || dirty || saving || insertion || narrating) return;
     const text = data.shots
       .map((s) => s.sceneDescription || s.action || s.dialogue || '')
       .filter(Boolean)
       .join('\n');
     setNarrating(true);
     try {
-      await fetch(`/api/projects/${encodeURIComponent(projectId)}/narration`, {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/narration`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: text || '本集旁白。', mode: 'narrator' }),
       });
-      await refresh();
-    } catch { /* ignore */ }
-    finally { setNarrating(false); }
-  }, [data, projectId, refresh]);
+      if (!response.ok) throw new Error('narration failed');
+      await refresh('narration');
+    } catch {
+      setError('未能确认解说音轨结果，请先查看已有音轨，再决定是否重试。');
+    } finally { setNarrating(false); }
+  }, [data, projectId, refresh, canEdit, dirty, saving, insertion, narrating]);
 
   // 监听 viewport resize 给 virtual scroll 用
   useEffect(() => {
@@ -252,6 +272,28 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
     ro.observe(el);
     return () => ro.disconnect();
   }, [data]);
+
+  function insertShot() {
+    if (!data?.revision || !insertion || saving) return;
+    const description = insertion.text.trim();
+    const after = data.shots.findIndex(s => s.shotNumber === insertion.after);
+    if (after < 0 || !description || description.length > 500) return;
+    const drafts = data.shots.filter(s => s.shotNumber < 0);
+    if (drafts.length >= 100) {
+      setError('单次最多插入 100 镜，请先取消本次插入并保存已有镜头。');
+      return;
+    }
+    const temp = -1 - drafts.length;
+    pushHistory();
+    const shots = data.shots.slice();
+    shots.splice(after + 1, 0, {
+      shotId: 'draft:' + temp, shotNumber: temp, duration: 5, dialogue: '',
+      sceneDescription: description, thumbnailUrl: null, videoUrl: null,
+    });
+    setData({ ...data, shots, totalDuration: data.totalDuration + 5 });
+    setInsertion(null);
+    setDirty(true);
+  }
 
   // shot drag
   const handleShotDragStart = (i: number) => setDragIndex(i);
@@ -492,6 +534,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
   // ─── v3.3.1: undo/redo 键盘快捷键 (Ctrl/Cmd+Z, Ctrl/Cmd+Shift+Z / Ctrl+Y) ───
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (!canEdit || reloadReason || saving || narrating || insertion) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (!(e.metaKey || e.ctrlKey)) return;
@@ -501,7 +544,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [doUndo, doRedo]);
+  }, [doUndo, doRedo, saving, narrating, insertion, canEdit, reloadReason]);
 
   // ─── v3.1.2 P4: Yjs awareness 时间线光标 ───────────────────────────────────
   // 本地: setLocalStateField('timelineCursor', { timeSec, color }) — 50ms 节流
@@ -565,10 +608,12 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
   }, [yjs, currentUser]);
 
   const save = async () => {
-    if (saving || !data) return;
+    if (saving || !data || !canEdit || insertion) return;
     setSaving(true);
     setError(null);
     try {
+      const insertions = data.shots.filter(s => s.shotNumber < 0)
+        .map(s => ({ temp: s.shotNumber, description: s.sceneDescription }));
       const shotOrder = data.shots.map((s) => s.shotNumber);
       const durations: Record<string, number> = {};
       data.shots.forEach((s) => { durations[String(s.shotNumber)] = s.duration; });
@@ -580,14 +625,20 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/timeline`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotOrder, durations, trackEdits, trackResets }),
+        body: JSON.stringify({ revision: data.revision, insertions, shotOrder, durations, trackEdits, trackResets }),
       });
       const body = await res.json();
       if (!res.ok) {
         setError(body?.error || `保存失败 ${res.status}`);
         return;
       }
-      await refresh();
+      setDirty(false);
+      await refresh('saved');
+      try {
+        await onSaved?.();
+      } catch {
+        setError('时间线已保存，项目视图未更新，请刷新后继续。');
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : '保存失败');
     } finally {
@@ -600,6 +651,21 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
       <div className="cinema-card-hi p-6 text-center inline-flex items-center justify-center gap-2 w-full">
         <Loader2 className="w-4 h-4 animate-spin opacity-50" />
         <span className="cinema-mono text-[11px] opacity-50">加载时间线...</span>
+      </div>
+    );
+  }
+
+  if (reloadReason) {
+    return (
+      <div className="cinema-card-hi p-5 text-sm" role="alert">
+        <p>
+          {reloadReason === 'saved' ? '时间线已保存，' : reloadReason === 'narration' ? '解说音轨请求已完成，' : ''}
+          暂时无法读取最新时间线。重新读取不会提交修改或生成音轨。
+        </p>
+        <button type="button" className="cinema-btn mt-3" disabled={saving || narrating} onClick={() => {
+          setLoading(true);
+          void refresh(reloadReason);
+        }}>重新读取</button>
       </div>
     );
   }
@@ -634,7 +700,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
   const pxPerSec = data.totalDuration > 0 ? totalWidth / data.totalDuration : 0;
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" inert={saving || narrating} aria-busy={saving || narrating}>
       {/* Header KPI */}
       <div className="cinema-card-hi p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3 flex-wrap">
@@ -655,7 +721,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
           {/* v3.3.1: undo / redo / ripple toggle */}
           <button
             onClick={doUndo}
-            disabled={!historyRef.current.canUndo()}
+            disabled={!!insertion || !historyRef.current.canUndo()}
             title="撤销 (Ctrl/Cmd+Z)"
             className="cinema-btn !px-2 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-30"
           >
@@ -663,7 +729,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
           </button>
           <button
             onClick={doRedo}
-            disabled={!historyRef.current.canRedo()}
+            disabled={!!insertion || !historyRef.current.canRedo()}
             title="重做 (Ctrl/Cmd+Shift+Z)"
             className="cinema-btn !px-2 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-30"
           >
@@ -684,7 +750,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
           )}
           <button
             onClick={save}
-            disabled={!dirty || saving}
+            disabled={!canEdit || !dirty || saving || !!insertion}
             className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-40"
           >
             {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
@@ -705,6 +771,19 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
           <Film className="w-3 h-3" />
           SHOTS · 拖卡片重排 · 点时长改变
         </div>
+        {insertion && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+            <label className="w-full">
+              在第 {data.shots.findIndex(s => s.shotNumber === insertion.after) + 1} 镜后插入画面
+              <textarea autoFocus rows={2} maxLength={500} className="mt-1 w-full rounded bg-black/20 p-2"
+                placeholder="描述画面。插入后可改时长，保存后生效。"
+                value={insertion.text} onChange={e => setInsertion({ ...insertion, text: e.target.value })} />
+            </label>
+            <button type="button" className="cinema-btn cinema-btn-primary" disabled={!insertion.text.trim()} onClick={insertShot}>插入镜头</button>
+            <button type="button" className="cinema-btn" onClick={() => setInsertion(null)}>取消</button>
+            <span>{insertion.text.length} / 500</span>
+          </div>
+        )}
         <div
           ref={scrollRef}
           className="overflow-x-auto custom-scrollbar"
@@ -717,8 +796,8 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
               const isDragOver = dragOverIndex === i && dragIndex !== i;
               return (
                 <div
-                  key={`${shot.shotNumber}-${i}`}
-                  draggable
+                  key={shot.shotId ?? shot.shotNumber}
+                  draggable={canEdit}
                   onDragStart={() => handleShotDragStart(i)}
                   onDragOver={(e) => handleShotDragOver(e, i)}
                   onDrop={handleShotDrop}
@@ -731,7 +810,7 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
                   <div className="aspect-video bg-black/60 rounded-t-md overflow-hidden grid place-items-center">
                     {shot.thumbnailUrl && /^https?:|^\/api\//i.test(shot.thumbnailUrl) ? (
                       /* eslint-disable-next-line @next/next/no-img-element */
-                      <img loading="lazy" decoding="async" src={shot.thumbnailUrl} alt={`shot ${shot.shotNumber}`} className="w-full h-full object-cover" draggable={false} />
+                      <img loading="lazy" decoding="async" src={shot.thumbnailUrl} alt={`shot ${i + 1}`} className="w-full h-full object-cover" draggable={false} />
                     ) : (
                       <Film className="w-6 h-6 opacity-30" />
                     )}
@@ -740,12 +819,16 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
                     <div className="flex items-center gap-1.5">
                       <GripVertical className="w-3 h-3 opacity-40 flex-shrink-0" />
                       <span className="cinema-mono text-[10px] tracking-widest opacity-70 flex-1">
-                        SHOT {String(shot.shotNumber).padStart(2, '0')}
+                        SHOT {String(i + 1).padStart(2, '0')}
                       </span>
+                      {canEdit && data.revision && <button type="button" className="py-1 text-[11px] text-[var(--cinema-amber)]"
+                        aria-label={`在第 ${i + 1} 镜后插入`} disabled={!!insertion}
+                        onClick={() => setInsertion({ after: shot.shotNumber, text: '' })}>+ 插入</button>}
                     </div>
                     <div className="flex items-center gap-1">
                       <Clock className="w-2.5 h-2.5 opacity-50" />
                       <select
+                        disabled={!canEdit}
                         value={shot.duration}
                         onChange={(e) => updateDuration(shot.shotNumber, parseInt(e.target.value, 10))}
                         className="cinema-mono text-[10px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded px-1 py-0.5 flex-1"
@@ -755,6 +838,9 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
                         ))}
                       </select>
                     </div>
+                    {!shot.dialogue && shot.sceneDescription && (
+                      <div className="line-clamp-2 break-words text-[10px] opacity-80" title={shot.sceneDescription}>{shot.sceneDescription}</div>
+                    )}
                     {shot.dialogue && (
                       <div className="cinema-mono text-[9px] opacity-60 line-clamp-2 inline-flex items-start gap-1">
                         <MessageSquare className="w-2.5 h-2.5 mt-0.5 flex-shrink-0" />
@@ -825,7 +911,8 @@ export function CinemaTimeline({ projectId, currentUser }: CinemaTimelineProps) 
         <div className="mt-2 flex items-center gap-2">
           <button
             onClick={genNarration}
-            disabled={narrating}
+            disabled={!canEdit || narrating || dirty || !!insertion}
+            title={!canEdit ? '需要项目编辑权限' : dirty ? '请先保存时间线' : undefined}
             className="px-2.5 py-1 rounded text-[10px] font-medium border transition-all hover:brightness-110 disabled:opacity-50 inline-flex items-center gap-1"
             style={{ background: 'color-mix(in srgb, var(--cinema-violet) 14%, transparent)', color: 'var(--cinema-violet)', borderColor: 'color-mix(in srgb, var(--cinema-violet) 32%, transparent)' }}
           >

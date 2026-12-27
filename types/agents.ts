@@ -116,6 +116,8 @@ export interface MicroBeat {
 }
 
 export interface ScriptShot {
+  /** Stable across timeline reordering. Older rows receive this on their first save. */
+  shotId?: string;
   shotNumber: number;
   sceneDescription: string;
   action: string;
