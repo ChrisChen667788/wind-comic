@@ -33,11 +33,11 @@ export function localImagePath(url: string): string | null {
   return file.startsWith(pub + path.sep) && fs.existsSync(file) ? file : null;
 }
 
-async function inlineFile(file: string): Promise<string | null> {
+async function inlineFile(file: string, fresh: boolean): Promise<string | null> {
   try {
     const st = fs.statSync(file);
     const key = `${file}|${st.size}|${st.mtimeMs}`;
-    const hit = cache.get(key);
+    const hit = fresh ? undefined : cache.get(key);
     if (hit) return hit;
     const mime = sniffImageMime(file);
     if (!mime) return null;                                  // mp4 / svg 之类,引擎不收
@@ -54,19 +54,19 @@ async function inlineFile(file: string): Promise<string | null> {
     }
     if (buf.length > MAX_INLINE_BYTES) return null;
     const out = `data:${outMime};base64,${buf.toString('base64')}`;
-    if (cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
+    if (!cache.has(key) && cache.size >= CACHE_MAX) cache.delete(cache.keys().next().value as string);
     cache.set(key, out);
     return out;
   } catch { return null; }
 }
 
 /** 一张参考图 → 引擎取得到的形式(公网 URL 原样 / 内嵌图);拿不到返回 null。 */
-export async function toEngineRef(url: string | null | undefined): Promise<string | null> {
+export async function toEngineRef(url: string | null | undefined, fresh = false): Promise<string | null> {
   const u = (url || '').trim();
   if (!u) return null;
   if (isInlineImage(u)) return u;
   const local = localImagePath(u);
-  if (local) { const inline = await inlineFile(local); if (inline) return inline; }
+  if (local) { const inline = await inlineFile(local, fresh); if (inline) return inline; }
   if (!/^https?:\/\//i.test(u)) return null;
   return /^https?:\/\/(localhost|127\.|0\.0\.0\.0|\[::1\]|\[::ffff:)/i.test(u) ? null : u;   // 本机回环地址,外面的引擎打不开
 }
@@ -74,11 +74,15 @@ export async function toEngineRef(url: string | null | undefined): Promise<strin
 export interface RefSet { cref?: string; sref?: string; referenceImages?: string[] }
 
 /** 一次出图的全部参考图。lost = 给了但读不出来的原始地址。 */
-export async function toEngineRefs<T extends RefSet>(refs: T): Promise<{ refs: T; lost: string[] }> {
+export async function toEngineRefs<T extends RefSet>(refs: T, { fresh = false } = {}): Promise<{ refs: T; lost: string[] }> {
   const lost: string[] = [];
+  // Manual confirmation must re-read files even if an editor preserved size and mtime.
+  // Resolve a source just once per request so its role and list entries cannot diverge.
+  const pending = new Map<string, Promise<string | null>>();
   const one = async (u?: string) => {
     if (!u) return undefined;
-    const r = await toEngineRef(u);
+    if (!pending.has(u)) pending.set(u, toEngineRef(u, fresh));
+    const r = await pending.get(u);
     if (!r && !lost.includes(u)) lost.push(u);
     return r || undefined;
   };

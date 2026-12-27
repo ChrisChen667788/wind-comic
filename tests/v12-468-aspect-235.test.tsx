@@ -84,6 +84,8 @@ type Sent = { url: string; body: Record<string, unknown> };
 function stubFetch(): Sent[] {
   const sent: Sent[] = [];
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+    if (typeof init?.body === 'string' && JSON.parse(init.body).previewReferences)
+      return Response.json({mode:'demo',revision:'x'.repeat(43),textFallback:false,unique:0,inline:0,remote:0,characters:0,style:0,upload:0});
     if (init?.method === 'POST' && typeof init.body === 'string') sent.push({ url, body: JSON.parse(init.body) });
     if (!init?.method || init.method === 'GET') return new Response(JSON.stringify({ items: [] }), { status: 200 });
     return new Response(null, { status: 500 });
@@ -128,6 +130,7 @@ describe('v12.468 · 镜头工坊的两个弹窗按项目画幅出图', () => {
       const sent = stubFetch();
       await renderWorkshop(aspect);
       fireEvent.click(screen.getByText('改 prompt 重生'));
+      await screen.findByText(/参考图去重后/);
       fireEvent.click(screen.getByText('重生这一镜'));
       await waitFor(() => expect(sent.some((s) => s.url.endsWith('/regenerate-storyboard'))).toBe(true));
       expect(sent.find((s) => s.url.endsWith('/regenerate-storyboard'))!.body.aspectRatio, `aspect=${aspect}`).toBe(expected);

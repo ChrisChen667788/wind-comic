@@ -35,3 +35,13 @@
 | 反馈问题 | 只提交最小虚构示例、版本和脱敏错误。涉及安全或隐私请按[安全说明](../SECURITY.md)处理。 |
 
 项目按 [Git 标签](https://github.com/ChrisChen667788/wind-comic/tags)定位代码，另有 [ModelScope](https://modelscope.cn/models/haozi667788/wind-comic) 和 [AtomGit](https://atomgit.com/ChrisChen667788/wind-comic) 镜像。镜像到达时间可能不同，安装前核对包版本与对应版本说明。
+
+## 重画之前核对这一镜的参考图
+
+在镜头工坊打开「改 prompt 重生」。选择角色、画风、上传参考图和草图后，查看生成前的参考图数量。修改选项会重新核对，核对本身不会生成图片。每次重画先选最多三张不同的角色图。一个地址既是上传图又是角色图时，统计里会出现两种用途，去重总数只算一次。
+
+- 本机文件转成内嵌图片后计入可用数量。外链按地址统计，服务端不会为核对去请求外部素材。过期、需要登录或被供应商拒收的链接仍可能失效。
+- 构图草图单独计算。只有支持草图的内置引擎会把它并入构图参考。回退时可能少带参考图，甚至只使用文字。核对结果只说明提交前能准备哪些内容，不能证明供应商已经接收或保证角色一致。
+- 缺图时先去补图，或取消使用角色参考。若当前插件只能按文字生成，核对区会提醒你先调整选择。重生前若本机图像内容、外链地址、草图、角色权重或候选插件顺序改变，即便数量相同也会暂停，等你再次确认。相同外链地址下的内容变化无法离线识别。
+
+In the shot workshop, review the reference counts before redrawing. The review prepares local images and counts remote links without fetching them. It lists missing and omitted images, keeps layout sketches separate, and requires another click if a local image, link, sketch, character weight or candidate plugin order changes. Edits behind unchanged remote URLs cannot be detected offline. Final delivery depends on the engine used.

@@ -16,7 +16,7 @@
  *   data: { type: 'complete', shotNumber, imageUrl, prompt }
  *   data: { type: 'error', message }
  *
- * 鉴权: 现版本 demo-friendly, 不强制 (后续 v3.0 P0.3 加 ACL).
+ * 预览和生成都要求项目编辑权限。
  */
 
 import { NextRequest } from 'next/server';
@@ -33,6 +33,8 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 interface RegenInput {
+  previewReferences?: boolean;
+  referenceReview?: unknown;
   shotNumber: number;
   customPrompt: string;
   useStyleBible?: boolean;
@@ -127,17 +129,19 @@ export async function POST(
   catch { return new Response('Invalid JSON', { status: 400 }); }
 
   const { shotNumber, customPrompt, useStyleBible, useCref, aspectRatio, referenceImageUrl, sketchLock, sketchUrl: bodySketchUrl, sketchMeta, repair } = body;
-  if (!shotNumber || typeof shotNumber !== 'number') {
+  const preview = body.previewReferences === true;
+  if (!Number.isInteger(shotNumber) || shotNumber < 1) {
     return new Response('shotNumber required', { status: 400 });
   }
-  if (!customPrompt || typeof customPrompt !== 'string' || customPrompt.trim().length < 5) {
+  if (!preview && (!customPrompt || typeof customPrompt !== 'string' || customPrompt.trim().length < 5)) {
     return new Response('customPrompt too short (min 5 chars)', { status: 400 });
   }
-  if (customPrompt.length > 2000) {
+  if (!preview && customPrompt.length > 2000) {
     return new Response('customPrompt too long (max 2000)', { status: 400 });
   }
   // v2.24 B: 校验上传参考图 URL — 必须 http(s) (data: URI 应该在客户端先走 /api/upload 落盘)
-  if (referenceImageUrl && typeof referenceImageUrl === 'string') {
+  if (referenceImageUrl != null && typeof referenceImageUrl !== 'string') return new Response('Invalid image', { status: 400 });
+  if (referenceImageUrl) {
     // 本机存储的部署,上传完拿到的就是站内地址 —— 原来只放行 http,这个功能在那种部署上必然 400
     if (!/^(https?:\/\/|\/api\/serve-file\?)/.test(referenceImageUrl)) {
       return new Response('referenceImageUrl must be http or /api/serve-file URL (upload first)', { status: 400 });
@@ -145,6 +149,58 @@ export async function POST(
   }
 
   const ctx = await getProjectContext(projectId);
+  // 这一镜出场的是谁,就用谁的参考图(原来不管画的是谁都用主角那一张,第 2、3 个锁定角色从不读)
+  const { names, ...known } = await loadShotCast(projectId, shotNumber);
+  const cast = castFromProject(ctx, known);
+  const refs = useCref !== false
+    ? storyboardCrefs(names, cast)
+    : { extras: [] };
+  // v2.24 B: 引用图优先级 — 用户上传的 referenceImage > Style Bible
+  // sref 通道: 用户上传 > styleAnchor; cref 不变 (主角脸独立通道)
+  const effectiveSref = referenceImageUrl
+    || (useStyleBible !== false ? ctx.styleAnchorUrl : undefined)
+    || undefined;
+  const refImages: string[] = [];
+  if (referenceImageUrl) refImages.push(referenceImageUrl);
+  if (useStyleBible !== false && ctx.styleAnchorUrl && ctx.styleAnchorUrl !== referenceImageUrl) {
+    refImages.push(ctx.styleAnchorUrl);
+  }
+  for (const u of [refs.cref, ...refs.extras]) if (u && !refImages.includes(u)) refImages.push(u);
+
+  // v12.136(issue #2 草图锁):开启 sketchLock 时用该镜草图锁构图。
+  // sketchUrl 优先 body 传入,否则自动取该镜已存的 storyboard-sketch 资产。
+  let effectiveSketchUrl: string | undefined = typeof bodySketchUrl === 'string' && /^(https?:\/\/|\/api\/serve-file\?)/.test(bodySketchUrl) ? bodySketchUrl : undefined;
+  if (sketchLock === true && !effectiveSketchUrl) {
+    try {
+      const { assetShotNumber, assetFirstMediaUrl } = await import('@/lib/heal-shots');
+      const sketches = await listAssetsByType(projectId, 'storyboard-sketch');
+      const mine = sketches.filter((a: any) => assetShotNumber(a) === shotNumber).slice(-1)[0] as any;
+      effectiveSketchUrl = (mine && assetFirstMediaUrl(mine)) || undefined; // v12.138:蛇形行兼容(live 抓获)
+    } catch { /* 无草图 → 不锁 */ }
+  }
+
+  let prepared: import('@/lib/engine-refs').RefSet | undefined;
+  if (preview || body.referenceReview !== undefined) {
+    try {
+      const { inspectStoryboardRefs } = await import('@/lib/storyboard-reference-receipt');
+      const result = await inspectStoryboardRefs(
+        { cref: refs.cref, sref: effectiveSref, referenceImages: refImages },
+        { projectId, shotNumber, weight: refs.cw, names, cast: useCref !== false ? cast : undefined, uploaded: referenceImageUrl,
+          style: useStyleBible !== false ? ctx.styleAnchorUrl || undefined : undefined,
+          sketchLock: sketchLock === true, sketch: effectiveSketchUrl },
+      );
+      if (preview) return NextResponse.json(result.receipt, { headers: { 'Cache-Control': 'private, no-store' } });
+      const { isDeepStrictEqual } = await import('node:util');
+      if (!isDeepStrictEqual(body.referenceReview, result.receipt)) {
+        return NextResponse.json({message:'参考图可用情况已变，请重新核对。'}, {status:409});
+      }
+      prepared = result.refs;
+      effectiveSketchUrl = result.layout;
+    } catch {
+      return NextResponse.json({message:'参考图核对失败，请重试。'}, {status:503});
+    }
+  }
+
 
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
@@ -166,11 +222,6 @@ export async function POST(
           // 直接走属性注入: 内部 generateImage 会消费 this.styleAnchorImageUrl
           (orchestrator as any).styleAnchorImageUrl = ctx.styleAnchorUrl;
         }
-        // 这一镜出场的是谁,就用谁的参考图(原来不管画的是谁都用主角那一张,第 2、3 个锁定角色从不读)
-        const { names, ...known } = await loadShotCast(projectId, shotNumber);
-        const refs = useCref !== false
-          ? storyboardCrefs(names, castFromProject(ctx, known))
-          : { extras: [] };
         // v12.467:没传画幅时用项目画幅。此前缺省 16:9 —— 一键成片面板的自动重拍从不传,9:16 项目重拍出横图
         const effectiveAspect: string = aspectRatio || ctx.aspect || '16:9';
         orchestrator.setAspect(effectiveAspect);
@@ -187,30 +238,6 @@ export async function POST(
         // v12.466:项目色彩空间同样在 optimize 之前写;用户这句常是上次落库的成品,旧色彩段会被换掉而不是叠加。
         const { withColorSpace } = await import('@/lib/project-format-store');
         const finalPrompt = optimizeMidjourneyPrompt(await withColorSpace(projectId, await withStageDirective(projectId, shotNumber, customPrompt.trim())));
-
-        // v2.24 B: 引用图优先级 — 用户上传的 referenceImage > Style Bible
-        // sref 通道: 用户上传 > styleAnchor; cref 不变 (主角脸独立通道)
-        const effectiveSref = referenceImageUrl
-          || (useStyleBible !== false ? ctx.styleAnchorUrl : undefined)
-          || undefined;
-        const refImages: string[] = [];
-        if (referenceImageUrl) refImages.push(referenceImageUrl);
-        if (useStyleBible !== false && ctx.styleAnchorUrl && ctx.styleAnchorUrl !== referenceImageUrl) {
-          refImages.push(ctx.styleAnchorUrl);
-        }
-        for (const u of [refs.cref, ...refs.extras]) if (u && !refImages.includes(u)) refImages.push(u);
-
-        // v12.136(issue #2 草图锁):开启 sketchLock 时用该镜草图锁构图。
-        // sketchUrl 优先 body 传入,否则自动取该镜已存的 storyboard-sketch 资产。
-        let effectiveSketchUrl: string | undefined = typeof bodySketchUrl === 'string' && /^(https?:\/\/|\/api\/serve-file\?)/.test(bodySketchUrl) ? bodySketchUrl : undefined;
-        if (sketchLock === true && !effectiveSketchUrl) {
-          try {
-            const { assetShotNumber, assetFirstMediaUrl } = await import('@/lib/heal-shots');
-            const sketches = await listAssetsByType(projectId, 'storyboard-sketch');
-            const mine = sketches.filter((a: any) => assetShotNumber(a) === shotNumber).slice(-1)[0] as any;
-            effectiveSketchUrl = (mine && assetFirstMediaUrl(mine)) || undefined; // v12.138:蛇形行兼容(live 抓获)
-          } catch { /* 无草图 → 不锁 */ }
-        }
 
         // ── v12.409:审计驱动的修复先走局部重绘 ──────────────────────────
         // 整张重生会把这一镜里**本来已经对的部分**(角色长相、光线、构图)
@@ -257,6 +284,7 @@ export async function POST(
           ...(refs.cw ? { cw: refs.cw } : {}),
           sref: effectiveSref,
           referenceImages: refImages.length > 0 ? refImages : undefined,
+          ...prepared,
           sketchUrl: sketchLock === true ? effectiveSketchUrl : undefined, // v12.135 generateImage 消费
           sketchLock: sketchLock === true ? true : undefined,
           sketchMeta: sketchMeta && typeof sketchMeta === 'object' ? sketchMeta : undefined,

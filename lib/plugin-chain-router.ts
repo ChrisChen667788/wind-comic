@@ -145,11 +145,7 @@ async function hasEnabledCustomImageProvider(selection: { refCount: number; inli
   }
 }
 
-export async function withImagePlugin(
-  input: ImageGenerateInput,
-  fallback: () => Promise<string>,
-  onRefsDropped?: () => void, // 没有引擎收得下角色图、最后只按文字画了一张时叫一声
-): Promise<string> {
+export async function imagePluginMode(input: ImageGenerateInput): Promise<PluginChainMode> {
   let modeOverride: PluginChainMode | undefined;
   // v12.239:必须区分「用户显式设了 off」与「没设、默认 off」——
   // 前者是用户明确要关掉整条 plugin 链,隐含开启会夺走他的一票否决权(这条是被自己的测试抓到的)。
@@ -161,6 +157,15 @@ export async function withImagePlugin(
     // 让它真的跑起来;失败仍自动 fallback 回内置链(runWithPlugin 的既有语义)。
     if (await hasEnabledCustomImageProvider({ refCount: countUsableRefs(input), inlineRefs: hasInlineRefs(input) })) modeOverride = 'primary';
   }
+  return modeOverride ?? getPluginChainMode();
+}
+
+export async function withImagePlugin(
+  input: ImageGenerateInput,
+  fallback: () => Promise<string>,
+  onRefsDropped?: () => void, // 没有引擎收得下角色图、最后只按文字画了一张时叫一声
+): Promise<string> {
+  const modeOverride = await imagePluginMode(input);
   const url = await runWithPlugin('image', () => tryImagePlugin(input), fallback, undefined, modeOverride);
   // 带着角色图时谁都画不出来(比如只配了 GPT Image 这种不收参考图的)→ 退一步不带参考图再问一次,好过一张占位图;调用方要告诉用户
   if (input.cref && url.startsWith('data:image/svg')) {

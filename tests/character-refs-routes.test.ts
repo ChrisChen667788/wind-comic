@@ -85,6 +85,65 @@ describe('重画分镜', () => {
       [LIN, 125, [LIN]], [LU, 90, [LU, GRAN]], [GRAN, undefined, [GRAN]],
     ]);
   });
+  it('相同文件名、大小和修改时间的替换图也须重新核对', async () => {
+    const {mkdtempSync, writeFileSync, utimesSync, renameSync, rmSync} = await import('node:fs');
+    const {join} = await import('node:path');
+    const {tmpdir} = await import('node:os');
+    const {serveFilePathUrl} = await import('@/lib/serve-file-sign');
+    const root = mkdtempSync(join(tmpdir(), 'ref-revision-'));
+    try {
+      const first = join(root,'ref.png');
+      const next = join(root,'next.png');
+      for (const [file, text] of [[first, 'old'],[next, 'new']]) {
+        writeFileSync(file, PNG(text));
+        utimesSync(file, 1560000000, 1560000000);
+      }
+      const ref = { referenceImageUrl: serveFilePathUrl(first) };
+      const checked = await redraw(2,{...ref,previewReferences:true});
+      expect(checked.status).toBe(200);
+      renameSync(next,first);
+      const stale = await redraw(2,{...ref,referenceReview:JSON.parse(checked.text)});
+      expect(stale.status).toBe(409);
+      expect(h.images).toHaveLength(0);
+    } finally {
+      rmSync(root,{recursive:true, force:true});
+    }
+  });
+  it('同数量换图、换草图或跨镜复用旧核对结果时，在出图之前停下', async () => {
+    const chosen = { useCref: false, referenceImageUrl: BASE, sketchUrl: LU, sketchLock: true };
+    const review = JSON.parse((await redraw(2, { ...chosen, previewReferences: true })).text);
+    for (const [shot, change] of [[2, {referenceImageUrl: LIN}], [2, {sketchUrl: LIN}], [3, {}]] as const) {
+      const stale = await redraw(shot, { ...chosen, ...change, referenceReview: review });
+      expect(stale.status).toBe(409);
+      expect(h.images).toHaveLength(0);
+    }
+    const approved = await redraw(2, { ...chosen, referenceReview: review });
+    expect(approved.status).toBe(200);
+    expect(h.images).toHaveLength(1);
+    expect(h.images[0].opts.sketchUrl).toBe(inline('r-lu'));
+  });
+  it('先核对两位角色，不出图、不泄露地址，确认后只生成一次', async () => {
+    const check = await call('regenerate-storyboard', pid, {shotNumber:2,previewReferences:true});
+    expect(check.status).toBe(200);
+    const receipt = JSON.parse(check.text);
+    expect(receipt).toMatchObject({unique:2,characters:2,inline:1,remote:1,missing:0,missingCast:0,overLimit:0});
+    for (const privatePart of [LU,GRAN,'陆沉','奶奶','base64']) expect(check.text).not.toContain(privatePart);
+    expect(h.images).toHaveLength(0);
+    expect(h.edits).toHaveLength(0);
+    expect((await redraw(2,{referenceReview:receipt,useCref:false})).status).toBe(409);
+    expect(h.images).toHaveLength(0);
+    expect((await redraw(2,{referenceReview:receipt})).text).toContain('"type":"complete"');
+    expect(h.images).toHaveLength(1);
+    expect(h.images[0].opts.referenceImages).toEqual([inline('r-lu'),GRAN]);
+  });
+  it('预览不落素材，缺图和关闭人物参考有不同回执', async () => {
+    const missing = await mk({gran:''});
+    const r = await redraw(2,{previewReferences:true},missing);
+    expect(JSON.parse(r.text)).toMatchObject({unique:1,characters:1,missingCast:1});
+    const off = await redraw(2,{previewReferences:true,useCref:false},missing);
+    expect(JSON.parse(off.text)).toMatchObject({unique:0,characters:0,missingCast:0});
+    expect(h.images).toHaveLength(0);
+  });
   it('关掉角色参考就一张都不带', async () => {
     await redraw(2, { useCref: false });
     expect(h.images[0].opts.cref).toBeUndefined();

@@ -136,7 +136,9 @@ describe('v12.467 · 镜头工坊的两个出图弹窗默认选中项目画幅',
   beforeEach(() => {
     bodies.length = 0;
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-      bodies.push({ url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null });
+      const body = init?.body ? JSON.parse(String(init.body)) : null;
+      if (body?.previewReferences) return Response.json({mode:'demo',revision:'x'.repeat(43),textFallback:false,unique:0,inline:0,remote:0,characters:0,style:0,upload:0});
+      bodies.push({ url: String(url), body });
       return new Response('', { status: 500 }); // 只看发出去的请求;回什么不重要
     }));
   });
@@ -157,6 +159,7 @@ describe('v12.467 · 镜头工坊的两个出图弹窗默认选中项目画幅',
   it.each([['9:16', '9:16'], [undefined, '16:9']] as const)('项目画幅 %s → 改 prompt 重生发出 %s', async (aspect, want) => {
     await mount(aspect);
     fireEvent.click(screen.getByText('改 prompt 重生'));
+    await screen.findByText(/参考图去重后/);
     fireEvent.click(await screen.findByText('重生这一镜'));
     await waitFor(() => expect(sent('/regenerate-storyboard')).toBeTruthy());
     expect(sent('/regenerate-storyboard').aspectRatio).toBe(want);

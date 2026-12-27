@@ -15,6 +15,7 @@
  */
 
 import { useState } from 'react';
+import { StoryboardReferenceCheck, useReferenceReview } from './storyboard-reference-check';
 import { X, CircleNotch as Loader2, ArrowsClockwise as RefreshCw, Sparkle as Sparkles, ImageBroken as ImageOff, Upload, Image as ImagePlus } from '@phosphor-icons/react';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { PROJECT_ASPECTS, normalizeVideoAspect } from '@/lib/video-aspect';
@@ -49,6 +50,11 @@ export function StoryboardRegenModal({
   const [sketchLock, setSketchLock] = useState(false);
   const [sketchBusy, setSketchBusy] = useState(false);
 
+  const referenceInput = {
+    shotNumber, useStyleBible, useCref, referenceImageUrl: refImageUrl || undefined,
+    sketchLock: sketchLock && !!sketchUrl, sketchUrl: sketchLock && sketchUrl ? sketchUrl : undefined,
+  };
+  const review = useReferenceReview(projectId, referenceInput);
   const handleGenSketch = async () => {
     if (sketchBusy || busy) return;
     const scene = prompt.trim();
@@ -130,7 +136,7 @@ export function StoryboardRegenModal({
   };
 
   const handleRegen = async () => {
-    if (busy) return;
+    if (busy || uploading || sketchBusy || !review.report) return;
     const trimmed = prompt.trim();
     if (trimmed.length < 5) {
       setError('prompt 不能短于 5 字');
@@ -147,22 +153,17 @@ export function StoryboardRegenModal({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            shotNumber,
-            customPrompt: trimmed,
-            useStyleBible,
-            useCref,
-            aspectRatio,
-            // v2.24 B: 用户上传的参考图 (作 sref 优先于 Style Bible)
-            referenceImageUrl: refImageUrl || undefined,
-            // v12.137 issue #2 草图锁:开启则用该镜草图锁构图
-            sketchLock: sketchLock && !!sketchUrl,
-            sketchUrl: sketchLock && sketchUrl ? sketchUrl : undefined,
+            ...referenceInput, referenceReview: review.report, customPrompt: trimmed, aspectRatio,
           }),
         },
       );
-      if (!res.ok && !res.body) {
-        const txt = await res.text().catch(() => '');
-        setError(`请求失败 (${res.status}): ${txt.slice(0, 120)}`);
+      if (!res.ok) {
+        if (res.status === 409) {
+          setError('参考图可用情况已变，未发起生成。请重新核对角色、参考图和草图后再提交。');
+          review.retry();
+        } else {
+          setError('重生请求失败 (' + res.status + ')，请检查项目权限和输入后重试。');
+        }
         return;
       }
       const reader = res.body?.getReader();
@@ -297,11 +298,8 @@ export function StoryboardRegenModal({
                   className="w-24 h-16 object-contain bg-black rounded border border-[var(--cinema-amber)]/40" />
                 <div className="flex-1 min-w-0">
                   <div className="cinema-mono text-[10px] opacity-80">✓ 已上传参考图</div>
-                  <div className="cinema-mono text-[9px] opacity-50 break-all line-clamp-2 mt-0.5">
-                    {refImageUrl}
-                  </div>
                   <div className="cinema-mono text-[9px] opacity-60 mt-1">
-                    本次重生会以这张图作 sref (替代 Style Bible)
+                    优先用这张图作风格参考。勾选画风锁定时，项目画风图也会加入参考列表。
                   </div>
                 </div>
               </div>
@@ -363,7 +361,7 @@ export function StoryboardRegenModal({
                 disabled={busy}
               />
               <span className="cinema-mono text-[11px]">
-                锁主角脸 (用 primaryCharacterRef 作 cref)
+                使用本镜出场角色的参考图（最多 3 张）
               </span>
             </label>
             <div className="flex items-center gap-2 pt-1">
@@ -421,6 +419,7 @@ export function StoryboardRegenModal({
             </div>
           </div>
 
+          <StoryboardReferenceCheck {...review} />
           {/* 状态 / 错误 */}
           {busy && (
             <div className="cinema-card p-3 border-[var(--cinema-amber)]/30 inline-flex items-center gap-2">
@@ -436,11 +435,11 @@ export function StoryboardRegenModal({
         </div>
 
         {/* footer */}
-        <div className="px-5 py-3 border-t border-[var(--cinema-border)] bg-[var(--cinema-surface-2)] flex items-center justify-between">
+        <div className="px-5 py-3 border-t border-[var(--cinema-border)] bg-[var(--cinema-surface-2)] flex flex-wrap items-center justify-between gap-2">
           <span className="cinema-mono text-[10px] opacity-50">
-            走完整 image 路由 (multi-ref + style bible + 文字负向 prompt)
+            核对不消耗额度，重生可能收费。
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 ml-auto shrink-0 whitespace-nowrap">
             <button
               onClick={onCancel}
               disabled={busy}
@@ -450,7 +449,7 @@ export function StoryboardRegenModal({
             </button>
             <button
               onClick={handleRegen}
-              disabled={busy || prompt.trim().length < 5}
+              disabled={busy || uploading || sketchBusy || !review.report || prompt.trim().length < 5 || prompt.trim().length > 2000}
               className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               {busy ? (
