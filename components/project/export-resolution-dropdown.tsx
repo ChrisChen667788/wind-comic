@@ -19,6 +19,7 @@
  */
 
 import { useState } from 'react';
+import { ProjectManifestPanel } from './project-manifest-panel';
 import { Download, Lock, CaretDown as ChevronDown } from '@phosphor-icons/react';
 import {
   Popover,
@@ -89,14 +90,14 @@ export function ExportResolutionDropdown({
         <button
           type="button"
           className={`cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 ${className}`}
-          title="下载成片 — 选分辨率"
+          title="导出成片或核对项目交接清单"
         >
           <Download className="w-3.5 h-3.5" />
-          导出 mp4
+          导出与交接
           <ChevronDown className="w-3 h-3 opacity-60" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-2">
+      <PopoverContent align="end" className="w-64 max-h-[75vh] overflow-y-auto p-2">
         <div className="cinema-mono text-[10px] opacity-50 tracking-widest mb-2 px-1">
           EXPORT RESOLUTION
         </div>
@@ -143,6 +144,7 @@ export function ExportResolutionDropdown({
         <div className="cinema-mono text-[9px] opacity-40 mt-2 px-1 tracking-wide">
           锁标项 → 跳转账户升级页
         </div>
+        <ProjectManifestPanel key={projectId} projectId={projectId} />
       </PopoverContent>
     </Popover>
   );

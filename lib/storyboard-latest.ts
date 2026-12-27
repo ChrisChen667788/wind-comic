@@ -143,3 +143,8 @@ export function latestStoryboardForShot<T extends StoryboardRowLike>(
 ): T | undefined {
   return latestStoryboardByShot(rows).find((r) => shotOf(r) === shotNumber);
 }
+
+/** A mixed inventory keeps every non-storyboard row and the current board of each shot. */
+export function currentProjectAssets<T extends StoryboardRowLike & { type: string }>(rows: readonly T[]): T[] {
+  return [...rows.filter(row => row.type !== STORYBOARD), ...latestStoryboardByShot(rows)];
+}
