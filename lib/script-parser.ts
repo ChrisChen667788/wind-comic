@@ -89,7 +89,7 @@ const MONOLOGUE = /^([\p{L}\p{M}\d·ー-]{1,20}(?: [\p{L}\p{M}ー-]{1,16}){0,2})
 
 export function isFullScriptInput(text: string): boolean {
   // 明确场头加对白允许短剧本，纯叙述仍走下方的长度与结构判据。
-  const lines = text.split(/\r?\n/).map(s => s.trim());
+  const lines = text.split(/\r\n?|\n/).map(s => s.trim());
   if (lines.some(s => LOCAL_SCENE.test(s)) &&
       lines.some(s => SPEECH.test(s) || MONOLOGUE.test(s) || /^[\p{L}ー]{1,20}「.+」$/u.test(s))) return true;
   // 短文本不可能是剧本
@@ -128,7 +128,7 @@ export function isFullScriptInput(text: string): boolean {
  * 主解析入口：将剧本文本解析为结构化数据
  */
 export function parseScript(rawText: string): ParsedScript {
-  const lines = rawText.split(/\n/).map(l => l.trim()).filter(Boolean);
+  const lines = rawText.split(/\r\n?|\n/).map(l => l.trim()).filter(Boolean);
   if (lines.some(line => LOCAL_SCENE.test(line))) {
     for (let i = 0; i < lines.length; i++) {
       lines[i] = lines[i].replace(/^([\p{L}ー]{1,20})「(.+)」$/u, '$1：$2');
@@ -735,13 +735,13 @@ ${parsed.plotSummary}
  */
 export function getWriterScriptContext(parsed: ParsedScript): string {
   // 给 Writer 提供完整的场景和对白数据
-  const sceneDetails = parsed.scenes.map(s => {
-    const dialogueBlock = s.dialogues.map(d =>
-      `  ${d.character}${d.isOS ? '(OS)' : ''}：${d.line}`
+  const sceneDetails = parsed.scenes.map((s, sceneIndex) => {
+    const dialogueBlock = s.dialogues.map((d, lineIndex) =>
+      `  [${lineIndex + 1}] ${d.character}${d.isOS ? '(OS)' : ''}：${d.line}`
     ).join('\n');
     const actionBlock = s.actions.map(a => `  △ ${a}`).join('\n');
 
-    return `【场景 ${s.id}: ${s.location} (${s.timeOfDay})】情绪走向: ${s.emotionalArc}
+    return `【场次 ${sceneIndex + 1} · 场景 ${s.id}: ${s.location} (${s.timeOfDay})】情绪走向: ${s.emotionalArc}
 ${actionBlock}
 ${dialogueBlock}`;
   }).join('\n\n');
@@ -773,6 +773,8 @@ ${rawTextExcerpt}
 ═══ 剧本结构化解析（辅助参考）═══
 
 ${sceneDetails}
+
+每个分镜用 sourceScene 标明从 1 开始的场次序号。引用对白时用 sourceLine 和 sourceEnd 标明这一场内对白的起止序号（方括号内的数字，含首尾）。仅引用一句时两者相同。无法对应时省略，不要在台词中写入编号。
 
 ═══ 原剧本关键情节点（你的每个 shot 必须对应其中一个）═══
 

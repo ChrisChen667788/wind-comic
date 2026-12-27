@@ -115,7 +115,18 @@ export interface MicroBeat {
   speedRamp?: string;
 }
 
+export interface ScriptSource {
+  revision: string;
+  kind: 'exact' | 'excerpt' | 'scene' | 'unresolved';
+  scene?: number;
+  sceneId?: string;
+  start?: number;
+  end?: number;
+  edited?: boolean;
+}
+
 export interface ScriptShot {
+  scriptSource?: ScriptSource;
   /** Stable across timeline reordering. Older rows receive this on their first save. */
   shotId?: string;
   shotNumber: number;

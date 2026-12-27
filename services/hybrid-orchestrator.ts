@@ -1822,7 +1822,7 @@ export class HybridOrchestrator {
       const shots: any[] = [];
       let shotNum = 1;
 
-      for (const scene of scenes) {
+      for (const [sceneIndex, scene] of scenes.entries()) {
         // 每个场景至少1个镜头，每3句对白额外增加1个镜头
         const dialogueGroups = [];
         const dialogues = scene.dialogues;
@@ -1836,6 +1836,8 @@ export class HybridOrchestrator {
           const actionIdx = Math.min(g, scene.actions.length - 1);
           shots.push({
             shotNumber: shotNum++,
+            sourceScene: sceneIndex + 1,
+            ...(group.length ? { sourceLine: g * groupSize + 1 } : {}),
             sceneDescription: `${scene.location}（${scene.timeOfDay}）。${scene.actions[actionIdx >= 0 ? actionIdx : 0] || '场景画面'}`,
             characters: group.length > 0
               ? [...new Set(group.map(d => d.character))]

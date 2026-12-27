@@ -59,6 +59,7 @@ import { MonitorTab } from '@/components/project/monitor-tab';
 import { ParamLinkagePanel } from '@/components/project/param-linkage-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { projectStatusMeta } from '@/lib/project-status';
+import { ShotSource } from '@/components/project/shot-source';
 import { pickScriptAsset } from '@/lib/script-asset';
 
 // 代码分割:时间线是 projects 详情页里最重的组件(~1182 行 + 拖拽/音频依赖),
@@ -260,11 +261,15 @@ export default function ProjectDetailPage() {
     const scriptAsset: any = pickScriptAsset(assets.filter((a: any) => a.type === 'script') as any[]).row; // 主稿:第一条可能是翻译稿
     if (!scriptAsset) return;
 
-    const script = scriptAsset?.data?.shots?.[0]?.shotId ? scriptAsset.data : project.scriptData || scriptAsset?.data;
+    const script = (scriptAsset?.data?.shots?.[0]?.shotId || scriptAsset?.data?.shots?.[0]?.scriptSource) ? scriptAsset.data : project.scriptData || scriptAsset?.data;
     if (!script) return;
 
     const updatedShots = (script.shots || []).map((s: any, i: number) =>
-      i === shotIndex ? { ...s, ...shotDraft } : s
+      i === shotIndex ? {
+        ...s, ...shotDraft,
+        ...(s.scriptSource && ((s.dialogue || '') !== shotDraft.dialogue || (s.sceneDescription || '') !== shotDraft.sceneDescription)
+          ? { scriptSource: { ...s.scriptSource, edited: true } } : {}),
+      } : s
     );
     const updatedData = { ...scriptAsset.data, shots: updatedShots };
 
@@ -389,7 +394,7 @@ export default function ProjectDetailPage() {
   // v12.425 导演评分可能只有壳没有分(旧项目/评审未跑完)——
   // 光判 review 存在就打印出「undefined/100」,截图里真出现过。以「有没有分」为准。
   const reviewScore = normalizeReviewScore(review?.overallScore);
-  const script = scriptAsset?.data?.shots?.[0]?.shotId ? scriptAsset.data : project.scriptData || scriptAsset?.data;
+  const script = (scriptAsset?.data?.shots?.[0]?.shotId || scriptAsset?.data?.shots?.[0]?.scriptSource) ? scriptAsset.data : project.scriptData || scriptAsset?.data;
 
   const tabs = [
     // v6.4: 导演台 — 全链路环节总览 + 跳转编辑
@@ -702,6 +707,7 @@ export default function ProjectDetailPage() {
                     </div>
                   </div>
 
+                  <ShotSource source={shot.scriptSource} />
                   {editingShot === i ? (
                     <div className="space-y-2.5 mt-2">
                       <div>

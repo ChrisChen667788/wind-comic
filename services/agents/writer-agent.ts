@@ -31,6 +31,7 @@ import {
   getDirectorScriptContext, getWriterScriptContext,
   type ParsedScript,
 } from '@/lib/script-parser';
+import { traceScriptSource } from '@/lib/script-origin';
 import { optimizeMidjourneyPrompt } from '@/lib/prompt-filter';
 import {
   enhanceCharacterPromptSeedance, enhanceScenePromptSeedance,
@@ -338,6 +339,7 @@ export async function runWriter(ctx: WriterAgentCtx, plan: DirectorPlan): Promis
         console.error('[Writer] Pass 2 返回空结果！');
         ctx.emit('agentTalk', { role: AgentRole.WRITER, text: 'LLM 返回空结果，使用智能降级方案...' });
         script = ctx.fallbackScript(plan);
+        traceScriptSource(script, ctx.parsedScript);
         ctx.update(AgentRole.WRITER, { status: 'completed', progress: 100, output: script });
         ctx.emit('agentTalk', { role: AgentRole.WRITER, text: `「${script.title}」写好了（降级模式）🔧` });
         return script;
@@ -479,6 +481,7 @@ ${raw.slice(0, 2000)}
       script = ctx.fallbackScript(plan);
     }
 
+    traceScriptSource(script, ctx.parsedScript);
     ctx.update(AgentRole.WRITER, { status: 'completed', progress: 100, output: script });
     ctx.emit('agentTalk', { role: AgentRole.WRITER, text: `「${script.title}」写好了！这次的反转绝对够劲 🔥` });
 

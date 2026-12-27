@@ -26,6 +26,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Check references · 重画前核对参考图 | [v13.95.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.95.0) | [Review the selected images](docs/creator-guide.md#重画之前核对这一镜的参考图) and any text-only fallback. If the images change, review them again before redrawing. |
 | Project inventory · 交片前核对缺件 | [v13.96.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.96.0) | [Preview the inventory](docs/project-manifest.md), locate missing files by shot and check the JSON offline. Transfer the originals separately. |
 | Reorder shots · 插镜与调序 | [v13.97.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.97.0) | [Insert or move a shot](docs/timeline-order.md) and reopen the timeline. Check media, captions and reviews by shot. Render the new cut separately. |
+| Script references · 分镜原稿出处 | [v13.98.0](https://github.com/ChrisChen667788/wind-comic/tree/v13.98.0) | [Check the source scene and lines](docs/script-origin.md) after reordering a shot. Review excerpts and unresolved references against your copy of the script. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
