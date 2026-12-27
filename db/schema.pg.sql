@@ -180,6 +180,16 @@ CREATE TABLE IF NOT EXISTS global_assets (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS handoff_imports (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  manifest_hash TEXT NOT NULL,
+  files_json TEXT NOT NULL,
+  project_id TEXT,
+  lease TEXT,
+  lease_until TEXT,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS invite_codes (
   code TEXT PRIMARY KEY,                        
   source TEXT,                                  
@@ -692,6 +702,13 @@ ALTER TABLE "global_assets" ADD COLUMN IF NOT EXISTS "metadata" TEXT DEFAULT '{}
 ALTER TABLE "global_assets" ADD COLUMN IF NOT EXISTS "referenced_by_projects" TEXT DEFAULT '[]' NOT NULL;
 ALTER TABLE "global_assets" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "global_assets" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "manifest_hash" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "files_json" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "lease" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "lease_until" TEXT;
+ALTER TABLE "handoff_imports" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "invite_codes" ADD COLUMN IF NOT EXISTS "source" TEXT;
 ALTER TABLE "invite_codes" ADD COLUMN IF NOT EXISTS "status" TEXT DEFAULT 'unused' NOT NULL;
 ALTER TABLE "invite_codes" ADD COLUMN IF NOT EXISTS "used_by_user_id" TEXT;
@@ -993,6 +1010,8 @@ CREATE INDEX IF NOT EXISTS idx_generations_project ON generations(project_id);
 CREATE INDEX IF NOT EXISTS idx_generations_user ON generations(user_id);
 CREATE INDEX IF NOT EXISTS idx_global_assets_user_name ON global_assets(user_id, name);
 CREATE INDEX IF NOT EXISTS idx_global_assets_user_type ON global_assets(user_id, type);
+CREATE INDEX IF NOT EXISTS idx_handoff_imports_owner ON handoff_imports(user_id, updated_at);
+CREATE INDEX IF NOT EXISTS idx_handoff_imports_updated ON handoff_imports(updated_at);
 CREATE INDEX IF NOT EXISTS idx_invite_codes_source ON invite_codes(source);
 CREATE INDEX IF NOT EXISTS idx_invite_codes_status ON invite_codes(status);
 CREATE INDEX IF NOT EXISTS idx_ip_grants_token ON character_ip_grants(token_id, status);

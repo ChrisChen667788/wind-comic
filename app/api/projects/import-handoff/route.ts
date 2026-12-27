@@ -1,3 +1,4 @@
+import { readHandoffBody } from '@/lib/handoff-request';
 import { requireUser } from '@/lib/auth-guard';
 import { HandoffCheckError, maxPackageBytes } from '@/lib/handoff-check';
 import { restoreHandoff } from '@/lib/handoff-restore';
@@ -6,28 +7,6 @@ export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 180;
 let active = false;
-
-async function readPackage(request: Request) {
-  if (!request.body) throw new HandoffCheckError('corrupt');
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let length = 0;
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      length += value.length;
-      if (length > maxPackageBytes) {
-        await reader.cancel().catch(() => {});
-        throw new HandoffCheckError('size');
-      }
-      chunks.push(value);
-    }
-  } finally {
-    reader.releaseLock();
-  }
-  return Buffer.concat(chunks, length);
-}
 
 export async function POST(request: Request) {
   const guard = requireUser(request);
@@ -42,7 +21,11 @@ export async function POST(request: Request) {
   if (active) return Response.json({ message: '正在处理其他导入，请稍后重试。' }, { status: 429 });
   active = true;
   try {
-    const created = await restoreHandoff(await readPackage(request), guard.userId, request.signal);
+    const created = await restoreHandoff(
+      await readHandoffBody(request, maxPackageBytes),
+      guard.userId,
+      request.signal,
+    );
     return Response.json(created, { status: 201, headers: { 'Cache-Control': 'private, no-store' } });
   } catch (e) {
     if (e instanceof HandoffCheckError)

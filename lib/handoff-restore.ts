@@ -2,16 +2,17 @@ import { randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import sharp from 'sharp';
 import { resolveFFprobePath } from './ffmpeg-bin';
-import { getDbDriver } from './db-driver';
+import type { HandoffIndex } from './handoff-format';
+import { getDbDriver, type DbExecutor } from './db-driver';
 import { storagePut, type StoragePutResult } from './storage';
 import { createAsset } from './repos/asset-repo';
 import { createProject } from './repos/project-repo';
 import { checkHandoff, HandoffCheckError } from './handoff-check';
 
-const types = { webp: 'image/webp', mp4: 'video/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' };
-type Extension = keyof typeof types;
+export const types = { webp: 'image/webp', mp4: 'video/mp4', mp3: 'audio/mpeg', wav: 'audio/wav' };
+export type Extension = keyof typeof types;
 
-async function verifyMedia(ext: Extension, bytes: Buffer, signal?: AbortSignal) {
+export async function verifyMedia(ext: Extension, bytes: Buffer, signal?: AbortSignal) {
   if (ext === 'webp') {
     if (bytes.toString('ascii', 0, 4) !== 'RIFF' || bytes.toString('ascii', 8, 12) !== 'WEBP')
       throw new HandoffCheckError('corrupt');
@@ -87,6 +88,16 @@ export async function restoreHandoff(input: Uint8Array, userId: string, signal?:
     const result = await storagePut(bytes, types[ext], '.' + ext);
     saved.set(name, result);
   }
+  return getDbDriver().transaction((tx) => createHandoffCopy(index, saved, userId, tx, signal));
+}
+
+export async function createHandoffCopy(
+  index: HandoffIndex,
+  saved: ReadonlyMap<string, Pick<StoragePutResult, 'url'>>,
+  userId: string,
+  tx: DbExecutor,
+  signal?: AbortSignal,
+) {
   const title = index.title.trim() || '交接项目';
   const shots = index.shots.map((s) => ({
     shotNumber: s.number,
@@ -99,36 +110,34 @@ export async function restoreHandoff(input: Uint8Array, userId: string, signal?:
     emotion: '',
   }));
   const descriptions = new Map(shots.map((s) => [s.shotNumber, s.sceneDescription]));
-  return getDbDriver().transaction(async (tx) => {
+  signal?.throwIfAborted();
+  const project = await createProject({ userId, title, description: index.synopsis }, tx);
+  const projectId = project.id;
+  await createAsset(
+    { projectId, type: 'script', name: '剧本', data: { title, synopsis: index.synopsis, shots } },
+    tx,
+  );
+  let missing = 0;
+  for (const m of index.media) {
     signal?.throwIfAborted();
-    const project = await createProject({ userId, title, description: index.synopsis }, tx);
-    const projectId = project.id;
+    const stored = m.state === 'ready' ? saved.get(m.file) : undefined;
+    if (!stored?.url) missing++;
+    const description = m.shot == null ? '' : descriptions.get(m.shot) || '';
+    // Missing videos must never be interpreted as a playable version.
+    if (!stored?.url && !['character', 'prop', 'scene', 'storyboard'].includes(m.kind)) continue;
     await createAsset(
-      { projectId, type: 'script', name: '剧本', data: { title, synopsis: index.synopsis, shots } },
+      {
+        projectId,
+        type: m.kind,
+        name: m.name || m.kind + (m.shot ? ' ' + m.shot : ''),
+        shotNumber: m.shot,
+        mediaUrls: stored?.url ? [stored.url] : [],
+        persistentUrl: stored?.url ?? null,
+        data: { description, handoffState: m.state },
+      },
       tx,
     );
-    let missing = 0;
-    for (const m of index.media) {
-      signal?.throwIfAborted();
-      const stored = m.state === 'ready' ? saved.get(m.file) : undefined;
-      if (!stored?.url) missing++;
-      const description = m.shot == null ? '' : descriptions.get(m.shot) || '';
-      // Missing videos must never be interpreted as a playable version.
-      if (!stored?.url && !['character', 'prop', 'scene', 'storyboard'].includes(m.kind)) continue;
-      await createAsset(
-        {
-          projectId,
-          type: m.kind,
-          name: m.name || m.kind + (m.shot ? ' ' + m.shot : ''),
-          shotNumber: m.shot,
-          mediaUrls: stored?.url ? [stored.url] : [],
-          persistentUrl: stored?.url ?? null,
-          data: { description, handoffState: m.state },
-        },
-        tx,
-      );
-    }
-    signal?.throwIfAborted();
-    return { projectId, shots: shots.length, files: saved.size, missing };
-  });
+  }
+  signal?.throwIfAborted();
+  return { projectId, shots: shots.length, files: saved.size, missing };
 }

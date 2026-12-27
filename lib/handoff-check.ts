@@ -115,8 +115,9 @@ const exact = (value: unknown, keys: string[]) =>
   keys.every((k) => Object.hasOwn(value, k));
 const text = (value: unknown, max = 4096) => typeof value === 'string' && value.length <= max;
 const positive = (n: unknown) => Number.isSafeInteger(n) && Number(n) > 0;
-function parseIndex(input: Uint8Array | undefined): HandoffIndex {
+export function parseHandoffIndex(input: Uint8Array | undefined): HandoffIndex {
   if (!input) return reject('index');
+  check(input.byteLength <= handoffLimits.index, 'size');
   let index: any;
   try {
     index = JSON.parse(decode(input));
@@ -155,6 +156,8 @@ function parseIndex(input: Uint8Array | undefined): HandoffIndex {
     );
     seen.add(s.number);
   }
+  const sizes = new Map<string, number>();
+  let total = 0;
   for (const m of index.media) {
     const keys = ['kind', 'shot', 'name', 'state'];
     if (m?.state === 'ready') keys.push('file', 'bytes', 'sha256');
@@ -173,6 +176,12 @@ function parseIndex(input: Uint8Array | undefined): HandoffIndex {
           m.sha256 === m.file.slice(6, 70),
         'index',
       );
+      if (sizes.has(m.file)) check(sizes.get(m.file) === m.bytes, 'digest');
+      else {
+        total += m.bytes;
+        check(m.bytes <= handoffLimits.single && total <= handoffLimits.total, 'size');
+        sizes.set(m.file, m.bytes);
+      }
     } else check(['external', 'missing', 'unsupported', 'too-large', 'excluded'].includes(m.state), 'index');
   }
   return index;
@@ -182,7 +191,7 @@ export async function checkHandoff(data: Uint8Array, signal?: AbortSignal, progr
   signal?.throwIfAborted();
   const files = await entries(data, signal, progress);
   signal?.throwIfAborted();
-  const index = parseIndex(files.get('project.json'));
+  const index = parseHandoffIndex(files.get('project.json'));
   files.delete('project.json');
   const seen = new Set<string>();
   const omissions = { external: 0, missing: 0, unsupported: 0, 'too-large': 0, excluded: 0 };

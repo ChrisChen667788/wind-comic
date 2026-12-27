@@ -991,6 +991,19 @@ function initSchema(db: Database.Database): void {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
   CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
 
+  CREATE TABLE IF NOT EXISTS handoff_imports (
+    id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    manifest_hash TEXT NOT NULL,
+    files_json TEXT NOT NULL,
+    project_id TEXT,
+    lease TEXT,
+    lease_until TEXT,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_handoff_imports_updated ON handoff_imports(updated_at);
+  CREATE INDEX IF NOT EXISTS idx_handoff_imports_owner ON handoff_imports(user_id, updated_at);
+
   CREATE TABLE IF NOT EXISTS stage_model_credit_events (
     job_id TEXT PRIMARY KEY,
     user_id TEXT NOT NULL,

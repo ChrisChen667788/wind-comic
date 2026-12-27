@@ -144,3 +144,70 @@ it('previews locally and uploads only on explicit creation', async () => {
   expect(network).toHaveBeenCalledTimes(1);
   expect(done).toHaveBeenCalledWith('new');
 });
+
+it('after a lost response and reload, resends only the files that the server still needs', async () => {
+  const { index } = await example();
+  const entries: Record<string, Uint8Array> = {};
+  for (const color of ['blue', 'red']) {
+    const bytes = await sharp({ create: { width: 8, height: 8, channels: 3, background: color } })
+      .webp()
+      .toBuffer();
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
+    const file = 'media/' + sha256 + '.webp';
+    entries[file] = bytes;
+    index.media.push({
+      kind: 'prop',
+      state: 'ready',
+      name: color,
+      shot: null,
+      file,
+      bytes: bytes.length,
+      sha256,
+    });
+  }
+  const zip = zipSync({ 'project.json': Buffer.from(JSON.stringify(index)), ...entries }, { level: 0 });
+  const seen: string[] = [];
+  const sessions = new Set<string>();
+  const network = vi.fn(async (_url: string, options: RequestInit) => {
+    const headers = new Headers(options.headers);
+    sessions.add(headers.get('X-Wind-Session')!);
+    if (options.method === 'POST') return Response.json({ saved: seen });
+    if (options.method === 'PUT') {
+      seen.push(headers.get('X-Wind-File')!);
+      if (seen.length === 1) throw Error('lost receipt');
+      return Response.json({ saved: seen });
+    }
+    return Response.json({ projectId: 'resumed' });
+  });
+  localStorage.setItem('qfmj-user', JSON.stringify({ id: state.sub }));
+  vi.stubGlobal('fetch', network);
+  const done = vi.fn();
+  const choose = async (label: string) => {
+    const ui = render(<HandoffImport onCreated={done} />);
+    fireEvent.click(screen.getByText('从交接包新建项目'));
+    fireEvent.change(ui.container.querySelector('input')!, {
+      target: { files: [{ size: zip.length, arrayBuffer: async () => zip.buffer }] },
+    });
+    fireEvent.click(await screen.findByText(label));
+    return ui;
+  };
+  try {
+    const initial = await choose('导入为新项目');
+    await screen.findByText(/未收到完整回执/);
+    initial.unmount();
+    await choose('继续导入');
+    await screen.findByText('副本已创建。');
+    expect(sessions.size).toBe(1);
+    expect(seen).toEqual(Object.keys(entries));
+    expect(network.mock.calls.map(([, options]) => options.method)).toEqual([
+      'POST',
+      'PUT',
+      'POST',
+      'PUT',
+      'PATCH',
+    ]);
+    expect(done).toHaveBeenCalledWith('resumed');
+  } finally {
+    localStorage.removeItem('qfmj-user');
+  }
+});

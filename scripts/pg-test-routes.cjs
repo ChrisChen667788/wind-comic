@@ -229,7 +229,7 @@ async function main() {
     const {restoreHandoff}=requireLocal('./lib/handoff-restore.ts');
     const {listProjectAssets}=requireLocal('./lib/repos/asset-repo.ts');
     const original=await listProjectAssets(id);
-    const {zip}=await buildHandoff(id,original,false);
+    const {zip,index}=await buildHandoff(id,original,false);
     const first=await restoreHandoff(Buffer.from(zip),u.id);
     const second=await restoreHandoff(Buffer.from(zip),u.id);
     assert.notEqual(first.projectId,second.projectId);
@@ -237,6 +237,23 @@ async function main() {
     assert.deepEqual(await listProjectAssets(id),original);
     assert.equal((await listProjectAssets(second.projectId))[0].type,'script');
     console.log('OK handoff restores independent copies and leaves the source alone');
+    const transfer = requireLocal('./app/api/projects/import-handoff/checkpoint/route.ts');
+    const session = crypto.randomUUID();
+    async function checkpoint(method) {
+      const request = req(method, index);
+      request.headers.set('x-wind-session', session);
+      request.headers.set('x-wind-import', 'resume-copy');
+      const result = await transfer[method](request);
+      assert.equal(result.status, 200);
+      return result.json();
+    }
+    assert.deepEqual(await checkpoint('POST'), { saved: [], total: 0 });
+    const receipt = await checkpoint('PATCH');
+    assert.ok(receipt.projectId);
+    assert.deepEqual(await checkpoint('PATCH'), receipt);
+    assert.deepEqual(await checkpoint('POST'), receipt);
+    assert.deepEqual(await listProjectAssets(id), original);
+    console.log('OK handoff checkpoint replay returns one draft');
   }
 
   const summary = await (await requireLocal('./app/api/metrics/route.ts').GET(req())).json();
