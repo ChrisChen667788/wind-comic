@@ -370,7 +370,7 @@ CREATE TABLE IF NOT EXISTS projects (
   cover_urls TEXT,
   status TEXT NOT NULL,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL, script_data TEXT, director_notes TEXT, pipeline_state TEXT, mode TEXT DEFAULT 'episodic', execution_mode TEXT DEFAULT 'dialogue', style_id TEXT, aspect TEXT DEFAULT '16:9', global_asset_ids TEXT DEFAULT '[]', output_config TEXT, series_id TEXT, episode_number INTEGER, canvas_layout TEXT, primary_character_ref TEXT, locked_characters TEXT NOT NULL DEFAULT '[]', share_token TEXT, share_created_at TEXT
+  updated_at TEXT NOT NULL, script_data TEXT, director_notes TEXT, pipeline_state TEXT, mode TEXT DEFAULT 'episodic', execution_mode TEXT DEFAULT 'dialogue', style_id TEXT, aspect TEXT DEFAULT '16:9', global_asset_ids TEXT DEFAULT '[]', output_config TEXT, series_id TEXT, recap_review TEXT, episode_number INTEGER, canvas_layout TEXT, primary_character_ref TEXT, locked_characters TEXT NOT NULL DEFAULT '[]', share_token TEXT, share_created_at TEXT
 );
 CREATE TABLE IF NOT EXISTS publish_records (
   id TEXT PRIMARY KEY,
@@ -862,6 +862,7 @@ ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "aspect" TEXT DEFAULT '16:9';
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "global_asset_ids" TEXT DEFAULT '[]';
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "output_config" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "series_id" TEXT;
+ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "recap_review" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "episode_number" INTEGER;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "canvas_layout" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "primary_character_ref" TEXT;

@@ -74,6 +74,7 @@ export async function listSeriesEpisodes(seriesId: string, userId: string): Prom
 }
 
 export interface EpisodeFullRow extends EpisodeRow {
+  recap_review?: string | null;
   description: string | null;
   style_id: string | null;
   primary_character_ref: string | null;
@@ -84,7 +85,7 @@ export interface EpisodeFullRow extends EpisodeRow {
 export async function listSeriesEpisodesFull(seriesId: string, userId: string): Promise<EpisodeFullRow[]> {
   const driver = getDbDriver();
   const rows = await driver.query(
-    `SELECT id, title, status, series_id, episode_number, aspect, description, style_id, primary_character_ref, locked_characters
+    `SELECT id, title, status, series_id, episode_number, aspect, description, style_id, primary_character_ref, locked_characters, recap_review
        FROM projects WHERE series_id = ? AND user_id = ?
        ORDER BY episode_number ASC`,
     [seriesId, userId],

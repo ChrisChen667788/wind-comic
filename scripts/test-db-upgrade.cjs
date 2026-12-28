@@ -64,6 +64,7 @@ function sqlite() {
       using(file, db => {
         verifyRows(db.prepare(join).all());
         for (const name of newTables) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + name).get().n, 0);
+        assert.equal(db.prepare("SELECT recap_review FROM projects WHERE id='upgrade-project'").get().recap_review, null);
       });
       console.log('OK SQLite ' + step);
     }
@@ -85,6 +86,7 @@ async function pgUpgrade(db, migrate) {
     await migrate(require('../lib/db-schema-export.ts').buildPgMigrationDdl());
     verifyRows(await db.query(join));
     for (const name of newTables) assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM ' + name)).n), 0);
+    assert.equal((await db.get("SELECT recap_review FROM projects WHERE id='upgrade-project'")).recap_review, null);
   }
   // An upgrade with existing accounts must not provision a new demo login.
   await require('../lib/pg-demo.ts').seedPgDemo();

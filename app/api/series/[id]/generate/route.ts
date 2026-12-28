@@ -15,6 +15,7 @@ import { listSeriesEpisodesFull, listSeriesLanguages, setEpisodeStatus } from '@
 import { parseStoredLanguage } from '@/lib/project-language';
 import { runSeriesEpisodeOnce } from '@/lib/series-episode-run';
 import { selectGeneratableEpisodes } from '@/lib/series';
+import { reviewedRecap } from '@/lib/recap-sources';
 import { buildSeriesRecap, buildRecapDirective } from '@/lib/series-recap';
 import { runPool } from '@/lib/season-orchestrator';
 
@@ -44,6 +45,17 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
     return NextResponse.json({ ok: true, started: 0, message: '没有待生成的剧集(都已生成或正在生成)' });
   }
 
+  // Check all reviewed episodes before any budget hold, status change or queue write.
+  const reviewed = new Map<string, string>();
+  for (const ep of targets) {
+    if (ep.recap_review == null) continue;
+    const value = reviewedRecap(all, ep);
+    if (value === null) return NextResponse.json({
+      code: 'recap_outdated', error: '第 ' + ep.episode_number + ' 集前情来源已变，请在前情提要审核中重新确认。'
+    }, { status: 409 });
+    reviewed.set(ep.id, value);
+  }
+
   // v12.165:整季统一制作语言(俄/日/韩等)—— 透传每集 CreatePipelineInput → Writer 铁律 + TTS 配音语种。
   // 注意复用上面已读的 body(Request body 只能读一次,二次 .json() 恒拿 {})。
   const language = typeof body?.language === 'string' && body.language !== 'auto' ? body.language : undefined;
@@ -65,7 +77,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   const inputFor = (ep: typeof targets[number]) => {
     // v12.244:多集连续 —— 给本集 Writer 注入前几集前情提要(取自全部集 all 的前序 description,
     // 无先后依赖),让剧本真正承接而非各集独立成篇。第 1 集无前情 → directive 为空 → 零影响。
-    const recap = buildSeriesRecap(all, ep.episode_number);
+    const recap = reviewed.get(ep.id) ?? buildSeriesRecap(all, ep.episode_number);
     const directive = buildRecapDirective(recap);
     const ownIdea = (ep.description || ep.title || '').slice(0, 2000);
     return {

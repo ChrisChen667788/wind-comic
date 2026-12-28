@@ -15,3 +15,5 @@
 SQLite 使用现有启动流程创建表。PostgreSQL 先按[迁移说明](postgres-migration.md)备份并执行现有迁移流程。升级新增的 series_facts 表独立存储资料，旧版本不读取该表。需回退时请先备份新资料。
 
 需要按故事发生的时间选择角色定妆图时，请使用[跨集造型日历](story-looks.md)。
+
+制作前可以[核对前情提要](recap-review.md)，为每集保留需要的前序原文。

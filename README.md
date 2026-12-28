@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — One line of text. One finished short drama." width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v14.13</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.14</sup></sub></h1>
 
 <p align="center">
   <b>Take a scene from script to final cut. Retake one shot and keep the rest.</b><br/>
@@ -13,7 +13,7 @@
   <a href="#quick-start">Try without keys</a> · <a href="docs/creator-guide.md">Five production workflows</a> · <a href="docs/DEPLOYMENT.md">Deploy &amp; upgrade</a> · <a href="CHANGELOG.md">Release notes</a>
 </p>
 
-<!-- release-tag --> [v14.13.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.13.0) · `ghcr.io/chrischen667788/wind-comic:14.13.0`
+<!-- release-tag --> [v14.14.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.14.0) · `ghcr.io/chrischen667788/wind-comic:14.14.0`
 
 > Import the demo project to practice a single retake with placeholders. The Red Coat below is a separately produced example. Live generation may incur provider charges.
 
@@ -21,7 +21,7 @@
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-8545%2F8545-2ea44f"  alt="8545 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-8552%2F8552-2ea44f"  alt="8552 tests passing" />
   <img src="https://img.shields.io/badge/Node-20%2B-339933?logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16" />
 </p>
@@ -329,7 +329,7 @@ Every finding points at the shots to change. All pure functions over existing fi
 ### 9. **Bring Your Own LLM** (v3.1.3)
 Every text-LLM call (Director / Writer / Vision / Audit) goes through one OpenAI-compatible `chat/completions` endpoint. Want to swap to DeepSeek / OpenAI / Claude (via OpenRouter) / Qwen / local Ollama? **Edit 3 lines in `.env`. Zero code change.** See [`docs/llm-providers.md`](docs/llm-providers.md) for the full matrix.
 
-### 10. **8545 tests, TypeScript strict, no fake "coming soon"s**
+### 10. **8552 tests, TypeScript strict, no fake "coming soon"s**
 Every feature listed above is in `main`, type-checked, unit-tested, and visible at `/projects/[id]` if you `npm install && npm run dev` right now.
 
 ---
@@ -719,7 +719,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 We're open to PRs. Two things matter most:
 1. **Don't break the multi-agent contracts.** Each agent has explicit input/output shapes — see `types/agents.ts`.
-2. **Tests gate everything.** Vitest 8545/8545 must stay green. Add tests for new lib/service files.
+2. **Tests gate everything.** Vitest 8552/8552 must stay green. Add tests for new lib/service files.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the repo's contribution guide.
 

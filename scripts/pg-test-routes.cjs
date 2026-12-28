@@ -296,6 +296,17 @@ async function main() {
     assert.equal((await set(1,2,'B')).status,200);
     const result=await (await cards.GET(req(),ctx)).json();
     assert.deepEqual(result.facts.map(f=>[f.from,f.to,f.value]),[[1,1,'A'],[2,3,'B']]);
+    const recaps=requireLocal('./app/api/series/[id]/recap/route.ts');
+    const current=await (await recaps.GET(req(),ctx)).json();
+    assert.equal(current.number,2);
+    assert.deepEqual(current.excerpts.map(e=>e.number),[1]);
+    const approve=()=>recaps.PATCH(req('PATCH',{project:current.project,revision:current.revision,chosen:[current.excerpts[0].key]}),ctx);
+    assert.equal((await approve()).status,200);
+    assert.equal((await approve()).status,409);
+    const approved=await (await recaps.GET(req(),ctx)).json();
+    assert.deepEqual(approved.chosen,[current.excerpts[0].key]);
+    assert.equal((await recaps.PATCH(req('PATCH',{project:approved.project,revision:approved.revision,chosen:null}),ctx)).status,200);
+    console.log('OK earlier recap selection, conflict and reset');
     const outfits=requireLocal('./app/api/series/[id]/looks/route.ts');
     const {loadStoryLooks}=requireLocal('./lib/repos/series-look-repo.ts');
     const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');

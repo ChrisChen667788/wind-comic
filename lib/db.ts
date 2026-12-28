@@ -494,6 +494,7 @@ function initSchema(db: Database.Database): void {
   addColumnIfMissing('projects', 'global_asset_ids', "TEXT DEFAULT '[]'");      // JSON array
   addColumnIfMissing('projects', 'output_config', 'TEXT');                      // JSON object
   addColumnIfMissing('projects', 'series_id', 'TEXT');
+  addColumnIfMissing('projects', 'recap_review', 'TEXT');
   // v12.181 跨集一致性传播:series 级锚点(角色图/styleBible/上集末帧),集完成写入、下集启动注入
 
   db.exec(`CREATE TABLE IF NOT EXISTS series_facts (
