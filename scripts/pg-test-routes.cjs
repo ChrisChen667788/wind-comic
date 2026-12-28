@@ -296,9 +296,26 @@ async function main() {
     assert.equal((await set(1,2,'B')).status,200);
     const result=await (await cards.GET(req(),ctx)).json();
     assert.deepEqual(result.facts.map(f=>[f.from,f.to,f.value]),[[1,1,'A'],[2,3,'B']]);
+    const outfits=requireLocal('./app/api/series/[id]/looks/route.ts');
+    const {loadStoryLooks}=requireLocal('./lib/repos/series-look-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const [one,two]=await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id);
+    const picture=await createAsset({projectId:one.id,type:'character',name:'Autumn',mediaUrls:['https://example.invalid/first.png']});
+    await createAsset({projectId:two.id,type:'script',name:'Script',data:{shots:[{shotNumber:1,shotId:'flashback',characters:['Autumn']}]}});
+    const look=(revision,change)=>outfits.PATCH(req('PATCH',{revision,project:two.id,...change}),ctx);
+    const assignment={action:'look',day:1,asset:picture.id,character:'Autumn',note:'white'};
+    assert.equal((await look(0,assignment)).status,200);
+    assert.equal((await look(0,assignment)).status,409);
+    assert.equal((await look(1,{action:'time',shot:'flashback',day:2})).status,200);
+    const pick=await loadStoryLooks(two.id);
+    assert.equal(pick(1,['Autumn']).get('Autumn').imageUrl,'https://example.invalid/first.png');
+    assert.equal(pick(1,['Other']),undefined);
+    assert.equal(pick(2,['Autumn']),undefined);
     for(const ep of await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id))
       assert(await deleteProjectCascade(ep.id,u.id));
     assert.equal((await db.query('SELECT series_id FROM series_facts WHERE series_id=?',[seriesId])).length,0);
+    assert.equal((await db.query('SELECT series_id FROM series_looks WHERE series_id=?',[seriesId])).length,0);
+    console.log('OK series story day, earlier reference, stale write and cleanup');
     console.log('OK episode fact ranges, stale writes and final episode deletion');
   }
   {

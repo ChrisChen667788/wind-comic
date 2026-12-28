@@ -46,6 +46,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Scene checklist · 拆镜确认单 | [v14.10.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.10.0) | [逐场核对拆镜结果](docs/script-origin.md#逐场确认拆镜结果). Review each scene independently before production. Export counts and review flags without names, locations, dialogue or notes. |
 | Episode boundaries · 分集边界预览 | [v14.11.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.11.0) | [从已有长稿拆分剧集](docs/episode-boundaries.md). Move paragraph boundaries by mouse or keyboard, check timing and repeated lines, then apply the preview without starting generation. |
 | Series facts · 剧集资料卡 | [v14.12.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.12.0) | [Track relationships, dates and places by episode](docs/series-facts.md). Updating later episodes preserves earlier settings. Back up and migrate PostgreSQL before upgrading. |
+| Story-day wardrobe · 跨集造型日历 | [v14.13.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.13.0) | [Plan character looks by story day](docs/story-looks.md). Override a flashback shot without changing the rest of the episode. Saving does not regenerate any frames. Back up and migrate PostgreSQL before upgrading. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

@@ -13,8 +13,10 @@
 import { matchCharacterName, type LockedCharacter } from './consistency-policy';
 import { angleRefUrls } from './locked-characters';
 import { pickScriptAsset } from './script-asset';
+import type { ShotLooks } from './series-looks';
 
 export interface Cast {
+  looks?: ShotLooks;
   lockedCharacters?: LockedCharacter[];
   primaryRef?: string;
   /** 主角图是用户给的(不是从定妆图里自动取的) */
@@ -40,6 +42,29 @@ const roleFor = (name: string, cast: Cast) => matchCharacterName(name, tableOf(c
 function primaryPerson(cast: Cast): string | undefined {
   const owner = cast.lockedCharacters?.find((c) => c.imageUrl === cast.primaryRef);
   return (owner && tableOf(cast).find((k) => lockedFor(k, cast) === owner)) || cast.protagonistName;
+}
+
+// Make a per-shot cast. Never carry other days' angles or a clothing description into a flashback.
+export function withStoryLooks(cast: Cast, looks = cast.looks): Cast {
+  if (!looks?.size) return cast;
+  const { looks: _ignored, ...base } = cast;
+  const designed = new Map(cast.designed);
+  const locked = [...(cast.lockedCharacters ?? [])];
+  let primaryRef = cast.primaryRef;
+  const primary = primaryPerson(cast);
+  for (const [name, look] of looks) {
+    const current = lockedFor(name, cast);
+    const lead = (current && current.imageUrl === cast.primaryRef) || primary === name;
+    if (lead) primaryRef = look.imageUrl;
+    const fresh: LockedCharacter = {
+      name, imageUrl: look.imageUrl, cw: current?.cw ?? 100, role: current?.role ?? (lead ? 'lead' : 'supporting'),
+    };
+    const at = current ? locked.indexOf(current) : -1;
+    if (at >= 0) locked[at] = fresh;
+    else locked.push(fresh);
+    designed.set(name, look.imageUrl);
+  }
+  return { ...base, primaryRef, designed, lockedCharacters: locked };
 }
 
 /**
@@ -68,6 +93,7 @@ export function userImageFor(name: string, cast: Cast): string | undefined {
 
 /** 这一镜要锁的人,按出场顺序;用户传的图优先于定妆图。主角可能在场而没点名时补在最前。 */
 export function subjectsForShot(names: string[] | undefined, cast: Cast, max = 2): Subject[] {
+  cast = withStoryLooks(cast);
   const out: Subject[] = [];
   const add = (name: string, imageUrl?: string) => {
     if (!imageUrl || imageUrl.startsWith('data:') || out.some((s) => s.imageUrl === imageUrl)) return;
@@ -137,9 +163,9 @@ export function designedOf(characters: ReadonlyArray<{ character?: string; name?
 /** 项目行解析出来的上下文 + 这一镜的角色表 → Cast。重画分镜、九宫格、一致性重画共用。 */
 export function castFromProject(
   ctx: { primaryRef?: string; lockedCharacters: ReadonlyArray<{ name: string; role: string; cw: number; imageUrl: string }> },
-  known?: Pick<Cast, 'protagonistName' | 'designed'>,
+  known?: Pick<Cast, 'protagonistName' | 'designed' | 'looks'>,
 ): Cast {
-  return { lockedCharacters: ctx.lockedCharacters.filter((c) => c?.name && c.imageUrl) as LockedCharacter[], primaryRef: ctx.primaryRef, primaryLocked: !!ctx.primaryRef, ...known };
+  return withStoryLooks({ lockedCharacters: ctx.lockedCharacters.filter((c) => c?.name && c.imageUrl) as LockedCharacter[], primaryRef: ctx.primaryRef, primaryLocked: !!ctx.primaryRef, ...known });
 }
 
 const firstUrl = (row: { persistent_url?: string | null; media_urls?: string | null }): string => {
@@ -153,7 +179,7 @@ const namesIn = (script: { shots?: ReadonlyArray<{ shotNumber?: number; characte
   return names.length ? names : undefined;
 };
 
-type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; characters?: unknown }> };
+type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; shotId?: string; characters?: unknown }> };
 
 /** 项目的角色表(名字 → 定妆图)、主角名、主稿剧本。这一镜(loadShotCast)和封面(loadProjectCast)共用。 */
 async function readCastTable(projectId: string): Promise<{ designed: Map<string, string>; planLead?: string; firstAsset?: string; script?: ScriptLike }> {
@@ -174,12 +200,16 @@ async function readCastTable(projectId: string): Promise<{ designed: Map<string,
  */
 export async function loadShotCast(
   projectId: string | undefined, shotNumber: number, inHand?: { script?: ScriptLike; protagonistName?: string },
-): Promise<{ names?: string[]; protagonistName?: string; designed: Map<string, string> }> {
+): Promise<{ names?: string[]; protagonistName?: string; designed: Map<string, string>; looks?: ShotLooks }> {
   const held = namesIn(inHand?.script, shotNumber);
   if (!projectId) return { names: held, protagonistName: inHand?.protagonistName, designed: new Map() };
   try {
     const t = await readCastTable(projectId);
-    return { names: held || namesIn(t.script, shotNumber), protagonistName: t.planLead || inHand?.protagonistName || t.firstAsset, designed: t.designed };
+    const names = held || namesIn(t.script, shotNumber);
+    const shot = inHand?.script?.shots?.find(s => s.shotNumber === shotNumber);
+    const { loadStoryLooks } = await import('./repos/series-look-repo');
+    const looks = (await loadStoryLooks(projectId))(shotNumber, names, shot?.shotId);
+    return { names, ...(looks ? { looks } : {}), protagonistName: t.planLead || inHand?.protagonistName || t.firstAsset, designed: t.designed };
   } catch (e) {
     console.warn('[refs] 读这一镜的出场角色失败,按「不知道是谁」处理:', e instanceof Error ? e.message.slice(0, 120) : e);
     return { names: held, protagonistName: inHand?.protagonistName, designed: new Map() };
@@ -218,6 +248,7 @@ export function coverSubject(cast: Cast, preferred?: string): { name?: string; i
 
 /** 重画分镜 / 九宫格 / 一致性重画:这一镜的角色参考图,主图在前。 */
 export function storyboardCrefs(names: string[] | undefined, cast: Cast): { cref?: string; cw?: number; extras: string[] } {
+  cast = withStoryLooks(cast);
   const subjects = subjectsForShot(names, cast, 3);
   const first = subjects[0];
   const locked = first && lockedFor(first.name, cast);

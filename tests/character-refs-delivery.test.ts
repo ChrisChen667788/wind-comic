@@ -586,3 +586,32 @@ describe('导演知道用户锁了谁', () => {
     expect(plan.characters.map((c: any) => c.name)).toEqual(expect.arrayContaining(['林晚', '陆沉']));
   }, 60_000);
 });
+
+it('插叙集按剧情日给整片分镜、视频和重生传同一张旧造型，保留其他镜头的默认锁定', async () => {
+  const series = nanoid(), earlier = nanoid(), later = nanoid();
+  for (const [index, id] of [earlier,later].entries()) {
+    db.prepare("INSERT INTO projects(id,user_id,title,status,created_at,updated_at,series_id,episode_number) VALUES(?,'u-cr','t','draft',?,?,?,?)")
+      .run(id,now(),now(),series,index+1);
+  }
+  const url = (await storagePut(PNG('before-injury'), 'image/png','.png')).url;
+  const first = await createAsset({projectId:earlier,type:'character',name:'林晚',mediaUrls:[url]});
+  const script = { title:'t',synopsis:'',shots:[{shotNumber:1,shotId:'memory',characters:['林晚'],sceneDescription:'river',dialogue:'',action:'walk',emotion:''}] };
+  await createAsset({projectId:later,type:'script',name:'剧本',data:script});
+  db.prepare('INSERT INTO series_looks (user_id,series_id,revision,data) VALUES(?,?,?,?)').run('u-cr',series,1,JSON.stringify({
+    times:[{project:later,day:1,shot:'memory'}],looks:[{day:1,character:'林晚',asset:first.id,note:'白衣'}],
+  }));
+  const board = { shotNumber:1,imageUrl:FRAME,prompt:'beside a river' };
+  const cast = [{character:'林晚',imageUrl:LIN}];
+  const a = make();
+  a.o.setProjectId(later);
+  await a.o.runStoryboardRenderer([{...board,imageUrl:''}],script,cast,[]);
+  expect(h.calls[0].opts.referenceImages?.[0] || h.calls[0].opts.cref).toBe(asInline('before-injury'));
+  h.calls.length=0;
+  Object.assign(h.on,{fal:false,minimax:true});
+  const b = make();
+  b.o.setProjectId(later);
+  await b.o.runVideoProducer([board],'minimax',cast,[],script);
+  await b.o.regenerateShot(1,board,{videoProvider:'minimax',projectId:later});
+  expect(h.calls.map(c=>c.opts.subjectReferences[0].imageUrl)).toEqual([url,url]);
+  expect(b.o.getLockedSubjectReferences(['林晚'])[0].imageUrl).toBe(LIN);
+}, 60_000);

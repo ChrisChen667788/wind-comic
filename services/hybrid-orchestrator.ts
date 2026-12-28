@@ -9,6 +9,8 @@ import { API_CONFIG, DEFAULT_SEEDREAM_MODEL } from '@/lib/config';
 import { imageStageTimeout } from '@/lib/minimax-h3-image';
 import { withVerticalHints } from '@/lib/vertical-composition';
 // v2.18.1: 复用 polish 那套 4 级 JSON fallback (LLM 对中文长文本经常返回非法 JSON)
+import { producerReview } from './agents/producer-agent';
+import { offlineDirectorPlan, offlineScript } from './agents/offline-script';
 import { robustJsonParse } from '@/lib/polish-json';
 import {
   Agent, AgentRole, DirectorPlan, Script, Storyboard, VideoClip, Character,
@@ -53,12 +55,6 @@ import {
 } from '@/lib/screenwriter-enhance';
 import {
   buildCharacterBible,
-  renderCharacterBibleBlock,
-  runContinuityAudit,
-  buildAssetLedger,
-  validateRuntimeBudget,
-  validateRhythm,
-  buildProducerEvaluationContext,
   type CharacterBibleEntry,
 } from '@/lib/producer-enhance';
 import { validateDirectorShotSpecs } from '@/lib/director-enhance';
@@ -88,9 +84,9 @@ import { recordCostLog, estimateImageCostCny } from '@/lib/repos/cost-log-repo';
 import { makePlaceholderImage } from '@/lib/placeholder-provenance';
 // v12.6.1(#2):目标语种检测 —— 锁台词/旁白/TTS/口型语种,visualPrompt 仍英文。
 import { detectLanguage, ttsLangCode, lipsyncLangCode, buildLanguageDirective, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
-import { dialogueCharLimit } from '@/lib/project-language';
 // issue #2:每一镜用谁的参考图、参考图怎么变成引擎取得到的形式,全在这两个模块
-import { designedOf, designedSheetFor, fallbackCast, loadShotCast, lockedCastDirective, primaryAbsentFromShot, storyboardCrefs, subjectReferencesFor, subjectsForShot, userImageFor, type Cast } from '@/lib/character-refs';
+import { loadStoryLooks } from '@/lib/repos/series-look-repo';
+import { withStoryLooks, designedOf, designedSheetFor, loadShotCast, lockedCastDirective, primaryAbsentFromShot, storyboardCrefs, subjectReferencesFor, subjectsForShot, userImageFor, type Cast } from '@/lib/character-refs';
 import { klingWithCharacters } from '@/lib/kling-elements';
 import { withBrief } from '@/lib/creative-brief';
 import { crefMissNotice, textOnlyNotice, toEngineRef, toEngineRefs } from '@/lib/engine-refs';
@@ -302,18 +298,7 @@ export function isReasoningModelName(model: string | null | undefined): boolean 
   return /\bm\d+(?:\.\d+)?\b|deepseek-(?:r1|reasoner|v\d+-pro)|^o1$|^o1-|^o3$|^o3-|^o4$|^o4-|reasoning/i.test(model);
 }
 
-/**
- * v12.47 兜底年代/题材识别(纯函数,可测)。LLM 失败走 fallback 时用它判 古装/赛博/现代。
- * 必须用「古装/赛博专属多字词」,严禁单字 —— 否则「修护/清爽/聪明/朝阳」等现代(尤其护肤/
- * 电商)常用字会被误判成古装,把现代商业片跑偏成古装戏(headless 实测实锤的真实 bug)。
- */
-export function inferFallbackEra(text: string): { isAncient: boolean; isCyber: boolean } {
-  const t = text || '';
-  return {
-    isAncient: /古装|古代|古风|武侠|仙侠|修仙|修真|玄幻|宫廷|皇宫|王朝|朝廷|皇帝|太子|公主|格格|大侠|江湖|衙门|书生|侯爷|将军|秦朝|唐朝|宋朝|明朝|清朝|穿越/.test(t),
-    isCyber: /赛博朋克|赛博|科幻|末日|废土|机甲|太空|星际|外星|未来世界|星舰|克隆人/.test(t),
-  };
-}
+export { inferFallbackEra } from './agents/offline-script';
 
 export class HybridOrchestrator {
   private agents: Map<AgentRole, Agent>;
@@ -1656,74 +1641,14 @@ export class HybridOrchestrator {
   }
 
   private fallbackDirectorPlan(idea: string): DirectorPlan {
-    // v12.47:古装/赛博检测用「古装专属多字词」(见 inferFallbackEra),不能用单字 —— 否则
-    // 「修护/清爽/聪明/朝阳」等现代(尤其护肤/电商)常用字会误判成古装,把现代商业片跑偏。
-    const { isAncient, isCyber } = inferFallbackEra(idea);
-    // 仅当用户未选定画风时，才自动检测
-    if (!this.userSelectedStyle) {
-      this.genre = isAncient ? '古装历史' : isCyber ? '赛博科幻' : '现代剧情';
-      this.styleKeywords = isAncient ? 'cinematic 3D Chinese animation style' : isCyber ? 'cyberpunk neon style' : 'cinematic realistic style';
-    }
-
-    // 如果有解析过的剧本数据，使用剧本中的角色和场景（而非写死2个角色+2个场景）
-    if (this.parsedScript) {
-      // 从类型推断中获取年代背景
-      const detectedGenre = this.parsedScript.genreHints[0] || this.genre || '';
-      const eraSrc = detectedGenre + this.parsedScript.rawText.slice(0, 500);
-      const { isAncient: isAncientScript, isCyber: isCyberScript } = inferFallbackEra(eraSrc);
-      const eraPrefix = isAncientScript ? '古装人物，身着传统汉服/古装服饰，' :
-                         isCyberScript ? '未来科幻人物，赛博朋克服饰，' : '';
-      const eraAppearance = isAncientScript
-        ? 'ancient Chinese character, traditional hanfu clothing, historical hairstyle, NO modern clothing NO hoodie NO sneakers NO cap, '
-        : isCyberScript
-        ? 'cyberpunk futuristic character, high-tech sci-fi outfit, '
-        : '';
-
-      const characters = this.parsedScript.characters.map(c => ({
-        name: c.name,
-        description: `${eraPrefix}${c.descriptionHints.join('；') || `${c.name}，台词${c.dialogueCount}句`}`,
-        appearance: `${eraAppearance}${c.descriptionHints.join('; ') || c.name}`,
-      }));
-      const scenes = this.parsedScript.scenes.slice(0, 15).map((s, i) => {
-        // 构建场景描述：以「地点（时间）」为标题 + 核心氛围
-        const timeLabel = s.timeOfDay ? `（${s.timeOfDay}）` : '';
-        const emotionLabel = s.emotionalArc ? `，氛围：${s.emotionalArc}` : '';
-        // 从动作中提取环境描写（过滤掉角色对白/动作，只保留场景氛围描写）
-        const envActions = s.actions
-          .filter(a => a.length > 6 && !a.match(/^[\u4e00-\u9fa5]{1,4}[：:]/))
-          .slice(0, 2);
-        const envDesc = envActions.length > 0 ? `。${envActions.join('；')}` : '';
-        return {
-          id: s.id || `s${i + 1}`,
-          description: `${s.location}${timeLabel}${emotionLabel}${envDesc}`,
-          location: s.location || `场景${i + 1}`,
-        };
-      });
-      const totalShots = Math.max(4, Math.min(scenes.length, 20));
-      console.log(`[Director] Fallback using parsed script: ${characters.length} characters, ${scenes.length} scenes, ${totalShots} shots`);
-      return {
-        genre: this.parsedScript.genreHints[0] || this.genre,
-        style: isAncient ? '3D国创画风' : isCyber ? '赛博霓虹' : '电影写实',
-        characters: characters.length > 0 ? characters : [
-          { name: '主角', description: `${idea.slice(0, 20)}中的核心人物`, appearance: '' },
-        ],
-        scenes: scenes.length > 0 ? scenes : [
-          { id: 's1', description: '开场远景', location: '主场景' },
-        ],
-        storyStructure: { acts: 3, totalShots },
-      };
-    }
-
-    return {
-      genre: this.genre,
-      style: isAncient ? '3D国创画风' : isCyber ? '赛博霓虹' : '电影写实',
-      characters: fallbackCast(idea, this.lockedCharacters),
-      scenes: [
-        { id: 's1', description: '开场远景', location: '主场景' },
-        { id: 's2', description: '冲突场所', location: '关键场所' },
-      ],
-      storyStructure: { acts: 3, totalShots: 4 },
+    const ctx = {
+      genre: this.genre, styleKeywords: this.styleKeywords, userSelectedStyle: this.userSelectedStyle,
+      parsedScript: this.parsedScript, lockedCharacters: this.lockedCharacters,
     };
+    const result = offlineDirectorPlan(ctx, idea);
+    this.genre = ctx.genre;
+    this.styleKeywords = ctx.styleKeywords;
+    return result;
   }
 
   // ══════════════════════════════════════
@@ -1818,67 +1743,7 @@ export class HybridOrchestrator {
   }
 
   private fallbackScript(plan: DirectorPlan): Script {
-    // 如果有解析过的剧本，基于原始剧本生成 fallback
-    // 将每个场景按对话数量拆分为多个镜头，确保至少4个镜头
-    if (this.parsedScript && this.parsedScript.scenes.length > 0) {
-      const scenes = this.parsedScript.scenes.slice(0, Math.min(this.parsedScript.scenes.length, 20));
-      const shots: any[] = [];
-      let shotNum = 1;
-
-      for (const [sceneIndex, scene] of scenes.entries()) {
-        // 每个场景至少1个镜头，每3句对白额外增加1个镜头
-        const dialogueGroups = [];
-        const dialogues = scene.dialogues;
-        const groupSize = 3;
-        for (let j = 0; j < Math.max(1, dialogues.length); j += groupSize) {
-          dialogueGroups.push(dialogues.slice(j, j + groupSize));
-        }
-
-        for (let g = 0; g < dialogueGroups.length; g++) {
-          const group = dialogueGroups[g];
-          const actionIdx = Math.min(g, scene.actions.length - 1);
-          shots.push({
-            shotNumber: shotNum++,
-            sourceScene: sceneIndex + 1,
-            ...(group.length ? { sourceLine: g * groupSize + 1 } : {}),
-            sceneDescription: `${scene.location}（${scene.timeOfDay}）。${scene.actions[actionIdx >= 0 ? actionIdx : 0] || '场景画面'}`,
-            characters: group.length > 0
-              ? [...new Set(group.map(d => d.character))]
-              : (scene.characters.length > 0 ? scene.characters : [plan.characters[0]?.name || '主角']),
-            dialogue: group[0]?.line?.slice(0, dialogueCharLimit(this.targetLanguage())) || '',
-            action: scene.actions[actionIdx >= 0 ? actionIdx : 0] || '角色动作',
-            emotion: scene.emotionalArc || '平静',
-          });
-        }
-      }
-
-      // 确保至少4个镜头
-      while (shots.length < 4 && shots.length > 0) {
-        const last = shots[shots.length - 1];
-        shots.push({
-          ...last,
-          shotNumber: shots.length + 1,
-          sceneDescription: `${last.sceneDescription}（延续）`,
-        });
-      }
-
-      return {
-        title: `${plan.genre}短片`,
-        synopsis: this.parsedScript.plotSummary || `一部基于用户剧本改编的${plan.genre}风格短片。`,
-        shots,
-      };
-    }
-    const totalShots = Math.max(4, plan.storyStructure.totalShots);
-    return {
-      title: `${plan.genre}短片`,
-      synopsis: `一部${plan.genre}风格的AI漫剧短片。`,
-      shots: Array.from({ length: totalShots }, (_, i) => ({
-        shotNumber: i + 1,
-        sceneDescription: `${plan.style}风格，镜头${i + 1}`,
-        characters: [plan.characters[0]?.name || '主角'],
-        dialogue: '', action: '动作', emotion: '情绪',
-      })),
-    };
+    return offlineScript({ parsedScript: this.parsedScript, targetLanguage: () => this.targetLanguage() }, plan);
   }
 
   // ══════════════════════════════════════
@@ -2421,6 +2286,7 @@ ${shots.map((s, i) => {
     this.emit('agentTalk', { role: AgentRole.STORYBOARD, text: `开始统一渲染分镜图，严格保持角色和画风一致性！🎨` });
 
     // 构建角色名→图片URL映射
+    const storyLooks = await loadStoryLooks(this.projectId);
     const castInFilm = this.cast({ protagonistName: characters[0]?.character || characters[0]?.name, designed: designedOf(characters) });
     const charUrlMap = new Map([...castInFilm.designed!].filter(([, url]) => url));
 
@@ -2509,22 +2375,27 @@ ${shots.map((s, i) => {
         shotCharacters[0] === characters[0]?.character ||
         shotCharacters[0] === characters[0]?.name
       );
+      const looks = storyLooks(shot?.shotNumber ?? sb.shotNumber ?? i + 1, shotCharacters, shot?.shotId);
+      const shotCast = withStoryLooks(castInFilm, looks);
+      const shotAppearance = looks ? { ...this.characterAppearanceMap, ...Object.fromEntries(
+        [...looks].map(([name, look]) => [name, look.note]),
+      ) } : this.characterAppearanceMap;
       const refsPick = pickConsistencyRefs({
-        primaryCharacterRef: this.primaryCharacterRef,
+        primaryCharacterRef: shotCast.primaryRef,
         primaryCharacterRefLocked: this.primaryCharacterRefLocked,
-        charUrlMap,
+        charUrlMap: looks ? new Map(shotCast.designed) : charUrlMap,
         sceneAnchors,
         shotCharacterNames: shotCharacters,
         shotLocation: (shot as any)?.location,
         shotSceneDescription: sceneDesc,
         fallbackSceneRef: scenes && scenes[0]?.imageUrl && !scenes[0].imageUrl.startsWith('data:') ? scenes[0].imageUrl : undefined,
         isProtagonistShot,
-        primaryAbsent: primaryAbsentFromShot(shotCharacters, castInFilm), knownNames: [...castInFilm.designed!.keys()],
+        primaryAbsent: primaryAbsentFromShot(shotCharacters, shotCast), knownNames: [...shotCast.designed!.keys()],
         // v2.12 Phase 2: per-shot 角色路由 — pickConsistencyRefs 会按 shot.characters
         // 匹配 lockedCharacters[].name,命中就用该角色独立的 imageUrl 与 cw
-        lockedCharacters: this.lockedCharacters,
+        lockedCharacters: shotCast.lockedCharacters,
       });
-      const crefUrl = refsPick.cref, crefAlt = designedSheetFor(crefUrl, shotCharacters, castInFilm);
+      const crefUrl = refsPick.cref, crefAlt = designedSheetFor(crefUrl, shotCharacters, shotCast);
       const srefUrl = refsPick.sref;
       const matched = refsPick.reason.matchedLockedName ? ` matched=${refsPick.reason.matchedLockedName}` : '';
       console.log(`[Renderer] Shot ${sb.shotNumber} consistency policy: cref=${refsPick.reason.crefSource}${matched} sref=${refsPick.reason.srefSource} cw=${refsPick.cw}(${refsPick.reason.cwTier})${refsPick.extraCrefs?.length ? ` +${refsPick.extraCrefs.length} extra cref(s)` : ''}`);
@@ -2537,7 +2408,7 @@ ${shots.map((s, i) => {
         planData.colorTone || 'neutral tones',
         this.styleKeywords,
         shotCharacters,
-        Object.keys(this.characterAppearanceMap).length > 0 ? this.characterAppearanceMap : undefined,
+        Object.keys(shotAppearance).length > 0 ? shotAppearance : undefined,
         planData.colorPalette || undefined
       );
 
@@ -2553,7 +2424,7 @@ ${shots.map((s, i) => {
       renderPrompt = withVerticalHints(renderPrompt, this.aspect);
 
       // P1: 注入角色视觉锚点
-      const anchorPrompt = buildCharacterAnchorPrompt(this.characterAnchors, shotCharacters);
+      const anchorPrompt = buildCharacterAnchorPrompt(this.characterAnchors, looks ? shotCharacters.filter(name => !looks.has(name)) : shotCharacters);
       if (anchorPrompt) {
         renderPrompt = `${renderPrompt}. ${anchorPrompt}`;
       }
@@ -2561,7 +2432,7 @@ ${shots.map((s, i) => {
       // v2.12 Sprint A.2: 把命中 lockedCharacter 的 6 维档案合进 prompt,
       // 让 MJ/Minimax 看到的不光是参考图,还有自然语言描述,提升角色辨识度。
       if (refsPick.reason.matchedLockedName) {
-        const matched = this.lockedCharacters.find(c => c.name === refsPick.reason.matchedLockedName);
+        const matched = shotCast.lockedCharacters?.find(c => c.name === refsPick.reason.matchedLockedName);
         const matchedTraits = matched?.traits as { confident?: boolean } | undefined;
         if (matched && matchedTraits && matchedTraits.confident) {
           try {
@@ -2674,7 +2545,7 @@ ${shots.map((s, i) => {
           // 喂给 evaluateAndRetry, 每个角色独立 vision scoring, 综合分数取 min(防"主角好,配角崩")
           const additionalRefs: Array<{ url: string; name?: string }> = (refsPick.extraCrefs || [])
             .map(url => {
-              const lc = this.lockedCharacters.find(c => c.imageUrl === url);
+              const lc = shotCast.lockedCharacters?.find(c => c.imageUrl === url);
               return lc ? { url, name: lc.name } : { url };
             });
           cameoOutcome = await evaluateAndRetry({
@@ -2949,6 +2820,7 @@ ${shots.map((s, i) => {
         }
       }
     }
+    const storyLooks = await loadStoryLooks(this.projectId);
     const videoCast = this.cast({ protagonistName: characters?.[0]?.character || characters?.[0]?.name, designed: designedOf(characters) });
 
     // v12.176(KLING_MULTISHOT=1,默认关):连续镜分组 —— 组≥2 时首镜以 v3 15s 一次调用产整段,
@@ -3012,8 +2884,10 @@ ${shots.map((s, i) => {
 
       // ── 这一镜锁谁:按出场的人分配,用户传的图优先(lib/character-refs)。原来锁了主角就每一镜都把他排第一,没有他的镜头也是 ──
       const shotCharacters = shot?.characters || [];
-      const subjects = subjectsForShot(shotCharacters, videoCast);
-      const primaryAbsent = primaryAbsentFromShot(shotCharacters, videoCast);
+      const looks = storyLooks(shot?.shotNumber ?? board.shotNumber ?? i + 1, shotCharacters, shot?.shotId);
+      const shotCast = withStoryLooks(videoCast, looks);
+      const subjects = subjectsForShot(shotCharacters, shotCast);
+      const primaryAbsent = primaryAbsentFromShot(shotCharacters, shotCast);
       const characterRefUrl = subjects[0]?.imageUrl || (primaryAbsent ? '' : this.primaryCharacterRef || Array.from(charUrlMap.values())[0] || '');
 
       // ── 精确匹配：该镜头对应哪个场景 → 找到对应场景参考图 ──
@@ -3053,7 +2927,7 @@ ${shots.map((s, i) => {
       const mrBundle = buildMultiReferenceBundle({
         storyboardImageUrl: ownStoryboardImg,
         shotCharacterNames: shotCharacters,
-        characterImageMap: charUrlMap,
+        characterImageMap: looks ? new Map(shotCast.designed) : charUrlMap,
         sceneImageUrl: sceneRefUrl || undefined,
         styleReferenceUrl: styleAnchorUrl,
         previousStoryboardUrl: prevStoryboardUrl,
@@ -3104,7 +2978,7 @@ ${shots.map((s, i) => {
       for (const charName of shotCharacters) {
         const charData = characters?.find((c: any) => (c.character || c.name) === charName);
         if (charData) {
-          const appearance = this.characterAppearanceMap[charName] || charData.appearance || charData.description || '';
+          const appearance = looks?.get(charName)?.note || this.characterAppearanceMap[charName] || charData.appearance || charData.description || '';
           charDescriptions.push(`${charName}: ${appearance}`);
         } else {
           charDescriptions.push(charName);
@@ -3195,7 +3069,7 @@ ${shots.map((s, i) => {
       }
 
       // P1: 注入角色视觉锚点
-      const anchorPrompt = buildCharacterAnchorPrompt(this.characterAnchors, shotCharacters);
+      const anchorPrompt = buildCharacterAnchorPrompt(this.characterAnchors, looks ? shotCharacters.filter(name => !looks.has(name)) : shotCharacters);
       if (anchorPrompt) enhancedPrompt += `. ${anchorPrompt}`;
 
       // v2.14 P1.1: 全局默认镜头语言 (用户在 create 页 chip picker 选的) — 加到 prompt 末尾。
@@ -3209,6 +3083,12 @@ ${shots.map((s, i) => {
 
       // v12.12.0(Phase 2):本镜 @元素挂载(角色/场景按名解析自注册表)—— 跨引擎适配的统一入口 + 调试可见。
       const shotMount: ShotMount = mountForShot(elementsRegistry, { characters: shotCharacters, scene: matchedSceneName || undefined });
+      if (looks) {
+        shotMount.characters = shotMount.characters.map(person => {
+          const look = looks.get(person.name);
+          return look ? { ...person, traits:look.note, assets:[{ role:'frontal' as const, url:look.imageUrl }] } : person;
+        });
+      }
       const mountedIds = [
         ...shotMount.characters.map((c) => c.id),
         ...(shotMount.scene ? [shotMount.scene.id] : []),
@@ -3982,159 +3862,13 @@ ${shots.map((s, i) => {
   }
 
   async runDirectorReview(script: Script, videos: VideoClip[], editResult?: EditResult, storyboards?: Storyboard[]): Promise<DirectorReview> {
-    // 制片人负责最终审核（替代原来的导演审核角色）
-    this.update(AgentRole.PRODUCER, { status: 'thinking', currentTask: '100分制全面审核', progress: 10 });
-    this.emit('agentTalk', { role: AgentRole.PRODUCER, text: '让我仔细看看成片效果...🧐' });
-
-    let review: any;
-
-    // ═══ v2.7: 制片人专业评审上下文 — 确定性计算(无 LLM 幻觉)═══
-    // 1) Character Bible 渲染为 prompt 块
-    // 2) Continuity Audit — 6 维连贯性审核(时间/天气/服装等)
-    // 3) Asset Ledger — 资产台账(character/scene/storyboard/video/dialogue/music)
-    // 4) Rhythm Validator — 按流派 ASL 基准验证节奏
-    // 5) Runtime Budget — 三幕时长配比验证
-    const shotsWithDuration = (script.shots || []).map((s: any) => ({
-      shotNumber: s.shotNumber,
-      act: s.act,
-      duration_s: s.duration ?? s.duration_s ?? 3,
-    }));
-    const totalDurationSec = editResult?.totalDuration
-      ?? shotsWithDuration.reduce((a: number, s: any) => a + (s.duration_s || 3), 0);
-
-    const continuityFlags = runContinuityAudit(
-      (script.shots || []) as any,
-      this.characterBible,
-    );
-    const assetLedger = buildAssetLedger(
-      script,
-      (storyboards || [])
-        .filter((b): b is Storyboard & { shotNumber: number } => typeof b.shotNumber === 'number')
-        .map((b) => ({ shotNumber: b.shotNumber, imageUrl: b.imageUrl, approved: true })),
-      videos
-        .filter((v): v is VideoClip & { shotNumber: number } => typeof v.shotNumber === 'number')
-        .map((v) => ({ shotNumber: v.shotNumber, videoUrl: v.videoUrl })),
-      this.characterAppearanceMap,
-    );
-    const rhythmReport = validateRhythm(shotsWithDuration, this.genre || 'drama');
-    const runtimeReport = validateRuntimeBudget(shotsWithDuration, totalDurationSec);
-    const producerContext = buildProducerEvaluationContext({
-      characterBible: this.characterBible,
-      continuityFlags,
-      assetLedger,
-      rhythmReport,
-      runtimeReport,
-    });
-    const characterBibleBlock = renderCharacterBibleBlock(this.characterBible);
-
-    if (this.openai) {
-      this.update(AgentRole.PRODUCER, { progress: 40 });
-      const { getDirectorReviewPrompt } = await import('@/lib/mckee-skill');
-      const context = `
-剧本标题：${script.title}
-剧本简介：${script.synopsis}
-镜头数量：${script.shots?.length || 0}
-视频数量：${videos.length}
-成功生成的视频：${videos.filter(v => v.videoUrl && !v.videoUrl.startsWith('data:')).length}
-失败的视频：${videos.filter(v => !v.videoUrl || v.videoUrl.startsWith('data:')).length}
-总时长：${editResult?.totalDuration || '未知'}秒
-镜头详情：${JSON.stringify(script.shots?.map(s => ({ shot: s.shotNumber, emotion: s.emotion, action: s.action })))}
-${characterBibleBlock}${producerContext}
-`;
-      const raw = await this.callLLM(getDirectorReviewPrompt(), context);
-      this.update(AgentRole.PRODUCER, { progress: 80 });
-      try {
-        // v2.18.1: robustJsonParse, raw 也可能带 markdown fence / 全角引号
-        const parsedReview = robustJsonParse(raw);
-        if (!parsedReview || typeof parsedReview !== 'object') {
-          throw new Error('director-review: robustJsonParse 失败');
-        }
-        review = parsedReview;
-        review.id = `review-${Date.now()}`;
-        review.status = review.passed ? 'passed' : 'pending';
-        review.createdAt = new Date().toISOString();
-      } catch {
-        review = this.fallbackReview(videos);
-      }
-    } else {
-      await sleep(2000);
-      review = this.fallbackReview(videos);
-    }
-
-    // ═══ v2.7: 把确定性计算报告附到 review 对象上,供下游使用 ═══
-    // 即使 LLM 忽略了 producerContext,这些硬指标也不会丢失
-    review.producerReports = {
-      continuityFlags,
-      assetLedger,
-      rhythmReport,
-      runtimeReport,
-      characterBibleSize: this.characterBible.length,
-    };
-    // Continuity critical flags 作为 items 追加进去,触发 executeReviewFeedback 闭环
-    if (continuityFlags.length > 0) {
-      const criticalFlags = continuityFlags.filter((f) => f.severity === 'critical' || f.severity === 'major');
-      if (criticalFlags.length > 0) {
-        review.items = review.items || [];
-        criticalFlags.forEach((f) => {
-          review.items.push({
-            shotNumber: f.shotNumber,
-            targetRole: 'storyboard',
-            stage: 'storyboard',
-            issue: `[连贯性 ${f.dimension}] ${f.description}`,
-            suggestion: f.fix,
-            severity: f.severity,
-            dimension: 'continuity',
-          });
-        });
-      }
-    }
-
-    this.update(AgentRole.PRODUCER, { status: 'completed', progress: 100, output: review });
-
-    const emoji = review.overallScore >= 80 ? '👍' : review.overallScore >= 70 ? '🤔' : '😤';
-    const extras: string[] = [];
-    if (continuityFlags.length) extras.push(`🔗 连贯性 ${continuityFlags.length} 项`);
-    if (rhythmReport.verdict !== 'on-target') extras.push(`⏱ 节奏 ${rhythmReport.verdict}`);
-    if (runtimeReport.warnings.length) extras.push(`⏳ 时长偏离`);
-    const extraStr = extras.length ? `\n  ${extras.join(' · ')}` : '';
-    this.emit('agentTalk', { role: AgentRole.PRODUCER, text: `审核完成！${review.overallScore}/100分 ${emoji}\n${review.summary}${extraStr}` });
-
-    return review;
-  }
-
-  private fallbackReview(videos: VideoClip[]): DirectorReview {
-    const failed = videos.filter(v => !v.videoUrl || v.videoUrl.startsWith('data:'));
-    const total = videos.length || 1;
-    const failRate = failed.length / total;
-    // 更严格的评分：任何失败镜头都大幅扣分（1个=-10，2个=-22，3个=-36）
-    const score = Math.max(40, Math.round(90 - failed.length * (10 + failed.length * 2)));
-    // 只要有失败镜头就不通过（强制进入重试循环）
-    const passed = failed.length === 0 && score >= 70;
-    return {
-      id: `review-${Date.now()}`,
-      overallScore: score,
-      summary: failed.length === 0
-        ? '整体质量良好，视频全部成功生成。'
-        : `有${failed.length}/${total}个视频未成功生成（失败率${Math.round(failRate * 100)}%），必须重新制作。`,
-      dimensions: {
-        narrative: { score: 16, comment: '叙事结构完整' },
-        characterDepth: { score: 14, comment: '角色刻画基本到位' },
-        sensoryDensity: { score: 10, comment: '感官细节待丰富' },
-        visualQuality: { score: failed.length === 0 ? 12 : Math.max(3, 12 - failed.length * 3), comment: failed.length > 0 ? `${failed.length}个镜头生成失败` : '视觉质量达标' },
-        pacing: { score: 12, comment: '节奏尚可' },
-        audioVisual: { score: 8, comment: '音画配合待优化' },
-      },
-      items: failed.map(v => ({
-        shotNumber: v.shotNumber, targetRole: AgentRole.VIDEO_PRODUCER,
-        stage: 'video',
-        issue: `镜头${v.shotNumber}视频未成功生成，画面为空白`,
-        suggestion: '使用简化提示词 + 备用引擎重新生成',
-        severity: 'critical' as const, dimension: 'visualQuality',
-      })),
-      passed,
-      status: passed ? 'passed' : 'pending',
-      createdAt: new Date().toISOString(),
-    };
+    return producerReview({
+      characterBible: this.characterBible, characterAppearanceMap: this.characterAppearanceMap, genre: this.genre,
+      callLLM: this.openai ? (system, message) => this.callLLM(system, message) : undefined,
+      update: (role, patch) => this.update(role, patch),
+      emit: (type, data) => this.emit(type, data),
+      sleep,
+    }, script, videos, editResult, storyboards);
   }
 
   // ══════════════════════════════════════

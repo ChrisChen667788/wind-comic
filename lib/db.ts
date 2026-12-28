@@ -503,6 +503,13 @@ function initSchema(db: Database.Database): void {
     data TEXT NOT NULL,
     PRIMARY KEY (user_id, series_id)
   )`);
+  db.exec(`CREATE TABLE IF NOT EXISTS series_looks (
+    user_id TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (user_id, series_id)
+  )`);
   db.exec(`CREATE TABLE IF NOT EXISTS series_anchors (
     series_id TEXT PRIMARY KEY,
     data TEXT NOT NULL DEFAULT '{}',
