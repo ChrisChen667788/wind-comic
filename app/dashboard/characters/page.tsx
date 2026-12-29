@@ -7,6 +7,8 @@ import { Users, Plus, X, Clipboard, Check, Tag, Eye, Trash as Trash2, Magnifying
 import { MediaThumb } from '@/components/ui/media-thumb';
 import { loadList } from '@/lib/load-list';
 import { LoadErrorState } from '@/components/ui/load-error-state';
+import { CharacterMatches } from '@/components/characters/CharacterMatches';
+import type { CharacterMatch } from '@/lib/character-matches';
 import { CharacterEditions } from '@/components/characters/CharacterEditions';
 import { latestEdition, type Editions } from '@/lib/character-editions';
 import { getToken } from '@/lib/auth';
@@ -15,6 +17,7 @@ import { countText } from '@/lib/metric-display';
 interface CharacterItem {
   id: string;
   userId: string;
+  aliases?: string[];
   name: string;
   description: string;
   appearance: string;
@@ -42,11 +45,17 @@ interface CharacterProfileView {
 function SaveCharacterModal({
   onClose,
   onSaved,
+  onExisting,
 }: {
   onClose: () => void;
   onSaved: (character: CharacterItem) => void;
+  onExisting: (id:string)=>boolean;
 }) {
   const [name, setName] = useState('');
+  const [aliasText,setAliasText]=useState('');
+  const aliases=aliasText.split(/[,，、\n]/u).map(x=>x.trim()).filter(Boolean);
+  const [checked,setChecked]=useState<{key:string;matches:CharacterMatch[]}|null>(null);
+  const [independent,setIndependent]=useState(false);
   const [description, setDescription] = useState('');
   const [appearance, setAppearance] = useState('');
   const [styleKeywords, setStyleKeywords] = useState('');
@@ -163,19 +172,44 @@ function SaveCharacterModal({
     setImageUrls(imageUrls.filter((u) => u !== url));
   };
 
+  const matchKey=JSON.stringify({name:name.trim(),aliases,images:imageUrls});
+  const needsReview=checked?.key===matchKey && checked.matches.length>0;
+  const notice=useRef<HTMLDivElement>(null);
+  useEffect(()=>{
+    setIndependent(false);
+    setChecked(null);
+  },[matchKey]);
   const handleSave = async () => {
     if (!name.trim()) {
       setError('请填写角色名称');
       return;
     }
+    if (saving || autoFilling) return;
+    if (aliases.length>12 || aliases.some(x=>x.length>80)) {
+      setError('最多填写 12 个别名，每个最多 80 个字符。');return;
+    }
     setSaving(true);
     setError('');
+    const token=getToken();
+    const headers:Record<string,string>={'Content-Type':'application/json'};
+    if (token) headers.Authorization='Bearer '+token;
     try {
+      if (!independent || !needsReview) {
+        const preview=await fetch('/api/characters/matches',{method:'POST',headers,body:matchKey});
+        const body=await preview.json();
+        if(!preview.ok||!Array.isArray(body.matches)) throw Error(body.message||'无法核对相近角色，请重试。');
+        if(body.matches.length){
+          setChecked({key:matchKey,matches:body.matches});
+          requestAnimationFrame(()=>notice.current?.scrollIntoView({block:'nearest'}));
+          return;
+        }
+      }
       const res = await fetch('/api/characters', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           name: name.trim(),
+          aliases,
           description: description.trim(),
           appearance: appearance.trim(),
           styleKeywords: styleKeywords.trim(),
@@ -228,7 +262,7 @@ function SaveCharacterModal({
         </div>
 
         {/* Body */}
-        <div className="overflow-y-auto px-6 py-5 flex flex-col gap-4">
+        <div inert={saving} className="overflow-y-auto px-6 py-5 flex flex-col gap-4">
           {/* Name */}
           <div>
             <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">
@@ -242,6 +276,11 @@ function SaveCharacterModal({
               className="w-full bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors"
             />
           </div>
+
+          <label className="block text-xs text-[var(--muted)]">
+            别名（选填，用逗号分隔）
+            <input value={aliasText} onChange={e=>setAliasText(e.target.value)} placeholder="小宁，宁姐" className="mt-1.5 block w-full rounded-xl border border-[var(--border)] bg-white/5 px-3 py-2 text-sm text-white"/>
+          </label>
 
           {/* Description */}
           <div>
@@ -373,6 +412,16 @@ function SaveCharacterModal({
             )}
           </div>
 
+          {needsReview && <div ref={notice} className="space-y-2">
+            <CharacterMatches matches={checked.matches} show={(id)=>{
+              if (window.confirm('打开已有角色将退出本次新建，未保存的内容会丢弃。确认打开吗？') && !onExisting(id))
+                setError('角色库有变化，请刷新后重新核对。');
+            }}/>
+            <label className="flex items-center gap-2 text-xs">
+              <input type="checkbox" checked={independent} onChange={e=>setIndependent(e.target.checked)}/>
+              已核对，是独立角色
+            </label>
+          </div>}
           {error && (
             <p className="text-xs text-rose-400 px-1">{error}</p>
           )}
@@ -388,10 +437,10 @@ function SaveCharacterModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={saving}
+            disabled={saving||autoFilling||(needsReview&&!independent)}
             className="px-5 py-2 rounded-xl text-sm font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 hover:text-amber-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {saving ? '保存中...' : '保存角色'}
+            {saving ? '处理中…' : needsReview ? '另存新角色' : '保存角色'}
           </button>
         </div>
       </div>
@@ -543,6 +592,7 @@ function CharacterDetailModal({
             </div>
           )}
 
+          {!!character.aliases?.length && <p className="break-words text-xs text-gray-400">别名 · {character.aliases.join('、')}</p>}
           {character.description && (
             <div>
               <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">角色描述</p>
@@ -907,6 +957,13 @@ export default function CharactersPage() {
         <SaveCharacterModal
           onClose={() => setShowSaveModal(false)}
           onSaved={handleSaved}
+          onExisting={id=>{
+            const existing=characters.find(row=>row.id===id);
+            if(!existing)return false;
+            setShowSaveModal(false);
+            setSelectedCharacter(existing);
+            return true;
+          }}
         />
       )}
 

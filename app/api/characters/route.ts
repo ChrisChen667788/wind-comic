@@ -1,3 +1,4 @@
+import { aliasesOf } from '@/lib/character-matches';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../auth/lib';
 import { listCharactersByUser, createCharacter } from '@/lib/repos/character-repo'; // v9.0.3c: async, 双驱动
@@ -16,6 +17,7 @@ export async function GET(request: Request) {
     id: r.id,
     userId: r.user_id,
     name: r.name,
+    aliases: (()=>{try{return aliasesOf(JSON.parse(r.aliases||'[]'))}catch{return []}})(),
     description: r.description,
     appearance: r.appearance,
     visualTags: JSON.parse(r.visual_tags || '[]'),
@@ -35,21 +37,27 @@ export async function POST(request: Request) {
   if (!payload?.sub) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   const userId = payload.sub;
 
-  const body = await request.json().catch(() => ({}));
+  const body = (await request.json().catch(() => null)) ?? {};
   const { name, description, appearance, visualTags, imageUrls, styleKeywords } = body;
 
-  if (!name) {
+  const aliases=aliasesOf(body.aliases);
+  if (body.aliases!=null && (!Array.isArray(body.aliases) || body.aliases.length>12 ||
+      body.aliases.some((x:unknown)=>typeof x!=='string'||x.length>80||x.includes('\u0000')))) {
+    return NextResponse.json({ message:'别名格式不正确。' }, {status:400});
+  }
+  if (typeof name!=='string'||!name.trim()) {
     return NextResponse.json({ message: 'Missing name' }, { status: 400 });
   }
 
   // v9.0.3c: 走 character-repo (双驱动); 返回落库后的真实行
-  const row = await createCharacter({ userId, name, description, appearance, visualTags, imageUrls, styleKeywords });
+  const row = await createCharacter({ userId, aliases, name, description, appearance, visualTags, imageUrls, styleKeywords });
 
   return NextResponse.json(
     {
       id: row.id,
       userId: row.user_id,
       name: row.name,
+      aliases,
       description: row.description,
       appearance: row.appearance,
       visualTags: JSON.parse(row.visual_tags || '[]'),

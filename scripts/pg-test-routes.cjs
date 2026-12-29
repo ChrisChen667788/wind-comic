@@ -97,7 +97,7 @@ async function main() {
   }
   {
     const repo = requireLocal('./lib/repos/character-repo.ts');
-    const role = await repo.createCharacter({userId:u.id,name:'档案',appearance:'直发',imageUrls:['fixture']});
+    const role = await repo.createCharacter({userId:u.id,name:'档案',appearance:'直发',imageUrls:['fixture'],aliases:['小云']});
     const route = requireLocal('./app/api/characters/[id]/editions/route.ts');
     const ctx = {params:Promise.resolve({id:role.id})};
     const save = (part,value) => route.PATCH(req('PATCH',{part,value,revision:1}),ctx);
@@ -108,6 +108,10 @@ async function main() {
     assert.equal(result.editions.tone[1].value,'低声');
     assert.deepEqual(JSON.parse((await repo.getCharacter(role.id)).image_urls),['fixture']);
     assert.equal(await repo.updateCharacterProfile(role.id,'{}',[],role),false);
+    const lookup = requireLocal('./app/api/characters/matches/route.ts');
+    const list = await (await lookup.POST(req('POST',{name:'小雲',images:[],aliases:[]}))).json();
+    assert.deepEqual(list.matches,[{id:role.id,name:'档案',source:'library',reasons:['别名相符']}]);
+    console.log('OK character alias match in owner library');
     await repo.deleteCharacter(role.id);
     console.log('OK character revisions, independent tone, stale render rejection');
   }

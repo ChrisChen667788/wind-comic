@@ -64,7 +64,7 @@ function sqlite() {
       init(path.join(root, 'lib/db.ts'));
       using(file, db => {
         verifyRows(db.prepare(join).all());
-        assert.deepEqual(db.prepare("SELECT appearance,editions FROM character_library WHERE id='upgrade-role'").get(), {appearance:'直发', editions:null});
+        assert.deepEqual(db.prepare("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'").get(), {appearance:'直发', editions:null, aliases:null});
         for (const name of newTables) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + name).get().n, 0);
         assert.equal(db.prepare("SELECT recap_review FROM projects WHERE id='upgrade-project'").get().recap_review, null);
       });
@@ -87,7 +87,7 @@ async function pgUpgrade(db, migrate) {
   for (let i = 0; i < 2; i++) {
     await migrate(require('../lib/db-schema-export.ts').buildPgMigrationDdl());
     verifyRows(await db.query(join));
-    assert.deepEqual(await db.get("SELECT appearance,editions FROM character_library WHERE id='upgrade-role'"), {appearance:'直发', editions:null});
+    assert.deepEqual(await db.get("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'"), {appearance:'直发', editions:null, aliases:null});
     for (const name of newTables) assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM ' + name)).n), 0);
     assert.equal((await db.get("SELECT recap_review FROM projects WHERE id='upgrade-project'")).recap_review, null);
   }

@@ -23,6 +23,7 @@ export interface CharacterRow {
   style_keywords: string;
   usage_count: number;
   editions?: string | null;
+  aliases?: string | null;
   profile: string | null;          // v6.0.1
   source_token_id: string | null;  // v4.0.1 (cameo import)
   created_at: string;
@@ -47,6 +48,7 @@ export interface CreateCharacterInput {
   appearance?: string;
   visualTags?: string[];
   imageUrls?: string[];
+  aliases?: string[];
   styleKeywords?: string;
 }
 
@@ -55,12 +57,12 @@ export async function createCharacter(input: CreateCharacterInput): Promise<Char
   const ts = new Date().toISOString();
   await getDbDriver().run(
     `INSERT INTO character_library
-      (id, user_id, name, description, appearance, visual_tags, image_urls, style_keywords, usage_count, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      (id, user_id, name, description, appearance, visual_tags, image_urls, style_keywords, usage_count, created_at, updated_at, aliases)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id, input.userId, input.name, input.description ?? '', input.appearance ?? '',
       JSON.stringify(input.visualTags ?? []), JSON.stringify(input.imageUrls ?? []),
-      input.styleKeywords ?? '', 0, ts, ts,
+      input.styleKeywords ?? '', 0, ts, ts, JSON.stringify(input.aliases ?? []),
     ],
   );
   const row = await getCharacter(id);
