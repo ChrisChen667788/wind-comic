@@ -43,6 +43,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   let body: any;
   try { body = JSON.parse(raw || '{}'); } catch { return NextResponse.json({error:'请求格式有误。'}, {status:400}); }
   if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({error:'请求格式有误。'}, {status:400});
+  if ('recover' in body || 'resumeSeriesEpisode' in body) return NextResponse.json({error:'恢复请求必须包含所选集的预算预览。'},{status:400});
   const force = body?.force === true;
 
   const all = await listSeriesEpisodesFull(id, userId);
@@ -59,6 +60,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   if ('batch' in body && (!plan || pilot)) return NextResponse.json({error:'剧集、估价或并发设置已变化，请重新预览。'},{status:409});
   if (plan && !plan.selected.length) return NextResponse.json({error:'本次预估上限不足以启动一集。'},{status:402});
   const targets = plan ? plan.selected : pilot && candidate ? [candidate] : selectGeneratableEpisodes(all, { force });
+  const recovering = !!(plan && body.batch.recover);
   const summary = plan ? {deferred:plan.deferred.map(ep=>ep.id),estimateCents:plan.estimateCents,concurrency:plan.parallel} : {};
   if (targets.length === 0) {
     return NextResponse.json({ ok: true, started: 0, message: '没有待生成的剧集(都已生成或正在生成)' });
@@ -103,6 +105,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
     idea: directive ? `${directive}${ownIdea}` : ownIdea,
     seriesRecap: recap || undefined, // 也单独透传,供管线/展示需要时用
     ...(pilot && {pilotAttempt:pilot.attempt}),
+    ...(recovering && {resumeSeriesEpisode:true}),
     actorId: userId,
     projectId: ep.id,
     aspect: ep.aspect || '16:9',
@@ -115,7 +118,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   };
 
   // 先标 active —— 前端轮询立即看到「生成中」,并防重复触发
-  try { await claimSeriesSelection(id,userId,all,targets,pilot); }
+  try { await claimSeriesSelection(id,userId,all,targets,pilot,recovering); }
   catch(e) {
     if(e instanceof SeriesConflict) return NextResponse.json({error:'剧集已变化，请刷新核对。'},{status:409});
     throw e;
@@ -135,7 +138,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
       } catch (e) {
         // v12.23.0(评审):入队失败立即回退 draft,否则该集永远卡 active(无 job 可被 worker/孤儿扫描救)
         console.error(`[Series ${id}] 第 ${ep.episode_number} 集入队失败,回退 draft:`, e instanceof Error ? e.message : e);
-        await setEpisodeStatus(ep.id, 'draft').catch(() => {});
+        await setEpisodeStatus(ep.id, recovering ? 'failed' : 'draft').catch(() => {});
       }
     }
     ensurePipelineWorker();
@@ -156,7 +159,10 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
         // v12.455:以前传空回调、返回就标 completed —— 流水线「发 error 后正常返回」的失败
         // (节奏门禁拦下、剧本没出、一条片都没出)全被写成 completed。判据收在 lib/series-episode-run。
         try {
-          return await runSeriesEpisodeOnce(ep.id, inputFor(ep), { runCreatePipeline, setEpisodeStatus });
+          return await runSeriesEpisodeOnce(ep.id, inputFor(ep), {
+            runCreatePipeline: recovering ? (input,emit)=>runCreatePipeline(input,emit,{resume:true}) : runCreatePipeline,
+            setEpisodeStatus: recovering ? (project,status)=>setEpisodeStatus(project,status==='draft'?'failed':status) : setEpisodeStatus,
+          });
         } catch (e) {
           console.error(`[Series ${id}] 第 ${ep.episode_number} 集生成失败:`, e instanceof Error ? e.message : e);
           throw e;

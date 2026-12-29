@@ -20,6 +20,7 @@ import { isPlaceholderAsset } from './placeholder-provenance';
  * 仅服务端;轻依赖(asset-repo + db),可单测不拖 orchestrator。
  */
 import { listAssetsByType, listLatestStoryboards, type AssetRow } from './repos/asset-repo';
+import { resolveVerifiedServeFilePath } from './serve-file-sign';
 import { getDbDriver } from './db-driver';
 import { storyboardText } from './storyboard-text';
 import { isPrimaryScript } from './script-asset';
@@ -52,12 +53,17 @@ function parseData(row: AssetRow): any {
   try { return row.data ? JSON.parse(row.data) : {}; } catch { return {}; }
 }
 
-/** persistent_url 优先;否则 media_urls 第一条 http(s)。 */
+/** persistent_url 优先;否则取已落盘的内容地址、验签可读的本机文件或 HTTP(S) 媒体。 */
 export function assetUrl(row: AssetRow): string {
   if (row.persistent_url) return row.persistent_url;
   try {
     const urls: string[] = row.media_urls ? JSON.parse(row.media_urls) : [];
-    return urls.find((u) => typeof u === 'string' && /^https?:\/\//i.test(u)) || '';
+    if (!Array.isArray(urls)) return '';
+    return urls.find((u) => {
+      if (typeof u !== 'string') return false;
+      if (/^https?:\/\//i.test(u) || /^\/api\/serve-file\?key=[a-f0-9]{32}$/.test(u)) return true;
+      return u.startsWith('/api/serve-file?path=') && !!resolveVerifiedServeFilePath(u);
+    }) || '';
   } catch { return ''; }
 }
 

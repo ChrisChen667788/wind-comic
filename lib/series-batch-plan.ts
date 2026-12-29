@@ -1,5 +1,11 @@
 export type BatchOffer = { revision: string; parallel: number; queue: boolean; unitCents: number };
-export type BatchSelection = { revision: string; limitCents: number; parallel: number; ids: string[] };
+export type BatchSelection = {
+  revision: string;
+  limitCents: number;
+  parallel: number;
+  ids: string[];
+  recover?: string;
+};
 export type BatchRow = { id: string; episode_number: number | null; status: string; title: string };
 
 // All series episodes enter the same pipeline from a premise. Before the writer
@@ -32,6 +38,11 @@ export function planSeriesBatch<T extends BatchRow>(
       wanted.has(e.id) && (force ? e.status !== 'active' : e.status === 'draft' || e.status === 'failed'),
   );
   if (chosen.length !== selection.ids.length || wanted.size !== selection.ids.length) return null;
+  if (
+    'recover' in selection &&
+    (force || chosen.length !== 1 || chosen[0].id !== selection.recover || chosen[0].status !== 'failed')
+  )
+    return null;
   const count =
     offer.unitCents === 0
       ? chosen.length

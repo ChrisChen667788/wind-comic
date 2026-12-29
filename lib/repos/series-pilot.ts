@@ -111,6 +111,7 @@ export async function claimSeriesSelection(
   episodes: EpisodeRow[],
   selected: EpisodeRow[],
   pilot: { attempt: string; previous: string | null } | null,
+  recovering = false,
 ) {
   await getDbDriver().transaction(async (db) => {
     const fresh = await lockEpisodes(db, series, user);
@@ -129,6 +130,17 @@ export async function claimSeriesSelection(
         [user, series, selected[0].id, pilot.attempt, cohort(fresh)],
       );
     } else if (state && state.phase !== 'approved') throw new SeriesConflict();
+    if (recovering) {
+      if (
+        selected.length !== 1 ||
+        selected[0].status !== 'failed' ||
+        (await db.get(
+          "SELECT id FROM pipeline_jobs WHERE project_id=? AND type='create' AND state IN ('queued','running') LIMIT 1",
+          [selected[0].id],
+        ))
+      )
+        throw new SeriesConflict();
+    }
     for (const ep of selected) {
       const r = await db.run(
         "UPDATE projects SET status='active',updated_at=? WHERE id=? AND user_id=? AND series_id=? AND status=? AND status<>'active'",

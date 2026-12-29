@@ -131,7 +131,7 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
         }
       }
       // v10.4.2: attempt>1 = 续跑 —— 断点装载,已有产物阶段跳过(不重复生成/计费)
-      await runCreatePipeline({ ...(job.payload as CreatePipelineInput), actorId: job.userId || undefined }, emit, { resume: job.attempts > 1 });
+      await runCreatePipeline({ ...(job.payload as CreatePipelineInput), actorId: job.userId || undefined }, emit, { resume: job.attempts > 1 || job.payload?.resumeSeriesEpisode === true });
     }
     await appendChain; // 进度全部落库后再标完成
     if (fatalError) {

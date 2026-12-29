@@ -40,6 +40,8 @@ export const activeOrchestrators: Map<string, HybridOrchestrator> = new Map();
 export interface CreatePipelineInput {
   /** Series-only, issued by the owner-scoped batch route. Stop at a silent local cut. */
   pilotAttempt?: string;
+  /** Only issued for a specifically selected failed series episode. */
+  resumeSeriesEpisode?: boolean;
   scriptIntent?: LockedIntent | 'adapt';
   /** 已过 normalize + 安全闸门 + prompt 增强的最终创意 */
   idea: string;

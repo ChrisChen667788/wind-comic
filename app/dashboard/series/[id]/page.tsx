@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
+import { SeriesRecovery } from '@/components/series/SeriesRecovery';
 import { SeriesBatch } from '@/components/series/SeriesBatch';
 import type { BatchSelection, BatchOffer } from '@/lib/series-batch-plan';
 import { SeriesPilot, type Trial } from '@/components/series/SeriesPilot';
@@ -229,6 +230,8 @@ export default function SeriesPanel() {
         <span>{t.seriesDetail.statPending.replace('{n}', String(pending))}</span>
       </div>
 
+      {offer && episodes.length>0 && <SeriesRecovery key={seriesId} rows={episodes} seriesId={seriesId}
+        auth={authHeaders} offer={offer} busy={busy} held={held} resume={batch=>void batchGenerate(false,undefined,batch)} />}
       <SeriesPilot key={seriesId+'-'+pilot?.attempt+'-'+pilot?.cut} pilot={pilot} trial={trial} episodes={episodes} busy={busy}
         start={id=>void batchGenerate(false,id)} review={decision=>void decidePilot(decision)} />
       <div className="flex flex-wrap items-center gap-2 mb-5">

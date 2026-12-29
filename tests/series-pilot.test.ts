@@ -2,6 +2,7 @@ import { it, expect, vi, afterEach } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { db, now } from '@/lib/db';
 import { signToken } from '@/app/api/auth/lib';
+import { GET as progress } from '@/app/api/series/[id]/recovery/route';
 import { POST } from '@/app/api/series/[id]/generate/route';
 import { GET } from '@/app/api/series/[id]/route';
 import { PATCH } from '@/app/api/series/[id]/pilot/route';
@@ -63,7 +64,12 @@ function setup() {
     status(a, 'draft');
     return (await show()).pilot;
   };
-  return { a, b, c, user, start, show, decide, status, finish };
+  const inspect = (project: string, actor = user) =>
+    progress(
+      new Request('http://localhost/?project=' + project, { headers: req('GET', undefined, actor).headers }),
+      ctx,
+    );
+  return { a, b, c, user, start, show, decide, status, finish, inspect };
 }
 it('starts just the first pending episode and prevents stale or forced generation until an explicit decision', async () => {
   const { a, b, start, show, decide, finish } = setup();
@@ -264,4 +270,103 @@ it('limits real inline scheduling to the chosen worker count', async () => {
   expect(await r.json()).toMatchObject({ concurrency: 2, started: 3, mode: 'inline' });
   await vi.waitFor(() => expect(complete).toBe(3));
   expect(peak).toBe(2);
+});
+
+it('reports saved stages without media addresses, old payloads, owner information or provider errors', async () => {
+  const { a, b, user, inspect, start, show, status } = setup();
+  status(a, 'completed');
+  status(b, 'failed');
+  await upsertAsset({
+    projectId: b,
+    type: 'script',
+    name: '剧本',
+    data: { shots: [{ shotNumber: 1 }, { shotNumber: 2 }] },
+  });
+  await upsertAsset({
+    projectId: b,
+    type: 'video',
+    name: 'clip',
+    shotNumber: 1,
+    mediaUrls: ['https://example.invalid/private'],
+  });
+  const job = randomUUID();
+  db.prepare(
+    "INSERT INTO pipeline_jobs(id,project_id,user_id,type,state,step,payload,last_error,created_at,updated_at) VALUES(?,?,?,'create','failed','editor','{}','provider error',?,?)",
+  ).run(job, b, user, now(), now());
+  expect((await inspect(b, '')).status).toBe(401);
+  expect((await inspect(b, 'other')).status).toBe(404);
+  expect((await inspect('foreign')).status).toBe(404);
+  expect((await (await inspect(a)).json()).canResume).toBe(false);
+  const info = await (await inspect(b)).json();
+  expect(info).toMatchObject({ shots: 2, rendered: 1, queueStage: '剪辑', canResume: true, pending: false });
+  expect(info.saved).toContain('视频×1');
+  expect(JSON.stringify(info)).not.toMatch(/example.invalid|provider error/);
+  db.prepare("UPDATE pipeline_jobs SET state='queued' WHERE id=?").run(job);
+  expect((await (await inspect(b)).json()).canResume).toBe(false);
+  const { batch } = await show();
+  const choice = { parallel: 1, limitCents: batch.unitCents, revision: batch.revision, ids: [b], recover: b };
+  expect((await start({ batch: choice })).status).toBe(409);
+  expect(spy.queue).not.toHaveBeenCalled();
+});
+it('only dispatches the chosen failed project with resume enabled in queue mode', async () => {
+  const { a, b, c, status, show, start } = setup();
+  status(a, 'completed');
+  status(b, 'failed');
+  status(c, 'failed');
+  const { batch } = await show();
+  const selected = {
+    revision: batch.revision,
+    ids: [b],
+    parallel: 1,
+    limitCents: batch.unitCents,
+    recover: b,
+  };
+  for (const invalid of [{ ids: [a], recover: a }, { ids: [b, c] }, { recover: c }, { recover: 'foreign' }]) {
+    expect((await start({ batch: { ...selected, ...invalid } })).status).toBe(409);
+  }
+  expect((await start({ recover: b })).status).toBe(400);
+  expect((await start({ batch: selected, force: true })).status).toBe(409);
+  expect(spy.budget).not.toHaveBeenCalled();
+  spy.queue.mockRejectedValueOnce(new Error('unavailable'));
+  expect((await (await start({ batch: selected })).json()).failedToQueue).toEqual([b]);
+  expect((await show()).episodes.map((e: { status: string }) => e.status)).toEqual([
+    'completed',
+    'failed',
+    'failed',
+  ]);
+  expect((await (await start({ batch: selected })).json()).started).toBe(1);
+  expect(spy.queue).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      projectId: b,
+      payload: expect.objectContaining({ resumeSeriesEpisode: true }),
+    }),
+  );
+  expect((await show()).episodes.map((e: { status: string }) => e.status)).toEqual([
+    'completed',
+    'active',
+    'failed',
+  ]);
+});
+it('sets the pipeline resume option on the first inline attempt and preserves the other failures', async () => {
+  const { a, b, c, status, show, start } = setup();
+  vi.stubEnv('PIPELINE_QUEUE', '0');
+  status(a, 'failed');
+  status(b, 'completed');
+  status(c, 'failed');
+  const { batch } = await show();
+  const r = await start({
+    batch: { revision: batch.revision, ids: [c], parallel: 1, limitCents: batch.unitCents, recover: c },
+  });
+  expect((await r.json()).started).toBe(1);
+  await vi.waitFor(() =>
+    expect(spy.run).toHaveBeenCalledWith(expect.objectContaining({ projectId: c }), expect.any(Function), {
+      resume: true,
+    }),
+  );
+  expect(spy.run).toHaveBeenCalledTimes(1);
+  expect((await show()).episodes.map((e: { status: string }) => e.status)).toEqual([
+    'failed',
+    'completed',
+    'completed',
+  ]);
 });

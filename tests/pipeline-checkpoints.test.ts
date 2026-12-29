@@ -7,7 +7,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { nanoid } from 'nanoid';
 import { db, now } from '@/lib/db';
 import { createAsset } from '@/lib/repos/asset-repo';
-import { loadCheckpoints, emptyCheckpoints, checkpointSummary } from '@/lib/pipeline-checkpoints';
+import { assetUrl, loadCheckpoints, emptyCheckpoints, checkpointSummary } from '@/lib/pipeline-checkpoints';
 
 let projectId: string;
 let emptyProjectId: string;
@@ -81,4 +81,12 @@ describe('v10.4.2 · loadCheckpoints', () => {
     const cp = await loadCheckpoints(pid);
     expect(cp.script).toBeNull();
   });
+});
+
+it('keeps content-addressed media while persistence is pending and skips unverified paths', () => {
+  const url = '/api/serve-file?key=' + 'ab'.repeat(16);
+  const resolve = (values: string[]) => assetUrl({ persistent_url: null, media_urls: JSON.stringify(values) } as Parameters<typeof assetUrl>[0]);
+  expect(resolve([url])).toBe(url);
+  expect(resolve(['/api/serve-file?path=unverified',url])).toBe(url);
+  expect(resolve(['/api/serve-file?key=invalid',url+'&proxy=other'])).toBe('');
 });
