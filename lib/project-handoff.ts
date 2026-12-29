@@ -59,12 +59,13 @@ export async function buildHandoff(
   includeMedia: boolean,
   signal?: AbortSignal,
   includeSubtitles = false,
+  legacyScript?: string | null,
 ) {
   const rows = currentProjectAssets(input.filter((r) => r.project_id === projectId));
   const script = parse(
     pickScriptAsset(
       rows.filter((r) => r.type === 'script').sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
-    ).row?.data,
+    ).row?.data ?? legacyScript,
   );
   const index: HandoffIndex = {
     format: handoffFormat,

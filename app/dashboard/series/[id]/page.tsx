@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
+import { SeasonDelivery } from '@/components/series/SeasonDelivery';
 import { SeriesCutReview } from '@/components/series/SeriesCutReview';
 import { SeriesRecovery } from '@/components/series/SeriesRecovery';
 import { SeriesBatch } from '@/components/series/SeriesBatch';
@@ -311,6 +312,7 @@ export default function SeriesPanel() {
         </div>
       )}
       {episodes.length > 1 && <SeriesCutReview key={`cut-${seriesId}`} seriesId={seriesId} rows={episodes} auth={authHeaders} />}
+      {episodes.length > 0 && <SeasonDelivery key={`delivery-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesContinuity key={`continuity-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <RecapReview key={`recap-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesLooks key={`looks-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
