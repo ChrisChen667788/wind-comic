@@ -340,6 +340,24 @@ async function main() {
     console.log('OK recast preview locks revision and invalidates selected video only');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const {cardOptions,publicCharacterCard,StaleCard}=requireLocal('./lib/repos/character-card.ts');
+    const p=await createProject({userId:u.id,title:'card test'});
+    await createAsset({projectId:p.id,type:'character',name:'主角',mediaUrls:['https://example.invalid/not-local.png']});
+    const args={index:0,label:'角色',views:{front:0},colors:{},revision:(await cardOptions(p.id)).revision};
+    const [asset]=(await projectRights(p.id,'public')).rows;
+    assert.equal(await setRights(p.id,{...asset,scope:'public',source:'Test',expires:''}),200);
+    await assert.rejects(publicCharacterCard(p.id,args),StaleCard);
+    const result=await publicCharacterCard(p.id,{...args,revision:(await cardOptions(p.id)).revision});
+    assert.equal(result.images,0);
+    assert.equal(result.missing,7);
+    assert(!Buffer.from(result.bytes).includes('example.invalid'));
+    assert(await deleteProjectCascade(p.id,u.id));
+    console.log('OK character card rejects old rights snapshot and excludes remote images');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');

@@ -9,6 +9,8 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import React from 'react';
+import ProjectDetailPage from '@/app/projects/[id]/page';
+import { ToastProvider } from '@/components/ui/toast-provider';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 
 vi.mock('next/navigation', () => ({
@@ -68,8 +70,6 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 async function renderPage() {
-  const { default: ProjectDetailPage } = await import('@/app/projects/[id]/page');
-  const { ToastProvider } = await import('@/components/ui/toast-provider');
   render(<ToastProvider><ProjectDetailPage /></ToastProvider>);
   return screen.findByRole('tab', { name: /分镜/ }, { timeout: 15_000 });
 }

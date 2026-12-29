@@ -11,6 +11,7 @@
  * 注: 示波器需同源素材像素; 跨域外链图无法读 ImageData 时给出提示。
  */
 
+import { CharacterCardPanel } from './character-card-panel';
 import { RecastPanel } from './recast-panel';
 import { CastDriftPanel } from './cast-drift-panel';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -259,6 +260,7 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
       <DriftPanel projectId={projectId} />
       <CastDriftPanel key={projectId} projectId={projectId} />
       <RecastPanel key={`cast-${projectId}`} projectId={projectId} />
+      <CharacterCardPanel key={`card-${projectId}`} projectId={projectId} />
 
       {/* 示波器 */}
       <div className="cinema-card !p-4">

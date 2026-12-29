@@ -45,6 +45,8 @@ function toCamDir(cam: CameraFrame, x: number, y: number, z: number): [number, n
 
 /** 画一件模型:三角面 → 相机坐标 → 近裁剪 → 逐像素深度测试 */
 export function rasterizeMesh(buf: RasterBuffer, mesh: RasterMesh, at: Placement, cam: CameraFrame, objectId: number): void {
+  // Scope the depth bound to this draw. Callers can reuse or clear the buffer between meshes.
+  const coverage = { far: Infinity, probed: false };
   const { scale, origin } = fitToSize(mesh.min, mesh.max, at.ref.size);
   const a = (modelYawDeg(at.yawDeg, at.ref) * Math.PI) / 180;
   const sin = Math.sin(a), cos = Math.cos(a);
@@ -79,18 +81,22 @@ export function rasterizeMesh(buf: RasterBuffer, mesh: RasterMesh, at: Placement
       poly = out;
     }
     const scr = poly.map((q) => ({ x: ((q.r / (q.f * cam.tanHalfH) + 1) / 2) * W, y: ((1 - q.u / (q.f * cam.tanHalfV)) / 2) * H, iz: 1 / q.f }));
-    for (let k = 1; k + 1 < scr.length; k++) fillTriangle(buf, scr[0], scr[k], scr[k + 1], nx, ny, nz, objectId);
+    for (let k = 1; k + 1 < scr.length; k++) fillTriangle(buf, coverage, scr[0], scr[k], scr[k + 1], nx, ny, nz, objectId);
   }
 }
 
 interface V { x: number; y: number; iz: number }
 
-function fillTriangle(buf: RasterBuffer, a: V, b: V, c: V, nx: number, ny: number, nz: number, id: number): void {
+function fillTriangle(buf: RasterBuffer, coverage: { far: number; probed: boolean }, a: V, b: V, c: V, nx: number, ny: number, nz: number, id: number): void {
   const det = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
   if (!(Math.abs(det) > 1e-12)) return;
   const x0 = Math.max(0, Math.ceil(Math.min(a.x, b.x, c.x) - 0.5)), x1 = Math.min(buf.w - 1, Math.floor(Math.max(a.x, b.x, c.x) - 0.5));
   const y0 = Math.max(0, Math.ceil(Math.min(a.y, b.y, c.y) - 0.5)), y1 = Math.min(buf.h - 1, Math.floor(Math.max(a.y, b.y, c.y) - 0.5));
   if (x1 < x0 || y1 < y0 || (buf.budget -= (x1 - x0 + 1) * (y1 - y0 + 1)) < 0) return;
+  // Depth only gets closer during a draw. A triangle wholly behind even the farthest
+  // occupied pixel cannot win. Keep the original work charge and a margin for the
+  // edge tolerance in the barycentric test below. Equal-depth faces still take the slow path.
+  if (coverage.far * Math.max(a.iz, b.iz, c.iz) < 1 - 1e-7) return;
   for (let y = y0; y <= y1; y++) {
     const py = y + 0.5;
     for (let x = x0; x <= x1; x++) {
@@ -106,6 +112,17 @@ function fillTriangle(buf: RasterBuffer, a: V, b: V, c: V, nx: number, ny: numbe
       buf.normal[i * 3] = nx; buf.normal[i * 3 + 1] = ny; buf.normal[i * 3 + 2] = nz;
       buf.object[i] = id;
     }
+  }
+  // Probe at most once, after a viewport-sized face. Even one uncovered pixel
+  // (Infinity) disables culling. Corner samples alone cannot rule out holes.
+  if (!coverage.probed && x0 === 0 && y0 === 0 && x1 === buf.w - 1 && y1 === buf.h - 1) {
+    coverage.probed = true;
+    let far = 0;
+    for (const depth of buf.z) {
+      if (!Number.isFinite(depth)) return;
+      if (depth > far) far = depth;
+    }
+    coverage.far = far;
   }
 }
 
