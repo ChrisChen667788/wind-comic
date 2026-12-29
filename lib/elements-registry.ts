@@ -19,7 +19,9 @@
 
 export type ElementType = 'character' | 'scene' | 'prop' | 'style';
 
-export type AssetRole = 'frontal' | 'side' | 'three_quarter' | 'primary' | 'detail';
+import { referencePlan, type RefRole } from './reference-purpose';
+import { isAngleRefAddress } from './locked-characters';
+export type AssetRole = RefRole;
 
 export interface ElementAsset {
   role: AssetRole;
@@ -59,22 +61,22 @@ export function parseElementId(id: string): { type: ElementType; name: string } 
   return { type: TOKEN_TYPE[m[1]], name: m[2].trim() };
 }
 
-const isHttp = (u?: string): u is string =>
-  !!u && !u.startsWith('data:') && (u.startsWith('http') || u.startsWith('/api/serve-file'));
-
-function pickAssets(raw: any): ElementAsset[] {
+function pickAssets(raw: any, character = false): ElementAsset[] {
   const out: ElementAsset[] = [];
-  // 显式 refs 列表(带 role)
+  const face = character && isAngleRefAddress(raw?.imageUrl) ? raw.imageUrl : undefined;
+  if (face) out.push({ role: 'primary', url: face });
   if (Array.isArray(raw?.refs)) {
     for (const r of raw.refs) {
       const url = typeof r === 'string' ? r : r?.url;
-      if (isHttp(url)) out.push({ role: (r?.role as AssetRole) || 'primary', url });
+      if (isAngleRefAddress(url) && url !== face) {
+        out.push({ role: (r?.role as AssetRole) || 'primary', url });
+      }
     }
   }
-  // 单图兜底(imageUrl / mediaUrls[0])
-  const single = raw?.imageUrl || (Array.isArray(raw?.mediaUrls) ? raw.mediaUrls[0] : undefined);
-  if (isHttp(single) && !out.some((a) => a.url === single)) {
-    out.unshift({ role: out.length ? 'detail' : 'primary', url: single });
+  // The first gallery picture can be a pose or back view. Keep an explicitly tagged face first.
+  const single = isAngleRefAddress(raw?.imageUrl) ? raw.imageUrl : raw?.mediaUrls?.[0];
+  if (isAngleRefAddress(single) && !out.some((a) => a.url === single)) {
+    out.unshift({ role: !out.length ? 'primary' : 'detail', url: single });
   }
   return out;
 }
@@ -98,7 +100,7 @@ export function buildElementsRegistry(input: {
   };
   for (const c of input.characters || []) {
     const nm = c?.name || c?.character || '';
-    add('character', nm, c?.appearance || c?.description, pickAssets(c));
+    add('character', nm, c?.appearance || c?.description, pickAssets(c,true));
   }
   for (const s of input.scenes || []) {
     const nm = s?.location || s?.name || '';
@@ -153,7 +155,8 @@ const frontal = (el: RegistryElement): string | undefined =>
   (el.assets.find((a) => a.role === 'frontal' || a.role === 'primary') || el.assets[0])?.url;
 const nonFrontal = (el: RegistryElement): string[] => {
   const f = frontal(el);
-  return el.assets.filter((a) => a.url !== f).map((a) => a.url);
+  if (!f) return [];
+  return referencePlan(f,el.assets,el.assets.length+1).used.slice(1).map(a=>a.url);
 };
 
 /**

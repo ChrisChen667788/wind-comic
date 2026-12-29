@@ -21,6 +21,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Upload, Link as LinkIcon, X, CircleNotch as Loader2, UserCircle as UserCircle2, Sparkle as Sparkles } from '@phosphor-icons/react';
 import { useToast } from '@/components/ui/toast-provider';
 import type { CharacterTraits } from '@/lib/character-traits';
+import { canAddReference, purposeLabels, purposeOrder, referencePlan, standardSlots, type RefRole } from '@/lib/reference-purpose';
 import { MediaThumb } from '@/components/ui/media-thumb';
 
 export interface LockedCharacter {
@@ -43,12 +44,12 @@ export interface LockedCharacter {
    * 多图参考引擎(可灵 Elements 每角色 1+3、MiniMax H3 共 9 张 —— H3 只能按量付费)靠它稳住**转头/转身后的同一张脸**——
    * 只有一张正面图时,跨镜一转身就容易漂。装配层(lib/elements-registry)早就会读这个字段。
    */
-  refs?: Array<{ role: 'frontal' | 'side' | 'three_quarter' | 'primary' | 'detail'; url: string }>;
+  refs?: Array<{ role: RefRole; url: string }>;
 }
 
-/** 每个角色最多 3 张角度图 —— 与 lib/locked-characters 的 MAX_ANGLE_REFS 同一口径 */
-export const MAX_ANGLE_REFS = 3;
-const ANGLE_LABELS: Record<string, string> = { side: '侧面', three_quarter: '3/4 侧', detail: '背面/细节' };
+/** 普通角度图的上限，专用参考可各选一张 */
+export const MAX_ANGLE_REFS = standardSlots;
+const ANGLE_LABELS: Record<string, string> = { ...purposeLabels, side: '侧面', three_quarter: '3/4 侧', detail: '细节', frontal:'正面', primary:'主图' };
 
 interface Props {
   value: LockedCharacter[];
@@ -82,7 +83,7 @@ export function fillFirstEmptySlot(
   const idx = slots.findIndex((s) => !s.name.trim() && !s.imageUrl);
   if (idx === -1) return null;
   const next = [...slots];
-  next[idx] = { ...next[idx], name: pick.name, imageUrl: pick.imageUrl, traits: pick.traits };
+  next[idx] = { ...next[idx], refs:undefined, name: pick.name, imageUrl: pick.imageUrl, traits: pick.traits };
   return { next, idx };
 }
 
@@ -117,7 +118,7 @@ export function CharacterLockSection({ value, onChange }: Props) {
   };
 
   const clearSlot = (idx: number) => {
-    updateSlot(idx, { name: '', imageUrl: '' });
+    updateSlot(idx, { name: '', imageUrl: '', refs: undefined, traits: undefined });
   };
 
   // v12.147:从角色库带出(global_assets 跨项目记忆)—— 首次展开才拉取,零成本默认收起
@@ -229,14 +230,18 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
   const [busy, setBusy] = useState(false);
   // v12.447:角度图上传
   const angleInputRef = useRef<HTMLInputElement | null>(null);
-  const [angleRole, setAngleRole] = useState<'side' | 'three_quarter' | 'detail'>('side');
+  const [angleRole, setAngleRole] = useState<RefRole>('side');
+  const refs=slot.refs || [];
+  const availableRoles=Object.keys(ANGLE_LABELS).filter(k=>k!=='primary' && k!=='frontal' && canAddReference(refs,k));
+  const uploadRole=(availableRoles.includes(angleRole)?angleRole:availableRoles[0]) as RefRole;
+  const preview=referencePlan(slot.imageUrl,refs,1);
 
   /** 角度图走与正脸同一个上传路由(已做落盘持久化);不抽 traits —— 档案以正面图为准 */
   async function onPickAngle(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    if ((slot.refs || []).length >= MAX_ANGLE_REFS) { showToast({ title: `每个角色最多 ${MAX_ANGLE_REFS} 张角度图`, type: 'error' }); return; }
+    if (!uploadRole || !canAddReference(refs,uploadRole)) { showToast({ title: '请先移除一张参考图', type: 'error' }); return; }
     setBusy(true);
     try {
       const form = new FormData();
@@ -248,7 +253,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
         showToast({ title: '这张图已经在了', type: 'error' });
         return;
       }
-      onUpdate({ refs: [...(slot.refs || []), { role: angleRole, url: body.url }] });
+      onUpdate({ refs: [...(slot.refs || []), { role: uploadRole, url: body.url }] });
     } catch (err) {
       showToast({ title: err instanceof Error ? err.message : '上传失败', type: 'error' });
     } finally {
@@ -539,25 +544,28 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       {slot.imageUrl && (
         <div className="mt-2" data-angle-refs={slot.name || 'slot'}>
           <div className="flex items-center gap-1.5 flex-wrap">
-            <span className="text-[10px] text-gray-400">角度图</span>
+            <span className="text-xs text-gray-300">参考图用途</span>
             {(slot.refs || []).map((r, i) => (
               <span key={r.url} className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-white/10 text-[10px]">
-                {ANGLE_LABELS[r.role] || r.role}
+                <select aria-label={`第 ${i+1} 张参考图用途`} value={r.role} disabled={busy}
+                  className="min-w-0 rounded bg-zinc-800 px-1 py-1 text-xs"
+                  onChange={e=>onUpdate({refs:refs.map((x,j)=>j===i?{...x,role:e.target.value as RefRole}:x)})}>
+                  {Object.entries(ANGLE_LABELS).map(([key,label])=><option key={key} value={key}
+                    disabled={((key==='primary'||key==='frontal')&&r.role!==key)||!canAddReference(refs.filter((_,j)=>j!==i),key)}>{label}</option>)}
+                </select>
                 <button type="button" aria-label={`移除第 ${i + 1} 张角度图`}
                   onClick={() => onUpdate({ refs: (slot.refs || []).filter((x) => x.url !== r.url) })}
                   className="opacity-60 hover:opacity-100">×</button>
               </span>
             ))}
-            {(slot.refs || []).length < MAX_ANGLE_REFS && (
+            {availableRoles.length > 0 && (
               <>
                 <select
-                  aria-label="角度图类型" value={angleRole}
-                  onChange={(e) => setAngleRole(e.target.value as 'side' | 'three_quarter' | 'detail')}
-                  className="max-w-full min-w-0 px-1 py-0.5 text-[10px] bg-black/30 border border-white/10 rounded"
+                  aria-label="角度图类型" value={uploadRole} disabled={busy}
+                  onChange={(e) => setAngleRole(e.target.value as RefRole)}
+                  className="max-w-full min-w-0 px-1 py-1 text-xs bg-zinc-800 border border-white/10 rounded"
                 >
-                  <option value="side">侧面</option>
-                  <option value="three_quarter">3/4 侧</option>
-                  <option value="detail">背面/细节</option>
+                  {availableRoles.map(key=><option key={key} value={key}>{ANGLE_LABELS[key]}</option>)}
                 </select>
                 <button type="button" data-add-angle onClick={() => angleInputRef.current?.click()} disabled={busy}
                   className="px-1.5 py-0.5 text-[10px] rounded border border-white/10 hover:border-[#E8C547]/50 disabled:opacity-50">
@@ -568,9 +576,12 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
               </>
             )}
           </div>
-          <p className="text-[9px] text-gray-500 mt-1">
-            最多 {MAX_ANGLE_REFS} 张。出分镜图时随角色一起送;视频引擎大多每角色只收 1 张(出片时会如实提示忽略了几张)。
-          </p>
+          <div className="mt-2 space-y-1 text-xs leading-5 text-gray-400">
+            <p>单图模型只选正面脸部图，用来保持人物身份。{preview.omitted.length>0 &&
+              <>不发送{preview.omitted.map(r=>ANGLE_LABELS[r.role || 'detail']).join('、')}。</>}</p>
+            {preview.omitted.length>0 && <p>多图候选顺序 · 正面脸部 → {preview.omitted.map(r=>ANGLE_LABELS[r.role || 'detail']).join(' → ')}。实际数量由模型和镜头决定。</p>}
+            <p>一般可加 {MAX_ANGLE_REFS} 张。{purposeOrder.map(k=>purposeLabels[k]).join('、')}各一张时可加满 4 张。</p>
+          </div>
         </div>
       )}
 

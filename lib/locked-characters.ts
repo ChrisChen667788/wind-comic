@@ -6,17 +6,18 @@
  * 硬上限 3 个(与前端 UI 一致)。create-pipeline 与项目详情页「角色档案」API 共用,
  * 保证两条写入路径的净化语义逐字节一致。
  */
+import { canAddReference, legacyRoles, purposeOrder, standardSlots, orderReferences, type RefRole } from './reference-purpose';
 import { matchCharacterName } from './consistency-policy';
 
 /** 角度参考图(v12.447):正面之外的其它角度,给多图参考引擎用 */
 export interface CharacterAngleRef {
   /** 与 lib/elements-registry 的 AssetRole 同一词表 */
-  role: 'frontal' | 'side' | 'three_quarter' | 'primary' | 'detail';
+  role: RefRole;
   url: string;
 }
 
-/** 每个角色最多带几张角度图 —— 可灵 Elements 是「1 正面 + 3 参考」,取同一口径 */
-export const MAX_ANGLE_REFS = 3;
+/** 通用角度图上限。四种用途分别有图时允许各一张。 */
+export const MAX_ANGLE_REFS = standardSlots;
 
 export interface SanitizedLockedCharacter {
   name: string;
@@ -54,8 +55,8 @@ export function isAngleRefAddress(u: unknown): u is string {
 }
 
 /** v12.447:角度图里能交给引擎通道的地址 —— 编排器几处共用这一份过滤,不各写一份 */
-export function angleRefUrls(refs: ReadonlyArray<{ url?: unknown }> | undefined): string[] {
-  return (refs || []).map((r) => r?.url).filter(isAngleRefAddress);
+export function angleRefUrls(refs: ReadonlyArray<{ url?: unknown; role?:unknown }> | undefined): string[] {
+  return orderReferences(refs || []).map((r) => r?.url).filter(isAngleRefAddress);
 }
 
 /**
@@ -71,10 +72,10 @@ export function findAngleRefs<T extends { url: string }>(
 }
 
 const ROLES = ['lead', 'antagonist', 'supporting', 'cameo'];
-const ANGLE_ROLES = ['frontal', 'side', 'three_quarter', 'primary', 'detail'];
+const ANGLE_ROLES: readonly string[] = [...legacyRoles,...purposeOrder];
 
 /**
- * 净化角度图:只收公网地址和本站存的图(isAngleRefAddress)、角色名必须在词表内、去重、截前 3。
+ * 净化角度图:只收公网地址和本站存的图(isAngleRefAddress)、按用途去重和限数。
  * 不认识的角色名归一到 'detail' 而不是丢弃 —— 用户传了图却整张消失,比标签不准更糟。
  */
 function sanitizeAngleRefs(v: unknown, frontUrl: string): CharacterAngleRef[] | undefined {
@@ -84,9 +85,10 @@ function sanitizeAngleRefs(v: unknown, frontUrl: string): CharacterAngleRef[] | 
   for (const r of v) {
     const url = typeof r?.url === 'string' ? r.url.trim() : '';
     if (!isAngleRefAddress(url) || seen.has(url)) continue;
+    if (!canAddReference(out,r?.role)) continue;
     seen.add(url);
     out.push({ role: (ANGLE_ROLES.includes(r?.role) ? r.role : 'detail') as CharacterAngleRef['role'], url });
-    if (out.length >= MAX_ANGLE_REFS) break;
+    if (out.length >= purposeOrder.length) break;
   }
   return out.length ? out : undefined;
 }
