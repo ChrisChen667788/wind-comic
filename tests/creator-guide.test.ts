@@ -11,6 +11,7 @@ describe('public production guide', () => {
   it.each(['README.md','README.zh-CN.md','docs/modelscope-intro.md'])('%s points to an actual demo and the full release', file => {
     const doc = read(file);
     expect(doc.match(/<!-- release-tag -->/g)).toHaveLength(1);
+    expect(doc.split('\n').find(line => line.includes('<!-- release-tag -->'))).toMatch(/^\[v.*` <!-- release-tag -->$/);
     expect(doc).toContain('wind-comic/tree/v' + version + ')');
     expect(doc).toContain('ghcr.io/chrischen667788/wind-comic:' + version + '`');
     expect(doc).toContain('href="#quick-start"');
@@ -24,6 +25,7 @@ describe('public production guide', () => {
   it('updates patch and major links without revising historical examples', () => {
     const prev = syncReleaseTag('<!-- release-tag -->','2.19.2');
     expect(prev).toContain('tree/v2.19.2');
+    expect(syncReleaseTag('<!-- release-tag --> [v2.18.0](old)', '2.19.2')).toBe(prev);
     expect(syncReleaseTag(prev,'3.0.0')).toBe(syncReleaseTag('<!-- release-tag -->','3.0.0'));
     expect(syncReleaseTag('earlier '+prev,'4.0.2')).toBe('earlier '+prev);
     expect(() => syncReleaseTag(prev,'latest')).toThrow();

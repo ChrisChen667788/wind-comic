@@ -59,6 +59,8 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Character match review · 新建前核对相近角色 | [v14.23.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.23.0) | [Review potential matches](docs/character-editions.md) across your own library and locked project characters before saving. Matching uses names, aliases and exact stored references. |
 | Scene outfits · 按场次换装 | [v14.24.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.24.0) | [Assign an outfit to selected scenes](docs/character-editions.md) and inspect the inherited reference when you undo. Existing renders are unchanged. |
 | Two-person blocking · 双人左右站位 | [v14.25.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.25.0) | [Bind screen positions](docs/character-editions.md) for two named characters. Swapping sides guides reference order without swapping voices or costumes. |
+| Deployment checks · 部署诊断与源码证明 | [v14.26.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.26.0) | Check [deployment diagnostics](docs/DEPLOYMENT.md) and [verify source provenance](docs/RELEASING.md) before upgrading. |
+| First scene · 四行剧本试拆镜 | [v14.26.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.26.1) | Follow the [quick start](README.md#quick-start) or [中文试用](README.zh-CN.md#quick-start). Expect a silent shot between two spoken lines. No data migration. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

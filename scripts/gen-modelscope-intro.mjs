@@ -1,19 +1,19 @@
 #!/usr/bin/env node
 /**
- * v9.0.2b — 把 GitHub 主页 (README.md) 镜像成 ModelScope「介绍」可直接粘贴版.
+ * v9.0.2b — 把 GitHub 中文主页 (README.zh-CN.md) 镜像成 ModelScope「介绍」可直接粘贴版.
  *
  * 为什么需要这一步: README 用相对路径 (assets/... · docs/... · README.zh-CN.md),
  * 在 GitHub 上能渲染, 但 ModelScope 介绍区解析不了相对路径 → 图全裂、链接全断.
  * 本脚本把:
- *   - 图片/资源 (src="assets/..." / ](assets/...)) → raw.githubusercontent.com 绝对链
+ *   - 图片/资源 (src="assets/..." / ](assets/...)) → ModelScope 自托管绝对链，其他资源回退到 GitHub
  *   - 相对链接 (href="docs/x" / ](ROADMAP.md) 等) → github.com/.../blob/main 绝对链
  *   - 站内锚点 (#...) / 已是 http(s) 的 / mailto: → 原样保留
- * 其余内容逐字不动 → 渲染出来与 GitHub 主页「完全一模一样」.
+ * 其余内容逐字不动 → 渲染出来与 GitHub 中文主页一致.
  *
  * 用法:  node scripts/gen-modelscope-intro.mjs
  * 产物:  docs/modelscope-intro.md  (全选复制粘贴到 ModelScope 项目「介绍」区)
  *
- * README 更新后重跑本脚本即可重新同步 (单一真理: README.md).
+ * README 更新后重跑本脚本即可重新同步 (来源为 README.zh-CN.md).
  */
 import fs from 'fs';
 import path from 'path';
@@ -24,7 +24,7 @@ const REPO = 'ChrisChen667788/wind-comic';
 const RAW = `https://raw.githubusercontent.com/${REPO}/main`;
 const BLOB = `https://github.com/${REPO}/blob/main`;
 
-const srcPath = path.join(root, 'README.md');
+const srcPath = path.join(root, 'README.zh-CN.md');
 const outPath = path.join(root, 'docs', 'modelscope-intro.md');
 
 let md = fs.readFileSync(srcPath, 'utf8');
@@ -66,9 +66,7 @@ md = md.replace(/href="(?!https?:\/\/|#|mailto:)([^"]+)"/g, `href="${BLOB}/$1"`)
 md = md.replace(/\]\((?!https?:\/\/|#|mailto:)([^)]+)\)/g, `](${BLOB}/$1)`);
 
 const header =
-  '<!-- 由 scripts/gen-modelscope-intro.mjs 从 README.md 自动生成: 图片→raw、相对链→blob 绝对化, ' +
-  '其余逐字不变. 全选复制粘贴到 ModelScope 项目「介绍」区即与 GitHub 主页一致. 勿手改本文件, ' +
-  '改 README.md 后重跑脚本. -->\n\n';
+  '<!-- 由 scripts/gen-modelscope-intro.mjs 从 README.zh-CN.md 自动生成。请修改中文源文件后重新生成。 -->\n\n';
 
 fs.writeFileSync(outPath, header + md);
 
