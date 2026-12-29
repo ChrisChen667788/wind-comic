@@ -35,4 +35,4 @@
 
 ## Linked issues
 
-Closes #
+<!-- Use Closes #123 for a GitHub issue or paste the full AtomGit URL. If this is a retest, include the build, environment, steps and result. -->

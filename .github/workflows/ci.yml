@@ -49,6 +49,10 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
+      - name: Diagnostics API coverage
+        if: matrix.node-version == '22.x'
+        run: npm run test:diagnostics
+
       - name: Test
         run: npm test
         env:

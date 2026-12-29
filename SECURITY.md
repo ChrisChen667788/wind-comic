@@ -2,16 +2,17 @@
 
 ## Supported Versions
 
-Wind Comic is currently in active development. Security fixes land on `main` and the most recent tagged release.
+Fixes land on `main` and ship in a new tagged release. Use the [latest stable tag](https://github.com/ChrisChen667788/wind-comic/tags) and include the exact tag or commit in reports. Tags are immutable.
 
-| Version | Supported          |
-| ------- | ------------------ |
-| 2.12.x  | :white_check_mark: |
-| < 2.12  | :x:                |
+| Version | Security support |
+| --- | --- |
+| `main` | Active development |
+| Latest stable release | Supported through the next fixed release |
+| Older tags and forks | Upgrade recommended. No scheduled backports. |
 
 ## Reporting a Vulnerability
 
-**Please do not file a public GitHub issue for security vulnerabilities.**
+**Do not disclose vulnerabilities in public GitHub or AtomGit issues, PRs or discussions.** Remove real secrets, cookies, user data and signed media URLs from examples.
 
 Email the maintainer directly at **chenhaorui667788@gmail.com** with:
 
@@ -48,7 +49,5 @@ Out of scope:
 - [ ] Rotate AI provider keys regularly
 - [ ] Monitor SQLite DB file (`data/qfmj.db`) — back it up, restrict file perms
 
-## Known Limitations
-
-- The default SQLite backend is single-process. For multi-tenant production use, plan to migrate to PostgreSQL (tracked in ROADMAP §5).
-- LLM and image-gen API calls are passed through as-is — set per-user quotas at the gateway level if you expose this to untrusted users.
+- [ ] For PostgreSQL, restrict database privileges, protect connection settings and test restores on an isolated instance. See [deployment options](docs/DEPLOYMENT.md).
+- [ ] Set provider spending limits and review who can trigger generation before exposing the service to other users.

@@ -1,0 +1,62 @@
+name: Source provenance
+on:
+  push:
+    tags: ['v*.*.*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  provenance:
+    if: github.repository == 'ChrisChen667788/wind-comic' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          lfs: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22.x
+          package-manager-cache: false
+      - name: Package the tagged source and production npm inventory
+        shell: bash
+        env:
+          GIT_LFS_SKIP_SMUDGE: '1'
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/evidence"
+          git archive --format=tar.gz --prefix="wind-comic-$GITHUB_REF_NAME/" HEAD > "$RUNNER_TEMP/evidence/source.tar.gz"
+          npm sbom --ignore-scripts --package-lock-only --omit=dev --sbom-format=cyclonedx > "$RUNNER_TEMP/evidence/runtime.cdx.json"
+          cd "$RUNNER_TEMP/evidence"
+          node -e "const b=require('./runtime.cdx.json'); if (b.bomFormat !== 'CycloneDX' || !b.components?.length || 'v'+b.metadata.component.version !== process.env.GITHUB_REF_NAME) process.exit(1)"
+          sha256sum source.tar.gz runtime.cdx.json > SHA256SUMS
+          sha256sum -c SHA256SUMS
+      - name: Attest source and inventory
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: |
+            ${{ runner.temp }}/evidence/source.tar.gz
+            ${{ runner.temp }}/evidence/runtime.cdx.json
+          create-storage-record: false
+      - name: Attach production dependency inventory to source
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: ${{ runner.temp }}/evidence/source.tar.gz
+          sbom-path: ${{ runner.temp }}/evidence/runtime.cdx.json
+          create-storage-record: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: wind-comic-${{ github.ref_name }}-source
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
+          retention-days: 30

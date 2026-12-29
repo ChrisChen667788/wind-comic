@@ -1,6 +1,6 @@
 {
   "name": "wind-comic",
-  "version": "14.25.0",
+  "version": "14.26.0",
   "description": "Wind Comic — multi-agent AI pipeline that turns a one-line idea into a finished short-form drama: script → cinematic storyboards → video, with built-in character consistency, beat-aligned editing, and an open agent ensemble.",
   "main": "index.js",
   "homepage": "https://github.com/ChrisChen667788/wind-comic",
@@ -18,6 +18,7 @@
     "start": "next start",
     "test": "node --unhandled-rejections=strict ./node_modules/vitest/vitest.mjs run",
     "test:e2e": "playwright test",
+    "test:diagnostics": "npm test -- tests/community-health.test.ts --coverage --coverage.include=app/api/health/route.ts --coverage.include=app/api/build-info/route.ts --coverage.thresholds.lines=90 --coverage.thresholds.branches=70 --coverage.thresholds.functions=100",
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "generate:hero": "node scripts/generate-hero-cover.mjs",
@@ -145,6 +146,7 @@
     "@types/three": "0.186.0",
     "@types/ws": "^8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
+    "@vitest/coverage-v8": "4.1.12",
     "jsdom": "^29.1.1",
     "postcss": "^8.5.35",
     "puppeteer": "^25.19.0",

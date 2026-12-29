@@ -1,24 +1,25 @@
 # Contributing to Wind Comic
 
-Start with [a reproducible workflow](docs/creator-guide.md) and use a disposable test project. Describe the expected result, the observed change, and any impact on provider calls, saved assets or existing databases. Leave version allocation to the [release command](docs/RELEASING.md). Report sensitive findings via [SECURITY.md](SECURITY.md).
+## 第一次贡献 · First contribution
 
-Thanks for thinking about contributing! Wind Comic is a multi-agent AI pipeline for short-form drama production — script → storyboards → video, with built-in character consistency. Contributions of all sizes are welcome.
+在 [AtomGit 提交中文反馈](https://atomgit.com/ChrisChen667788/wind-comic/issues) 或 [GitHub 报告问题](https://github.com/ChrisChen667788/wind-comic/issues/new/choose)，任选一处。请写明版本、运行环境、最短复现步骤、预期和实际结果。去掉密钥、账号、私有素材和签名链接。安全问题请按 [SECURITY.md](SECURITY.md) 私下报告。
+
+1. Pick a [good first issue](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [help wanted task](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). Comment with your proposed check before starting.
+2. Use a disposable project and [the sample scene](docs/creator-guide.md). A clear reproduction or a retest on a different device is useful even without a patch.
+3. Open one PR against GitHub `main`. Link the original report, including the full AtomGit URL when applicable. Describe changes to saved assets, database compatibility and provider charges. Leave version allocation to the [release command](docs/RELEASING.md).
+
+[Maintainers and response goals](MAINTAINERS.md) · [Build instructions](BUILDING.md) · [Diagnostics API](docs/openapi.yaml)
 
 ## Quick start
 
-```bash
+Use Node.js 22 and Git LFS. These checks do not need provider keys.
+
+```sh
 git clone https://github.com/ChrisChen667788/wind-comic.git
 cd wind-comic
-npm install
-cp .env.example .env.local        # fill in your AI provider keys
-npm run dev                       # http://localhost:3000
-```
-
-Run the test + typecheck loop before opening a PR:
-
-```bash
-npm run test         # vitest, 3000+ tests
-npm run typecheck    # tsc --noEmit, must be 0 errors
+npm ci
+npm test -- tests/creator-guide.test.ts tests/community-health.test.ts
+npm run typecheck
 ```
 
 ## Project structure
@@ -35,14 +36,10 @@ docs/                   User-facing docs and benchmarks
 
 The single most important file is [`services/hybrid-orchestrator.ts`](services/hybrid-orchestrator.ts) — the LLM-driven pipeline that routes script → storyboards → image gen → video gen → composition.
 
-## Where to start
-
-Look for issues tagged `good first issue` or `help wanted`. The current sprint roadmap lives in [ROADMAP.md](ROADMAP.md) — the open Sprint A items (A.2 / A.3 / A.4) are well-scoped and a great starting point if you want a meaningful first contribution.
-
 ## Pull request checklist
 
 - [ ] Branch from `main`, with a descriptive name (`feat/cameo-bible-persistence`, `fix/ttspipeline-empty-text`)
-- [ ] Tests pass: `npm test` (3000+ green)
+- [ ] Tests pass: `npm test`
 - [ ] Typecheck clean: `npm run typecheck` (0 errors)
 - [ ] Self-contained — no leftover `console.log`, no commented-out code, no `.env.local` changes
 - [ ] If you touched a service in `services/`, add or update at least one integration test in `tests/`
@@ -73,13 +70,7 @@ A few conventions keep the multi-agent pipeline maintainable. Follow them and yo
 
 ## Adding a new AI provider
 
-Wind Comic abstracts each provider behind a service module in `services/`. To add one:
-
-1. Create `services/<provider>.service.ts` exporting an async function with the same signature as siblings (e.g., `generateImage(prompt, opts)` → `Promise<string>`)
-2. Wire it into [`services/hybrid-orchestrator.ts`](services/hybrid-orchestrator.ts)'s router as a fallback in the appropriate chain (image / video / TTS)
-3. Add the env var to `lib/config.ts` under `API_CONFIG.<provider>`
-4. Document it in `.env.example`
-5. Add a smoke test under `tests/` (a minimal mock-or-skip-if-no-key pattern is fine)
+Choose the matching guide for [text](docs/llm-providers.md), [images](docs/image-providers.md), [video](docs/video-providers.md) or [speech](docs/tts-providers.md). Follow the existing adapter for that media type. Document configuration in `.env.example`. Test success, rejected input and timeouts with a mock transport. Make retries and fallback costs visible. Keep live calls opt-in and separate from unit tests.
 
 ## Running marketing/asset scripts
 

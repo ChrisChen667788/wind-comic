@@ -38,8 +38,8 @@ function runnersOf(file: string): Array<{ job: string; runner: unknown }> {
 }
 
 describe('v12.460 · CI runner 锁版本', () => {
-  it('窗口自证:三个 workflow 都在,且确实解析出了 job', () => {
-    expect(files.sort()).toEqual(['ci.yml', 'docker-image.yml', 'star-history.yml']);
+  it('CI、镜像、源码证明和趋势工作流均可解析出任务', () => {
+    expect(files.sort()).toEqual(['ci.yml', 'docker-image.yml', 'source-evidence.yml', 'star-history.yml']);
     for (const f of files) expect(runnersOf(f).length, f).toBeGreaterThan(0);
   });
 

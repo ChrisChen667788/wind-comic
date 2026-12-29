@@ -1,0 +1,75 @@
+openapi: 3.0.3
+info:
+  title: Wind Comic local diagnostics
+  version: 1.0.0
+  description: Read-only process and readiness probes. No provider calls. This contract covers only these two endpoints.
+servers:
+  - url: http://localhost:3000
+    description: Default local development server
+paths:
+  /api/health:
+    get:
+      operationId: checkReadiness
+      summary: Check database access and local token signing
+      responses:
+        '200':
+          description: Both checks succeeded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ready'
+              example: {ok: true, checks: {db: ok, auth: ok}}
+        '503':
+          description: One or more checks failed. Inspect server logs locally for details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unavailable'
+              example: {ok: false, checks: {db: fail, auth: ok}, reasons: [db_unreachable]}
+  /api/build-info:
+    get:
+      operationId: readProcessInfo
+      summary: Read process metadata to check whether the service restarted
+      responses:
+        '200':
+          description: Runtime metadata. A process start time cannot identify a Git commit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProcessInfo'
+components:
+  schemas:
+    Checks:
+      type: object
+      required: [db, auth]
+      properties:
+        db: {type: string, enum: [ok, fail]}
+        auth: {type: string, enum: [ok, fail, unknown]}
+    Ready:
+      type: object
+      required: [ok, checks]
+      properties:
+        ok: {type: boolean, enum: [true]}
+        checks:
+          $ref: '#/components/schemas/Checks'
+    Unavailable:
+      type: object
+      required: [ok, checks, reasons]
+      properties:
+        ok: {type: boolean, enum: [false]}
+        checks:
+          $ref: '#/components/schemas/Checks'
+        reasons:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [db_unavailable, db_unreachable, db_not_writable, jwt_secret_missing, jwt_secret_weak, auth_unavailable]
+    ProcessInfo:
+      type: object
+      required: [processStartedAt, uptimeSec, node, pid]
+      properties:
+        processStartedAt: {type: string, format: date-time}
+        uptimeSec: {type: integer, minimum: 0}
+        node: {type: string}
+        pid: {type: integer, minimum: 1}
