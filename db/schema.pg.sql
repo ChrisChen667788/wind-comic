@@ -421,6 +421,15 @@ CREATE TABLE IF NOT EXISTS series_looks (
     data TEXT NOT NULL,
     PRIMARY KEY (user_id, series_id)
   );
+CREATE TABLE IF NOT EXISTS series_pilots (
+    user_id TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    attempt TEXT NOT NULL,
+    decision TEXT NOT NULL,
+    cohort TEXT NOT NULL,
+    PRIMARY KEY (user_id, series_id)
+  );
 CREATE TABLE IF NOT EXISTS shot_vision_audits (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -897,6 +906,10 @@ ALTER TABLE "series_facts" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "series_facts" ADD COLUMN IF NOT EXISTS "data" TEXT;
 ALTER TABLE "series_looks" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "series_looks" ADD COLUMN IF NOT EXISTS "data" TEXT;
+ALTER TABLE "series_pilots" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
+ALTER TABLE "series_pilots" ADD COLUMN IF NOT EXISTS "attempt" TEXT;
+ALTER TABLE "series_pilots" ADD COLUMN IF NOT EXISTS "decision" TEXT;
+ALTER TABLE "series_pilots" ADD COLUMN IF NOT EXISTS "cohort" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "shot_number" INTEGER;
 ALTER TABLE "shot_vision_audits" ADD COLUMN IF NOT EXISTS "score" INTEGER;

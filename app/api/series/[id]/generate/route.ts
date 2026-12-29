@@ -8,6 +8,8 @@
  * 安全:登录 + 只动本人名下该系列的集。body.force=true 可重生已出的集。
  * 并发由 SERIES_CONCURRENCY 调(默认 1,逐集串行 —— 整片生成很重,避免轰炸上游/超预算)。
  */
+import { randomUUID } from 'node:crypto';
+import { readPilot, pilotTarget, claimSeriesSelection, SeriesConflict } from '@/lib/repos/series-pilot';
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../../auth/lib';
@@ -35,12 +37,22 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const userId = payload.sub;
 
-  let body: any = {}; try { body = await request.json(); } catch {}
+  const raw = await request.text();
+  let body: any;
+  try { body = JSON.parse(raw || '{}'); } catch { return NextResponse.json({error:'请求格式有误。'}, {status:400}); }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) return NextResponse.json({error:'请求格式有误。'}, {status:400});
   const force = body?.force === true;
 
   const all = await listSeriesEpisodesFull(id, userId);
   if (all.length === 0) return NextResponse.json({ error: '系列无剧集(或非本人)' }, { status: 404 });
-  const targets = selectGeneratableEpisodes(all, { force });
+  const state = await readPilot(id,userId,all);
+  const blocked = () => NextResponse.json({ code:'pilot_review',error:'请先核对试制集。审核通过前不能启动整季生成或强制重做。' },{status:409});
+  const trial = 'pilot' in body;
+  const candidate = pilotTarget(all,state);
+  if (trial && (force || !candidate || body.pilot !== candidate.id || (body.previous ?? null) !== (state?.attempt ?? null))) return blocked();
+  if (!trial && (('previous' in body) || (state && state.phase !== 'approved'))) return blocked();
+  const pilot = trial ? {attempt:randomUUID(),previous:state?.attempt??null} : null;
+  const targets = pilot && candidate ? [candidate] : selectGeneratableEpisodes(all, { force });
   if (targets.length === 0) {
     return NextResponse.json({ ok: true, started: 0, message: '没有待生成的剧集(都已生成或正在生成)' });
   }
@@ -70,7 +82,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   // 每集粗估 ¥6(图+视频+音),与单集管线同源预算控制。
   const { assertBudget } = await import('@/lib/budget-enforce');
   const { pipelineCostForBudget } = await import('@/lib/mock-cost'); // v13.6:零 key 演示(无可用真引擎)估 0,其余照常估价
-  const b = await assertBudget({ userId, pendingCostCny: targets.length * pipelineCostForBudget({}), hold: process.env.PIPELINE_QUEUE === '1' ? undefined : hold });
+  const b = await assertBudget({ userId, pendingCostCny: pilot ? pipelineCostForBudget({videoShots:0}) : targets.length * pipelineCostForBudget({}), hold: process.env.PIPELINE_QUEUE === '1' ? undefined : hold });
   if (!b.allow) return NextResponse.json({ error: b.guard.message, code: 'budget_exceeded', guard: b.guard }, { status: 402 });
 
   // 每集 → CreatePipelineInput(premise 作创意 + 继承锚点一致性资产)
@@ -83,6 +95,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
     return {
     idea: directive ? `${directive}${ownIdea}` : ownIdea,
     seriesRecap: recap || undefined, // 也单独透传,供管线/展示需要时用
+    ...(pilot && {pilotAttempt:pilot.attempt}),
     actorId: userId,
     projectId: ep.id,
     aspect: ep.aspect || '16:9',
@@ -95,7 +108,11 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   };
 
   // 先标 active —— 前端轮询立即看到「生成中」,并防重复触发
-  for (const ep of targets) await setEpisodeStatus(ep.id, 'active');
+  try { await claimSeriesSelection(id,userId,all,targets,pilot); }
+  catch(e) {
+    if(e instanceof SeriesConflict) return NextResponse.json({error:'剧集已变化，请刷新核对。'},{status:409});
+    throw e;
+  }
 
   // ── v12.19.0 持久任务队列(抗重启)──────────────────────────────────────────
   // PIPELINE_QUEUE=1:每集入 pipeline_jobs(与单集创作同一队列 + worker),进程重启由

@@ -331,10 +331,33 @@ async function main() {
     assert.deepEqual(checkEpisodeOrder(rows.slice(1)).filter(x=>x.project===two.id).map(x=>x.category),['人物','造型']);
     assert.equal(JSON.stringify(rows).includes('example.invalid'),false);
     console.log('OK read-only episode references, missing prior and shot number');
+    const {claimSeriesSelection,readPilot,decidePilot}=requireLocal('./lib/repos/series-pilot.ts');
+    const eps=await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id);
+    await claimSeriesSelection(seriesId,u.id,eps,[one],{attempt:'try1',previous:null});
+    await assert.rejects(()=>claimSeriesSelection(seriesId,u.id,eps,[two],null));
+    await db.run("UPDATE projects SET status='draft' WHERE id=?",[one.id]);
+    await createAsset({projectId:one.id,type:'pilot_video',name:'Preview',data:{pilotAttempt:'try1'},mediaUrls:['/api/serve-file?key=preview']});
+    const pilot=await readPilot(seriesId,u.id,eps);
+    assert.equal(pilot.phase,'review');
+    assert.equal(await decidePilot(seriesId,u.id,'try1',pilot.cut,false),200);
+    assert.equal(await decidePilot(seriesId,u.id,'try1',pilot.cut,true),409);
+    await assert.rejects(()=>claimSeriesSelection(seriesId,u.id,eps,[two],null));
+    await claimSeriesSelection(seriesId,u.id,eps,[one],{attempt:'try2',previous:'try1'});
+    await db.run("UPDATE projects SET status='draft' WHERE id=?",[one.id]);
+    await db.run("UPDATE project_assets SET data=? WHERE project_id=? AND type='pilot_video'",[JSON.stringify({pilotAttempt:'try2'}),one.id]);
+    const secondPilot=await readPilot(seriesId,u.id,eps);
+    assert.equal(await decidePilot(seriesId,u.id,'try2',secondPilot.cut,true),200);
+    assert.equal((await readPilot(seriesId,u.id,eps)).phase,'approved');
+    await db.run("DELETE FROM project_assets WHERE project_id=? AND type='pilot_video'",[one.id]);
+    assert.equal((await readPilot(seriesId,u.id,eps)).phase,'changed');
+    await assert.rejects(()=>claimSeriesSelection(seriesId,u.id,eps,[two],null));
+    console.log('OK removing the approved pilot keeps the batch closed');
+    console.log('OK pilot rejection blocks subsequent episodes, stale approval and concurrent batch');
     for(const ep of await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id))
       assert(await deleteProjectCascade(ep.id,u.id));
     assert.equal((await db.query('SELECT series_id FROM series_facts WHERE series_id=?',[seriesId])).length,0);
     assert.equal((await db.query('SELECT series_id FROM series_looks WHERE series_id=?',[seriesId])).length,0);
+    assert.equal((await db.query('SELECT series_id FROM series_pilots WHERE series_id=?',[seriesId])).length,0);
     console.log('OK series story day, earlier reference, stale write and cleanup');
     console.log('OK episode fact ranges, stale writes and final episode deletion');
   }

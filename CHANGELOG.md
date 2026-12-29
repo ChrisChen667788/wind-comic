@@ -49,6 +49,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Story-day wardrobe · 跨集造型日历 | [v14.13.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.13.0) | [Plan character looks by story day](docs/story-looks.md). Override a flashback shot without changing the rest of the episode. Saving does not regenerate any frames. Back up and migrate PostgreSQL before upgrading. |
 | Recap review · 前情提要审核 | [v14.14.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.14.0) | [Review excerpts from earlier episodes](docs/recap-review.md) before producing a season. Changes to the source require another review before jobs can enter the queue. Back up and migrate PostgreSQL before upgrading. |
 | Series continuity · 跨集引用检查 | [v14.15.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.15.0) | [Preview a new episode order](docs/series-continuity.md) and trace missing references back to individual shots. The saved series order stays intact. |
+| Series pilot · 单集静音试制与整季审核 | [v14.16.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.16.0) | Render a silent [storyboard pilot](docs/series-pilot.md) locally before starting a season. Replacing the preview invalidates approval. Back up PostgreSQL and run the migration before upgrading. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

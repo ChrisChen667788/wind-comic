@@ -117,6 +117,7 @@ async function clearSeriesFacts(tx:DbExecutor, owner:SeriesOwner) {
   const pair=[owner.user_id,owner.series_id];
   await tx.run('DELETE FROM series_facts WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
   await tx.run('DELETE FROM series_looks WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
+  await tx.run('DELETE FROM series_pilots WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
 }
 
 /** v11.2.0: 项目级联表(删项目时一并清空,事务内执行)。 */

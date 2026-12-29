@@ -4,6 +4,8 @@
  */
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../auth/lib';
+import { readPilot, pilotTarget } from '@/lib/repos/series-pilot';
+import { pipelineCostForBudget } from '@/lib/mock-cost';
 import { listSeriesEpisodes } from '@/lib/repos/series-repo';
 import { listAssetsByType } from '@/lib/repos/asset-repo';
 
@@ -29,5 +31,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     seasonCover = urlOf((await listAssetsByType(anchorId, 'season_cover'))[0]);
     seasonVideo = urlOf((await listAssetsByType(anchorId, 'season_video'))[0]);
   }
-  return NextResponse.json({ ok: true, seriesId: id, episodes, seasonCover, seasonVideo });
+  const pilot = await readPilot(id,payload.sub,episodes);
+  const trial = pilotTarget(episodes,pilot);
+  return NextResponse.json({ ok: true, seriesId: id, episodes, seasonCover, seasonVideo, pilot,
+    trial: trial ? { project:trial.id, estimate:pipelineCostForBudget({videoShots:0}) } : null,
+  },{headers:{'Cache-Control':'private, no-store'}});
 }

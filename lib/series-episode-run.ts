@@ -34,6 +34,7 @@ export async function runSeriesEpisodeOnce(
     await deps.setEpisodeStatus(episodeId, 'failed');
     throw new Error(pipelineError);
   }
-  await deps.setEpisodeStatus(episodeId, 'completed');
+  // The pilot renderer already saved a draft and its separate preview in both execution modes.
+  if (!(input as {pilotAttempt?:string}|null)?.pilotAttempt) await deps.setEpisodeStatus(episodeId, 'completed');
   return true;
 }

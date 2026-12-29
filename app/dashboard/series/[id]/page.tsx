@@ -12,6 +12,8 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
+import { SeriesPilot, type Trial } from '@/components/series/SeriesPilot';
+import type { SeriesPilot as Pilot } from '@/lib/repos/series-pilot';
 import { SeriesContinuity } from '@/components/series/SeriesContinuity';
 import { RecapReview } from '@/components/series/RecapReview';
 import { SeriesLooks } from '@/components/series/SeriesLooks';
@@ -89,12 +91,17 @@ export default function SeriesPanel() {
     return tok ? { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` } : { 'Content-Type': 'application/json' };
   }, []);
 
+  const [pilot,setPilot]=useState<Pilot|null>(null);
+  const [trial,setTrial]=useState<Trial|null>(null);
+  const held=!!pilot && pilot.phase!=='approved';
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/series/${encodeURIComponent(seriesId)}`, { headers: authHeaders() });
       const body = await res.json();
       if (res.ok && Array.isArray(body.episodes)) {
         setEpisodes(body.episodes);
+        setPilot(body.pilot??null);
+        setTrial(body.trial??null);
         setSeasonCover(body.seasonCover ?? null);
         setSeasonVideo(body.seasonVideo ?? null);
       } else if (!res.ok) {
@@ -113,16 +120,27 @@ export default function SeriesPanel() {
     return () => clearInterval(timer);
   }, [hasActive, load]);
 
-  const batchGenerate = async (force = false) => {
+  const decidePilot = async (decision:'approve'|'reject') => {
+    if (!pilot||busy) return;
+    setBusy(true);setMsg('');
+    try {
+      const res=await fetch(`/api/series/${encodeURIComponent(seriesId)}/pilot`,{
+        method:'PATCH',headers:authHeaders(),body:JSON.stringify({attempt:pilot.attempt,cut:pilot.cut,decision}),
+      });
+      if(!res.ok)setMsg((await res.json()).error||'操作未完成，请刷新核对。');
+    } catch { setMsg('未收到审核回执，请核对当前状态。'); }
+    finally {await load();setBusy(false);}
+  };
+  const batchGenerate = async (force = false, trialProject?:string) => {
     if (busy) return;
     setBusy(true); setMsg('');
     try {
       const res = await fetch(`/api/series/${encodeURIComponent(seriesId)}/generate`, {
         // v12.165:整季统一制作语言(系统默认;'auto' 则按各集创意自动检测)
-        method: 'POST', headers: authHeaders(), body: JSON.stringify({ force, language: getSystemLanguage() }),
+        method: 'POST', headers: authHeaders(), body: JSON.stringify({ force, language: getSystemLanguage(), ...(trialProject && {pilot:trialProject,previous:pilot?.attempt??null}) }),
       });
       const body = await res.json();
-      if (!res.ok) { setMsg(body?.error || `失败 ${res.status}`); return; }
+      if (!res.ok) { setMsg(body?.error || `失败 ${res.status}`); await load(); return; }
       // v12.23.0:队列模式无 concurrency 字段,按 mode 分支文案(不再显示「并发 undefined」)
       setMsg(body.started > 0
         ? (body.mode === 'queue'
@@ -203,16 +221,18 @@ export default function SeriesPanel() {
         <span>{t.seriesDetail.statPending.replace('{n}', String(pending))}</span>
       </div>
 
-      <div className="flex items-center gap-2 mb-5">
+      <SeriesPilot key={seriesId+'-'+pilot?.attempt+'-'+pilot?.cut} pilot={pilot} trial={trial} episodes={episodes} busy={busy}
+        start={id=>void batchGenerate(false,id)} review={decision=>void decidePilot(decision)} />
+      <div className="flex flex-wrap items-center gap-2 mb-5">
         <button
           onClick={() => batchGenerate(false)}
-          disabled={busy || pending === 0}
+          disabled={held || busy || pending === 0}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-sm font-medium disabled:opacity-40">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
           {t.seriesDetail.batchGenerateBtn}{pending > 0 ? t.seriesDetail.batchGeneratePendingHint.replace('{n}', String(pending)) : ''}
         </button>
         {done > 0 && (
-          <button onClick={() => batchGenerate(true)} disabled={busy}
+          <button onClick={() => batchGenerate(true)} disabled={held || busy}
             className="px-3 py-2 rounded-xl border border-white/15 text-gray-300 text-xs hover:text-white disabled:opacity-40">
             {t.seriesDetail.regenerateAll}
           </button>

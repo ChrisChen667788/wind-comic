@@ -14,8 +14,9 @@ import { nanoid } from 'nanoid';
 const h = vi.hoisted(() => ({
   instances: [] as Array<Record<string, unknown>>,
   directorIdeas: [] as string[],
+  gates: [] as string[],
   cp: null as null | { plan: unknown; styleBibleUrl: string },
-  /** 设了就让编剧交出这份剧本、截断点后移到角色设计;不设 = 编剧处截断 */
+  /** 设了就让编剧交出这份剧本、截断点后移到剧本审核;不设 = 编剧处截断 */
   script: null as null | { title: string; synopsis: string; shots: Array<{ shotNumber: number; dialogue: string }> },
   failLanguageWrite: false,
 }));
@@ -60,7 +61,11 @@ vi.mock('@/services/hybrid-orchestrator', async (importOriginal) => {
       if (!h.script) throw new Error('STOP_AFTER_STYLE_BIBLE');
       return JSON.parse(JSON.stringify(h.script)) as never;
     }
-    async runCharacterDesigner(): Promise<never> { throw new Error('STOP_AFTER_WRITER'); }
+    // 角色设计异常会被管线降级处理。改在剧本审核处终止，避免继续制图、合成和下载测试域名。
+    async waitForGate(gateId: string): Promise<never> {
+      h.gates.push(gateId);
+      throw new Error('STOP_AFTER_WRITER');
+    }
   }
   return { ...real, HybridOrchestrator };
 });
@@ -82,23 +87,31 @@ const RU_IDEA = 'Экипаж звездолёта находит древние
 async function run(opts: { style?: string; idea: string; language?: unknown; projectId?: string; resume?: boolean; replicaScript?: unknown; requirements?: unknown; references?: unknown }) {
   h.instances.length = 0;
   h.directorIdeas.length = 0;
+  h.gates.length = 0;
+  const stopAfterScript = Boolean(h.script || opts.replicaScript);
+  const steps: string[] = [];
   const projectId = opts.projectId ?? `plp-${nanoid(8)}`;
   const statuses: string[] = [];
   const scripts: Array<{ shots: Array<{ dialogue?: string }> }> = [];
   await runCreatePipeline(
     { actorId: await pipelineUserId(),
-      idea: opts.idea, projectId, style: opts.style,
+      idea: opts.idea, projectId, style: opts.style, enableGates: stopAfterScript,
       ...(opts.language !== undefined ? { language: opts.language } : {}),
       ...(opts.replicaScript ? { replicaScript: opts.replicaScript } : {}),
       ...(opts.requirements ? { requirements: opts.requirements } : {}),
       ...(opts.references ? { references: opts.references } : {}),
     } as never,
     (type, data) => {
+      if (type === 'step') steps.push((data as { step: string }).step);
       if (type === 'status') statuses.push(String((data as { message?: string })?.message ?? ''));
       if (type === 'script') scripts.push(JSON.parse(JSON.stringify(data)));
     },
     opts.resume ? { resume: true } : undefined,
   );
+  if (stopAfterScript) {
+    expect(h.gates).toEqual(['after-script']);
+    expect(steps).not.toContain('design');
+  }
   return {
     projectId,
     stored: await getProjectLanguage(projectId),

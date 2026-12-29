@@ -38,6 +38,8 @@ import { judgePipelineOutcome } from './pipeline-outcome';
 export const activeOrchestrators: Map<string, HybridOrchestrator> = new Map();
 
 export interface CreatePipelineInput {
+  /** Series-only, issued by the owner-scoped batch route. Stop at a silent local cut. */
+  pilotAttempt?: string;
   scriptIntent?: LockedIntent | 'adapt';
   /** 已过 normalize + 安全闸门 + prompt 增强的最终创意 */
   idea: string;
@@ -885,13 +887,33 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       send('storyboards', storyboards);
     }
 
-    if (requirements.animation) {
+    const demoPilot = !!input.pilotAttempt && process.env.MOCK_ENGINES === '1';
+    if (requirements.animation && !demoPilot) {
       const realBoards = new Set(storyboards.filter(b => hasStoryboardImage(b.imageUrl)).map(b => b.shotNumber));
       const missing = script.shots.filter((s: { shotNumber: number }) => !realBoards.has(s.shotNumber));
       if (missing.length) {
         await blockProduction('storyboardRender', ['缺少动画分镜图，镜号 ' + missing.map((s: { shotNumber: number }) => s.shotNumber).join('、')], true);
         return;
       }
+    }
+    if (input.pilotAttempt) {
+      send('step', { step: 'pilot' });
+      try {
+        const { renderSeriesPilot } = await import('./series-pilot-render');
+        const { storagePut } = await import('./storage');
+        const { bytes, duration } = await renderSeriesPilot(script.shots, storyboards, orchestrator.getAspect(), demoPilot);
+        const { url } = await storagePut(bytes, 'video/mp4', '.mp4');
+        await upsertAsset({
+          projectId, type: 'pilot_video', name: '试制集 · 静音分镜样片',
+          data: { duration, pilotAttempt: input.pilotAttempt, isAnimatic: true, demo: demoPilot },
+          mediaUrls: [url], persistentUrl: url,
+        });
+        await updateProjectById(projectId, { status: 'draft' });
+        send('complete', { projectId, pilot: true });
+      } catch {
+        await blockProduction('pilot', ['试制未完成。请检查分镜图、时长、FFmpeg 和媒体存储。']);
+      }
+      return;
     }
     send('step', { step: 'video' });
     // ── 6. Video Producer（角色图+场景图+分镜脚本→Veo，增强一致性）──

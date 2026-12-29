@@ -121,6 +121,7 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
         const spec = job.payload as CreatePipelineInput;
         const pendingCostCny = job.attempts <= 1 || !job.step ? pipelineCostForBudget({
           videoProvider: job.payload?.videoProvider,
+          ...(spec?.pilotAttempt && { videoShots: 0 }),
           ...scriptBudget(spec?.idea, spec?.scriptIntent, spec?.requirements?.defaultShotSeconds),
         }) : 0;
         const b = await assertBudget({ userId: job.userId, pendingCostCny, hold });

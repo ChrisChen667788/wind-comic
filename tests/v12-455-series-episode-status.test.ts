@@ -26,6 +26,12 @@ vi.mock('@/lib/repos/series-repo', async (orig) => {
     setEpisodeStatus: async (id: string, status: string) => { h.statuses.push([id, status]); },
   };
 });
+vi.mock('@/lib/repos/series-pilot', async orig => ({
+  ...await orig<Record<string, unknown>>(),
+  claimSeriesSelection: async (_s:string,_u:string,_all:unknown,selected:{id:string}[]) => {
+    for(const e of selected) h.statuses.push([e.id,'active']);
+  },
+}));
 vi.mock('@/lib/create-pipeline', () => ({
   runCreatePipeline: async (input: { projectId: string }, emit: (t: string, d: unknown) => void) => {
     const b = h.behaviour[input.projectId];
