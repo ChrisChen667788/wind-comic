@@ -138,6 +138,13 @@ describe('上传入库', () => {
 });
 
 describe('修改', () => {
+  it('校准高度不允许其他轴超过导演台可保存的 300 米，拒绝时不写入', async () => {
+    const m: StageModel = (await upload(boxGlb(4, 1, 0.4321), { fileUnit: 'm' })).body.model;
+    expect((await patch(m.id, { measureM: 76, name: '超限' })).status).toBe(400);
+    expect((await patch(m.id, { modelGroup: '展台' })).body.model).toMatchObject({ size: m.size, name: m.name });
+    expect((await patch(m.id, { measureM: 75 })).body.model.size.w).toBe(300);
+  });
+
   it('改尺寸等比、改朝向会重画缩略图、没给的字段不动', async () => {
     const m: StageModel = (await upload(boxGlb(1 + Math.random() / 1000, 0.5, 0.2), { promptEn: 'plank' })).body.model;
     const bigger = (await patch(m.id, { measureM: m.size.h * 2 })).body.model as StageModel;
@@ -415,4 +422,19 @@ it('同一账号可显式分组，旧记录不自动归组，重复导入不改�
   expect((await patch(model.id, { modelGroup: '城墙' })).body.model.modelGroup).toBe('城墙');
   expect((await list()).models.find((m: StageModel) => m.id === model.id).modelGroup).toBe('城墙');
   expect((await patch(model.id, { modelGroup: '' })).body.model.modelGroup).toBeUndefined();
+});
+
+it('同一模型使用米、厘米和毫米分别标定，服务端重算并保留正面修正', async () => {
+  const mark = Math.random() / 100;
+  for (const [unit,k] of [['m',1], ['cm',100], ['mm',1000]] as const) {
+    const file = boxGlb(1.3*k, 1.8*k, 0.7*k, { translation:[mark, -0.3*k, 0.5*k] });
+    const res = await upload(file, {fileUnit:unit, yawOffsetDeg:'90'});
+    expect(res.status).toBe(201);
+    expect(res.body.model).toMatchObject({size:{w:1.3,h:1.8,d:0.7},yawOffsetDeg:90});
+    const reused = await upload(file,{fileUnit:'auto'});
+    expect(reused.status).toBe(200);
+    expect(reused.body.model.size).toEqual(res.body.model.size);
+  }
+  expect((await upload(freshGlb(), {fileUnit:'inch'})).status).toBe(400);
+  expect((await upload(boxGlb(3,301,1), {fileUnit:'m'})).status).toBe(400);
 });

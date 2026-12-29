@@ -9,7 +9,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
 import { checkModelFields } from '@/lib/stage-model-input';
-import { measureAxis, scaleSize } from '@/lib/stage-models';
+import { resizeModel } from '@/lib/model-units';
 import { modelShotReferences, deleteStageModel, getStageModel, updateStageModel, type StageModelPatch } from '@/lib/repos/stage-model-repo';
 
 export const runtime = 'nodejs';
@@ -29,7 +29,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
   if (!fields.ok) return NextResponse.json({ error: fields.error }, { status: 400 });
   const { measureM, ...rest } = fields.value;
   const patch: StageModelPatch = rest;
-  if (measureM) patch.size = scaleSize(before.size, measureM / before.size[measureAxis(before.size)]);
+  if (measureM !== undefined) {
+    const size = resizeModel(before.size, measureM);
+    if (!size) return NextResponse.json({ error: '校准后尺寸无效或有边超过 300 米，请调小实际尺寸。' }, { status: 400 });
+    patch.size = size;
+  }
 
   const category = rest.category ?? before.category, yaw = rest.yawOffsetDeg ?? before.yawOffsetDeg;
   if (category !== before.category || yaw !== before.yawOffsetDeg) {

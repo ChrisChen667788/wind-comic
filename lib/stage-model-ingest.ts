@@ -5,7 +5,8 @@
 import { contentHashKey, storagePut } from './storage';
 import { readGlb } from './glb';
 import { ModelTooHeavy, renderModelThumb, solidFill, SOLID_MIN_FILL } from './stage-model-render';
-import { guessGrade, guessRealSize, measureAxis, scaleSize, type ModelCategory, type StageModel } from './stage-models';
+import { calibrateModel } from './model-units';
+import { guessGrade, type ModelCategory, type StageModel } from './stage-models';
 import { MODELS_PER_USER, type ModelFields } from './stage-model-input';
 import { countStageModels, createStageModel, findStageModelByFile } from './repos/stage-model-repo';
 
@@ -20,8 +21,9 @@ export async function ingestStageModel(userId: string, buf: Buffer, f: ModelFiel
   const parsed = readGlb(buf);
   if (!parsed.ok) return { ok: false, status: 400, error: parsed.error };
   const { mesh } = parsed;
-  let size = guessRealSize({ w: mesh.max[0] - mesh.min[0], h: mesh.max[1] - mesh.min[1], d: mesh.max[2] - mesh.min[2] }, f.category);
-  if (f.measureM) size = scaleSize(size, f.measureM / size[measureAxis(size)]);
+  const calibrated = calibrateModel(mesh, f.category, f.fileUnit, f.measureM);
+  if (!calibrated) return { ok: false, status: 400, error: '换算后尺寸无效或超过 300 米，请检查文件单位。' };
+  const { size } = calibrated;
   const yawOffsetDeg = f.yawOffsetDeg ?? 0;
 
   let thumbPng: Buffer;

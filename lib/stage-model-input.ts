@@ -1,6 +1,7 @@
 /**
  * lib/stage-model-input — 素材库接口收到的字段怎么校验(v13.35)。上传与修改共用一份。
  */
+import { isModelUnit, type ModelUnit } from './model-units';
 import { isPromptEn, STAGE_PROP_EN_MAX } from './stage-props';
 import { cleanTags, isCategory, isGrade, MODEL_NAME_MAX, type ModelCategory, type ModelGrade } from './stage-models';
 
@@ -9,6 +10,7 @@ export const MODELS_PER_USER = 500;
 
 export interface ModelFields {
   modelGroup?: string;
+  fileUnit?: ModelUnit;
   category?: ModelCategory; grade?: ModelGrade; name?: string; promptEn?: string; tags?: string[];
   /** 实际尺寸:主要那条边(高,扁平的是宽)有多少米 */
   measureM?: number;
@@ -26,6 +28,10 @@ export function checkModelFields(raw: Record<string, unknown>): { ok: true; valu
   if (raw.grade !== undefined) {
     if (!isGrade(raw.grade)) return bad('精细度只能是 white(白模)/ rough(粗模)/ fine(精模)');
     out.grade = raw.grade;
+  }
+  if (raw.fileUnit !== undefined) {
+    if (!isModelUnit(raw.fileUnit)) return bad('文件单位仅支持自动估算、米、厘米或毫米');
+    out.fileUnit = raw.fileUnit;
   }
   if (raw.modelGroup !== undefined) {
     if (typeof raw.modelGroup !== 'string' || raw.modelGroup.trim().length > 40 || /[\u0000-\u001f\u007f]/.test(raw.modelGroup))

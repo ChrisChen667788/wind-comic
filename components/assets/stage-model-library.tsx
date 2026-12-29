@@ -12,9 +12,12 @@ import { CircleNotch, CubeFocus, MagicWand, PencilSimple, Plus, Trash, UploadSim
 import { getToken } from '@/lib/auth';
 import { loadList } from '@/lib/load-list';
 import {
-  AXIS_CN, BUILTIN_MODELS, GRADE_HINT, measureAxis, scaleSize, MODEL_CATEGORIES, MODEL_FILE_MAX_MB, MODEL_GRADES, MODEL_NAME_MAX, rankModels, suggestForShot,
+  AXIS_CN, BUILTIN_MODELS, GRADE_HINT, measureAxis, MODEL_CATEGORIES, MODEL_FILE_MAX_MB, MODEL_GRADES, MODEL_NAME_MAX, rankModels, suggestForShot,
   type ModelCategory, type ModelGrade, type StageModel,
 } from '@/lib/stage-models';
+import { ModelScalePreview, type ScalePreview } from './model-scale-preview';
+import { resizeModel, type ModelUnit } from '@/lib/model-units';
+import { readGlb } from '@/lib/glb';
 import { StageModelGenerator } from './stage-model-generator';
 
 const authInit = (init: RequestInit = {}): RequestInit => {
@@ -62,19 +65,43 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const shown = useMemo(() => rankModels(all, { category: category === 'all' ? undefined : category, grade: grade || undefined, q, tags }), [all, category, grade, q, tags]);
   const suggested = useMemo(() => (mode === 'pick' && !q.trim() ? suggestForShot(shotText, shown) : []), [mode, q, shotText, shown]);
 
-  async function upload(file: File) {
+  const [preview, setPreview] = useState<ScalePreview>();
+  function inspect(file: File) {
+    setPreview(undefined);
     setMsg(null);
     if (!/\.glb$/i.test(file.name)) return setMsg({ text: '只收 .glb 文件 —— Blender、Tripo 等工具导出时选 glTF Binary (.glb)', bad: true });
     if (file.size > MODEL_FILE_MAX_MB * 1024 * 1024) return setMsg({ text: `文件超过 ${MODEL_FILE_MAX_MB}MB,请先减面或压缩贴图`, bad: true });
     setUploading(true);
+    const reader = new FileReader();
+    const failed = () => { setUploading(false); setMsg({ text: '文件无法读取，请重新选择。', bad: true }); };
+    reader.onerror = failed;
+    reader.onabort = failed;
+    reader.onload = () => {
+      setUploading(false);
+      if (!(reader.result instanceof ArrayBuffer)) return failed();
+      const parsed = readGlb(new Uint8Array(reader.result));
+      if (!parsed.ok) return setMsg({ text: parsed.error, bad: true });
+      const { min, max } = parsed.mesh;
+      setPreview({ file, bounds: { min, max }, category: category === 'all' ? 'prop' : category });
+    };
+    try { reader.readAsArrayBuffer(file); } catch { failed(); }
+  }
+
+  async function upload(unit: ModelUnit, yaw: number) {
+    if (!preview || uploading) return;
+    setUploading(true);
+    setMsg(null);
     try {
       const form = new FormData();
-      form.set('file', file);
-      form.set('category', category === 'all' ? 'prop' : category);
+      form.set('file', preview.file);
+      form.set('category', preview.category);
+      form.set('fileUnit', unit);
+      form.set('yawOffsetDeg', String(yaw));
       const r = await fetch('/api/stage-models', authInit({ method: 'POST', body: form }));
       const b = await r.json().catch(() => ({}));
       if (!r.ok || !b.model) throw new Error(b.error || b.message || `HTTP ${r.status}`);
       setMine((list) => [b.model, ...list.filter((m) => m.id !== b.model.id)]);
+      setPreview(undefined);
       // 让刚传的这件一定看得到:清掉会把它筛掉的条件
       setQ(''); setGrade(''); setTagText(''); if (category !== 'all') setCategory(b.model.category);
       setEditing(b.model.id);
@@ -148,10 +175,11 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           {uploading ? <CircleNotch size={12} className="animate-spin" /> : <UploadSimple size={12} />} 上传模型
         </button>
         <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden aria-label="选择 GLB 文件"
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f); }} />
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) inspect(f); }} />
       </div>
 
       {busyHint && <p className="text-[11px] opacity-70">{busyHint}</p>}
+      {preview && <ModelScalePreview preview={preview} busy={uploading} cancel={() => { setPreview(undefined); setMsg(null); }} confirm={upload} />}
       {msg && <p role={msg.bad ? 'alert' : 'status'} className={`text-[11px] ${msg.bad ? 'text-[var(--cinema-amber)]' : 'opacity-75'}`}>{msg.text}</p>}
       {loadError && (
         <p role="alert" className="text-[11px] text-[var(--cinema-amber)]">
@@ -235,8 +263,8 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
   const [tags, setTags] = useState(m.tags.join('、'));
   const [measure, setMeasure] = useState(String(m.size[axis]));
   const measureM = Number(measure);
-  const preview = Number.isFinite(measureM) && measureM >= 0.01 && measureM <= 300 && m.size[axis] > 0
-    ? scaleSize(m.size, measureM / m.size[axis]) : null;
+  const preview = measureM === m.size[axis] ? m.size : resizeModel(m.size, measureM);
+  const sizeError = '调整时请输入 0.01 到 300 米，换算后各边均不得超过 300 米';
   const [yaw, setYaw] = useState(m.yawOffsetDeg);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -244,7 +272,7 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setSaving(true); setError('');
-    if (!preview) { setError("尺寸需在 0.01 到 300 米之间"); setSaving(false); return; }
+    if (!preview) { setError(sizeError); setSaving(false); return; }
     const err = await onSave({
       name, category, grade, promptEn, tags,
       ...(group.trim() !== (m.modelGroup ?? '') ? { modelGroup: group.trim() } : {}),
@@ -274,10 +302,10 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
         <p className="text-[11px] opacity-70">同类别、同组的模型可在导演台切换档位。清空组名即可退出。</p>
         <label className="flex items-center gap-1" title="镜头描述里出现这些词时,会推荐这件模型">标签<input value={tags} placeholder="用顿号分开" onChange={(e) => setTags(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
         <label className="flex items-center gap-1" title="3D 软件导出的单位常常不准,按实物填">
-          实际{AXIS_CN[axis]}<input type="number" min={0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />米
+          实际{AXIS_CN[axis]}<input type="number" min={measureM === m.size[axis] ? undefined : 0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />米
         </label>
         <output aria-label="校准尺寸" className="text-[11px] text-[var(--muted)]">
-          {preview ? `宽 ${preview.w} × 高 ${preview.h} × 深 ${preview.d} 米` : '请输入 0.01 到 300 米之间的尺寸'}
+          {preview ? `宽 ${preview.w} × 高 ${preview.h} × 深 ${preview.d} 米` : sizeError}
         </output>
         <div className="flex items-center gap-1">
           <button type="button" onClick={() => setYaw((yaw + 90) % 360)} title="缩略图里看到的不是正面时,转到正面朝前再保存" className={pill(false)}>正面转 90°</button>

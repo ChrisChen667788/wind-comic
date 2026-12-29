@@ -3,6 +3,7 @@
  * 这里补它不容易造的情形:读不到自己的模型、传错文件、多个人物时给谁换、没动过的字段不送。
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { boxGlb } from './helpers/make-glb';
 import { useState } from 'react';
 import { render, screen, within, waitFor, fireEvent } from '@testing-library/react';
 import { StageModelLibrary } from '@/components/assets/stage-model-library';
@@ -55,8 +56,24 @@ describe('素材库', () => {
   it('上传被拒(比如 Draco 压缩):把服务端说的原因显示出来', async () => {
     serve((url, init) => (init?.method === 'POST' ? { status: 400, body: { error: '用了 Draco 网格压缩,这里打不开 —— 导出时请关掉压缩' } } : { body: { models: [] } }));
     render(<StageModelLibrary />);
-    fireEvent.change(screen.getByLabelText('选择 GLB 文件'), { target: { files: [new File(['x'], 'a.glb')] } });
+    fireEvent.change(screen.getByLabelText('选择 GLB 文件'), { target: { files: [new File([new Uint8Array(boxGlb(1, 2, 1))], 'a.glb')] } });
+    fireEvent.click(await screen.findByRole('button', { name: '确认入库' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Draco/);
+  });
+
+  it('毫米小道具可直接改组，不放大原尺寸', async () => {
+    const tiny = mine({ category: 'prop', size: { w: 0.003, h: 0.005, d: 0.002 } });
+    serve((url, init) => init?.method === 'PATCH'
+      ? { body: { model: { ...tiny, modelGroup: '耳钉' } } }
+      : { body: { models: [tiny] } });
+    render(<StageModelLibrary />);
+    fireEvent.click(await screen.findByRole('button', { name: '编辑女主' }));
+    fireEvent.change(screen.getByLabelText('模型组'), { target: { value: '耳钉' } });
+    fireEvent.click(screen.getByRole('button', { name: '保存' }));
+    await waitFor(() => expect(card('mine1')).toHaveTextContent('耳钉'));
+    const sent = JSON.parse(String(calls.find(c => c.init?.method === 'PATCH')!.init!.body));
+    expect(sent.modelGroup).toBe('耳钉');
+    expect(sent).not.toHaveProperty('measureM');
   });
 
   it('只改名字时保留原始精度，不发送尺寸', async () => {
@@ -272,4 +289,16 @@ it('intersects exact tags, category and grade for both recommendations and resul
   expect(card('mine1')).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: '清空筛选' }));
   expect(card('mine2')).toBeTruthy();
+});
+
+it('标定可预览、可取消，确认前不上传', async () => {
+  render(<StageModelLibrary />);
+  const file = new File([new Uint8Array(boxGlb(110,180,70))], 'demo.glb');
+  fireEvent.change(screen.getByLabelText('选择 GLB 文件'), { target: { files: [file] } });
+  const units = await screen.findByLabelText('文件单位');
+  fireEvent.change(units, {target:{value:'cm'}});
+  expect(screen.getByText(/宽 1.1 米 · 高 1.8 米 · 深 0.7 米/)).toBeVisible();
+  fireEvent.click(screen.getByText('取消导入'));
+  expect(screen.queryByLabelText('模型导入预览')).toBeNull();
+  expect(calls.filter(c=>c.init?.method==='POST')).toHaveLength(0);
 });
