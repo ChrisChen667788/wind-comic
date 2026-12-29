@@ -6,6 +6,7 @@
  * 没配才用可灵。REGEN_4K_ENGINE=kling 可强制用可灵。
  */
 import { hasSeedanceArk, seedanceArkModel, arkModelSpec } from '@/services/seedance-ark.service';
+import { visualCast } from './screen-pair';
 import { loadProjectCast, subjectReferencesFor } from './character-refs';
 import { toEngineRef } from './engine-refs';
 
@@ -29,12 +30,14 @@ export function seedance4kModel(env: Record<string, string | undefined> = proces
  */
 export async function shotPeopleFor4k(projectId: string, shotNumber: number): Promise<{ people: Array<{ imageUrl: string; name: string }>; lost: string[] }> {
   const { cast, shots } = await loadProjectCast(projectId);
-  const list = (shots || []).find((s) => Number(s?.shotNumber) === Number(shotNumber))?.characters;
-  const names = Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string' && !!n.trim()) : undefined;
+  const shot = shots?.find((s) => Number(s?.shotNumber) === Number(shotNumber));
+  const names = visualCast(shot);
+  const { loadStoryLooks } = await import('./repos/series-look-repo');
+  const looks = (await loadStoryLooks(projectId))(shotNumber, names, shot?.shotId);
   const people: Array<{ imageUrl: string; name: string }> = [];
   const lost: string[] = [];
   // 知道这一镜是谁就只给他们;不知道(老项目没存剧本)给全部锁定角色 —— 与单镜重生同一规则
-  for (const s of subjectReferencesFor(names?.length ? names : undefined, cast)) {
+  for (const s of subjectReferencesFor(names?.length ? names : undefined, looks ? { ...cast, looks } : cast)) {
     const u = await toEngineRef(s.imageUrl);
     if (u) people.push({ imageUrl: u, name: s.name });
     else lost.push(s.name);

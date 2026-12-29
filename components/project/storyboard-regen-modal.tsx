@@ -15,6 +15,7 @@
  */
 
 import { useState } from 'react';
+import { CastBlocking } from './cast-blocking';
 import { StoryboardReferenceCheck, useReferenceReview } from './storyboard-reference-check';
 import { X, CircleNotch as Loader2, ArrowsClockwise as RefreshCw, Sparkle as Sparkles, ImageBroken as ImageOff, Upload, Image as ImagePlus } from '@phosphor-icons/react';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
@@ -34,6 +35,7 @@ export function StoryboardRegenModal({
   projectId, shotNumber, currentImageUrl, currentPrompt, defaultAspectRatio,
   onComplete, onCancel,
 }: StoryboardRegenModalProps) {
+  const [savingCast, setSavingCast] = useState(false);
   const [prompt, setPrompt] = useState(currentPrompt || '');
   const [useStyleBible, setUseStyleBible] = useState(true);
   const [useCref, setUseCref] = useState(true);
@@ -136,7 +138,7 @@ export function StoryboardRegenModal({
   };
 
   const handleRegen = async () => {
-    if (busy || uploading || sketchBusy || !review.report) return;
+    if (busy || uploading || sketchBusy || savingCast || !review.report) return;
     const trimmed = prompt.trim();
     if (trimmed.length < 5) {
       setError('prompt 不能短于 5 字');
@@ -419,6 +421,7 @@ export function StoryboardRegenModal({
             </div>
           </div>
 
+          <CastBlocking key={JSON.stringify([projectId, shotNumber])} projectId={projectId} shotNumber={shotNumber} disabled={busy} saving={setSavingCast} refresh={review.retry} />
           <StoryboardReferenceCheck {...review} />
           {/* 状态 / 错误 */}
           {busy && (
@@ -449,7 +452,7 @@ export function StoryboardRegenModal({
             </button>
             <button
               onClick={handleRegen}
-              disabled={busy || uploading || sketchBusy || !review.report || prompt.trim().length < 5 || prompt.trim().length > 2000}
+              disabled={busy || uploading || sketchBusy || savingCast || !review.report || prompt.trim().length < 5 || prompt.trim().length > 2000}
               className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               {busy ? (

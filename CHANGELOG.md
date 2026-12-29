@@ -58,6 +58,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Reference image roles · 参考图分工 | [v14.22.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.22.0) | [Label character references](docs/character-editions.md) by purpose. When only one image is accepted, the front view takes priority. |
 | Character match review · 新建前核对相近角色 | [v14.23.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.23.0) | [Review potential matches](docs/character-editions.md) across your own library and locked project characters before saving. Matching uses names, aliases and exact stored references. |
 | Scene outfits · 按场次换装 | [v14.24.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.24.0) | [Assign an outfit to selected scenes](docs/character-editions.md) and inspect the inherited reference when you undo. Existing renders are unchanged. |
+| Two-person blocking · 双人左右站位 | [v14.25.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.25.0) | [Bind screen positions](docs/character-editions.md) for two named characters. Swapping sides guides reference order without swapping voices or costumes. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

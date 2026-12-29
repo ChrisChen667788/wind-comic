@@ -19,6 +19,7 @@ import {
 } from '@/lib/repos/timeline-identity';
 import { listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { pairFor } from '@/lib/screen-pair';
 import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
@@ -97,6 +98,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     action: s.action || '',
     sceneDescription: s.sceneDescription || '',
     characters: s.characters || [],
+    screenPair: pairFor(s),
     thumbnailUrl: media.get(s.shotNumber)?.thumbnailUrl || null,
     videoUrl: media.get(s.shotNumber)?.videoUrl || null,
   }));

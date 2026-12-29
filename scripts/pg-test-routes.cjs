@@ -245,6 +245,26 @@ async function main() {
     console.log('OK timeline insertion and stale writer');
   }
   {
+    const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
+    const copy = await createProject({ userId: u.id, title: 'visual cast' });
+    const timeline = requireLocal('./app/api/projects/[id]/timeline/route.ts');
+    const context = { params: Promise.resolve({ id: copy.id }) };
+    const { createAsset, listAssetsByType } = requireLocal('./lib/repos/asset-repo.ts');
+    const shot = { shotNumber: 1, characters: ['A','B'], voiceId: 'speaker-A', dialogue: 'A: hello' };
+    await createAsset({ projectId: copy.id, type: 'script', name: '剧本', data: { shots: [shot] } });
+    const { revision, shots } = await (await timeline.GET(req(), context)).json();
+    const pair = {left: 'B', right: 'A'};
+    const bind = { revision, blocking: { shotId: shots[0].shotId, pair } };
+    assert.equal((await timeline.POST(req('POST', bind), context)).status, 200);
+    assert.equal((await timeline.POST(req('POST', bind), context)).status, 409);
+    const [stored] = await listAssetsByType(copy.id, 'script');
+    assert.deepEqual(JSON.parse(stored.data).shots[0], { ...shot, shotId: shots[0].shotId, screenPair: pair });
+    const known = await requireLocal('./lib/character-refs.ts').loadShotCast(copy.id, 1);
+    assert.deepEqual(known.names, ['B','A']);
+    assert(await deleteProjectCascade(copy.id, u.id));
+    console.log('OK two-person screen binding preserves speakers and uses visual order');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');
@@ -342,6 +362,13 @@ async function main() {
     assert.equal(pick(1,['Autumn']).get('Autumn').imageUrl,'https://example.invalid/first.png');
     assert.equal(pick(1,['Other']),undefined);
     assert.equal(pick(2,['Autumn']),undefined);
+    const coat = { action:'wear', character:'Autumn', note:'coat', asset:picture.id, version:picture.version,
+      start:'flashback', end:'flashback', shots:['flashback'] };
+    assert.equal((await look(2,coat)).status,200);
+    assert.equal((await loadStoryLooks(two.id))(1,['Autumn']).get('Autumn').note,'coat');
+    assert.equal((await look(3,{action:'unwear',character:'Autumn',first:'flashback'})).status,200);
+    assert.equal((await loadStoryLooks(two.id))(1,['Autumn']).get('Autumn').note,'white');
+    console.log('OK scene costume override and inheritance');
     const audit=requireLocal('./app/api/series/[id]/continuity/route.ts');
     const {checkEpisodeOrder}=requireLocal('./lib/series-continuity.ts');
     const {rows}=await (await audit.GET(req(),ctx)).json();

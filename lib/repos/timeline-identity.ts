@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ScriptShot } from '@/types/agents';
+import { pairFor } from '../screen-pair';
 import type { DbExecutor } from '../db-driver';
 
 type ScriptRow = { id: string; data: string };
@@ -19,6 +20,7 @@ export function planTimeline(
   body: {
     revision?: string;
     shotOrder?: number[];
+    blocking?: { shotId: string; pair: unknown };
     durations?: Record<string, number>;
     insertions?: Insertion[];
   },
@@ -46,6 +48,18 @@ export function planTimeline(
       throw new TimelineConflict();
     items.set(shot.shotNumber, { ...shot, shotId: id });
     identities.add(id);
+  }
+  if (body.blocking !== undefined) {
+    const edit = body.blocking;
+    if (!body.revision || !edit || typeof edit.shotId !== 'string') throw new TimelineInputError();
+    const shot = Array.from(items.values()).find((s) => s.shotId === edit.shotId);
+    if (!shot) throw new TimelineConflict();
+    if (edit.pair === null) delete shot.screenPair;
+    else {
+      const valid = pairFor({ characters: shot.characters, screenPair: edit.pair });
+      if (!valid) throw new TimelineInputError();
+      shot.screenPair = valid;
+    }
   }
   for (const ins of inserts) {
     if (

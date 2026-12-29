@@ -1,3 +1,4 @@
+import { visualCast, screenDirection, pairFor } from '@/lib/screen-pair';
 import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
 import { refDropFor } from '@/lib/ref-capability';
@@ -2369,7 +2370,7 @@ ${shots.map((s, i) => {
       }
 
       // v2.11 #5: 用集中的一致性策略选取 cref/sref/cw —— 锁脸 → cw 125 / 主角 100 / 配角 80
-      const shotCharacters = shot?.characters || [];
+      const shotCharacters = visualCast(shot);
       const sceneDesc = shot?.sceneDescription || sb.prompt;
       const isProtagonistShot = shotCharacters.length > 0 && (
         shotCharacters[0] === characters[0]?.character ||
@@ -2395,6 +2396,16 @@ ${shots.map((s, i) => {
         // 匹配 lockedCharacters[].name,命中就用该角色独立的 imageUrl 与 cw
         lockedCharacters: shotCast.lockedCharacters,
       });
+      // For a bound pair a designed sheet on the left can precede a locked actor on the right.
+      if (pairFor(shot)) {
+        const pairRefs = storyboardCrefs(shotCharacters, shotCast);
+        if (pairRefs.cref) {
+          refsPick.cref = pairRefs.cref;
+          refsPick.extraCrefs = pairRefs.extras;
+          refsPick.cw = pairRefs.cw ?? 100;
+          refsPick.reason.matchedLockedName = shotCast.lockedCharacters?.find(c => c.imageUrl === pairRefs.cref)?.name;
+        }
+      }
       const crefUrl = refsPick.cref, crefAlt = designedSheetFor(crefUrl, shotCharacters, shotCast);
       const srefUrl = refsPick.sref;
       const matched = refsPick.reason.matchedLockedName ? ` matched=${refsPick.reason.matchedLockedName}` : '';
@@ -2421,7 +2432,7 @@ ${shots.map((s, i) => {
 
       // v10.6.0 竖屏优先:9:16 注入竖构图模板(单主体居中/头部留白/底部 20% 留字幕区);
       // 画幅参数只决定"图多大",构图思维要靠 prompt —— 其他画幅零注入(横屏零回归)。
-      renderPrompt = withVerticalHints(renderPrompt, this.aspect);
+      renderPrompt = withVerticalHints(screenDirection(renderPrompt, shot), this.aspect);
 
       // P1: 注入角色视觉锚点
       const anchorPrompt = buildCharacterAnchorPrompt(this.characterAnchors, looks ? shotCharacters.filter(name => !looks.has(name)) : shotCharacters);
@@ -2883,7 +2894,7 @@ ${shots.map((s, i) => {
       });
 
       // ── 这一镜锁谁:按出场的人分配,用户传的图优先(lib/character-refs)。原来锁了主角就每一镜都把他排第一,没有他的镜头也是 ──
-      const shotCharacters = shot?.characters || [];
+      const shotCharacters = visualCast(shot);
       const looks = storyLooks(shot?.shotNumber ?? board.shotNumber ?? i + 1, shotCharacters, shot?.shotId);
       const shotCast = withStoryLooks(videoCast, looks);
       const subjects = subjectsForShot(shotCharacters, shotCast);
@@ -3025,6 +3036,7 @@ ${shots.map((s, i) => {
       {
         const { withStageDirective } = await import('@/lib/stage-scene-store');
         enhancedPrompt = await withStageDirective(this.projectId, Number(board.shotNumber), enhancedPrompt);
+        if (shot) enhancedPrompt = screenDirection(enhancedPrompt, shot);
       }
 
       // v12.9.1(#2):记下「角色外观描述」片段。S2V-01 已从 subject_reference 提取身份,

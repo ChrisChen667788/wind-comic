@@ -8,6 +8,8 @@
  * `stageDirectiveForShot` 取同一句话 —— 否则又是「同一语义两套口径」,
  * 这个仓已经在转场、音色、称谓词表、相对时间、fetchWithTimeout 上栽过五次。
  */
+import { pickScriptAsset } from './script-asset';
+import { screenDirection } from './screen-pair';
 import type { StageScene } from './stage-blocking';
 import { describeStaging, auditStaging, projectScene } from './stage-blocking';
 
@@ -99,11 +101,24 @@ export async function saveStageScene(projectId: string, scene: StoredStageScene)
  */
 export async function withStageDirective(projectId: string | undefined | null, shotNumber: number, prompt: string): Promise<string> {
   const base = prompt || '';
-  if (!projectId || !Number.isFinite(Number(shotNumber)) || base.includes('. Staging:')) return base;
+  if (!projectId || !Number.isFinite(Number(shotNumber))) return base;
   try {
-    const { stageDirectiveForShot } = await import('./stage-blocking');
-    const staging = stageDirectiveForShot(await getStageScene(projectId, Number(shotNumber)));
-    return staging ? base + staging : base;
+    let staged = base;
+    if (!base.includes('. Staging:')) {
+      const { stageDirectiveForShot } = await import('./stage-blocking');
+      const staging = stageDirectiveForShot(await getStageScene(projectId, Number(shotNumber)));
+      if (staging) staged += staging;
+    }
+    try {
+      const { listAssetsByType } = await import('./repos/asset-repo');
+      const row = pickScriptAsset(await listAssetsByType(projectId, 'script')).row;
+      if (row?.data && (row.data.includes('"screenPair"') || staged.includes('[Screen pair:'))) {
+        const shots = JSON.parse(row.data).shots;
+        const shot = Array.isArray(shots) && shots.find(s => Number(s?.shotNumber) === Number(shotNumber));
+        if (shot) return screenDirection(staged, shot);
+      }
+    } catch { /* A missing script must not discard 3D staging. */ }
+    return staged;
   } catch {
     return base;
   }

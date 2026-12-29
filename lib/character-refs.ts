@@ -10,6 +10,7 @@
  *  - 单镜重生把所有锁定角色都送去;重画分镜、九宫格只读主角那一张。
  * 现在都问这里。纯函数为主,只有 loadShotCast 读库。
  */
+import { visualCast } from './screen-pair';
 import { matchCharacterName, type LockedCharacter } from './consistency-policy';
 import { angleRefUrls } from './locked-characters';
 import { pickScriptAsset } from './script-asset';
@@ -174,12 +175,11 @@ const firstUrl = (row: { persistent_url?: string | null; media_urls?: string | n
 };
 
 const namesIn = (script: { shots?: ReadonlyArray<{ shotNumber?: number; characters?: unknown }> } | undefined, shotNumber: number): string[] | undefined => {
-  const list = (script?.shots || []).find((s) => Number(s?.shotNumber) === Number(shotNumber))?.characters;
-  const names = Array.isArray(list) ? list.filter((n): n is string => typeof n === 'string' && !!n.trim()) : [];
+  const names = visualCast(script?.shots?.find((s) => Number(s?.shotNumber) === Number(shotNumber)));
   return names.length ? names : undefined;
 };
 
-type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; shotId?: string; characters?: unknown }> };
+type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; shotId?: string; characters?: unknown; screenPair?: unknown }> };
 
 /** 项目的角色表(名字 → 定妆图)、主角名、主稿剧本。这一镜(loadShotCast)和封面(loadProjectCast)共用。 */
 async function readCastTable(projectId: string): Promise<{ designed: Map<string, string>; planLead?: string; firstAsset?: string; script?: ScriptLike }> {
