@@ -11,6 +11,7 @@
  * 注: 示波器需同源素材像素; 跨域外链图无法读 ImageData 时给出提示。
  */
 
+import { RecastPanel } from './recast-panel';
 import { CastDriftPanel } from './cast-drift-panel';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pulse as Activity, FileArrowDown as FileDown, Gauge, WarningCircle as AlertCircle, FilmStrip, ArrowsClockwise, CheckCircle, CircleNotch, Clock } from '@phosphor-icons/react';
@@ -257,6 +258,7 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
       {/* 画风漂移(v12.350)—— 与示波器并列的客观仪表 */}
       <DriftPanel projectId={projectId} />
       <CastDriftPanel key={projectId} projectId={projectId} />
+      <RecastPanel key={`cast-${projectId}`} projectId={projectId} />
 
       {/* 示波器 */}
       <div className="cinema-card !p-4">

@@ -265,11 +265,12 @@ export async function setAssetsStaleByShots(
   types: string[],
   shotNumbers: number[],
   stale: boolean,
+  exec?: DbExecutor,
 ): Promise<number> {
   if (types.length === 0 || shotNumbers.length === 0) return 0;
   const tph = types.map(() => '?').join(', ');
   const sph = shotNumbers.map(() => '?').join(', ');
-  const r = await getDbDriver().run(
+  const r = await (exec ?? getDbDriver()).run(
     `UPDATE project_assets SET stale = ? WHERE project_id = ? AND type IN (${tph}) AND shot_number IN (${sph})`,
     [stale ? 1 : 0, projectId, ...types, ...shotNumbers],
   );

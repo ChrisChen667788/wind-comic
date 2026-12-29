@@ -1,3 +1,4 @@
+import { applyRecast } from './recast';
 import { getDbDriver } from '../db-driver';
 import { pickScriptAsset } from '../script-asset';
 import {
@@ -114,6 +115,11 @@ export type LookPicker = (
 
 /** Load one immutable snapshot per pass. Only use current assets owned by this series' owner. */
 export async function loadStoryLooks(project?: string): Promise<LookPicker> {
+  const base = await loadSeriesCalendar(project);
+  return project ? applyRecast(project, base) : base;
+}
+
+async function loadSeriesCalendar(project?: string): Promise<LookPicker> {
   const none: LookPicker = () => undefined;
   if (!project) return none;
   try {

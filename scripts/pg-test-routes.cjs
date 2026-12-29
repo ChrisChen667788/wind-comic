@@ -324,6 +324,23 @@ async function main() {
   }
   {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
+    const {recastPreview,recast} = requireLocal('./lib/repos/recast.ts');
+    const copy = await createProject({userId:u.id,title:'test recast'});
+    const projectId=copy.id;
+    await createAsset({projectId,type:'script',name:'剧本',data:{shots:[1,2].map(n=>({shotNumber:n,shotId:'s'+n,characters:['泉']}))}});
+    const actor=await createAsset({projectId,type:'character',name:'舟',mediaUrls:['https://example.invalid/cast.png']});
+    for (const shotNumber of [1,2])await createAsset({projectId,type:'video',name:'clip',shotNumber});
+    const {revision}=await recastPreview(projectId);
+    const save=()=>recast(projectId,{revision,name:'泉',asset:actor.id,ids:['s2']});
+    assert.deepEqual((await Promise.all([save(),save()])).sort(),[200,409]);
+    const clips=await db.query("SELECT shot_number,stale FROM project_assets WHERE project_id=? AND type='video'",[projectId]);
+    assert.deepEqual(clips.filter(x=>x.stale).map(x=>x.shot_number),[2]);
+    assert(await deleteProjectCascade(copy.id,u.id));
+    console.log('OK recast preview locks revision and invalidates selected video only');
+  }
+  {
+    const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');
     const timeline = requireLocal('./app/api/projects/[id]/timeline/route.ts');
