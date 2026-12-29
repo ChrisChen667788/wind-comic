@@ -28,6 +28,31 @@ const parse = (raw: string | null | undefined) => {
     return null;
   }
 };
+export function projectTextFilter(onWithheld: () => void) {
+  // Never serialize provider responses, prompts, config, user identifiers or arbitrary asset fields.
+  const privateValues = Object.entries(process.env)
+    .filter(
+      ([key, val]) => val && val.length >= 8 && /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|BASE_URL/i.test(key),
+    )
+    .map(([, val]) => val!);
+  const inspect = (value: string) => value.normalize('NFKC').replace(/\p{Cf}/gu, '');
+  const credentials = privateValues.map(inspect).filter(Boolean);
+  function text(value: unknown, max = 4096) {
+    if (typeof value !== 'string') return '';
+    const normalized = inspect(value);
+    if (
+      value.length > max ||
+      secretLike.test(normalized) ||
+      /\/(?:Users|home|private|tmp|var|Volumes|mnt|storage|opt|root|srv|data)\//i.test(normalized) ||
+      credentials.some((v) => normalized.includes(v))
+    ) {
+      onWithheld();
+      return '';
+    }
+    return value;
+  }
+  return text;
+}
 export async function buildHandoff(
   projectId: string,
   input: AssetRow[],
@@ -52,28 +77,9 @@ export async function buildHandoff(
     media: [],
     withheld: 0,
   };
-  // Never serialize provider responses, prompts, config, user identifiers or arbitrary asset fields.
-  const privateValues = Object.entries(process.env)
-    .filter(
-      ([key, val]) => val && val.length >= 8 && /KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|BASE_URL/i.test(key),
-    )
-    .map(([, val]) => val!);
-  const inspect = (value: string) => value.normalize('NFKC').replace(/\p{Cf}/gu, '');
-  const credentials = privateValues.map(inspect).filter(Boolean);
-  function text(value: unknown, max = 4096) {
-    if (typeof value !== 'string') return '';
-    const normalized = inspect(value);
-    if (
-      value.length > max ||
-      secretLike.test(normalized) ||
-      /\/(?:Users|home|private|tmp|var|Volumes|mnt|storage|opt|root|srv|data)\//i.test(normalized) ||
-      credentials.some((v) => normalized.includes(v))
-    ) {
-      index.withheld++;
-      return '';
-    }
-    return value;
-  }
+  const text = projectTextFilter(() => {
+    index.withheld++;
+  });
   index.title = text(script?.title, 200);
   index.synopsis = text(script?.synopsis, 12000);
   const numbers = new Set<number>();

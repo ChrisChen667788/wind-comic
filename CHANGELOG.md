@@ -52,6 +52,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Series pilot · 单集静音试制与整季审核 | [v14.16.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.16.0) | Render a silent [storyboard pilot](docs/series-pilot.md) locally before starting a season. Replacing the preview invalidates approval. Back up PostgreSQL and run the migration before upgrading. |
 | Season budgets · 按集预估与限额派发 | [v14.17.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.17.0) | [Select episodes](docs/series-batch.md) within a cost estimate and worker limit. Choose deferred episodes again after checking the new estimate. |
 | Episode recovery · 单集断点恢复 | [v14.18.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.18.0) | [Resume one failed episode](docs/series-batch.md) after checking saved progress. Episodes without a checkpoint start from the beginning. |
+| Cut review · 跨集首尾对照 | [v14.19.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.19.0) | [Compare boundary frames](docs/series-batch.md) with timestamps from each episode and check the original dialogue against voice records. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

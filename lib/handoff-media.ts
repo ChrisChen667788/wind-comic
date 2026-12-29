@@ -77,7 +77,11 @@ async function clean(input: Buffer, signal?: AbortSignal): Promise<Copy> {
   }
 }
 
-export async function copyHandoffMedia(url: string, signal?: AbortSignal): Promise<Copy> {
+// Retain the source time base for local cut review. Raw bytes stay server-side.
+export async function readLocalMedia(
+  url: string,
+  signal?: AbortSignal,
+): Promise<{ state: 'ready'; bytes: Buffer } | Exclude<Copy, { state: 'ready' }>> {
   if (/^https?:\/\//i.test(url)) return { state: 'external' };
   if (!url.startsWith('/api/serve-file?')) return { state: 'missing' };
   const file = serveFileToLocalPath(url);
@@ -106,7 +110,18 @@ export async function copyHandoffMedia(url: string, signal?: AbortSignal): Promi
       await handle.close();
     }
     signal?.throwIfAborted();
-    const out = await clean(input, signal);
+    return { state: 'ready', bytes: input };
+  } catch {
+    signal?.throwIfAborted();
+    return { state: 'unsupported' };
+  }
+}
+
+export async function copyHandoffMedia(url: string, signal?: AbortSignal): Promise<Copy> {
+  const input = await readLocalMedia(url, signal);
+  if (input.state !== 'ready') return input;
+  try {
+    const out = await clean(input.bytes, signal);
     if (out.state === 'ready' && out.bytes.length > handoffLimits.single) return { state: 'too-large' };
     return out;
   } catch {
