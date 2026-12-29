@@ -358,6 +358,18 @@ async function main() {
     console.log('OK character card rejects old rights snapshot and excludes remote images');
   }
   {
+    const {createStageModel,updateStageModel,getStageModel,deleteStageModel}=requireLocal('./lib/repos/stage-model-repo.ts');
+    const {model}=await createStageModel({userId:u.id,name:'长凳',modelGroup:'河岸',grade:'rough',category:'prop',
+      fileKey:'f'.repeat(32),promptEn:'bench',tags:[],sizeBytes:100,triangles:20,textures:0,thumbnail:'',
+      size:{w:1.2,h:0.5,d:0.3},yawOffsetDeg:0,solid:true});
+    assert.equal(model.modelGroup,'河岸');
+    assert.equal(await updateStageModel(model.id,'not-the-owner',{modelGroup:'wrong'}),null);
+    assert.equal((await getStageModel(model.id,u.id)).modelGroup,'河岸');
+    assert.equal((await updateStageModel(model.id,u.id,{modelGroup:''})).modelGroup,undefined);
+    assert(await deleteStageModel(model.id,u.id));
+    console.log('OK grouped stage model survives reload, owner check and ungroup');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');

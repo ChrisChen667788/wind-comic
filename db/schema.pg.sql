@@ -489,6 +489,7 @@ CREATE TABLE IF NOT EXISTS stage_models (
   user_id TEXT NOT NULL,
   category TEXT NOT NULL,                        
   grade TEXT NOT NULL,                           
+  model_group TEXT NOT NULL DEFAULT '',
   name TEXT NOT NULL,
   prompt_en TEXT NOT NULL DEFAULT '',            
   tags TEXT NOT NULL DEFAULT '[]',               
@@ -965,6 +966,7 @@ ALTER TABLE "stage_model_jobs" ADD COLUMN IF NOT EXISTS "estimated" INTEGER DEFA
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "category" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "grade" TEXT;
+ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "model_group" TEXT DEFAULT '' NOT NULL;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "name" TEXT;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "prompt_en" TEXT DEFAULT '' NOT NULL;
 ALTER TABLE "stage_models" ADD COLUMN IF NOT EXISTS "tags" TEXT DEFAULT '[]' NOT NULL;

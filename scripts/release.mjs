@@ -202,7 +202,11 @@ export function auditLedger({ versionsMd, pkgVersion, today, retired = [] }) {
   table.forEach((r, i) => {
     const where = `第 ${r.lineNo + 1} 行 v${r.label}`;
     if (!parseVersion(r.label)) problems.push(`${where}:版本号要写全三段(X.Y.Z)`);
-    if (r.cells.length !== 4) {
+    // 说明里的分隔符可能刚好抵消缺少的行尾竖线。不能只看列数。
+    const line = r.raw.trimEnd();
+    if (r.cells.length === 4 && (!line.endsWith('|') || escapedAt(line, line.length - 1))) {
+      problems.push(`${where}:应当恰好 4 列,行尾缺少未转义的竖线,请检查说明里的竖线`);
+    } else if (r.cells.length !== 4) {
       problems.push(`${where}:应当恰好 4 列,现在是 ${r.cells.length} 列 —— 说明里有没转义的竖线(写成 \\|),GitHub 上这一行会错位`);
     } else {
       const [, date, hash, desc] = r.cells;
@@ -328,7 +332,8 @@ export function normalizeRows(md, currentVersion) {
     if (bare[bare.length - 1] !== raw.length - 1) { raw = `${raw} |`; bare = barePipes(raw); }
     // 前四个结构性的竖线(行首、版本后、日期后、提交号后)和行尾那一个保留,中间多出来的逐个转义
     const extra = new Set(bare.slice(4, -1));
-    if (extra.size) raw = [...raw].map((ch, i) => (extra.has(i) ? '\\|' : ch)).join('');
+    // replace 的偏移和 barePipes 都按 UTF-16 计数,说明里有 emoji 时也能对齐。
+    if (extra.size) raw = raw.replace(/\|/g, (ch, i) => extra.has(i) ? '\\|' : ch);
     if (raw !== r.raw) { lines[r.lineNo] = raw; fixed++; }
   }
   return { md: lines.join('\n'), fixed };

@@ -10,7 +10,7 @@ import { STAGE_SCENE_TYPE } from '../stage-blocking';
 import type { ModelCategory, ModelGrade, StageModel } from '../stage-models';
 
 interface Row {
-  id: string; user_id: string; category: string; grade: string; name: string; prompt_en: string; tags: string;
+  id: string; user_id: string; category: string; grade: string; model_group: string; name: string; prompt_en: string; tags: string;
   file_url: string; file_key: string; thumbnail: string; size_bytes: number; triangles: number; textures: number;
   width_m: number; height_m: number; depth_m: number; yaw_offset: number; solid: number; created_at: string; updated_at: string;
 }
@@ -18,13 +18,14 @@ interface Row {
 const list = (s: string): string[] => { try { const v = JSON.parse(s); return Array.isArray(v) ? v.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 
 const toModel = (r: Row, usedCount = 0): StageModel => ({
-  id: r.id, category: r.category as ModelCategory, grade: r.grade as ModelGrade, name: r.name, promptEn: r.prompt_en, tags: list(r.tags),
+  id: r.id, category: r.category as ModelCategory, grade: r.grade as ModelGrade, ...(r.model_group ? { modelGroup: r.model_group } : {}), name: r.name, promptEn: r.prompt_en, tags: list(r.tags),
   url: r.file_url, thumbnail: r.thumbnail, size: { w: Number(r.width_m), h: Number(r.height_m), d: Number(r.depth_m) },
   triangles: Number(r.triangles), textures: Number(r.textures), sizeBytes: Number(r.size_bytes), yawOffsetDeg: Number(r.yaw_offset), solid: Number(r.solid) === 1,
   usedCount, createdAt: r.created_at,
 });
 
 export interface NewStageModel {
+  modelGroup?: string;
   userId: string; category: ModelCategory; grade: ModelGrade; name: string; promptEn: string; tags: string[];
   fileKey: string; thumbnail: string; sizeBytes: number; triangles: number; textures: number;
   size: { w: number; h: number; d: number }; yawOffsetDeg: number; solid: boolean;
@@ -35,10 +36,10 @@ export async function createStageModel(m: NewStageModel): Promise<{ model: Stage
   const id = nanoid(), ts = new Date().toISOString();
   const r = await getDbDriver().run(
     `INSERT INTO stage_models
-      (id, user_id, category, grade, name, prompt_en, tags, file_url, file_key, thumbnail, size_bytes, triangles, textures, width_m, height_m, depth_m, yaw_offset, solid, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, user_id, category, grade, model_group, name, prompt_en, tags, file_url, file_key, thumbnail, size_bytes, triangles, textures, width_m, height_m, depth_m, yaw_offset, solid, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id, file_key) DO NOTHING`,
-    [id, m.userId, m.category, m.grade, m.name, m.promptEn, JSON.stringify(m.tags), `/api/serve-file?key=${m.fileKey}`, m.fileKey, m.thumbnail,
+    [id, m.userId, m.category, m.grade, m.modelGroup ?? '', m.name, m.promptEn, JSON.stringify(m.tags), `/api/serve-file?key=${m.fileKey}`, m.fileKey, m.thumbnail,
       m.sizeBytes, m.triangles, m.textures, m.size.w, m.size.h, m.size.d, m.yawOffsetDeg, m.solid ? 1 : 0, ts, ts],
   );
   const row = await getDbDriver().get<Row>('SELECT * FROM stage_models WHERE user_id = ? AND file_key = ?', [m.userId, m.fileKey]);
@@ -89,11 +90,12 @@ async function countShotsByModel(userId: string, target?: { id: string; refs: Sh
 }
 
 export interface StageModelPatch {
+  modelGroup?: string;
   category?: ModelCategory; grade?: ModelGrade; name?: string; promptEn?: string; tags?: string[];
   size?: { w: number; h: number; d: number }; yawOffsetDeg?: number; thumbnail?: string;
 }
 
-const COLUMN = { category: 'category', grade: 'grade', name: 'name', promptEn: 'prompt_en', yawOffsetDeg: 'yaw_offset', thumbnail: 'thumbnail' } as const;
+const COLUMN = { modelGroup: 'model_group', category: 'category', grade: 'grade', name: 'name', promptEn: 'prompt_en', yawOffsetDeg: 'yaw_offset', thumbnail: 'thumbnail' } as const;
 
 /** 只改自己的;不是自己的和不存在一样返回 null */
 export async function updateStageModel(id: string, userId: string, patch: StageModelPatch): Promise<StageModel | null> {

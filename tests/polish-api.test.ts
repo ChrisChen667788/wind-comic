@@ -81,7 +81,9 @@ let fetchSpy: ReturnType<typeof vi.spyOn>;
 
 beforeEach(() => {
   fetchSpy = vi.spyOn(globalThis, 'fetch' as any);
-  mockCheckPlan.mockReturnValue({ ok: true, current: 'pro', required: 'pro', userId: 'u' }); // 默认放行
+  // Basic 不读取 Pro 权限,上一个用例未消费的一次性结果也要清掉。
+  mockPaidGuard.mockReset().mockResolvedValue({ ok: true, userId: 'u' });
+  mockCheckPlan.mockReset().mockReturnValue({ ok: true, current: 'pro', required: 'pro', userId: 'u' }); // 默认放行
 });
 
 afterEach(() => {
@@ -94,8 +96,6 @@ afterEach(() => {
 // ──────────────────────────────────────────────────
 describe('POST /api/polish-script · 鉴权(v12.382)', () => {
   it('未登录 → 401,且**不打 LLM**(先扣钱再鉴权等于没鉴权)', async () => {
-    const fetchSpy = vi.fn();
-    vi.stubGlobal('fetch', fetchSpy);
     mockPaidGuard.mockResolvedValueOnce({
       ok: false,
       response: new Response(JSON.stringify({ message: 'Unauthorized' }), { status: 401 }),
@@ -103,16 +103,13 @@ describe('POST /api/polish-script · 鉴权(v12.382)', () => {
     const res = await POST(mkReq({ script: '一段够长的剧本内容,用来触发正常流程。' }) as any);
     expect(res.status).toBe(401);
     expect(fetchSpy, '鉴权失败还去打 LLM = owner 照样被扣钱').not.toHaveBeenCalled();
-    mockPaidGuard.mockResolvedValue({ ok: true, userId: 'u' });
   });
 
   it('已登录的免费用户 basic 模式照常出稿 —— 免费用户 ≠ 未登录用户', async () => {
     // 这条是 v12.2.9 起就有的意图,本版加鉴权时必须保住:
     // 守卫要的是「登录」,不是「付费 plan」。
     mockCheckPlan.mockReturnValueOnce({ ok: false, current: 'free', required: 'pro', userId: 'u' } as any);
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      choices: [{ message: { content: JSON.stringify({ polished: '润过的稿', summary: 's', notes: [] }) } }],
-    }), { status: 200 })));
+    fetchSpy.mockResolvedValueOnce(mockLlmResponse({ polished: '润过的稿', summary: 's', notes: [] }) as any);
     const res = await POST(mkReq({ script: '一段够长的剧本内容,用来触发正常流程。' }) as any);
     expect(res.status).toBe(200);
   });
@@ -419,7 +416,8 @@ describe('POST /api/polish-script · v12.2.9 Polish Pro 计费 gate', () => {
     mockCheckPlan.mockReturnValueOnce({ ok: false, current: 'free', required: 'pro', userId: 'u-free' });
     fetchSpy.mockResolvedValueOnce(mockLlmResponse({ polished: '改稿', summary: 's', notes: [] }) as any);
     const res = await POST(mkReq({ script: '原文', mode: 'basic' }) as any);
-    expect(res.status).toBe(200); // basic 不调 checkPlan
+    expect(res.status).toBe(200);
+    expect(mockCheckPlan).not.toHaveBeenCalled();
     const body = await res.json();
     expect(body.mode).toBe('basic');
   });

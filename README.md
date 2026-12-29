@@ -1,4 +1,4 @@
-<h1 align="center">Wind Comic <sub><sup>v14.31</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.32</sup></sub></h1>
 
 <p align="center">
   <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic">ModelScope</a> · <a href="https://atomgit.com/ChrisChen667788/wind-comic">AtomGit</a>
@@ -17,7 +17,7 @@
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-8675%2F8675-2ea44f"  alt="8675 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-8681%2F8681-2ea44f"  alt="8681 tests passing" />
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 
 **She knows him at once. He holds up a photo of a little girl and asks if she’s seen her.** Watch *The Red Coat* above, then try staging the pause before his question. The film was produced separately. The local demo uses placeholders.
 
-[v14.31.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.31.0) · `ghcr.io/chrischen667788/wind-comic:14.31.0` <!-- release-tag -->
+[v14.32.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.32.0) · `ghcr.io/chrischen667788/wind-comic:14.32.0` <!-- release-tag -->
 
 <!-- sponsor-slot:start -->
 ## 💎 Sponsors · 赞助商
@@ -232,7 +232,7 @@ This is a [dated comparison](docs/COMPETITIVE-GAP-2026-12.md) of products. It do
 Choose a [first task](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), [report a problem](https://github.com/ChrisChen667788/wind-comic/issues/new/choose) or [run the local checks](BUILDING.md). See [who maintains the project](MAINTAINERS.md).
 
 1. **Preserve the agent contracts** in `types/agents.ts`.
-2. **Run the full suite.** Vitest 8675/8675 passing. Include tests for new libraries and services.
+2. **Run the full suite.** Vitest 8681/8681 passing. Include tests for new libraries and services.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the repo's contribution guide.
 

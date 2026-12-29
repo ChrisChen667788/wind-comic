@@ -52,6 +52,7 @@ export async function POST(request: NextRequest) {
   const fileName = 'name' in file && typeof file.name === 'string' ? file.name.replace(/\.[^.]*$/, '').trim() : '';
   const fields = checkModelFields({
     category: form.get('category') ?? 'prop', name: form.get('name') || fileName || '未命名模型',
+    modelGroup: form.get('modelGroup') ?? undefined,
     grade: form.get('grade') || undefined, promptEn: form.get('promptEn') || undefined, tags: form.get('tags') || undefined,
     measureM: form.get('measureM') || undefined, yawOffsetDeg: form.get('yawOffsetDeg') || undefined,
   });

@@ -209,6 +209,7 @@ function ModelCard({ model: m, mode, onPick, onEdit, onRemove }: {
       <div className="p-1.5 text-[11px]">
         <div className="flex items-center gap-1">
           <span className="truncate font-medium" title={m.name}>{m.name}</span>
+          {m.modelGroup && <span className="truncate text-[10px] opacity-70" title={m.modelGroup}>组 · {m.modelGroup}</span>}
           {m.builtin ? <span className="ml-auto shrink-0 text-[10px] opacity-50">自带</span> : (
             <span className="ml-auto flex shrink-0 gap-1">
               {onEdit && <button type="button" onClick={onEdit} aria-label={`编辑${m.name}`} className="opacity-60 hover:opacity-100"><PencilSimple size={12} /></button>}
@@ -229,6 +230,7 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
   const [name, setName] = useState(m.name);
   const [category, setCategory] = useState(m.category);
   const [grade, setGrade] = useState(m.grade);
+  const [group, setGroup] = useState(m.modelGroup ?? '');
   const [promptEn, setPromptEn] = useState(m.promptEn);
   const [tags, setTags] = useState(m.tags.join('、'));
   const [measure, setMeasure] = useState(String(m.size[axis]));
@@ -245,6 +247,7 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
     if (!preview) { setError("尺寸需在 0.01 到 300 米之间"); setSaving(false); return; }
     const err = await onSave({
       name, category, grade, promptEn, tags,
+      ...(group.trim() !== (m.modelGroup ?? '') ? { modelGroup: group.trim() } : {}),
       // 未改动时保留原始尺寸，避免不必要的二次缩放。
       ...(measureM !== m.size[axis] ? { measureM } : {}),
       yawOffsetDeg: yaw,
@@ -267,6 +270,8 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
           </select>
         </div>
         <label className="flex items-center gap-1" title="会进提示词,例如 red wooden chair;不填就不进">英文名<input value={promptEn} maxLength={60} placeholder="进提示词,不填就不进" onChange={(e) => setPromptEn(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <label className="flex items-center gap-1">模型组<input value={group} maxLength={40} placeholder="同一物件的各档填写相同组名" onChange={e => setGroup(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <p className="text-[11px] opacity-70">同类别、同组的模型可在导演台切换档位。清空组名即可退出。</p>
         <label className="flex items-center gap-1" title="镜头描述里出现这些词时,会推荐这件模型">标签<input value={tags} placeholder="用顿号分开" onChange={(e) => setTags(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
         <label className="flex items-center gap-1" title="3D 软件导出的单位常常不准,按实物填">
           实际{AXIS_CN[axis]}<input type="number" min={0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />米

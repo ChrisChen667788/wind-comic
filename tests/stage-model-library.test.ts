@@ -405,3 +405,14 @@ it('filters this account by every requested tag, category and grade', async () =
   expect(miss.models.map((m: StageModel) => m.id)).not.toContain(model.id);
   expect((await GET(new Request('http://t/api/stage-models?tag=') as any)).status).toBe(400);
 });
+
+it('同一账号可显式分组，旧记录不自动归组，重复导入不改组', async () => {
+  const bytes = freshGlb();
+  const { model } = (await upload(bytes, { modelGroup: ' 城门 ', grade: 'rough' })).body;
+  expect(model.modelGroup).toBe('城门');
+  expect((await upload(bytes, { modelGroup: '码头' })).body.model.modelGroup).toBe('城门');
+  expect((await patch(model.id, { modelGroup: 'x'.repeat(41) })).status).toBe(400);
+  expect((await patch(model.id, { modelGroup: '城墙' })).body.model.modelGroup).toBe('城墙');
+  expect((await list()).models.find((m: StageModel) => m.id === model.id).modelGroup).toBe('城墙');
+  expect((await patch(model.id, { modelGroup: '' })).body.model.modelGroup).toBeUndefined();
+});

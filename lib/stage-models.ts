@@ -28,6 +28,7 @@ export interface StageModel {
   builtin?: boolean;
   category: ModelCategory;
   grade: ModelGrade;
+  modelGroup?: string;
   name: string;
   /** 进提示词的英文名;空 = 不进 */
   promptEn: string;

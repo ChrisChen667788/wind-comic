@@ -8,6 +8,7 @@ import { cleanTags, isCategory, isGrade, MODEL_NAME_MAX, type ModelCategory, typ
 export const MODELS_PER_USER = 500;
 
 export interface ModelFields {
+  modelGroup?: string;
   category?: ModelCategory; grade?: ModelGrade; name?: string; promptEn?: string; tags?: string[];
   /** 实际尺寸:主要那条边(高,扁平的是宽)有多少米 */
   measureM?: number;
@@ -25,6 +26,11 @@ export function checkModelFields(raw: Record<string, unknown>): { ok: true; valu
   if (raw.grade !== undefined) {
     if (!isGrade(raw.grade)) return bad('精细度只能是 white(白模)/ rough(粗模)/ fine(精模)');
     out.grade = raw.grade;
+  }
+  if (raw.modelGroup !== undefined) {
+    if (typeof raw.modelGroup !== 'string' || raw.modelGroup.trim().length > 40 || /[\u0000-\u001f\u007f]/.test(raw.modelGroup))
+      return bad('模型组名最多 40 个字符，不能换行');
+    out.modelGroup = raw.modelGroup.trim();
   }
   if (raw.name !== undefined) {
     const name = typeof raw.name === 'string' ? raw.name.replace(/[\u0000-\u001f\u007f]/g, '').trim() : '';

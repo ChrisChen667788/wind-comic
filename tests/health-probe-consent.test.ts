@@ -23,7 +23,7 @@ beforeEach(() => {
   vi.stubEnv('VECTORENGINE_BASE_URL', 'https://example.invalid/private-gateway');
   vi.stubGlobal('fetch', calls);
 });
-afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
 
 it('refresh runs only queries, distinguishes untested models and never returns upstream errors or service addresses', async () => {
   const response = await GET(req());
@@ -60,11 +60,19 @@ it('prevents live POST calls in demo mode even for administrators', async () => 
 });
 
 it('strips server 3D credits from the cached report when the next reader is a member', async () => {
+  // The timestamp can legitimately contain the same digits as the simulated balance.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  const collision = '2026-12-29T19:40:15.253Z';
+  vi.setSystemTime(new Date(collision));
   vi.stubEnv('TRIPO_API_KEY', 'fixture-only');
   const report = await (await GET(req())).json();
   expect(report.providers).toContainEqual(expect.objectContaining({ id:'tripo', balance:{tripoCredits:15.25} }));
   grant.mockResolvedValue(403);
   const member = await (await GET(req(false, false, false))).json();
   expect(member.cached).toBe(true);
-  expect(JSON.stringify(member)).not.toMatch(/tripoCredits|15\.25/);
+  const { checkedAt, ...visible } = member;
+  expect(checkedAt).toBe(collision);
+  expect(visible.providers).toContainEqual(expect.objectContaining({ id: 'tripo', detail: '' }));
+  for (const provider of visible.providers) expect(provider).not.toHaveProperty('balance');
+  expect(JSON.stringify(visible)).not.toMatch(/tripoCredits|15\.25/);
 });

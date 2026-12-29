@@ -66,6 +66,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Asset usage review · 素材授权记录 | [v14.29.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.29.0) | [Review media permissions](docs/asset-rights.md) for the intended MP4 use, including after transcoding. Back up PostgreSQL and run the migration first. |
 | Per-shot recasting · 角色替换范围 | [v14.30.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.30.0) | [Check the cost and affected shots](docs/character-editions.md#按镜头换角) before changing a visual reference. Voices and lines stay with their original roles. |
 | Character handoff · 角色交付卡 | [v14.31.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.31.0) | [Export a character card](docs/character-editions.md#导出角色交付卡) with local views, colors and a missing-item list. Check permissions again before sharing. |
+| Model detail levels · 同物多档 | [v14.32.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.32.0) | [Switch model detail in place](docs/stage-models.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import { StageGradePicker } from './stage-grade-picker';
 import { X } from '@phosphor-icons/react';
 import { AddModelButton, StageModelLibrary } from '@/components/assets/stage-model-library';
 import { placeModel, toModelRef, type StageModel } from '@/lib/stage-models';
@@ -90,6 +91,7 @@ export function StagePropsPanel({ props, actors, shotText, onChange, onStandIn, 
           </div>
         );
       })}
+      <StageGradePicker props={props} actors={actors} onChange={onChange} onStandIn={onStandIn} />
       <AddModelButton open={open} onClick={() => setOpen((o) => !o)} title="家具、房间、街巷等白模,或你自己上传的模型" />
       {open && (
         <div className="max-h-80 overflow-y-auto rounded-md border border-[var(--cinema-border)] p-2">

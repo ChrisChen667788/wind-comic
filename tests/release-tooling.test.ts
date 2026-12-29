@@ -156,6 +156,16 @@ describe('台账核对:每种毛病各报各的(一条用例只放一个缺陷)'
 
   it('行尾少了竖线 → 少读一列', () => {
     expect(only(ledger(row('13.23.0', '2026-12-08', '`待填`').replace(/ \|$/, ''), row('13.22.0')))).toMatch(/应当恰好 4 列,现在是 3 列/);
+    // 内部多一个分隔符、行尾少一个时,单看列数恰好是四列。转义竖线也不是行尾。
+    for (const tail of ['文字', '末尾\\|  ']) {
+      const bad = row('13.23.0', '2026-12-08', '`待填`', '🎬 开关 `on|off` ' + tail).replace(/ \|$/, '');
+      const md = ledger(bad, row('13.22.0'));
+      expect(only(md)).toMatch(/行尾缺少未转义的竖线/);
+      const repaired = normalizeRows(md, '13.23.0');
+      expect(repaired.md).toContain('🎬 开关 `on\\|off` ' + tail.trimEnd() + ' |');
+      expect(audit(repaired.md)).toEqual([]);
+      expect(normalizeRows(repaired.md, '13.23.0').fixed).toBe(0);
+    }
   });
 
   it('日期不存在(2 月 30 日)', () => {

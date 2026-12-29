@@ -997,6 +997,7 @@ function initSchema(db: Database.Database): void {
     user_id TEXT NOT NULL,
     category TEXT NOT NULL,                        -- 'character' | 'scene' | 'prop'
     grade TEXT NOT NULL,                           -- 'white' 白模 | 'rough' 粗模 | 'fine' 精模
+    model_group TEXT NOT NULL DEFAULT '',
     name TEXT NOT NULL,
     prompt_en TEXT NOT NULL DEFAULT '',            -- 进提示词的英文名; 空 = 不进
     tags TEXT NOT NULL DEFAULT '[]',               -- JSON array, 搜索与「这一镜用得上」推荐用
@@ -1080,6 +1081,7 @@ function initSchema(db: Database.Database): void {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_model_jobs_active ON stage_model_jobs(user_id, request_key) WHERE status IN ('submitting', 'running', 'saving');
   CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
   `);
+  addColumnIfMissing('stage_models', 'model_group', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'desktop_mode', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'credit_channel', "TEXT NOT NULL DEFAULT 'api'");
   addColumnIfMissing('stage_model_jobs', 'studio_quote', 'INTEGER NOT NULL DEFAULT 0');

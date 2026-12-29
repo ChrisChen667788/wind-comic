@@ -32,7 +32,7 @@ export async function ingestStageModel(userId: string, buf: Buffer, f: ModelFiel
   const put = await storagePut(buf, 'model/gltf-binary', '.glb');
   const thumb = await storagePut(thumbPng, 'image/png', '.png');
   const { model, reused } = await createStageModel({
-    userId, category: f.category, grade: f.grade ?? guessGrade(mesh), name: f.name, promptEn: f.promptEn ?? '', tags: f.tags ?? [],
+    userId, modelGroup: f.modelGroup, category: f.category, grade: f.grade ?? guessGrade(mesh), name: f.name, promptEn: f.promptEn ?? '', tags: f.tags ?? [],
     fileKey: put.key, thumbnail: thumb.url, sizeBytes: buf.length, triangles: mesh.triangles, textures: mesh.textures,
     size, yawOffsetDeg, solid: solidFill(mesh) >= SOLID_MIN_FILL,
   });
