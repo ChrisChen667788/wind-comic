@@ -4,6 +4,7 @@
  */
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '../../auth/lib';
+import { batchOffer } from '@/lib/series-batch-offer';
 import { readPilot, pilotTarget } from '@/lib/repos/series-pilot';
 import { pipelineCostForBudget } from '@/lib/mock-cost';
 import { listSeriesEpisodes } from '@/lib/repos/series-repo';
@@ -33,7 +34,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   const pilot = await readPilot(id,payload.sub,episodes);
   const trial = pilotTarget(episodes,pilot);
-  return NextResponse.json({ ok: true, seriesId: id, episodes, seasonCover, seasonVideo, pilot,
+  return NextResponse.json({ ok: true, seriesId: id, episodes, seasonCover, seasonVideo, pilot, batch:batchOffer(episodes),
     trial: trial ? { project:trial.id, estimate:pipelineCostForBudget({videoShots:0}) } : null,
   },{headers:{'Cache-Control':'private, no-store'}});
 }

@@ -12,6 +12,8 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
+import { SeriesBatch } from '@/components/series/SeriesBatch';
+import type { BatchSelection, BatchOffer } from '@/lib/series-batch-plan';
 import { SeriesPilot, type Trial } from '@/components/series/SeriesPilot';
 import type { SeriesPilot as Pilot } from '@/lib/repos/series-pilot';
 import { SeriesContinuity } from '@/components/series/SeriesContinuity';
@@ -91,6 +93,8 @@ export default function SeriesPanel() {
     return tok ? { 'Content-Type': 'application/json', Authorization: `Bearer ${tok}` } : { 'Content-Type': 'application/json' };
   }, []);
 
+  const [offer,setOffer]=useState<BatchOffer|null>(null);
+  const [preview,setPreview]=useState<{force:boolean;revision:string;only?:string}|null>(null);
   const [pilot,setPilot]=useState<Pilot|null>(null);
   const [trial,setTrial]=useState<Trial|null>(null);
   const held=!!pilot && pilot.phase!=='approved';
@@ -100,6 +104,7 @@ export default function SeriesPanel() {
       const body = await res.json();
       if (res.ok && Array.isArray(body.episodes)) {
         setEpisodes(body.episodes);
+        setOffer(body.batch??null);
         setPilot(body.pilot??null);
         setTrial(body.trial??null);
         setSeasonCover(body.seasonCover ?? null);
@@ -131,22 +136,25 @@ export default function SeriesPanel() {
     } catch { setMsg('未收到审核回执，请核对当前状态。'); }
     finally {await load();setBusy(false);}
   };
-  const batchGenerate = async (force = false, trialProject?:string) => {
+  const batchGenerate = async (force = false, trialProject?:string,batch?:BatchSelection) => {
     if (busy) return;
     setBusy(true); setMsg('');
     try {
       const res = await fetch(`/api/series/${encodeURIComponent(seriesId)}/generate`, {
         // v12.165:整季统一制作语言(系统默认;'auto' 则按各集创意自动检测)
-        method: 'POST', headers: authHeaders(), body: JSON.stringify({ force, language: getSystemLanguage(), ...(trialProject && {pilot:trialProject,previous:pilot?.attempt??null}) }),
+        method: 'POST', headers: authHeaders(), body: JSON.stringify({ force, batch, language: getSystemLanguage(), ...(trialProject && {pilot:trialProject,previous:pilot?.attempt??null}) }),
       });
       const body = await res.json();
+      setPreview(null);
       if (!res.ok) { setMsg(body?.error || `失败 ${res.status}`); await load(); return; }
       // v12.23.0:队列模式无 concurrency 字段,按 mode 分支文案(不再显示「并发 undefined」)
-      setMsg(body.started > 0
+      setMsg((body.started > 0
         ? (body.mode === 'queue'
             ? t.seriesDetail.batchQueuedMsg.replace('{n}', String(body.started))
             : t.seriesDetail.batchStartedMsg.replace('{n}', String(body.started)).replace('{concurrency}', String(body.concurrency)))
-        : (body.message || t.seriesDetail.noPendingEpisodes));
+        : (body.message || t.seriesDetail.noPendingEpisodes))+
+        (body.deferred?.length?' 暂缓 '+body.deferred.length+' 集，可重新预览并单独勾选。':'')+
+        (body.failedToQueue?.length?' 有 '+body.failedToQueue.length+' 集入队失败，请核对状态。':''));
       await load();
     } catch (e) { setMsg(e instanceof Error ? e.message : t.seriesDetail.requestFailed); }
     finally { setBusy(false); }
@@ -225,20 +233,25 @@ export default function SeriesPanel() {
         start={id=>void batchGenerate(false,id)} review={decision=>void decidePilot(decision)} />
       <div className="flex flex-wrap items-center gap-2 mb-5">
         <button
-          onClick={() => batchGenerate(false)}
-          disabled={held || busy || pending === 0}
+          onClick={() => offer && setPreview({force:false,revision:offer.revision})}
+          disabled={!offer || held || busy || pending === 0}
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-sm font-medium disabled:opacity-40">
           {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
           {t.seriesDetail.batchGenerateBtn}{pending > 0 ? t.seriesDetail.batchGeneratePendingHint.replace('{n}', String(pending)) : ''}
         </button>
         {done > 0 && (
-          <button onClick={() => batchGenerate(true)} disabled={held || busy}
+          <button onClick={() => offer && setPreview({force:true,revision:offer.revision})} disabled={!offer || held || busy}
             className="px-3 py-2 rounded-xl border border-white/15 text-gray-300 text-xs hover:text-white disabled:opacity-40">
             {t.seriesDetail.regenerateAll}
           </button>
         )}
       </div>
 
+      {preview && !held && offer && (preview.revision===offer.revision ?
+        <SeriesBatch key={offer.revision+String(preview.force)+preview.only} rows={episodes} offer={offer}
+          force={preview.force} only={preview.only} busy={busy} close={()=>setPreview(null)}
+          start={choice=>void batchGenerate(preview.force,undefined,choice)} />
+        : <p role="status" className="mb-3 text-sm text-amber-200">剧集或估价有变化，请重新点击批量生成查看。</p>)}
       {msg && <div className="mb-4 text-[13px] text-cyan-200/90 bg-cyan-500/10 border border-cyan-500/20 rounded-lg px-3 py-2">{msg}</div>}
 
       {/* v12.25.0 季级产物:封面 + 整季合集 */}

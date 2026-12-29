@@ -177,3 +177,91 @@ it('does not unlock a season after a previously approved preview was replaced or
     expect((await start({ pilot: a, previous: pilot.attempt })).status).toBe(200);
   }
 });
+
+it('admits only the first two by number and resumes only the deferred one after a fresh preview', async () => {
+  const { a, b, c, start, show } = setup();
+  vi.stubEnv('MOCK_ENGINES', '0');
+  const { batch } = await show();
+  expect(batch.unitCents).toBeGreaterThan(0);
+  const offer = { revision: batch.revision, ids: [c, a, b], parallel: 1, limitCents: 2 * batch.unitCents };
+  const res = await (await start({ batch: offer })).json();
+  expect(res).toMatchObject({
+    started: 2,
+    mode: 'queue',
+    concurrency: 1,
+    deferred: [c],
+    estimateCents: 2 * batch.unitCents,
+  });
+  expect(spy.queue.mock.calls.map((arg) => (arg[0] as { projectId: string }).projectId)).toEqual([a, b]);
+  expect(spy.budget).toHaveBeenCalledWith(
+    expect.objectContaining({ pendingCostCny: (2 * batch.unitCents) / 100 }),
+  );
+  expect((await start({ batch: offer })).status).toBe(409);
+  const next = await show();
+  expect(next.episodes.map((e: { status: string }) => e.status)).toEqual(['active', 'active', 'draft']);
+  const single = await start({ batch: { ...offer, revision: next.batch.revision, ids: [c] } });
+  expect((await single.json()).episodes.map((e: { id: string }) => e.id)).toEqual([c]);
+  expect(spy.queue).toHaveBeenCalledTimes(3);
+});
+it('rejects malformed limits, stale pricing, foreign projects and duplicate selection before reserving', async () => {
+  const { a, b, start, show } = setup();
+  vi.stubEnv('MOCK_ENGINES', '0');
+  const { batch } = await show();
+  const cap = { revision: batch.revision, ids: [a, b], parallel: 1, limitCents: batch.unitCents };
+  for (const patch of [
+    { parallel: 2 },
+    { parallel: 0 },
+    { limitCents: 1.2 },
+    { limitCents: -1 },
+    { limitCents: '1000' },
+    { ids: [a, a] },
+    { ids: [] },
+    { ids: ['foreign'] },
+    { revision: 'old' },
+  ]) {
+    expect((await start({ batch: { ...cap, ...patch } })).status).toBe(409);
+  }
+  expect((await start({ batch: { ...cap, limitCents: batch.unitCents - 1 } })).status).toBe(402);
+  vi.stubEnv('MOCK_ENGINES', '1');
+  expect((await start({ batch: cap })).status).toBe(409);
+  expect(spy.budget).not.toHaveBeenCalled();
+  expect(spy.queue).not.toHaveBeenCalled();
+});
+it('can start a zero-cost demo under a zero cap and reports only successful queue writes', async () => {
+  const { a, b, start, show } = setup();
+  vi.stubEnv('MOCK_ENGINES', '1');
+  const { batch } = await show();
+  spy.queue.mockRejectedValueOnce(new Error('one write failed'));
+  const r = await start({ batch: { revision: batch.revision, ids: [a, b], parallel: 1, limitCents: 0 } });
+  const out = await r.json();
+  expect(out.started).toBe(1);
+  expect(out.failedToQueue).toEqual([a]);
+  expect(out.episodes.map((ep: { id: string }) => ep.id)).toEqual([b]);
+  expect((await show()).episodes.map((e: { status: string }) => e.status)).toEqual([
+    'draft',
+    'active',
+    'draft',
+  ]);
+});
+it('limits real inline scheduling to the chosen worker count', async () => {
+  const { a, b, c, start, show } = setup();
+  vi.stubEnv('MOCK_ENGINES', '1');
+  vi.stubEnv('PIPELINE_QUEUE', '0');
+  vi.stubEnv('SERIES_CONCURRENCY', '3');
+  let active = 0,
+    peak = 0,
+    complete = 0;
+  const run = async () => {
+    peak = Math.max(peak, ++active);
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    active--;
+    complete++;
+  };
+  spy.run.mockImplementationOnce(run).mockImplementationOnce(run).mockImplementationOnce(run);
+  const { batch } = await show();
+  expect(batch.parallel).toBe(3);
+  const r = await start({ batch: { revision: batch.revision, ids: [a, b, c], parallel: 2, limitCents: 0 } });
+  expect(await r.json()).toMatchObject({ concurrency: 2, started: 3, mode: 'inline' });
+  await vi.waitFor(() => expect(complete).toBe(3));
+  expect(peak).toBe(2);
+});
