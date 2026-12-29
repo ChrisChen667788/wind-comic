@@ -1,3 +1,4 @@
+import { loadReviewExclusions } from '@/lib/repos/cast-review';
 import { visualCast, screenDirection, pairFor } from '@/lib/screen-pair';
 import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
 import OpenAI from 'openai';
@@ -2288,6 +2289,7 @@ ${shots.map((s, i) => {
 
     // 构建角色名→图片URL映射
     const storyLooks = await loadStoryLooks(this.projectId);
+    const review = await loadReviewExclusions(this.projectId);
     const castInFilm = this.cast({ protagonistName: characters[0]?.character || characters[0]?.name, designed: designedOf(characters) });
     const charUrlMap = new Map([...castInFilm.designed!].filter(([, url]) => url));
 
@@ -2354,7 +2356,7 @@ ${shots.map((s, i) => {
 
       // v2.19 P0.2: 第 1 镜如果有试拍图,直接用,跳过 generateImage 调用。
       // 这张图被用户主动接受过, 是 "ground truth" 第一帧, 后续 sref 链自然以它为起点。
-      if (i === 0 && this.previewSeedImage) {
+      if (i === 0 && this.previewSeedImage && review.allows(this.previewSeedImage)) {
         const seedUrl = this.previewSeedImage;
         this.renderedStoryboardUrls.push(seedUrl);
         completedCount++;
@@ -2490,7 +2492,7 @@ ${shots.map((s, i) => {
       if (srefUrl) progressiveRefs.push(srefUrl);
       // v9.4.6: 多参「场景/道具」元素作低优先构图附加参考(排在 cref/sref 之后, 只填 4 张上限的剩余 slot)
       for (const u of this.sceneRefImages) if (u && !progressiveRefs.includes(u)) progressiveRefs.push(u);
-      const recentRendered = this.renderedStoryboardUrls.slice(-2);
+      const recentRendered = this.renderedStoryboardUrls.filter(review.allows).slice(-2);
       for (const url of recentRendered) {
         if (!progressiveRefs.includes(url)) {
           progressiveRefs.push(url);
@@ -2551,7 +2553,7 @@ ${shots.map((s, i) => {
         try {
           const { evaluateAndRetry } = await import('@/services/cameo-retry');
           // 取同角色最近 2 张已成功的分镜图作为额外 sref —— 强化一致性链
-          const sameCharRecent = this.renderedStoryboardUrls.slice(-2).filter((u) => u !== imageUrl);
+          const sameCharRecent = this.renderedStoryboardUrls.filter(review.allows).slice(-2).filter((u) => u !== imageUrl);
           // v2.12 Phase 3: 多角色独立评分 — 把 refsPick.extraCrefs 配上 lockedCharacters 名字
           // 喂给 evaluateAndRetry, 每个角色独立 vision scoring, 综合分数取 min(防"主角好,配角崩")
           const additionalRefs: Array<{ url: string; name?: string }> = (refsPick.extraCrefs || [])
@@ -2832,6 +2834,7 @@ ${shots.map((s, i) => {
       }
     }
     const storyLooks = await loadStoryLooks(this.projectId);
+    const review = await loadReviewExclusions(this.projectId);
     const videoCast = this.cast({ protagonistName: characters?.[0]?.character || characters?.[0]?.name, designed: designedOf(characters) });
 
     // v12.176(KLING_MULTISHOT=1,默认关):连续镜分组 —— 组≥2 时首镜以 v3 15s 一次调用产整段,
@@ -2922,19 +2925,20 @@ ${shots.map((s, i) => {
       //   - Veo 3.1 ingredient-to-video 收到多图触发高一致性路径
       //   - Minimax S2V-01 的 subject_reference[] 可锁多个主体
       const prevStoryboard = i > 0 ? storyboards[i - 1] : undefined;
-      const prevStoryboardUrl = prevStoryboard?.imageUrl && prevStoryboard.imageUrl.startsWith('http')
+      const prevStoryboardUrl = prevStoryboard?.imageUrl && review.allows(prevStoryboard.imageUrl) && review.allowsShot(prevStoryboard.shotNumber ?? i) && prevStoryboard.imageUrl.startsWith('http')
         ? prevStoryboard.imageUrl : undefined;
       const ownStoryboardImg = board.imageUrl && !board.imageUrl.startsWith('data:')
         && (board.imageUrl.startsWith('http') || board.imageUrl.startsWith('/api/serve-file'))
         ? board.imageUrl : undefined;
       // 风格锚点图: 用第一个分镜作为全片风格参考(Seedance 的 sref 模式)
       const styleAnchorUrl = storyboards[0]?.imageUrl && storyboards[0].imageUrl.startsWith('http')
+        && review.allows(storyboards[0].imageUrl) && review.allowsShot(storyboards[0].shotNumber ?? 1)
         && storyboards[0].shotNumber !== board.shotNumber
         ? storyboards[0].imageUrl
         : undefined;
       // v2.9 P1 Keyframes: 如果前一 shot 已经生成完并抽了末帧,作为衔接参考(提升跨 shot 连续性)
       const curShotNum = board.shotNumber ?? (i + 1);
-      const prevShotLastFrame = this.shotLastFrames.get(curShotNum - 1);
+      const prevShotLastFrame = review.allowsShot(curShotNum - 1) ? this.shotLastFrames.get(curShotNum - 1) : undefined;
       const mrBundle = buildMultiReferenceBundle({
         storyboardImageUrl: ownStoryboardImg,
         shotCharacterNames: shotCharacters,
@@ -3557,7 +3561,7 @@ ${shots.map((s, i) => {
         // v2.11 #3 智能插帧:每 3 shots 刷新一次全局风格锚点(中间帧)
         // shot 1/4/7/... 触发,shot 1 设首次基准,后面覆盖做 drift correction
         const shouldRefreshAnchor = (shotNo === 1) || (shotNo % 3 === 1);
-        if (shouldRefreshAnchor) {
+        if (shouldRefreshAnchor && review.allowsShot(shotNo)) {
           void extractMiddleFrame(videoUrl)
             .then((frameUrl) => {
               if (frameUrl) {

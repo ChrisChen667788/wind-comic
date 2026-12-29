@@ -1,4 +1,4 @@
-<h1 align="center">Wind Comic <sub><sup>v14.27</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.28</sup></sub></h1>
 
 <p align="center">
   <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic">ModelScope</a> · <a href="https://atomgit.com/ChrisChen667788/wind-comic">AtomGit</a>
@@ -17,7 +17,7 @@
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-8637%2F8637-2ea44f"  alt="8637 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-8642%2F8642-2ea44f"  alt="8642 tests passing" />
 </p>
 
 <p align="center">
@@ -30,7 +30,7 @@
 
 **She knows him at once. He holds up a photo of a little girl and asks if she’s seen her.** Watch *The Red Coat* above, then try staging the pause before his question. The film was produced separately. The local demo uses placeholders.
 
-[v14.27.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.27.0) · `ghcr.io/chrischen667788/wind-comic:14.27.0` <!-- release-tag -->
+[v14.28.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.28.0) · `ghcr.io/chrischen667788/wind-comic:14.28.0` <!-- release-tag -->
 
 <!-- sponsor-slot:start -->
 ## 💎 Sponsors · 赞助商
@@ -120,6 +120,7 @@ The interface labels below match the Chinese UI. In **剧本** (Script), open **
 |---|---|
 | Can the characters trade sides? | [Bind left and right by shot](docs/character-editions.md#双人站位). Swapping positions keeps outfits, lines and voices with their owners. Check the rendered frame for drift. |
 | Four actors, two reference slots? | [Preview who gets a slot](docs/character-editions.md#多人参考顺序) before generating. Keep the lead and swap the second reference without changing the dialogue or voices. |
+| Did the costume change between shots? | [Compare the same character’s appearances](docs/character-editions.md#复核角色漂移) and flag a face or costume mismatch. Future shots skip the flagged image as an automatic reference. |
 | Will a cut break continuity? | [Try skipping or moving an episode](docs/series-continuity.md). Jump to the affected shots and review missing references before changing the edit. |
 | Should we render the whole season? | [Review a pilot](docs/series-pilot.md), then [cap a batch and recover failed episodes](docs/series-batch.md). Estimates can differ from provider bills. |
 | What goes to the next editor? | [Prepare a handoff ZIP](docs/project-handoff.md). Start with the script and inventory. Opt into media and choose v2 to carry subtitle revisions. |
@@ -231,7 +232,7 @@ This is a [dated comparison](docs/COMPETITIVE-GAP-2026-12.md) of products. It do
 Choose a [first task](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), [report a problem](https://github.com/ChrisChen667788/wind-comic/issues/new/choose) or [run the local checks](BUILDING.md). See [who maintains the project](MAINTAINERS.md).
 
 1. **Preserve the agent contracts** in `types/agents.ts`.
-2. **Run the full suite.** Vitest 8637/8637 passing. Include tests for new libraries and services.
+2. **Run the full suite.** Vitest 8642/8642 passing. Include tests for new libraries and services.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the repo's contribution guide.
 

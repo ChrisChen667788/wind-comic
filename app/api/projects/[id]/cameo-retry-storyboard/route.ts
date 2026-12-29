@@ -25,11 +25,12 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
-import { updateAsset, listLatestStoryboards } from '@/lib/repos/asset-repo';
+import { listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { withColorSpace } from '@/lib/project-format-store';
 import { PROJECT_CONTEXT_COLUMNS, applyProjectContext, parseProjectContext, type ProjectContext } from '@/lib/orchestrator-project-context';
 import { castFromProject, loadShotCast, storyboardCrefs } from '@/lib/character-refs';
+import { referenceExclusions, saveCameoScore } from '@/lib/repos/cast-review';
 import { storyboardText } from '@/lib/storyboard-text';
 
 export const runtime = 'nodejs';
@@ -117,14 +118,16 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   // 同角色最近 N 张(取所有非目标分镜的图作为 sref 链, 限 4 张)
+  const review = referenceExclusions(allBoards);
   const recentReferences: string[] = [];
   for (const b of allBoards) {
     if (recentReferences.length >= 4) break;
+    if (!review.allowsShot(b.shot_number)) continue;
     if (requestedShots.includes(b.shot_number)) continue; // 不用待重生的镜头作参考
     const url = b.persistent_url || (() => {
       try { return JSON.parse(b.media_urls || '[]')[0] || null; } catch { return null; }
     })();
-    if (url && typeof url === 'string') recentReferences.push(url);
+    if (typeof url === 'string' && review.allows(url) && !recentReferences.includes(url)) recentReferences.push(url);
   }
 
   // 4. orchestrator 实例
@@ -182,8 +185,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       });
 
       // 写回 storyboard 资产 — 只在 retry 真正发生且新图非空时更新 media_urls
-      const newData = {
-        ...boardData,
+      const score = {
         cameoScore: result.cameoScore,
         cameoRetried: result.cameoRetried,
         cameoFinalCw: result.finalCw,
@@ -191,10 +193,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         cameoBatchAt: new Date().toISOString(),
       };
       const shouldUpdateImage = result.cameoRetried && result.finalImageUrl && result.finalImageUrl !== originalImageUrl;
-      if (shouldUpdateImage) {
-        await updateAsset(board.id, { mediaUrls: [result.finalImageUrl], persistentUrl: null, data: newData });
-      } else {
-        await updateAsset(board.id, { data: newData });
+      if (!await saveCameoScore(projectId, board, score, shouldUpdateImage ? result.finalImageUrl : undefined)) {
+        details.push({ shotNumber, before, after: null, retried: result.cameoRetried, reason: '分镜或复核已更新，保留当前版本。', status: 'skipped' });
+        continue;
       }
 
       if (shouldUpdateImage && (result.cameoScore == null || (before != null && result.cameoScore > before))) {

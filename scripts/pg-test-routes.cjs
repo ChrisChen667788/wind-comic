@@ -285,6 +285,23 @@ async function main() {
     console.log('OK role reference priority, capacity and stale write');
   }
   {
+    const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
+    const { createAsset } = requireLocal('./lib/repos/asset-repo.ts');
+    const { reviewFrames, saveCastReview, loadReviewExclusions } = requireLocal('./lib/repos/cast-review.ts');
+    const copy = await createProject({ userId:u.id, title:'drift' });
+    await createAsset({projectId:copy.id,type:'script',name:'剧本',data:{shots:[{shotNumber:1,characters:['A']}]}});
+    await createAsset({projectId:copy.id,type:'storyboard',name:'board',shotNumber:1,mediaUrls:['https://example.invalid/a.png'],data:{fromCandidate:'A'}});
+    const [f] = await reviewFrames(copy.id);
+    const change = {id:f.id, revision:f.revision, name:'A', face:true, costume:false};
+    assert.deepEqual((await Promise.all([saveCastReview(copy.id,change),saveCastReview(copy.id,change)])).sort(),[200,409]);
+    assert.equal((await loadReviewExclusions(copy.id)).allowsShot(1),false);
+    const [latest] = await reviewFrames(copy.id);
+    assert.equal(await saveCastReview(copy.id,{...change,revision:latest.revision,face:false}),200);
+    assert.equal((await loadReviewExclusions(copy.id)).allowsShot(1),true);
+    assert(await deleteProjectCascade(copy.id,u.id));
+    console.log('OK cast drift concurrent decisions and reset');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');
