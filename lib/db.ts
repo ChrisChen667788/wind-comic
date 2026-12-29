@@ -607,6 +607,7 @@ function initSchema(db: Database.Database): void {
   // v12.2.7 (阶段二十一 B): IP 反向同步 —— 来源 token 被撤销/更新时,把导入它的 character_library
   // 行标 stale(=1),并给行主人发通知(见 cameo-ip-repo.fanOutTokenInvalidation)。
   addColumnIfMissing('character_library', 'stale', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('character_library', 'editions', 'TEXT');
 
   // v6.5: 团队工作区 — 主账号 (owner_user_id) 的积分额度分配. allocations 为成员额度 JSON 数组.
   db.exec(`CREATE TABLE IF NOT EXISTS team_allocations (

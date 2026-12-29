@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { Users, Plus, X, Clipboard, Check, Tag, Eye, Trash as Trash2, MagnifyingGlass as Search, MagicWand as Wand2, CircleNotch as Loader2, Sparkle as Sparkles } from '@phosphor-icons/react';
 import { MediaThumb } from '@/components/ui/media-thumb';
 import { loadList } from '@/lib/load-list';
 import { LoadErrorState } from '@/components/ui/load-error-state';
+import { CharacterEditions } from '@/components/characters/CharacterEditions';
+import { latestEdition, type Editions } from '@/lib/character-editions';
 import { getToken } from '@/lib/auth';
 import { countText } from '@/lib/metric-display';
 
@@ -401,12 +403,23 @@ function SaveCharacterModal({
 // ─── Character Detail Modal ──────────────────────────────────────────────────
 
 function CharacterDetailModal({
-  character,
+  character: base,
+  onAppearance,
   onClose,
 }: {
   character: CharacterItem;
+  onAppearance: (text: string) => void;
   onClose: () => void;
 }) {
+  const [editions,setEditions] = useState<Editions>();
+  const visualGeneration = useRef(0);
+  const character = editions ? { ...base, appearance: latestEdition(editions,'appearance').value } : base;
+  const costume = editions && latestEdition(editions,'costume').value;
+  const tone = editions && latestEdition(editions,'tone').value;
+  function authHeaders(): Record<string,string> {
+    const token=getToken();
+    return token ? {Authorization:'Bearer '+token} : {};
+  }
   const [copied, setCopied] = useState(false);
   // v6.0.2 角色档案 (多视角设定图 / 小传 / 绑定音色) — 接 /api/characters/[id]/studio
   const [profile, setProfile] = useState<CharacterProfileView | null>(null);
@@ -427,28 +440,30 @@ function CharacterDetailModal({
   // 打开详情时载入已落库的档案 (有就显示)
   useEffect(() => {
     let cancelled = false;
+    const generation = visualGeneration.current;
     (async () => {
       try {
-        const res = await fetch(`/api/characters/${character.id}/studio`);
+        const res = await fetch(`/api/characters/${character.id}/studio`, {headers:authHeaders()});
         const data = await res.json();
-        if (!cancelled && res.ok && data.persisted) setProfile(data.profile);
+        if (!cancelled && generation===visualGeneration.current && res.ok && data.persisted) setProfile(data.profile);
       } catch { /* ignore */ }
     })();
     return () => { cancelled = true; };
   }, [character.id]);
 
   const generateProfile = async (withImages: boolean) => {
+    const generation=++visualGeneration.current;
     setGenMode(withImages ? 'images' : 'profile');
     setProfileErr('');
     try {
       const res = await fetch(`/api/characters/${character.id}/studio`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ generate: withImages, style: character.styleKeywords || undefined }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || '生成失败');
-      setProfile(data.profile);
+      if(generation===visualGeneration.current)setProfile(data.profile);
       if (withImages && data.generated === 0) {
         setProfileErr('未配置图像引擎或全部视角出图失败,已生成 prompt 档案 (可在配好引擎后重试出图)');
       }
@@ -464,6 +479,8 @@ function CharacterDetailModal({
       `【角色名称】${character.name}`,
       character.description ? `【角色描述】${character.description}` : '',
       character.appearance ? `【外貌特征】${character.appearance}` : '',
+      costume ? '【服饰】'+costume : '',
+      tone ? '【语气】'+tone : '',
       character.styleKeywords ? `【风格关键词】${character.styleKeywords}` : '',
       character.visualTags.length > 0 ? `【视觉标签】${character.visualTags.join('、')}` : '',
     ]
@@ -478,7 +495,7 @@ function CharacterDetailModal({
       // Increment usage count in background
       fetch(`/api/characters/${character.id}`, {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ usageCount: character.usageCount + 1 }),
       }).catch(() => {});
     } catch {
@@ -568,6 +585,17 @@ function CharacterDetailModal({
             <span>·</span>
             <span>{new Date(character.createdAt).toLocaleDateString('zh-CN')}</span>
           </div>
+
+          <CharacterEditions key={character.id} id={character.id} locked={!!genMode}
+            onChange={(next,visual)=>{
+              if (visual || (editions && (['appearance','costume'] as const).some(k=>latestEdition(next,k).revision!==latestEdition(editions,k).revision))) {
+                visualGeneration.current++;
+                setProfile(null);
+              }
+              setEditions(next);
+              const appearance=latestEdition(next,'appearance').value;
+              if (appearance!==base.appearance) onAppearance(appearance);
+            }} />
 
           {/* v6.0.2 · 角色档案 (多视角设定图 / 小传 / 绑定音色) */}
           <div className="border-t border-[var(--border)] pt-4">
@@ -884,7 +912,13 @@ export default function CharactersPage() {
 
       {selectedCharacter && (
         <CharacterDetailModal
+          key={selectedCharacter.id}
           character={selectedCharacter}
+          onAppearance={(appearance)=>{
+            const changed={...selectedCharacter,appearance};
+            setSelectedCharacter(current=>current?.id===changed.id?changed:current);
+            setCharacters(rows=>rows.map(row=>row.id===changed.id?{...row,appearance}:row));
+          }}
           onClose={() => setSelectedCharacter(null)}
         />
       )}

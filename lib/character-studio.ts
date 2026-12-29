@@ -1,3 +1,4 @@
+import { latestEdition, readEditions } from './character-editions';
 /**
  * v6.0 — 角色资产中心 (Character Studio) · 纯逻辑核心
  *
@@ -364,6 +365,7 @@ export interface CharacterLibraryRowLike {
   appearance?: string | null;
   description?: string | null;
   style_keywords?: string | null;
+  editions?: string | null;
 }
 
 /**
@@ -372,6 +374,7 @@ export interface CharacterLibraryRowLike {
  * unknown/未明示 (voice 会走兜底, 不瞎猜); appearance 优先取 appearance, 退而取 description.
  */
 export function traitsFromLibraryRow(row: CharacterLibraryRowLike): CharacterTraits {
+  const history = readEditions(row.editions, row.appearance || '');
   const appearance = (row.appearance && row.appearance.trim())
     || (row.description && row.description.trim())
     || '未明示';
@@ -382,7 +385,7 @@ export function traitsFromLibraryRow(row: CharacterLibraryRowLike): CharacterTra
     build: '未明示',
     skinTone: '未明示',
     appearance,
-    costume: '未明示',
+    costume: latestEdition(history, 'costume').value || '未明示',
     personality: '未明示',
     signature: '未明示',
     confident: false,

@@ -88,7 +88,7 @@ CREATE TABLE IF NOT EXISTS character_library (
   style_keywords TEXT NOT NULL DEFAULT '',
   usage_count INTEGER DEFAULT 0,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL, source_token_id TEXT, profile TEXT, stale INTEGER NOT NULL DEFAULT 0
+  updated_at TEXT NOT NULL, source_token_id TEXT, profile TEXT, stale INTEGER NOT NULL DEFAULT 0, editions TEXT
 );
 CREATE TABLE IF NOT EXISTS chat_messages (
   id TEXT PRIMARY KEY,
@@ -660,6 +660,7 @@ ALTER TABLE "character_library" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "character_library" ADD COLUMN IF NOT EXISTS "source_token_id" TEXT;
 ALTER TABLE "character_library" ADD COLUMN IF NOT EXISTS "profile" TEXT;
 ALTER TABLE "character_library" ADD COLUMN IF NOT EXISTS "stale" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "character_library" ADD COLUMN IF NOT EXISTS "editions" TEXT;
 ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "agent_role" TEXT;
 ALTER TABLE "chat_messages" ADD COLUMN IF NOT EXISTS "role" TEXT;

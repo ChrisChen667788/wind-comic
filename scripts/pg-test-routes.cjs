@@ -95,6 +95,22 @@ async function main() {
       body: JSON.stringify(body),
     });
   }
+  {
+    const repo = requireLocal('./lib/repos/character-repo.ts');
+    const role = await repo.createCharacter({userId:u.id,name:'档案',appearance:'直发',imageUrls:['fixture']});
+    const route = requireLocal('./app/api/characters/[id]/editions/route.ts');
+    const ctx = {params:Promise.resolve({id:role.id})};
+    const save = (part,value) => route.PATCH(req('PATCH',{part,value,revision:1}),ctx);
+    const writes = await Promise.all([save('appearance','卷发'),save('appearance','短发'),save('tone','低声')]);
+    assert.deepEqual(writes.map(r=>r.status).sort(),[200,200,409]);
+    const result = await (await route.GET(req(),ctx)).json();
+    assert.equal(result.editions.appearance[1].revision,2);
+    assert.equal(result.editions.tone[1].value,'低声');
+    assert.deepEqual(JSON.parse((await repo.getCharacter(role.id)).image_urls),['fixture']);
+    assert.equal(await repo.updateCharacterProfile(role.id,'{}',[],role),false);
+    await repo.deleteCharacter(role.id);
+    console.log('OK character revisions, independent tone, stale render rejection');
+  }
   const login = await requireLocal('./app/api/auth/login/route.ts').POST(
     req('POST', { email: u.email, password: process.env.DEMO_PASSWORD }),
   );

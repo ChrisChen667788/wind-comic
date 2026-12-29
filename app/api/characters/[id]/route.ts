@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { InvalidEditions } from '@/lib/character-editions';
 import { requireUser } from '@/lib/auth-guard';
 import { getCharacter, updateCharacter, deleteCharacter } from '@/lib/repos/character-repo'; // v9.0.3c: async, 双驱动
 
@@ -51,7 +52,10 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     return NextResponse.json({ message: 'Not found' }, { status: 404 });
   }
 
-  const body = await request.json().catch(() => ({}));
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return NextResponse.json({ message: '请提交角色资料。' }, { status: 400 });
+  }
   const {
     name,
     description,
@@ -62,16 +66,28 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     usageCount,
   } = body;
 
-  // v9.0.3c: 走 character-repo (双驱动); 每字段用现值兜底 (与原逻辑一致)
-  const updated = await updateCharacter(id, {
-    name: name ?? row.name,
-    description: description ?? row.description,
-    appearance: appearance ?? row.appearance,
-    visualTags: visualTags ?? JSON.parse(row.visual_tags || '[]'),
-    imageUrls: imageUrls ?? JSON.parse(row.image_urls || '[]'),
-    styleKeywords: styleKeywords ?? row.style_keywords,
-    usageCount: usageCount ?? row.usage_count,
-  });
+  const text = (v: unknown) => typeof v === 'string' && !v.includes('\u0000');
+  const list = (v: unknown) => v == null || (Array.isArray(v) && v.every(text));
+  if (
+    [name, description, appearance, styleKeywords].some(v => v != null && !text(v)) ||
+    !list(visualTags) || !list(imageUrls) ||
+    (usageCount != null && (!Number.isSafeInteger(usageCount) || usageCount < 0))
+  ) {
+    return NextResponse.json({ message: '角色资料格式无效，请检查文字、标签、图片和使用次数。' }, { status: 400 });
+  }
+  if (appearance != null && appearance.length > 4096) {
+    return NextResponse.json({ message: '外形说明最多 4096 个字符。' }, { status: 400 });
+  }
+  let updated;
+  try {
+    updated = await updateCharacter(id, {
+      name, description, appearance, visualTags, imageUrls, styleKeywords, usageCount,
+    }, userId);
+  } catch (error) {
+    if (error instanceof InvalidEditions)
+      return NextResponse.json({ message: '修订记录不完整，未覆盖历史。' }, { status: 409 });
+    throw error;
+  }
   if (!updated) return NextResponse.json({ message: 'Not found' }, { status: 404 });
   return NextResponse.json({
     id: updated.id,
