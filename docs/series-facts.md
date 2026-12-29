@@ -17,3 +17,5 @@ SQLite 使用现有启动流程创建表。PostgreSQL 先按[迁移说明](postg
 需要按故事发生的时间选择角色定妆图时，请使用[跨集造型日历](story-looks.md)。
 
 制作前可以[核对前情提要](recap-review.md)，为每集保留需要的前序原文。
+
+若计划调整多集顺序，先做[跨集引用检查](series-continuity.md)。

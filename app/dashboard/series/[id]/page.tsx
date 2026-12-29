@@ -12,6 +12,7 @@ import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
+import { SeriesContinuity } from '@/components/series/SeriesContinuity';
 import { RecapReview } from '@/components/series/RecapReview';
 import { SeriesLooks } from '@/components/series/SeriesLooks';
 import { SeriesFacts } from '@/components/series/SeriesFacts';
@@ -272,6 +273,7 @@ export default function SeriesPanel() {
           </button>
         </div>
       )}
+      {episodes.length > 0 && <SeriesContinuity key={`continuity-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <RecapReview key={`recap-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesLooks key={`looks-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesFacts key={seriesId} seriesId={seriesId} auth={authHeaders}

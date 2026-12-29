@@ -322,6 +322,15 @@ async function main() {
     assert.equal(pick(1,['Autumn']).get('Autumn').imageUrl,'https://example.invalid/first.png');
     assert.equal(pick(1,['Other']),undefined);
     assert.equal(pick(2,['Autumn']),undefined);
+    const audit=requireLocal('./app/api/series/[id]/continuity/route.ts');
+    const {checkEpisodeOrder}=requireLocal('./lib/series-continuity.ts');
+    const {rows}=await (await audit.GET(req(),ctx)).json();
+    assert.equal(rows.length,3);
+    assert.equal(rows[1].shots[0].number,1);
+    assert.deepEqual(checkEpisodeOrder(rows).filter(x=>x.project===two.id),[]);
+    assert.deepEqual(checkEpisodeOrder(rows.slice(1)).filter(x=>x.project===two.id).map(x=>x.category),['人物','造型']);
+    assert.equal(JSON.stringify(rows).includes('example.invalid'),false);
+    console.log('OK read-only episode references, missing prior and shot number');
     for(const ep of await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id))
       assert(await deleteProjectCascade(ep.id,u.id));
     assert.equal((await db.query('SELECT series_id FROM series_facts WHERE series_id=?',[seriesId])).length,0);

@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v14.14</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.15</sup></sub></h1>
 
 <p align="center">
   <b>把一场戏从剧本做到成片，改动一个镜头时保留其他镜头。</b><br/>
@@ -13,7 +13,7 @@
   <a href="#quick-start">零密钥试用</a> · <a href="docs/creator-guide.md">五类制作流程</a> · <a href="docs/DEPLOYMENT.md">部署与升级</a> · <a href="CHANGELOG.md">版本说明</a>
 </p>
 
-<!-- release-tag --> [v14.14.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.14.0) · `ghcr.io/chrischen667788/wind-comic:14.14.0`
+<!-- release-tag --> [v14.15.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.15.0) · `ghcr.io/chrischen667788/wind-comic:14.15.0`
 
 > 第一次使用可以导入《雨夜信号》，练习修改一个镜头。演示模式使用占位素材。下方《红雨衣》是独立制作的样片，真实生成按所选服务计费。
 
@@ -313,7 +313,7 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM** (v3.1.3)
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](docs/llm-providers.md).
 
-### 10. **8552 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **8556 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
@@ -577,7 +577,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 
 欢迎 PR. 两条规则:
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 8552/8552 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 8556/8556 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

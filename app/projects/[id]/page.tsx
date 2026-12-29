@@ -93,6 +93,17 @@ export default function ProjectDetailPage() {
   const mainFrameClass = isVertical ? 'aspect-[9/16] max-w-[320px] mx-auto' : 'aspect-video';
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<string>('script');
+  // The script is loaded after navigation. Native anchor scrolling may have already run.
+  useEffect(() => {
+    if (loading || activeTab !== 'script') return;
+    const fragment = window.location.hash.slice(1);
+    if (!/^series-shot-[1-9]\d*$/.test(fragment)) return;
+    const node = document.getElementById(fragment);
+    if (node) {
+      node.focus({ preventScroll: true });
+      node.scrollIntoView({ block: 'center' });
+    }
+  }, [loading, activeTab, id]);
   const [playingIndex, setPlayingIndex] = useState<number>(-1);
   // 完整播放:点击全屏。全屏套在「外层容器」上(而非 <video>),这样切下一镜
   // <video> 重挂载时全屏不掉,整段连播都在全屏里。
@@ -683,7 +694,8 @@ export default function ProjectDetailPage() {
           {activeTab === 'script' && script && (
             <div className="space-y-2.5">
               {(script.shots || []).map((shot: any, i: number) => (
-                <div key={i} className="cinema-card p-4">
+                <div key={i} id={'series-shot-' + (shot.shotNumber || i + 1)} tabIndex={-1}
+                  className="cinema-card scroll-mt-24 p-4 target:ring-2 target:ring-cyan-300">
                   <div className="flex items-center gap-2.5 mb-2">
                     <span className="cinema-mono text-[9px] tracking-widest text-[var(--cinema-amber)]">SHOT {String(shot.shotNumber || i + 1).padStart(2, '0')}</span>
                     {shot.act && <span className="cinema-mono text-[10px] opacity-50">ACT {shot.act}</span>}
