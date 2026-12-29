@@ -151,3 +151,64 @@ it('does not use a removed asset or a previous owner and cleans up the last epis
     db.prepare('SELECT * FROM series_looks WHERE series_id=? AND user_id=?').all(series, owner),
   ).toHaveLength(0);
 });
+
+it('pins the exact scene cast and version, follows reorders and reveals inherited outfits on undo', async () => {
+  const { owner, other, first, last, stranger, b, script, call, write, look } = await setup();
+  const shots = ['present', 'new', 'past'].map((shotId, i) => ({
+    shotId,
+    shotNumber: i + 1,
+    characters: ['秋'],
+    scriptSource: { scene: i === 2 ? 2 : 1 },
+  }));
+  const persist = (next: typeof shots) =>
+    db.prepare('UPDATE project_assets SET data=? WHERE id=?').run(JSON.stringify({ shots: next }), script.id);
+  persist(shots);
+  const view = async () => (await call(owner)).json();
+  expect((await view()).shots.map((s: { scene: number }) => s.scene)).toEqual([1, 1, 2]);
+  const payload = {
+    character: '秋',
+    asset: last.id,
+    version: 2,
+    note: '披风',
+    shots: ['present', 'new'],
+    start: 'present',
+    end: 'present',
+  };
+  for (const forged of [
+    { asset: stranger.id, version: 3 },
+    { version: 1 },
+    { character: '晓' },
+    { shots: ['present'] },
+    { shots: ['present', 'new', 'past'] },
+    { start: 'past' },
+    { end: 'deleted' },
+  ]) {
+    expect((await write(0, 'wear', { ...payload, ...forged })).status).toBe(400);
+  }
+  expect((await call(other, { revision: 0, action: 'wear', ...payload })).status).toBe(404);
+  expect((await write(0, 'wear', payload)).status).toBe(200);
+  const urls = async () => {
+    const pick = await loadStoryLooks(b);
+    return [1, 2, 3].map((n) => pick(n, ['秋'])?.get('秋')?.imageUrl);
+  };
+  const rain = 'https://example.invalid/look2.png',
+    shirt = 'https://example.invalid/look1.png';
+  expect(await urls()).toEqual([rain, rain, undefined]);
+  expect((await write(0, 'wear', payload)).status).toBe(409);
+  expect((await write(1, 'wear', payload)).status).toBe(400);
+  expect((await look(1, 1, first.id)).status).toBe(200);
+  expect((await write(2, 'time', { shot: '', day: 1 })).status).toBe(200);
+  expect(await urls()).toEqual([rain, rain, shirt]);
+  persist([...shots].reverse().map((s, i) => ({ ...s, shotNumber: i + 1 })));
+  expect(await urls()).toEqual([shirt, rain, rain]);
+  expect((await write(3, 'unwear', { character: '秋', first: 'new' })).status).toBe(400);
+  expect((await write(3, 'unwear', { character: '秋', first: 'present' })).status).toBe(200);
+  expect((await view()).outfits).toEqual([]);
+  expect(await urls()).toEqual([shirt, shirt, shirt]);
+  expect((await write(4, 'wear', payload)).status).toBe(400);
+  expect(
+    (await write(4, 'wear', { ...payload, start: 'new', end: 'new', shots: ['new', 'present'] })).status,
+  ).toBe(200);
+  db.prepare('UPDATE project_assets SET version=version+1 WHERE id=?').run(last.id);
+  expect(await urls()).toEqual([shirt, shirt, shirt]);
+});

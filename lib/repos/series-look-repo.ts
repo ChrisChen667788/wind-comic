@@ -5,6 +5,7 @@ import {
   parseCalendar,
   storyDay,
   lookOn,
+  activeOutfit,
   type CalendarView,
   type ShotLooks,
 } from '../series-looks';
@@ -68,6 +69,9 @@ async function shotList(project: string) {
     return {
       id,
       number: s.shotNumber,
+      ...(Number.isSafeInteger(s.scriptSource?.scene) && Number(s.scriptSource?.scene) > 0
+        ? { scene: s.scriptSource?.scene }
+        : {}),
       names: Array.isArray(s.characters) ? s.characters.filter(identifier) : [],
     };
   });
@@ -119,18 +123,21 @@ export async function loadStoryLooks(project?: string): Promise<LookPicker> {
       [project],
     );
     if (!row) return none;
-    const { times, looks } = parseCalendar(row.data);
-    if (!looks.length || !times.some((t) => t.project === project)) return none;
+    const { times, looks, outfits } = parseCalendar(row.data);
+    const hasCostumes = outfits?.some((o) => o.project === project);
+    if (!hasCostumes && (!looks.length || !times.some((t) => t.project === project))) return none;
     const available = new Map((await sourcesFor(row.user_id, row.series_id)).map((a) => [a.id, a]));
-    const keys = times.some((t) => t.project === project && t.shot)
-      ? new Map((await shotList(project)).map((s) => [s.number, s.id]))
-      : undefined;
+    const keys =
+      hasCostumes || times.some((t) => t.project === project && t.shot)
+        ? new Map((await shotList(project)).map((s) => [s.number, s.id]))
+        : undefined;
     return (number, names, id) => {
-      const day = storyDay(times, project, id || keys?.get(number) || '');
-      if (!day || !names?.length) return;
+      const shot = id || keys?.get(number) || '';
+      const day = storyDay(times, project, shot);
+      if (!names?.length) return;
       const picked = new Map<string, { imageUrl: string; note: string }>();
       for (const name of names) {
-        const look = lookOn(looks, name, day);
+        const look = activeOutfit(outfits, project, shot, name, available) ?? lookOn(looks, name, day);
         if (!look) continue;
         const asset = available.get(look.asset);
         if (asset?.character === name) picked.set(name, { imageUrl: asset.url, note: look.note });

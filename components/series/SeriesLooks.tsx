@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { lookOn, storyDay, type CalendarView } from '@/lib/series-looks';
+import { SceneCostume } from './SceneCostume';
+import { lookOn, storyDay, activeOutfit, type CalendarView } from '@/lib/series-looks';
 
 export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => Record<string, string> }) {
   const [view, setView] = useState<CalendarView>();
@@ -17,6 +18,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
   const button =
     'rounded border border-cyan-300/40 px-3 py-2 text-cyan-200 hover:bg-cyan-500/10 disabled:opacity-40';
   const selected = view?.sources.find((a) => a.id === source);
+  const byId = new Map(view?.sources.map((a) => [a.id, a]));
   const current = view && storyDay(view.times, view.project, shot);
   const exact = view?.times.find((t) => t.project === view.project && t.shot === shot);
   const shots = view?.shots.filter((s) => !shot || s.id === shot) ?? [];
@@ -246,6 +248,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
               );
             })}
           </ul>
+          <SceneCostume key={view.project} view={view} send={send} />
           <div className="rounded-lg bg-black/20 p-3">
             <h4 className="font-medium text-white">镜头参考预览</h4>
             <p>只影响后续生成。使用不接收参考图的引擎时，结果可能不同。</p>
@@ -258,9 +261,24 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                     第 {s.number} 镜 · {d ? '第 ' + d + ' 天' : '未定时间'} ·{' '}
                     {s.names
                       .map((name) => {
-                        const l = lookOn(view.looks, name, d);
+                        const active = activeOutfit(view.outfits, view.project, s.id, name, byId);
+                        const l = active ?? lookOn(view.looks, name, d);
                         const ok = l && view.sources.some((a) => a.id === l.asset && a.character === name);
-                        return name + '（' + (ok ? l.note : '原参考') + '）';
+                        const source = l && byId.get(l.asset);
+                        return (
+                          name +
+                          '（' +
+                          (ok && source
+                            ? l.note +
+                              ' · ' +
+                              (active ? '场次' : '剧情日') +
+                              ' · 第 ' +
+                              source.episode +
+                              ' 集 v' +
+                              source.version
+                            : '原参考') +
+                          '）'
+                        );
                       })
                       .join('、') || '未标人物'}
                   </li>
