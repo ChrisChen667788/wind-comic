@@ -330,8 +330,9 @@ if (!IS_LOOPBACK && !WS_TOKEN) {
 const wss = new WebSocketServer({ port: PORT, host: HOST });
 wss.on('connection', onConnection);
 wss.on('listening', () => {
-  console.log(`[ws] Yjs WebSocket server listening on ${HOST}:${PORT}` + (WS_TOKEN ? ' (token required)' : ' (loopback, no token)'));
-  console.log(`[ws] connect to ws://localhost:${PORT}/<docName>`);
+  const boundPort = wss.address().port;
+  console.log(`[ws] Yjs WebSocket server listening on ${HOST}:${boundPort}` + (WS_TOKEN ? ' (token required)' : ' (loopback, no token)'));
+  console.log(`[ws] connect to ws://localhost:${boundPort}/<docName>`);
 });
 
 // graceful shutdown — 把所有 active doc 刷盘

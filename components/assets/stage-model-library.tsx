@@ -170,7 +170,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           <MagicWand size={12} /> 生成模型
         </button>
         <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}
-          title={`上传 GLB 模型(≤ ${MODEL_FILE_MAX_MB}MB),自动入库,以后直接用`}
+          title={`上传 GLB 模型(≤ ${MODEL_FILE_MAX_MB}MB),先预览尺寸和朝向，确认后才上传入库`}
           className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px] disabled:opacity-50">
           {uploading ? <CircleNotch size={12} className="animate-spin" /> : <UploadSimple size={12} />} 上传模型
         </button>

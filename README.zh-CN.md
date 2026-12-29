@@ -1,4 +1,4 @@
-<h1 align="center">Wind Comic <sub><sup>v14.33</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.33.1</sup></sub></h1>
 
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b> · <a href="https://modelscope.cn/models/haozi667788/wind-comic">ModelScope</a> · <a href="https://atomgit.com/ChrisChen667788/wind-comic">AtomGit</a>
@@ -23,7 +23,7 @@
 
 **她一眼就认出了父亲。父亲却举起一张照片，问她见没见过照片里的小女孩。** 点封面看《红雨衣》，再试着给父亲开口前的停顿留一镜。样片单独制作，本地演示使用占位素材。
 
-[v14.33.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.0) · `ghcr.io/chrischen667788/wind-comic:14.33.0` <!-- release-tag -->
+[v14.33.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.1) · `ghcr.io/chrischen667788/wind-comic:14.33.1` <!-- release-tag -->
 
 <!-- sponsor-slot:start -->
 ## 💎 赞助商

@@ -1,4 +1,4 @@
-<h1 align="center">Wind Comic <sub><sup>v14.33</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.33.1</sup></sub></h1>
 
 <p align="center">
   <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · <a href="https://modelscope.cn/models/haozi667788/wind-comic">ModelScope</a> · <a href="https://atomgit.com/ChrisChen667788/wind-comic">AtomGit</a>
@@ -30,7 +30,7 @@
 
 **She knows him at once. He holds up a photo of a little girl and asks if she’s seen her.** Watch *The Red Coat* above, then try staging the pause before his question. The film was produced separately. The local demo uses placeholders.
 
-[v14.33.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.0) · `ghcr.io/chrischen667788/wind-comic:14.33.0` <!-- release-tag -->
+[v14.33.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.1) · `ghcr.io/chrischen667788/wind-comic:14.33.1` <!-- release-tag -->
 
 <!-- sponsor-slot:start -->
 ## 💎 Sponsors · 赞助商

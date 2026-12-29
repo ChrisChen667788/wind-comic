@@ -21,30 +21,46 @@ import { db, dbPath } from '@/lib/db';
 import { deleteDoc } from '@/lib/yjs-persistence';
 import path from 'path';
 
-const TEST_PORT = 14322;
+// 多个工作目录可同时跑全测。让系统分配端口，只连接本次启动的子进程。
+let testPort: number;
 const TEST_DOC = 'test-e2e-doc';
 const messageSync = 0;
 
 let serverProc: ChildProcess | null = null;
 
-function waitForPort(port: number, timeoutMs = 5000): Promise<void> {
+function waitForServer(proc: ChildProcess): Promise<number> {
   return new Promise((resolve, reject) => {
-    const start = Date.now();
-    const tick = () => {
-      const ws = new NodeWebSocket(`ws://localhost:${port}/__ping__`);
-      ws.once('open', () => { ws.close(); resolve(); });
-      ws.once('error', () => {
-        if (Date.now() - start > timeoutMs) reject(new Error('port wait timeout'));
-        else setTimeout(tick, 100);
-      });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const fail = (reason: string) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(new Error(`ws-server: ${reason}\n${stderr || stdout}`));
     };
-    tick();
+    const timer = setTimeout(() => fail('startup timeout'), 10_000);
+    proc.once('error', (e) => fail(e.message));
+    proc.once('exit', (code, signal) => fail(`exited before ready, code=${code} signal=${signal}`));
+    proc.stderr?.on('data', (data) => { if (!settled) stderr += data.toString(); });
+    proc.stdout?.on('data', (data) => {
+      if (settled) return;
+      stdout += data.toString();
+      // 必须看到数字后的分隔符，避免 stdout 分块时读到半个端口。
+      const match = stdout.match(/server listening on 127\.0\.0\.1:(\d+)\s/);
+      if (!match) return;
+      const port = Number(match[1]);
+      if (port < 1 || port > 65535) return fail('invalid bound port');
+      settled = true;
+      clearTimeout(timer);
+      resolve(port);
+    });
   });
 }
 
 function connectClient(docName: string, port: number, doc: Y.Doc): Promise<NodeWebSocket> {
   return new Promise((resolve, reject) => {
-    const ws = new NodeWebSocket(`ws://localhost:${port}/${docName}`);
+    const ws = new NodeWebSocket(`ws://127.0.0.1:${port}/${docName}`);
     ws.binaryType = 'arraybuffer';
 
     ws.on('message', (data: ArrayBuffer | Buffer) => {
@@ -92,26 +108,10 @@ beforeAll(async () => {
     // QFMJ_DB_PATH: lib/db.ts 现在每个测试文件用一个独占的随机库文件, 这里把本测试
     // 进程实际用的那个文件路径透传给子进程, 保证两边读写同一个库 (否则子进程会另开
     // 一个默认名的库, 与测试进程不互通).
-    env: { ...process.env, WS_PORT: String(TEST_PORT), VITEST: 'true', NODE_ENV: 'test', QFMJ_DB_PATH: dbPath },
+    env: { ...process.env, WS_HOST: '127.0.0.1', WS_PORT: '0', VITEST: 'true', NODE_ENV: 'test', QFMJ_DB_PATH: dbPath },
     stdio: 'pipe',
   });
-  // 抓子进程输出: 之前只挂 'error'(只捕获 spawn 失败), 子进程启动时若抛异常
-  // (如 yjs_docs 表不可见 → prepare "no such table" → 进程退出) 会被吞掉,
-  // 测试只看到 "port wait timeout" 这种无信息的报错. 这里把 stderr + 退出码留下来,
-  // 在端口等待失败时一并抛出, 便于定位.
-  let childOut = '';
-  serverProc.stdout?.on('data', (d) => { childOut += d.toString(); });
-  serverProc.stderr?.on('data', (d) => { childOut += d.toString(); });
-  let earlyExit: string | null = null;
-  serverProc.on('exit', (code, sig) => {
-    if (code !== 0 && code !== null) earlyExit = `ws-server exited early code=${code} sig=${sig}`;
-  });
-  serverProc.on('error', (e) => { childOut += `\n[spawn error] ${e}`; });
-  try {
-    await waitForPort(TEST_PORT, 10_000);
-  } catch (e) {
-    throw new Error(`${(e as Error).message}${earlyExit ? ' · ' + earlyExit : ''}\n--- ws-server output ---\n${childOut || '(empty)'}`);
-  }
+  testPort = await waitForServer(serverProc);
 }, 15_000);
 
 afterAll(async () => {
@@ -143,7 +143,7 @@ describe('v3.0 P0.2 · WS server e2e', () => {
   it('two clients sync via Y.Array push', async () => {
     const docA = new Y.Doc();
     const docB = new Y.Doc();
-    const wsA = await connectClient(TEST_DOC, TEST_PORT, docA);
+    const wsA = await connectClient(TEST_DOC, testPort, docA);
     await sleep(150);
 
     // A 写入
@@ -152,7 +152,7 @@ describe('v3.0 P0.2 · WS server e2e', () => {
     await sleep(300);
 
     // B 后到 — 期待 syncStep2 自动把 A 的内容推过来
-    const wsB = await connectClient(TEST_DOC, TEST_PORT, docB);
+    const wsB = await connectClient(TEST_DOC, testPort, docB);
     await sleep(300);
 
     const arrB = docB.getArray<{ id: string; content: string }>('comments');
@@ -174,7 +174,7 @@ describe('v3.0 P0.2 · WS server e2e', () => {
     // 不在测试进程跨进程裸读 SQLite —— 后者在全量 singleFork 重负载下 WAL 帧可见性不稳.
     const docName = 'test-e2e-persist';
     const docA = new Y.Doc();
-    const wsA = await connectClient(docName, TEST_PORT, docA);
+    const wsA = await connectClient(docName, testPort, docA);
     await sleep(400);
     docA.getArray<{ k: string }>('items').push([{ k: 'persisted-value' }]);
     await sleep(1500); // 给 push 到达 server + 持久化
@@ -183,7 +183,7 @@ describe('v3.0 P0.2 · WS server e2e', () => {
 
     // 新客户端连同一 doc → server 从 SQLite 恢复 → 同步给新客户端
     const docB = new Y.Doc();
-    const wsB = await connectClient(docName, TEST_PORT, docB);
+    const wsB = await connectClient(docName, testPort, docB);
     let items: Array<{ k: string }> = [];
     for (let i = 0; i < 40; i++) {
       await sleep(250);
@@ -203,7 +203,7 @@ describe('v3.0 P0.2 · WS server e2e', () => {
     // 从写下起就没验过任何东西。改成:记录是否真的被踢,超时路径也要给出判定。
     const closed = await new Promise<boolean>((resolve) => {
       // doc name 含 '/' 不在白名单, server 应直接 close
-      const ws = new NodeWebSocket(`ws://localhost:${TEST_PORT}/bad/path/here`);
+      const ws = new NodeWebSocket(`ws://127.0.0.1:${testPort}/bad/path/here`);
       const done = (v: boolean) => { try { ws.close(); } catch { /* already closed */ } resolve(v); };
       ws.on('close', () => done(true));
       ws.on('error', () => done(true));   // 连都连不上也算被拒

@@ -127,9 +127,30 @@ test.describe('3D 模型素材库', () => {
       await library.getByRole('button', { name: '角色', exact: true }).click();
       const glb = tinyGlb(0.9 + Math.random() / 10);
       const file = { name: 'e2e 角色.glb', mimeType: 'model/gltf-binary', buffer: glb };
-      await library.locator('input[type=file]').setInputFiles(file);
+      const input = library.getByLabel('选择 GLB 文件');
+      const preview = library.getByRole('group', { name: '模型导入预览' });
       const editor = page.locator('[data-model-editor]');
+      let uploads = 0;
+      page.on('request', (request) => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/api/stage-models') uploads++;
+      });
+
+      // 选择文件只在浏览器里读尺寸，取消后同一文件还能重新选择。
+      await input.setInputFiles(file);
+      await expect(preview).toContainText(file.name);
+      await expect(editor).toHaveCount(0);
+      await preview.getByRole('button', { name: '取消导入' }).click();
+      await expect(preview).toHaveCount(0);
+      expect(uploads).toBe(0);
+
+      await input.setInputFiles(file);
+      await preview.getByLabel('文件单位').selectOption('m');
+      await expect(preview).toContainText('宽 0.6 米');
+      expect(uploads).toBe(0);
+      await preview.getByRole('button', { name: '确认入库' }).click();
       await expect(editor).toBeVisible({ timeout: 60_000 });
+      await expect(preview).toHaveCount(0);
+      expect(uploads).toBe(1);
       await editor.getByRole('textbox', { name: '名字' }).fill('e2e 女主');
       await editor.getByLabel('标签').fill('雨夜、旅客');
       await editor.getByLabel('模型精细度').selectOption('rough');
@@ -140,8 +161,12 @@ test.describe('3D 模型素材库', () => {
       await expect(library.getByRole('button', { name: '把e2e 女主摆上台' })).toBeVisible();
 
       // ④ 同一个文件再传一次:不重复存,直接用原来那件
-      await library.locator('input[type=file]').setInputFiles({ ...file, name: '换个文件名.glb' });
+      await input.setInputFiles({ ...file, name: '换个文件名.glb' });
+      await expect(preview).toContainText('换个文件名.glb');
+      expect(uploads).toBe(1);
+      await preview.getByRole('button', { name: '确认入库' }).click();
       await expect(page.getByText('库里已经有这个文件(「e2e 女主」)')).toBeVisible({ timeout: 30_000 });
+      expect(uploads).toBe(2);
       await editor.getByRole('button', { name: '取消' }).click();
       await expect(library.locator('[data-model-card]:not([data-model-card^="builtin:"])').filter({ hasText: 'e2e 女主' })).toHaveCount(1);
 
