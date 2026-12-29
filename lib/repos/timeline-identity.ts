@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ScriptShot } from '@/types/agents';
-import { pairFor } from '../screen-pair';
+import { pairFor, priorityFor } from '../screen-pair';
 import type { DbExecutor } from '../db-driver';
 
 type ScriptRow = { id: string; data: string };
@@ -20,6 +20,7 @@ export function planTimeline(
   body: {
     revision?: string;
     shotOrder?: number[];
+    priority?: { shotId: string; order: unknown };
     blocking?: { shotId: string; pair: unknown };
     durations?: Record<string, number>;
     insertions?: Insertion[];
@@ -48,6 +49,19 @@ export function planTimeline(
       throw new TimelineConflict();
     items.set(shot.shotNumber, { ...shot, shotId: id });
     identities.add(id);
+  }
+  if (body.priority !== undefined) {
+    const edit = body.priority;
+    if (body.blocking !== undefined || !body.revision || !edit || typeof edit.shotId !== 'string')
+      throw new TimelineInputError();
+    const shot = Array.from(items.values()).find((s) => s.shotId === edit.shotId);
+    if (!shot) throw new TimelineConflict();
+    if (edit.order === null) delete shot.referenceOrder;
+    else {
+      const valid = priorityFor({ characters: shot.characters, referenceOrder: edit.order });
+      if (!valid) throw new TimelineInputError();
+      shot.referenceOrder = valid;
+    }
   }
   if (body.blocking !== undefined) {
     const edit = body.blocking;

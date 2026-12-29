@@ -16,6 +16,7 @@ import { angleRefUrls } from './locked-characters';
 import { pickScriptAsset } from './script-asset';
 import type { ShotLooks } from './series-looks';
 
+export const SINGLE_SHOT_SUBJECT_LIMIT = 3;
 export interface Cast {
   looks?: ShotLooks;
   lockedCharacters?: LockedCharacter[];
@@ -92,7 +93,7 @@ export function userImageFor(name: string, cast: Cast): string | undefined {
   return cast.primaryLocked && who && (name === who || roleFor(name, cast) === who) ? cast.primaryRef : undefined;
 }
 
-/** 这一镜要锁的人,按出场顺序;用户传的图优先于定妆图。主角可能在场而没点名时补在最前。 */
+/** 这一镜要锁的人,按出场顺序;用户传的图优先于定妆图。多人镜头优先明确匹配的人物，避免未点名的主角挤掉他们。 */
 export function subjectsForShot(names: string[] | undefined, cast: Cast, max = 2): Subject[] {
   cast = withStoryLooks(cast);
   const out: Subject[] = [];
@@ -101,11 +102,16 @@ export function subjectsForShot(names: string[] | undefined, cast: Cast, max = 2
     const angles = angleRefUrls(lockedFor(name, cast)?.refs as Parameters<typeof angleRefUrls>[0]);
     out.push({ name, imageUrl, ...(angles.length ? { refImageUrls: angles } : {}) });
   };
-  if (cast.primaryLocked && cast.primaryRef && !primaryAbsentFromShot(names, cast)
-    && !(names || []).some((n) => userImageFor(n, cast) === cast.primaryRef)) {
-    add(cast.lockedCharacters?.find((c) => c.imageUrl === cast.primaryRef)?.name || PRIMARY, cast.primaryRef);
-  }
+  const group = new Set(names).size >= 3;
+  const addPrimary = () => {
+    if (cast.primaryLocked && cast.primaryRef && !primaryAbsentFromShot(names, cast)
+      && !(names || []).some((n) => userImageFor(n, cast) === cast.primaryRef)) {
+      add(cast.lockedCharacters?.find((c) => c.imageUrl === cast.primaryRef)?.name || PRIMARY, cast.primaryRef);
+    }
+  };
+  if (!group) addPrimary();
   for (const n of names || []) add(n, userImageFor(n, cast) || cast.designed?.get(roleFor(n, cast) ?? n));
+  if (group && !out.length) addPrimary();
   return out.slice(0, max);
 }
 export const PRIMARY = '__cameo_primary__';
@@ -125,8 +131,8 @@ export function designedSheetFor(cref: string | undefined, names: string[] | und
 /** 单镜重生 / 审片重做时的主体参考。知道这一镜是谁就只给他们;不知道(老项目没存剧本)照旧给全部锁定角色。 */
 export function subjectReferencesFor(names: string[] | undefined, cast: Cast): Array<Subject & { type: 'character' }> {
   const list = names?.length
-    ? subjectsForShot(names, cast, 3)
-    : (cast.lockedCharacters || []).filter((c) => c?.imageUrl).slice(0, 3).map((c) => {
+    ? subjectsForShot(names, cast, SINGLE_SHOT_SUBJECT_LIMIT)
+    : (cast.lockedCharacters || []).filter((c) => c?.imageUrl).slice(0, SINGLE_SHOT_SUBJECT_LIMIT).map((c) => {
       const angles = angleRefUrls(c.refs);
       return { name: c.name, imageUrl: c.imageUrl, ...(angles.length ? { refImageUrls: angles } : {}) };
     });
@@ -179,7 +185,7 @@ const namesIn = (script: { shots?: ReadonlyArray<{ shotNumber?: number; characte
   return names.length ? names : undefined;
 };
 
-type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; shotId?: string; characters?: unknown; screenPair?: unknown }> };
+type ScriptLike = { shots?: ReadonlyArray<{ shotNumber?: number; shotId?: string; characters?: unknown; screenPair?: unknown; referenceOrder?: unknown }> };
 
 /** 项目的角色表(名字 → 定妆图)、主角名、主稿剧本。这一镜(loadShotCast)和封面(loadProjectCast)共用。 */
 async function readCastTable(projectId: string): Promise<{ designed: Map<string, string>; planLead?: string; firstAsset?: string; script?: ScriptLike }> {
@@ -249,7 +255,7 @@ export function coverSubject(cast: Cast, preferred?: string): { name?: string; i
 /** 重画分镜 / 九宫格 / 一致性重画:这一镜的角色参考图,主图在前。 */
 export function storyboardCrefs(names: string[] | undefined, cast: Cast): { cref?: string; cw?: number; extras: string[] } {
   cast = withStoryLooks(cast);
-  const subjects = subjectsForShot(names, cast, 3);
+  const subjects = subjectsForShot(names, cast, SINGLE_SHOT_SUBJECT_LIMIT);
   const first = subjects[0];
   const locked = first && lockedFor(first.name, cast);
   return {

@@ -265,6 +265,26 @@ async function main() {
     console.log('OK two-person screen binding preserves speakers and uses visual order');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const timeline=requireLocal('./app/api/projects/[id]/timeline/route.ts');
+    const copy=await createProject({userId:u.id,title:'priority'});
+    const context={params:Promise.resolve({id:copy.id})};
+    const characters=['A','B','C','D'];
+    await createAsset({projectId:copy.id,type:'script',name:'剧本',data:{shots:[{shotNumber:1,characters}]}});
+    for(const name of characters) await createAsset({projectId:copy.id,type:'character',name,mediaUrls:['https://example.invalid/'+name+'.png']});
+    const {NextRequest}=requireLocal('next/server');
+    const read=async()=> (await timeline.GET(new NextRequest('http://localhost/api/projects/'+copy.id+'/timeline?castPreview=1',{headers:req().headers}),context)).json();
+    const {revision,shots}=await read();
+    const priority={shotId:shots[0].shotId,order:['D','C','B','A']};
+    assert.deepEqual(shots[0].preview.board.sent,['A','B','C']);
+    assert.equal((await timeline.POST(req('POST',{revision,priority}),context)).status,200);
+    assert.equal((await timeline.POST(req('POST',{revision,priority}),context)).status,409);
+    assert.deepEqual((await read()).shots[0].preview.board.sent,['D','C','B']);
+    assert(await deleteProjectCascade(copy.id,u.id));
+    console.log('OK role reference priority, capacity and stale write');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');

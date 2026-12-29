@@ -1,4 +1,4 @@
-<h1 align="center">Wind Comic <sub><sup>v14.26.1</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.27</sup></sub></h1>
 
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b> · <a href="https://modelscope.cn/models/haozi667788/wind-comic">ModelScope</a> · <a href="https://atomgit.com/ChrisChen667788/wind-comic">AtomGit</a>
@@ -23,7 +23,7 @@
 
 **她一眼就认出了父亲。父亲却举起一张照片，问她见没见过照片里的小女孩。** 点封面看《红雨衣》，再试着给父亲开口前的停顿留一镜。样片单独制作，本地演示使用占位素材。
 
-[v14.26.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.26.1) · `ghcr.io/chrischen667788/wind-comic:14.26.1` <!-- release-tag -->
+[v14.27.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.27.0) · `ghcr.io/chrischen667788/wind-comic:14.27.0` <!-- release-tag -->
 
 <!-- sponsor-slot:start -->
 ## 💎 赞助商
@@ -111,6 +111,7 @@ docker run -p 127.0.0.1:3100:3100 --rm -v wind-comic-demo:/app/data \
 | 制作中遇到的问题 | 在 Wind Comic 里怎么做 |
 |---|---|
 | 父女换了左右位置，会串台词吗？ | [单镜绑定双人站位](docs/character-editions.md#双人站位)，交换时服装、台词和声音仍跟着各自角色。出图后再核对模型是否遵循了站位。 |
+| 四人同框，只能传两人的参考图怎么办？ | [先看本镜会用谁的图](docs/character-editions.md#多人参考顺序)，保留第一人，直接替换第二人。台词和配音不变。 |
 | 删一集，会影响哪些后续镜头？ | 用[跨集引用检查](docs/series-continuity.md)试排，先看哪些镜头缺角色、场景或定妆参考，再决定是否改片。 |
 | 想做一季，能先看完一集再投入吗？ | [先试制一集](docs/series-pilot.md)，审核后再[按预算分批制作](docs/series-batch.md)，失败集可单独恢复。预估与服务商账单可能有差异。 |
 | 剪辑师接手，需要哪些文件？ | [准备交接 ZIP](docs/project-handoff.md)，默认含剧本和素材清单。可勾选媒体，需要保留字幕修订时选 v2。 |
@@ -222,7 +223,7 @@ curl http://localhost:3100/api/health           # {"ok":true,"checks":{"db":"ok"
 可以从[新手任务](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)或[本地验证](BUILDING.md)开始。反馈和复测可直接在 [中文反馈入口](CONTRIBUTING.md) 提交，代码 PR 统一交到 GitHub。详见[维护分工与响应目标](MAINTAINERS.md)。
 
 1. **保持各环节的输入输出兼容。** 数据结构见 `types/agents.ts`。
-2. **提交前跑完整测试。** Vitest 8626/8626 通过。请为新增的库和服务补上测试。
+2. **提交前跑完整测试。** Vitest 8637/8637 通过。请为新增的库和服务补上测试。
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

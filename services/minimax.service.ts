@@ -1,3 +1,4 @@
+import { miniMaxSubjectLimit } from '@/lib/ref-capability';
 import { requireLiveEngine } from '@/lib/engine-access';
 import {
   apiVersionFor, buildCreateRequest, pollPath, parsePollResponse,
@@ -531,7 +532,7 @@ export class MinimaxService {
     // v12.9.0 一致性优化(官方实测):S2V-01「尚未为多主体优化」(not yet optimized for
     // multi-subject scenarios),传 2 个 subject 会让两个角色身份都不稳。默认只锁**首个(主)角色**
     // —— 锁好一个 > 两个都飘。需要时 MINIMAX_S2V_MAX_SUBJECTS=2 试多主体。
-    const maxSubjects = Math.max(1, Number(process.env.MINIMAX_S2V_MAX_SUBJECTS) || 1);
+    const maxSubjects = miniMaxSubjectLimit();
     const subjectList = (options?.subjectReferences || [])
       .map((s) => ({ ...s, imageUrl: toEngineImage(s?.imageUrl) || '' }))
       .filter((s) => s.imageUrl)

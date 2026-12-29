@@ -1,10 +1,20 @@
 'use client';
 import { useState } from 'react';
+import type { CastPreview } from '@/lib/cast-preview';
+import { CastPriority } from './cast-priority';
 import { pairFor, type ScreenPair } from '@/lib/screen-pair';
 
-type Shot = { shotNumber: number; shotId: string; characters: string[]; screenPair?: ScreenPair };
+type Shot = {
+  preview?: CastPreview;
+  referenceOrder?: string[];
+  shotNumber: number;
+  shotId: string;
+  characters: string[];
+  screenPair?: ScreenPair;
+};
 type View = { revision: string; shot: Shot };
 type Props = {
+  enabled?: boolean;
   projectId: string;
   shotNumber: number;
   disabled: boolean;
@@ -12,16 +22,16 @@ type Props = {
   refresh: () => void;
 };
 
-export function CastBlocking({ projectId, shotNumber, disabled, saving, refresh }: Props) {
+export function CastBlocking({ projectId, shotNumber, enabled = true, disabled, saving, refresh }: Props) {
   const [view, setView] = useState<View>();
   const [status, setStatus] = useState('');
   const [pending, setPending] = useState(false);
   const endpoint = '/api/projects/' + encodeURIComponent(projectId) + '/timeline';
   async function load() {
     setPending(true);
-    setStatus('正在读取站位…');
+    setStatus('正在核对角色参考…');
     try {
-      const response = await fetch(endpoint, { cache: 'no-store' });
+      const response = await fetch(endpoint + '?castPreview=' + shotNumber, { cache: 'no-store' });
       if (!response.ok) throw Error();
       const { shots, revision } = await response.json();
       const shot = shots.find((s: Shot) => s.shotNumber === shotNumber);
@@ -35,7 +45,7 @@ export function CastBlocking({ projectId, shotNumber, disabled, saving, refresh 
       setPending(false);
     }
   }
-  async function save(pair: ScreenPair | null) {
+  async function save(pair: ScreenPair | null, order?: string[] | null) {
     if (!view || pending || disabled) return;
     setPending(true);
     saving(true);
@@ -46,17 +56,23 @@ export function CastBlocking({ projectId, shotNumber, disabled, saving, refresh 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           revision: view.revision,
-          blocking: { shotId: view.shot.shotId, pair },
+          ...(order !== undefined
+            ? { priority: { shotId: view.shot.shotId, order } }
+            : { blocking: { shotId: view.shot.shotId, pair } }),
         }),
       });
       if (response.status === 409) {
         setView(undefined);
-        setStatus('剧本已更新，请重新加载并核对站位。');
+        setStatus('剧本已更新，请重新加载并核对角色顺序。');
         return;
       }
       if (!response.ok) throw Error();
       const { revision } = await response.json();
       if (!revision) throw Error();
+      if (order !== undefined) {
+        await load();
+        return;
+      }
       setView({ revision, shot: { ...view.shot, screenPair: pair ?? undefined } });
       setStatus(pair ? '站位已保存，正在重新核对参考图。' : '已恢复剧本出场顺序。');
     } catch {
@@ -82,7 +98,16 @@ export function CastBlocking({ projectId, shotNumber, disabled, saving, refresh 
     >
       <summary className="cursor-pointer font-medium">角色站位与参考顺序</summary>
       {view &&
-        (shown ? (
+        (view.shot.preview ? (
+          <CastPriority
+            enabled={enabled}
+            busy={pending || disabled}
+            report={view.shot.preview}
+            order={view.shot.referenceOrder ?? view.shot.characters}
+            changed={!!view.shot.referenceOrder}
+            save={(order) => void save(null, order)}
+          />
+        ) : shown ? (
           <div className="space-y-2">
             <p>
               {current ? '已绑定左右站位' : '尚未绑定，按剧本顺序预览'}
@@ -128,7 +153,7 @@ export function CastBlocking({ projectId, shotNumber, disabled, saving, refresh 
             </div>
           </div>
         ) : (
-          <p>左右站位适用于剧本明确标注两名不同角色的镜头。</p>
+          <p>两名不同角色可绑定站位。三至六十四名角色可调整参考顺序，请先检查剧本角色是否重名或缺失。</p>
         ))}
       <p role="status">{status}</p>
       {!view && !pending && (

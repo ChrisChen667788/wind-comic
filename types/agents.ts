@@ -129,6 +129,7 @@ export interface ScriptSource {
 
 export interface ScriptShot {
   /** Visual only. Never reorder the script cast, dialogue or voice owners. */
+  referenceOrder?: string[];
   screenPair?: import('@/lib/screen-pair').ScreenPair;
   scriptSource?: ScriptSource;
   /** Stable across timeline reordering. Older rows receive this on their first save. */

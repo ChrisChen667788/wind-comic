@@ -1,5 +1,5 @@
 import { createHmac, randomBytes } from 'node:crypto';
-import { subjectsForShot, type Cast } from './character-refs';
+import { SINGLE_SHOT_SUBJECT_LIMIT, subjectsForShot, type Cast } from './character-refs';
 import { toEngineRef, toEngineRefs, type RefSet } from './engine-refs';
 import { collectValidRefs, isInlineImage } from './image-router';
 import { countUsableRefs, hasInlineRefs } from './image-providers/refs';
@@ -44,7 +44,7 @@ export async function inspectStoryboardRefs(
   const unique = collectValidRefs({ ...refs, allowInline: true });
   const subjects = options.cast ? subjectsForShot(options.names, options.cast, Infinity) : [];
   const characters = new Set(
-    [input.cref, ...subjects.slice(0, 3).map((p) => p.imageUrl)].filter(
+    [input.cref, ...subjects.slice(0, SINGLE_SHOT_SUBJECT_LIMIT).map((p) => p.imageUrl)].filter(
       (u): u is string => !!u && !lost.includes(u),
     ),
   );
@@ -111,7 +111,7 @@ export async function inspectStoryboardRefs(
     missingCast: options.cast
       ? Math.max(0, new Set(options.names).size - Math.max(subjects.length, Number(!!input.cref)))
       : 0,
-    overLimit: Math.max(0, subjects.length - 3),
+    overLimit: Math.max(0, subjects.length - SINGLE_SHOT_SUBJECT_LIMIT),
     layout: options.sketchLock ? (layout ? 'separate' : 'missing') : 'off',
     layoutDropped: layout ? unique.filter((url) => !merged.includes(url)).length : 0,
   };

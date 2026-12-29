@@ -19,7 +19,7 @@ import {
 } from '@/lib/repos/timeline-identity';
 import { listLatestStoryboards } from '@/lib/repos/asset-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
-import { pairFor } from '@/lib/screen-pair';
+import { pairFor, priorityFor } from '@/lib/screen-pair';
 import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
@@ -88,6 +88,29 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { script, row } = await loadScript(projectId);
   if (!script || !Array.isArray(script.shots)) {
     return NextResponse.json({ shots: [], tracks: { bgm: [], subtitle: [] }, totalDuration: 0 });
+  }
+  // A reference preview never needs video links, track details or other shots.
+  const requested = request.nextUrl?.searchParams.get('castPreview');
+  if (requested != null) {
+    const shot = script.shots.find((s) => s.shotNumber === Number(requested));
+    if (!shot || !/^[1-9]\d*$/.test(requested))
+      return NextResponse.json({ error: '镜头不存在。' }, { status: 404 });
+    const characters = Array.isArray(shot.characters) ? shot.characters.filter((n) => typeof n === 'string') : [];
+    const valid = priorityFor({ characters: shot.characters, referenceOrder: characters });
+    let preview;
+    if (valid) {
+      try {
+        const { projectCastPreview } = await import('@/lib/cast-preview');
+        preview = await projectCastPreview(projectId, shot);
+      } catch {
+        return NextResponse.json({ error: '无法核对角色参考，请重试。' }, { status: 503 });
+      }
+    }
+    return NextResponse.json({
+      revision: revisionOf(row),
+      shots: [{ shotNumber: shot.shotNumber, shotId: identityOf(row, shot), characters,
+        screenPair: pairFor(shot), referenceOrder: priorityFor(shot), preview }],
+    }, { headers: { 'Cache-Control': 'private, no-store' } });
   }
   const media = await loadShotMedia(projectId);
   const shots = script.shots.map((s) => ({
@@ -165,6 +188,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ error: '时间线已变更或镜号冲突，请刷新后核对再保存。' }, { status: 409 });
     return NextResponse.json({ error: '时间线保存失败，修改已回滚。' }, { status: 500 });
   }
+
+  // A priority edit only needs a revision before re-reading the selected shot.
+  if (body.priority !== undefined)
+    return NextResponse.json({ revision: revisionOf(row) }, { headers: { 'Cache-Control': 'private, no-store' } });
 
   const totalDuration = script.shots.reduce((sum, s: ScriptShot) => sum + (s.duration || 5), 0);
   // 重新派生 tracks 给 client (含最新 override)

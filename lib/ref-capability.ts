@@ -10,6 +10,10 @@
 
 export type RefEngine = 'kling' | 'minimax' | 'veo' | 'happyhorse' | 'seedance' | string;
 
+// Shared by the S2V request, pre-generation preview and usage message.
+export const miniMaxSubjectLimit = (env: Record<string, string | undefined> = process.env) =>
+  Math.max(1, Math.floor(Number(env.MINIMAX_S2V_MAX_SUBJECTS) || 1));
+
 export interface RefUsage {
   engine: RefEngine;
   /** 每角色实际会被发出去的图片数(含正面图) */
@@ -40,7 +44,7 @@ export function refUsageFor(engine: RefEngine, refCounts: number[], env?: Record
   const cap = perCharacterCapacity(engine, env);
   // v12.448 更正:S2V-01 默认**只锁第 1 个角色**(MINIMAX_S2V_MAX_SUBJECTS,v12.9.0 起的有意取舍:锁好一个 > 两个都飘),
   // 其余角色连正面图都不发。v12.447 按「每个角色 1 张」算,少报了。
-  const maxSubjects = engine === 'minimax' ? Math.max(1, Number((env ?? process.env).MINIMAX_S2V_MAX_SUBJECTS) || 1) : Infinity;
+  const maxSubjects = engine === 'minimax' ? miniMaxSubjectLimit(env) : Infinity;
   const offered = refCounts.reduce((n, c) => n + 1 + Math.max(0, c), 0);   // 正面图 + 角度图
   let used = 0, dropped = 0, unlocked = 0;
   refCounts.forEach((c, i) => {

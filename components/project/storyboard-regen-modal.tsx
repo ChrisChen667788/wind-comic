@@ -421,7 +421,7 @@ export function StoryboardRegenModal({
             </div>
           </div>
 
-          <CastBlocking key={JSON.stringify([projectId, shotNumber])} projectId={projectId} shotNumber={shotNumber} disabled={busy} saving={setSavingCast} refresh={review.retry} />
+          <CastBlocking key={JSON.stringify([projectId, shotNumber])} projectId={projectId} shotNumber={shotNumber} enabled={useCref} disabled={busy} saving={setSavingCast} refresh={review.retry} />
           <StoryboardReferenceCheck {...review} />
           {/* 状态 / 错误 */}
           {busy && (
