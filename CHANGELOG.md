@@ -63,6 +63,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | First scene · 四行剧本试拆镜 | [v14.26.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.26.1) | Follow the [quick start](README.md#quick-start) or [中文试用](README.zh-CN.md#quick-start). Expect a silent shot between two spoken lines. No data migration. |
 | Cast references · 多人参考预览 | [v14.27.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.27.0) | [Compare per-shot reference limits](docs/character-editions.md#多人参考顺序), replace one actor in the reference list and reopen to check the order. No data migration. |
 | Character continuity · 角色漂移复核 | [v14.28.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.28.0) | [Review successive appearances](docs/character-editions.md#复核角色漂移). Check that a rejected frame stays out of automatic references until all flags are cleared. No schema change. |
+| Asset usage review · 素材授权记录 | [v14.29.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.29.0) | [Review media permissions](docs/asset-rights.md) for the intended MP4 use, including after transcoding. Back up PostgreSQL and run the migration first. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

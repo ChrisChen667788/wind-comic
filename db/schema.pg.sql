@@ -274,6 +274,16 @@ CREATE TABLE IF NOT EXISTS preview_history (
   warnings TEXT DEFAULT '[]',                   
   created_at TEXT NOT NULL                      
 );
+CREATE TABLE IF NOT EXISTS project_asset_rights (
+  project_id TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  fingerprint TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  source TEXT NOT NULL,
+  usage_scope TEXT NOT NULL,
+  expires TEXT NOT NULL,
+  PRIMARY KEY (project_id, ref)
+);
 CREATE TABLE IF NOT EXISTS project_assets (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -799,6 +809,11 @@ ALTER TABLE "preview_history" ADD COLUMN IF NOT EXISTS "prompt" TEXT;
 ALTER TABLE "preview_history" ADD COLUMN IF NOT EXISTS "elapsed_ms" INTEGER DEFAULT 0;
 ALTER TABLE "preview_history" ADD COLUMN IF NOT EXISTS "warnings" TEXT DEFAULT '[]';
 ALTER TABLE "preview_history" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "project_asset_rights" ADD COLUMN IF NOT EXISTS "fingerprint" TEXT;
+ALTER TABLE "project_asset_rights" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_asset_rights" ADD COLUMN IF NOT EXISTS "source" TEXT;
+ALTER TABLE "project_asset_rights" ADD COLUMN IF NOT EXISTS "usage_scope" TEXT;
+ALTER TABLE "project_asset_rights" ADD COLUMN IF NOT EXISTS "expires" TEXT;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "type" TEXT;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "name" TEXT;

@@ -302,6 +302,27 @@ async function main() {
     console.log('OK cast drift concurrent decisions and reset');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset,updateAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const copy=await createProject({userId:u.id,title:'editorial clearance'});
+    const media=await createAsset({projectId:copy.id,type:'character',name:'A',mediaUrls:['https://example.invalid/a.png']});
+    const report=()=>projectRights(copy.id,'public');
+    const [row]=(await report()).rows;
+    assert.equal(row.state,'missing');
+    const grant={...row,source:'Studio',scope:'commercial',expires:''};
+    assert.deepEqual((await Promise.all([setRights(copy.id,grant),setRights(copy.id,grant)])).sort(),[200,409]);
+    assert.equal((await report()).pending,0);
+    assert.equal((await report()).rows[0].source,undefined);
+    assert.equal(await setRights(copy.id,{...grant,revision:1,expires:'2001-01-01'}),200);
+    assert.equal((await report()).rows[0].state,'expired');
+    await updateAsset(media.id,{mediaUrls:['https://example.invalid/b.png']});
+    assert.equal((await report()).rows[0].state,'changed');
+    assert(await deleteProjectCascade(copy.id,u.id));
+    assert.equal(await db.get('SELECT project_id FROM project_asset_rights WHERE project_id=?',[copy.id]),null);
+    console.log('OK rights registration concurrency, expiry, privacy, replacement and cascade');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset,listAssetsByType} = requireLocal('./lib/repos/asset-repo.ts');
     const {reviewedScript} = requireLocal('./lib/script-intent-server.ts');

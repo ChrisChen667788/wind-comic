@@ -7,6 +7,8 @@ import crypto from 'crypto';
 import { isValidResolution, transcodeToResolution } from '@/lib/video-transcode';
 import { checkPlan, planRejection, requiredTierForResolution } from '@/lib/plan-gate';
 import { requireProjectAccess } from '@/lib/auth-guard';
+import { projectAttachment, projectRights } from '@/lib/repos/asset-rights';
+import { validUse, type RightsUse } from '@/lib/asset-rights';
 import { auditAssetsForExport, exportAuditHeaders, exportAuditNote } from '@/lib/export-audit';
 import { pickScriptAsset } from '@/lib/script-asset';
 
@@ -77,15 +79,34 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     // 查 final_video 资产;若无则回退到 video 资产拼接的第一条
     // v2.9: 优先取 persistent_url —— 外链 24h 过期,持久化副本稳
     const row = await getDbDriver().get(
-      `SELECT media_urls, persistent_url FROM project_assets
+      `SELECT id, version, media_urls, persistent_url FROM project_assets
        WHERE project_id = ? AND type IN ('final_video','timeline')
        ORDER BY updated_at DESC LIMIT 1`,
       [projectId],
-    ) as { media_urls: string; persistent_url: string | null } | undefined;
+    ) as { id: string; version: number; media_urls: string; persistent_url: string | null } | undefined;
 
     const urls: string[] = row ? JSON.parse(row.media_urls || '[]') : [];
     const finalUrl = row?.persistent_url || urls[0] || '';
-    if (!finalUrl) return NextResponse.json({ error: '成片尚未生成' }, { status: 404 });
+    if (!row || !finalUrl) return NextResponse.json({ error: '成片尚未生成' }, { status: 404 });
+
+    // Existing direct links are internal review copies. Explicit publication always rechecks at download time.
+    const purpose = request.nextUrl.searchParams.get('purpose') ?? 'internal';
+    if (!validUse(purpose)) return NextResponse.json({ error: '请选择导出用途。' }, { status: 400 });
+    const source = projectAttachment(projectId, row.id, 0, finalUrl, row.version);
+    let pending = 0;
+    async function checkRights(use: RightsUse) {
+      const rights = await projectRights(projectId, use).catch(() => null);
+      if (!rights) return NextResponse.json({ error: '素材授权核对失败，请稍后重试。' }, { status: 503 });
+      pending = rights.pending;
+      if (use === 'internal') return;
+      if (!rights.rows.some((r) => r.ref === source.ref && r.fingerprint === source.fingerprint))
+        return NextResponse.json({ error: '成片已变更，请重新核对。' }, { status: 409 });
+      if (pending)
+        return NextResponse.json({ error: '仍有素材授权待核，请在导出与交接中确认。', pending }, { status: 409 });
+    }
+    const rejected = await checkRights(purpose);
+    if (rejected) return rejected;
+    const rightsHeaders = () => ({ 'X-Wind-Rights-Pending': String(pending), 'X-Wind-Export-Purpose': purpose });
 
     // 对于本地 serve-file URL：直接读文件并以 attachment 返回
     if (finalUrl.startsWith('/api/serve-file')) {
@@ -164,6 +185,16 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           }
         }
 
+        // Transcoding can take minutes. Recheck both the viewer and the actual source before streaming.
+        if (wantTranscode || wantIntro) {
+          const access = await requireProjectAccess(request, projectId, 'view');
+          const denial = access.ok ? await checkRights(purpose) :
+            NextResponse.json({ message: access.message }, { status: access.status });
+          if (denial) {
+            if (introTmpDir) fs.rmSync(introTmpDir, { recursive: true, force: true });
+            return denial;
+          }
+        }
         const stat = fs.statSync(pathToServe);
         const stream = fs.createReadStream(pathToServe);
         // 流发完(或客户端断开)后清掉本请求的唯一片头目录,防临时盘堆积。
@@ -178,6 +209,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             'Content-Length': String(stat.size),
             // 成片本身就是画面 —— 混了示意图必须让下载方知道
             ...exportAuditHeaders(audit),
+            ...rightsHeaders(),
             'Content-Disposition': `attachment; filename="${encodeURIComponent(project.title || 'project')}${filenameSuffix}.mp4"`,
           },
         });
@@ -193,7 +225,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
         { status: 501 },
       );
     }
-    return NextResponse.redirect(finalUrl, 302);
+    return NextResponse.redirect(finalUrl, { status: 302, headers: rightsHeaders() });
   }
 
   if (type === 'script') {

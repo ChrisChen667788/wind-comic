@@ -19,6 +19,7 @@
  */
 
 import { useState } from 'react';
+import { AssetRightsDialog } from './asset-rights-dialog';
 import { ManifestComparison } from './manifest-comparison';
 import { MediaRelink } from './media-relink';
 import { HandoffDownload } from './handoff-download';
@@ -63,6 +64,7 @@ export function ExportResolutionDropdown({
 }: ExportResolutionDropdownProps) {
   const [open, setOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
+  const [rights, setRights] = useState<string | null>(null);
   const [relink, setRelink] = useState(false);
   // v12.258: 含片头片尾 —— 勾选后出口 URL 带 &intro=1,路由会前后包上 Wind Comic 品牌片头/片尾。
   const [withIntro, setWithIntro] = useState(false);
@@ -85,7 +87,7 @@ export function ExportResolutionDropdown({
       return;
     }
     const url = `/api/projects/${encodeURIComponent(projectId)}/export?type=mp4&resolution=${opt.value}${withIntro ? '&intro=1' : ''}`;
-    window.open(url, '_blank');
+    setRights(url);
     setOpen(false);
   };
 
@@ -150,6 +152,8 @@ export function ExportResolutionDropdown({
         <div className="cinema-mono text-[9px] opacity-40 mt-2 px-1 tracking-wide">
           锁标项 → 跳转账户升级页
         </div>
+        <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
+          onClick={() => { setOpen(false); setRights(''); }}>素材授权与到期日</button>
         <ProjectManifestPanel key={projectId} projectId={projectId} />
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
           onClick={() => { setOpen(false); setComparing(true); }}>比较交接清单</button>
@@ -158,6 +162,8 @@ export function ExportResolutionDropdown({
         <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />
       </PopoverContent>
     </Popover>
+    {rights !== null && <AssetRightsDialog key={projectId} projectId={projectId} close={() => setRights(null)}
+      download={rights ? purpose => { window.open(rights + '&purpose=' + purpose, '_blank', 'noopener'); setRights(null); } : undefined} />}
     {comparing && <ManifestComparison key={projectId} close={() => setComparing(false)} />}
     {relink && <MediaRelink key={projectId} projectId={projectId} close={() => setRelink(false)} />}
     </>

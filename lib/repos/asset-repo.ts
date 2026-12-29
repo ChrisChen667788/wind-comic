@@ -35,8 +35,8 @@ export interface AssetRow {
 
 const COLS = 'id, project_id, type, name, data, media_urls, persistent_url, shot_number, version, created_at, updated_at';
 
-export async function listProjectAssets(projectId: string): Promise<AssetRow[]> {
-  return getDbDriver().query<AssetRow>(
+export async function listProjectAssets(projectId: string, exec?: DbExecutor): Promise<AssetRow[]> {
+  return (exec ?? getDbDriver()).query<AssetRow>(
     `SELECT ${COLS} FROM project_assets WHERE project_id = ? ORDER BY type, shot_number`,
     [projectId],
   );
