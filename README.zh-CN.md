@@ -1,4 +1,4 @@
-<h1 align="center">Wind Comic <sub><sup>v14.33.1</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.34</sup></sub></h1>
 
 <p align="center">
   <a href="README.md">English</a> · <b>简体中文</b> · <a href="https://modelscope.cn/models/haozi667788/wind-comic">ModelScope</a> · <a href="https://atomgit.com/ChrisChen667788/wind-comic">AtomGit</a>
@@ -23,7 +23,7 @@
 
 **她一眼就认出了父亲。父亲却举起一张照片，问她见没见过照片里的小女孩。** 点封面看《红雨衣》，再试着给父亲开口前的停顿留一镜。样片单独制作，本地演示使用占位素材。
 
-[v14.33.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.1) · `ghcr.io/chrischen667788/wind-comic:14.33.1` <!-- release-tag -->
+[v14.34.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.34.0) · `ghcr.io/chrischen667788/wind-comic:14.34.0` <!-- release-tag -->
 
 <!-- sponsor-slot:start -->
 ## 💎 赞助商
@@ -224,7 +224,7 @@ curl http://localhost:3100/api/health           # {"ok":true,"checks":{"db":"ok"
 可以从[新手任务](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)或[本地验证](BUILDING.md)开始。反馈和复测可直接在 [中文反馈入口](CONTRIBUTING.md) 提交，代码 PR 统一交到 GitHub。详见[维护分工与响应目标](MAINTAINERS.md)。
 
 1. **保持各环节的输入输出兼容。** 数据结构见 `types/agents.ts`。
-2. **提交前跑完整测试。** Vitest 8689/8689 通过。请为新增的库和服务补上测试。
+2. **提交前跑完整测试。** Vitest 8693/8693 通过。请为新增的库和服务补上测试。
 
 详见 [`CONTRIBUTING.md`](CONTRIBUTING.md) — 仓库贡献指南.
 

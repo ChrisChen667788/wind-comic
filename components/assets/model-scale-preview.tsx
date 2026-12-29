@@ -2,9 +2,15 @@
 import { useState } from 'react';
 import { calibrateModel, modelUnits, type ModelUnit } from '@/lib/model-units';
 import { MODEL_CATEGORIES, type ModelCategory } from '@/lib/stage-models';
+import type { inspectModel } from '@/lib/model-inspection';
 import type { GlbStats } from '@/lib/glb';
 
-export type ScalePreview = { file: File; bounds: Pick<GlbStats, 'min' | 'max'>; category: ModelCategory };
+export type ScalePreview = {
+  inspection: ReturnType<typeof inspectModel>;
+  file: File;
+  bounds: Pick<GlbStats, 'min' | 'max'>;
+  category: ModelCategory;
+};
 export function ModelScalePreview({
   preview,
   busy,
@@ -16,6 +22,7 @@ export function ModelScalePreview({
   cancel: () => void;
   confirm: (unit: ModelUnit, yaw: number) => void;
 }) {
+  const { inspection } = preview;
   const [unit, setUnit] = useState<ModelUnit>('auto');
   const [yaw, setYaw] = useState(0);
   const result = calibrateModel(preview.bounds, preview.category, unit);
@@ -37,6 +44,22 @@ export function ModelScalePreview({
       <p className="break-all">
         {preview.file.name} · {MODEL_CATEGORIES[preview.category]}
       </p>
+      <section className="space-y-1 rounded bg-white/5 p-2" aria-label="模型几何检查">
+        <p>
+          {inspection.triangles.toLocaleString('zh-CN')} 个三角面 · {inspection.materials} 个材质 ·{' '}
+          {inspection.images} 张图片
+        </p>
+        <p>{inspection.fileSize} · 外部资源 0 项</p>
+        <p className="font-medium">移动端预览风险{inspection.risk}</p>
+        {inspection.tips.length > 0 && (
+          <ul className="list-disc pl-4">
+            {inspection.tips.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        )}
+        <p className="opacity-75">按单个模型估算。实际流畅度还受设备、贴图尺寸和同场模型数量影响。</p>
+      </section>
       <div className="flex flex-wrap gap-2">
         <label>
           文件单位{' '}

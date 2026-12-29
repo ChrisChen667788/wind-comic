@@ -17,6 +17,7 @@ import {
 } from '@/lib/stage-models';
 import { ModelScalePreview, type ScalePreview } from './model-scale-preview';
 import { resizeModel, type ModelUnit } from '@/lib/model-units';
+import { inspectModel } from '@/lib/model-inspection';
 import { readGlb } from '@/lib/glb';
 import { StageModelGenerator } from './stage-model-generator';
 
@@ -82,7 +83,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       const parsed = readGlb(new Uint8Array(reader.result));
       if (!parsed.ok) return setMsg({ text: parsed.error, bad: true });
       const { min, max } = parsed.mesh;
-      setPreview({ file, bounds: { min, max }, category: category === 'all' ? 'prop' : category });
+      setPreview({ file, inspection: inspectModel(parsed.mesh, file.size), bounds: { min, max }, category: category === 'all' ? 'prop' : category });
     };
     try { reader.readAsArrayBuffer(file); } catch { failed(); }
   }

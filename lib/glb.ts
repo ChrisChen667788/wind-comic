@@ -34,6 +34,7 @@ const COMPRESSION_HINT: Record<string, string> = {
 export interface GlbStats {
   triangles: number;
   textures: number;
+  materials: number;
   /** 模型自己的坐标系里的包围盒 */
   min: [number, number, number];
   max: [number, number, number];
@@ -149,11 +150,11 @@ function parse(buf: Uint8Array): GlbMesh {
     fail(COMPRESSION_HINT[ext] ? `用了 ${COMPRESSION_HINT[ext]},这里打不开 —— 导出时请关掉压缩` : `需要不支持的扩展:${String(ext).slice(0, 40)}`);
   }
   // 外部文件:GLB 应当自包含。放行的话,每个看这个项目的人的浏览器都会去请求那个地址
-  for (const [list, what] of [[json.buffers, '网格数据'], [json.images, '贴图']] as const) {
-    for (const it of Array.isArray(list) ? list : []) {
-      if (typeof it?.uri === 'string' && !it.uri.startsWith('data:')) fail(`${what}放在外部文件里 —— 请导出成自包含的 GLB`);
-    }
-  }
+  const external = (items: unknown) => Array.isArray(items)
+    ? items.filter(item => typeof item?.uri === 'string' && !item.uri.startsWith('data:')).length
+    : 0;
+  const buffers = external(json.buffers), images = external(json.images);
+  if (buffers || images) fail(`引用外部文件，网格数据 ${buffers} 份、贴图 ${images} 张。请把资源嵌入 GLB 后重新选择。`);
 
   const scene = json.scenes?.[json.scene ?? 0];
   if (!scene) fail('文件里没有场景');
@@ -218,7 +219,7 @@ function parse(buf: Uint8Array): GlbMesh {
   }
   if (!(Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) > 0)) fail('模型没有体积');
   const generator = typeof json.asset?.generator === 'string' ? json.asset.generator.slice(0, 80) : undefined;
-  return { triangles, textures: Array.isArray(json.images) ? json.images.length : 0, min, max, positions, ...(generator ? { generator } : {}) };
+  return { triangles, materials: Array.isArray(json.materials) ? json.materials.length : 0, textures: Array.isArray(json.images) ? json.images.length : 0, min, max, positions, ...(generator ? { generator } : {}) };
 }
 
 /** 解析 GLB;任何问题都变成一句用户看得懂的话,不抛 */
