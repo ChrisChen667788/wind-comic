@@ -1,13 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import type { StageCamera } from '@/lib/stage-blocking';
+import { StagePathReview } from './stage-path-review';
+import type { StageCamera, StageScene } from '@/lib/stage-blocking';
 import { cameraAt, keyCamera, motionMarks, parseCameraPath, type CameraPath, type MotionMark } from '@/lib/stage-motion';
 
 const labels = {start:'起点',hold:'停顿',end:'终点'};
 const button = 'rounded border px-2 py-1 disabled:opacity-50';
 
-export function StageCameraPath({camera, path, edit, preview}:{
+export function StageCameraPath({scene, camera, path, edit, preview}:{
+  scene: StageScene;
   camera: StageCamera;
   path?: CameraPath;
   edit:(path?:CameraPath)=>void;
@@ -67,6 +69,7 @@ export function StageCameraPath({camera, path, edit, preview}:{
           {(ms/1000).toFixed(3)} 秒
         </label>
         <p className="mb-2 opacity-80">两段移动均分扣除停顿后的时间。焦段在到达关键帧时切换。调节时长或缓动后，拖动时间条查看新位置。</p>
+        <StagePathReview scene={scene} path={path} seek={seek} />
         <button className={button} type="button" onClick={()=>{setRemoved(path);edit(undefined);setError('');}}>移除路径</button>
       </>}
       {backup && <button type="button" className={button} onClick={()=>{preview(backup);setBackup(undefined);}}>恢复预览前机位</button>}

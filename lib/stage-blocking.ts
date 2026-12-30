@@ -195,6 +195,7 @@ export interface FacingInFrame {
 export const STAGE_SCENE_TYPE = 'stage-scene';
 /** 一镜最多几个人物:与弹窗从剧本建人时的上限一致 */
 export const STAGE_MAX_ACTORS = 6;
+export const CAMERA_ACTOR_CLEARANCE_M = 0.35;
 /** 人物名字最长多少字(名字会原样进英文提示词,太长的只会把句子撑乱) */
 export const STAGE_NAME_MAX = 24;
 /** 机位高度的有效范围(米),与俯视图机高滑杆一致 */
@@ -534,7 +535,7 @@ export function auditStaging(scene: StageScene): StagingIssue[] {
   }
 
   for (const a of scene.actors || []) {
-    if (Math.hypot(a.x - scene.camera.x, a.z - scene.camera.z) < 0.35) {
+    if (Math.hypot(a.x - scene.camera.x, a.z - scene.camera.z) < CAMERA_ACTOR_CLEARANCE_M) {
       issues.push({
         kind: 'camera-inside-actor', actorId: a.id,
         message: `机位几乎与 ${a.name || a.id} 重合(<0.35m)—— 会穿模,请后撤机位`,
