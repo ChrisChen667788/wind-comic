@@ -13,6 +13,7 @@ vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: w
 vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
 
 import { unzipSync, strFromU8 } from 'fflate';
+import { GET as similarModels } from '@/app/api/stage-models/[id]/similar/route';
 import { GET as partList } from '@/app/api/stage-models/[id]/parts/route';
 import { GET as compareModels } from '@/app/api/stage-models/compare/route';
 import { renderModelPair } from '@/lib/stage-model-render';
@@ -622,5 +623,62 @@ describe('同机位比较', () => {
       expect(Object.keys(m).sort()).toEqual(['credits','grade','id','image','name','size','triangles']);
     }
     expect(count()).toEqual(before);
+  });
+});
+
+describe('按当前用户和内置资产检索',()=>{
+  const search=(id:string)=>similarModels(new Request('http://t/similar'),params(id));
+  it('recognizes matching flat backdrops without treating a solid prop as flat', async () => {
+    const { rankNeighbors } = await import('@/lib/model-neighbors');
+    const flat = { ...BUILTIN_MODELS[0], modelGroup: '布景', yawOffsetDeg: 0, size: { w: 2, h: 1, d: 0 } };
+    const same = { ...flat, id: 'flat' };
+    const thick = { ...flat, id: 'solid', size: { ...flat.size, d: 0.5 } };
+    const ranked = rankNeighbors(flat, [thick, same], new Map());
+    expect(ranked.find(m => m.id === same.id)?.reasons).toContain('三边尺寸接近');
+    expect(ranked.find(m => m.id === thick.id)?.reasons).toContain('尺寸有差异');
+  });
+  it('explains white model priority and screens both ends for ownership',async()=>{
+    const newItem = async (grade:string,category='prop') => (await upload(freshGlb(),{grade,category,tags:'珍珠路标',name:'珍珠路标'})).body.model;
+    const source=await newItem('fine'), rough=await newItem('rough'), white=await newItem('white');
+    await newItem('white','scene');
+    who='u-other';
+    const foreign=await newItem('white');
+    expect((await search(source.id)).status).toBe(404);
+    who='u-1335';
+    const response=await search(source.id);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const {matches}=await response.json();
+    expect(matches.map((m:{id:string})=>m.id)).toEqual([white.id,rough.id]);
+    expect(matches[0].reasons.join(' ')).toContain('共同标签');
+    expect(matches[0].reasons).toContain('三边尺寸接近');
+    expect(JSON.stringify(matches)).not.toContain(foreign.id);
+    expect(Object.keys(matches[0]).sort()).toEqual(['id','reasons']);
+    who='';
+    expect((await search(source.id)).status).toBe(401);
+  });
+  it('matches a renamed uploaded copy of a built-in by content even when metadata differs',async()=>{
+    const original=BUILTIN_MODELS.find(m=>m.id==='builtin:table')!;
+    const file=fs.readFileSync(path.join(process.cwd(),'public',original.url));
+    const {model}= (await upload(file,{name:'样品七',grade:'rough'})).body;
+    const owned=await (await search(model.id)).json();
+    expect(owned.matches[0]).toMatchObject({id:original.id,reasons:expect.arrayContaining(['文件内容相同'])});
+    const catalog=await (await search(original.id)).json();
+    expect(catalog.matches[0].id).toBe(model.id);
+  });
+  it('does not present a missing or substituted file as available',async()=>{
+    const source=(await upload(freshGlb(),{name:'松林井盖'})).body.model;
+    const bytes=freshGlb();
+    const hidden=(await upload(bytes,{name:'松林井盖'})).body.model;
+    const file=path.join(LOCAL_STORAGE_ROOT,contentHashKey(bytes)+'.glb');
+    try{
+      for(const replacement of [freshGlb(),null]){
+        if(replacement)fs.writeFileSync(file,replacement);
+        else fs.unlinkSync(file);
+        const result=await (await search(source.id)).json();
+        expect(result.omitted).toBeGreaterThan(0);
+        expect(result.matches.some((x:{id:string})=>x.id===hidden.id)).toBe(false);
+      }
+    }finally{fs.writeFileSync(file,bytes)}
   });
 });

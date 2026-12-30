@@ -35,7 +35,10 @@ describe('素材库', () => {
     expect(cards[0]).toBe('mine1');
     expect(cards).toHaveLength(1 + BUILTIN_MODELS.length);
     expect(card('mine1')!.textContent).toContain('用过 3 镜');
-    expect(within(card('builtin:sofa') as HTMLElement).queryByRole('button')).toBeNull();
+    const builtin = within(card('builtin:sofa') as HTMLElement);
+    expect(builtin.getAllByRole('button')).toHaveLength(1);
+    expect(builtin.getByRole('button', { name: /^查找与.*相似的模型$/ })).toBeEnabled();
+    expect(builtin.queryByRole('button', { name: /编辑|移除/ })).toBeNull();
   });
 
   it('**读不到自己的模型时要说出来**,不能看着像「你还没有模型」;自带的照样能用', async () => {

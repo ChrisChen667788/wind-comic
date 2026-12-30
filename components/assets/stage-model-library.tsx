@@ -20,6 +20,7 @@ import { resizeModel, type ModelUnit } from '@/lib/model-units';
 import { revisionState } from '@/lib/model-revision';
 import { inspectModel } from '@/lib/model-inspection';
 import { readGlb } from '@/lib/glb';
+import { ModelNeighbors } from './model-neighbors';
 import { ModelComparison } from './model-comparison';
 import { StageModelGenerator } from './stage-model-generator';
 
@@ -49,6 +50,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const [tagText, setTagText] = useState('');
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [similar, setSimilar] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   /** 生成面板;带着这段描述打开 */
   const [generating, setGenerating] = useState<string | null>(null);
@@ -167,10 +169,11 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
     } catch (e) { setMsg({ text: `移除失败:${e instanceof Error ? e.message : String(e)}`, bad: true }); }
   }
 
+  const source = all.find(m => m.id === similar);
   const editingModel = mine.find((m) => m.id === editing);
   const grid = mode === 'pick' ? 'grid grid-cols-3 sm:grid-cols-4 gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3';
   const card = (m: StageModel) => (
-    <ModelCard key={m.id} model={m} mode={mode} onPick={onPick} onEdit={m.builtin ? undefined : () => setEditing(m.id === editing ? null : m.id)} onRemove={m.builtin ? undefined : () => remove(m)} />
+    <ModelCard key={m.id} model={m} mode={mode} onPick={onPick} onSimilar={() => setSimilar(m.id)} onEdit={m.builtin ? undefined : () => setEditing(m.id === editing ? null : m.id)} onRemove={m.builtin ? undefined : () => remove(m)} />
   );
 
   return (
@@ -237,6 +240,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       {editingModel && <ModelComparison key={'compare-' + editingModel.id} model={editingModel} items={mine} />}
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 
+      {source && <ModelNeighbors key={source.id} source={source} models={all} onPick={mode === 'pick' ? onPick : undefined} onClose={() => setSimilar(null)} />}
       {suggested.length > 0 && (
         <section data-suggested aria-label="这一镜用得上">
           <p className="mb-1 text-[11px] opacity-70">这一镜的描述里提到的,库里已经有:</p>
@@ -255,7 +259,8 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   );
 }
 
-function ModelCard({ model: m, mode, onPick, onEdit, onRemove }: {
+function ModelCard({ model: m, mode, onPick, onEdit, onRemove, onSimilar }: {
+  onSimilar?: () => void;
   model: StageModel; mode: 'manage' | 'pick'; onPick?: (m: StageModel) => void; onEdit?: () => void; onRemove?: () => void;
 }) {
   const picture = (
@@ -285,6 +290,7 @@ function ModelCard({ model: m, mode, onPick, onEdit, onRemove }: {
         <p className="mt-0.5 truncate text-[10px] opacity-60" title={`宽 × 高 × 深,${faces(m.triangles)}`}>
           {meters(m.size.w)}×{meters(m.size.h)}×{meters(m.size.d)} 米 · {faces(m.triangles)}
         </p>
+        {onSimilar && <button type="button" aria-label={`查找与${m.name}相似的模型`} onClick={onSimilar} className="mt-1 underline">找相似</button>}
       </div>
     </div>
   );
