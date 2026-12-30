@@ -1,3 +1,4 @@
+import { modelCostReview } from './repos/stage-credit-report';
 import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -41,14 +42,8 @@ export async function inspectArchiveFile(url: string, ext: 'glb' | 'png'): Promi
 export async function auditModelArchive(owner: string, model: StageModel) {
   const original = await inspectArchiveFile(model.url, 'glb');
   const preview = await inspectArchiveFile(model.thumbnail, 'png');
-  const receipt = await getDbDriver().get<{ jobs: string | number; records: string | number }>(
-    `SELECT COUNT(*) AS jobs, COUNT(e.job_id) AS records FROM stage_model_jobs j
-  LEFT JOIN stage_model_credit_events e ON e.user_id=j.user_id AND e.job_id=j.id
-  WHERE j.user_id=? AND j.model_id=?`,
-    [owner, model.id],
-  );
   const references = await modelReferenceAudit(owner, model.id, model.url);
-  const jobs = Number(receipt?.jobs ?? 0);
-  const recorded = Number(receipt?.records ?? 0);
-  return { original, preview, jobs, recorded, references };
+  const referencesVerified = references.stale === 0 && references.unreadable === 0;
+  const cost = await modelCostReview(getDbDriver(), owner, model.id, references.shots, referencesVerified);
+  return { original, preview, ...cost, references };
 }

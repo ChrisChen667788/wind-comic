@@ -199,6 +199,14 @@ async function main() {
     assert.equal(credits.has(other), false);
     assert.equal((await modelCreditLines(db, randomUUID(), linked, other)).size, 0);
     console.log('OK model comparison settlements by owner and explicit job link');
+    const {modelCostReview}=requireLocal('./lib/repos/stage-credit-report.ts');
+    const review=await modelCostReview(db,u.id,linked,4);
+    assert.equal(review.usage.first.credits,12);
+    assert.equal(review.usage.api.perShot,3);
+    assert.equal(review.usage.studio.reported,null);
+    assert.equal((await modelCostReview(db,u.id,linked,4,false)).usage.api.perShot,null);
+    assert.equal((await modelCostReview(db,randomUUID(),linked,4)).usage.first,null);
+    console.log('OK one model charge across four distinct shots');
   }
   await db.run('DELETE FROM stage_model_credit_events WHERE job_id=?', [row.id]);
   await db.run('DELETE FROM stage_model_jobs WHERE id=?', [row.id]);

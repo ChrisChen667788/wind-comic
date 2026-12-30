@@ -264,6 +264,55 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     }finally{fs.writeFileSync(file,bytes);fs.writeFileSync(png,backup)}
   });
 
+  it.each(['stale', 'unreadable'])('withholds per-shot cost for %s placements without hiding the receipt', async (state) => {
+    const { model } = (await upload(freshGlb())).body;
+    const job = 'cost-' + crypto.randomUUID();
+    db.prepare("INSERT INTO stage_model_jobs(id,user_id,request_key,status,category,grade,prompt,model_id,created_at,updated_at) VALUES(?,?,?,'done','prop','fine','test',?,?,?)")
+      .run(job, who, job, model.id, now(), now());
+    db.prepare("INSERT INTO stage_model_credit_events(job_id,user_id,channel,basis,credits,created_at) VALUES(?,?,'api','reported',12,?)")
+      .run(job, who, now());
+    const inspect = async () => (await (await health(new Request('http://t/health'), params(model.id))).json()).usage.api;
+    const prop = placeModel(model, []);
+    for (const shotNumber of [65, 66]) expect((await stage({ shotNumber, props: [prop] })).status).toBe(200);
+    const update = db.prepare("UPDATE project_assets SET data=? WHERE project_id=? AND type='stage-scene' AND shot_number=66");
+    const valid = (await read(66)).scene;
+    const broken = { ...valid, props: [{ ...prop, url: '/api/serve-file?key=' + 'e'.repeat(32) }] };
+    try {
+      update.run(state === 'stale' ? JSON.stringify(broken) : 'null', PID);
+      expect(await inspect()).toMatchObject({ reported: 12, perShot: null });
+    } finally {
+      update.run(JSON.stringify(valid), PID);
+    }
+    expect(await inspect()).toMatchObject({ reported: 12, perShot: 6 });
+  });
+
+  it('allocates one payment over four visible shots without counting estimates or duplicate placements', async()=>{
+    const {model}=(await upload(freshGlb())).body;
+    const inspect=async()=> (await (await health(new Request('http://t/health'),params(model.id))).json()).usage;
+    const add=(at:string,channel:string,basis:string,credits:number,owner=who)=>{
+      const job='cost-'+crypto.randomUUID();
+      db.prepare("INSERT INTO stage_model_jobs(id,user_id,request_key,status,category,grade,prompt,model_id,created_at,updated_at) VALUES(?,?,?,'done','prop','white','private',?,?,?)")
+        .run(job,owner,job,model.id,at,at);
+      db.prepare('INSERT INTO stage_model_credit_events(job_id,user_id,channel,basis,credits,created_at) VALUES(?,?,?,?,?,?)')
+        .run(job,owner,channel,basis,credits,at);
+    };
+    add('2026-01-02','api','estimated',64);
+    add('2026-01-04','api','reused',0);
+    add('2026-01-03','studio','reported',2);
+    add('2026-01-01','api','reported',12);
+    add('2025-01-01','api','reported',200,'u-other');
+    expect((await inspect()).api.perShot).toBeNull();
+    const prop=placeModel(model,[]);
+    for(const shotNumber of [61,62,63,64])expect((await stage({shotNumber,props:[prop,placeModel(model,[prop])]})).status).toBe(200);
+    expect(await inspect()).toEqual({
+      first:{channel:'api',basis:'reported',credits:12},shots:4,
+      api:{reported:12,estimated:64,reused:1,perShot:3},
+      studio:{reported:2,estimated:null,reused:0,perShot:.5},
+    });
+    expect((await stage({shotNumber:64,props:[]})).status).toBe(200);
+    expect((await inspect()).api).toMatchObject({reported:12,perShot:4});
+  });
+
   it('checks original, thumbnail, receipts and referenced shots separately without exposing origins', async()=>{
     const bytes=freshGlb();
     const {model}=(await upload(bytes)).body;
@@ -273,7 +322,7 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     const backup=fs.readFileSync(png);
     const original=await request();
     expect(original.headers.get('cache-control')).toContain('no-store');
-    expect(await original.json()).toEqual({original:'ready',preview:'ready',jobs:0,recorded:0,references:{shots:0,stale:0,unreadable:0}});
+    expect(await original.json()).toEqual({original:'ready',preview:'ready',jobs:0,recorded:0,usage:expect.objectContaining({first:null,shots:0,api:expect.objectContaining({reported:null,perShot:null})}),references:{shots:0,stale:0,unreadable:0}});
     const p=placeModel(model,[]);
     expect((await stage({shotNumber:58,props:[p,placeModel(model,[p])]})).status).toBe(200);
     const job='receipt-'+crypto.randomUUID();
@@ -282,7 +331,7 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     try{
       fs.unlinkSync(png);
       const before=db.prepare('SELECT total_changes() AS n').get();
-      expect(await (await request()).json()).toEqual({original:'ready',preview:'missing',jobs:1,recorded:0,references:{shots:1,stale:0,unreadable:0}});
+      expect(await (await request()).json()).toEqual({original:'ready',preview:'missing',jobs:1,recorded:0,usage:expect.objectContaining({first:null,shots:1}),references:{shots:1,stale:0,unreadable:0}});
       expect(db.prepare('SELECT total_changes() AS n').get()).toEqual(before);
       expect(fs.existsSync(png)).toBe(false);
       db.prepare("INSERT INTO stage_model_credit_events(job_id,user_id,channel,basis,credits,created_at) VALUES(?,?,'api','reported',12,?)").run(job,who,now());

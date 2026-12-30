@@ -15,6 +15,48 @@ const fileStates: Record<ArchiveFileState, string> = {
   unreadable: '无法读取',
 };
 
+function CostReview({ info }: { info: Health }) {
+  const { first, shots, api, studio } = info.usage;
+  const number = (n: number) => Number(n.toPrecision(5)).toString();
+  return (
+    <section aria-label="模型使用成本" className="space-y-1 rounded bg-black/10 p-2">
+      <p>
+        首次关联任务 ·{' '}
+        {first
+          ? (first.channel === 'api' ? 'API' : 'Studio') +
+            ' ' +
+            (first.basis === 'reused'
+              ? '复用'
+              : (first.basis === 'reported' ? '实扣 ' : '估算 ') + number(first.credits) + ' 积分')
+          : '无回执'}
+      </p>
+      {info.references.stale || info.references.unreadable ? (
+        <p>有镜头引用待核对，暂不计算每镜均价。修复后请重新检查。</p>
+      ) : (
+        <p>已用于 {shots} 镜 · 同一镜重复摆放只计一次</p>
+      )}
+      {(
+        [
+          ['API', api],
+          ['Studio', studio],
+        ] as const
+      ).map(([name, v]) =>
+        v.reported !== null || v.estimated !== null || v.reused ? (
+          <p key={name}>
+            {name} · {v.reported === null ? '暂无实扣记录' : '实扣 ' + number(v.reported) + ' 积分'}
+            {v.perShot !== null ? ' · 平均 ' + number(v.perShot) + ' 积分/镜' : ''}
+            {v.estimated !== null ? ' · 另有估算 ' + number(v.estimated) + ' 积分' : ''}
+            {v.reused ? ' · 复用回执 ' + v.reused + ' 次' : ''}
+          </p>
+        ) : null,
+      )}
+      <p className="opacity-75">
+        仅用已记录的实扣积分除以当前可见的引用镜数。估算不计入均摊，未使用时不计算均价。
+      </p>
+    </section>
+  );
+}
+
 export function ModelHealth({
   model,
   onRecovered,
@@ -96,6 +138,7 @@ export function ModelHealth({
                 : '当前未引用'}
             </dd>
           </dl>
+          {info.usage && <CostReview info={info} />}
           {info.references.unreadable > 0 && (
             <p>有 {info.references.unreadable} 个可见镜头的站位无法检查，引用数可能不完整。</p>
           )}
