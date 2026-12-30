@@ -316,7 +316,7 @@ export default function SeriesPanel() {
       {episodes.length > 0 && <SeriesContinuity key={`continuity-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <RecapReview key={`recap-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesLooks key={`looks-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
-      {episodes.length > 0 && <SeriesFacts key={seriesId} seriesId={seriesId} auth={authHeaders}
+      {episodes.length > 0 && <SeriesFacts key={'facts-' + seriesId} seriesId={seriesId} auth={authHeaders}
         numbers={episodes.flatMap(e => e.episode_number ? [e.episode_number] : [])} />}
       {loading ? (
         <div className="text-center py-12 text-gray-500 text-sm"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />{t.seriesDetail.loading}</div>

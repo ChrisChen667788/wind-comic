@@ -5,6 +5,7 @@
  */
 import { cameraFrame, type CameraFrame } from './stage-lens';
 import { RasterBuffer, rasterizeMesh, shadeRaster, type RasterMesh } from './stage-raster';
+import type { StageModel } from './stage-models';
 import { encodePNG } from './stage-sketch';
 
 const BG = 248;
@@ -15,6 +16,25 @@ export class ModelTooHeavy extends Error {}
 /** 3/4 侧前方、略俯视;场景从敞开的正面往里看 */
 export function renderModelThumb(mesh: RasterMesh, category: 'character' | 'scene' | 'prop', px = 320, yawOffsetDeg = 0): Buffer {
   const s = [0, 1, 2].map((i) => mesh.max[i] - mesh.min[i]);
+  const cam = modelCamera(category, yawOffsetDeg % 180 ? [s[2], s[1], s[0]] : s);
+  return drawModel(mesh, { w: s[0], h: s[1], d: s[2] }, yawOffsetDeg, cam, px);
+}
+
+// Keep both ground planes at y=0. Independent thumbnail fitting would hide differences in physical size.
+export function renderModelPair(
+  left: StageModel, right: StageModel, leftMesh: RasterMesh, rightMesh: RasterMesh,
+): [Buffer, Buffer] {
+  const bounds = ({ size: { w, h, d }, yawOffsetDeg }: StageModel) =>
+    yawOffsetDeg % 180 ? [d, h, w] : [w, h, d];
+  const l = bounds(left), r = bounds(right);
+  const cam = modelCamera(left.category, l.map((v, i) => Math.max(v, r[i])));
+  return [
+    drawModel(leftMesh, left.size, left.yawOffsetDeg, cam, 400),
+    drawModel(rightMesh, right.size, right.yawOffsetDeg, cam, 400),
+  ];
+}
+
+function modelCamera(category: StageModel['category'], s: number[]) {
   const radius = Math.hypot(s[0], s[1], s[2]) / 2;
   const az = ((category === 'scene' ? 14 : category === 'character' ? 18 : 32) * Math.PI) / 180;
   const pitch = category === 'scene' ? -38 : category === 'character' ? -6 : -20;
@@ -22,9 +42,12 @@ export function renderModelThumb(mesh: RasterMesh, category: 'character' | 'scen
   const flat = dist * Math.cos((pitch * Math.PI) / 180);
   // 模型正面朝相机(yaw 180);相机绕到侧前方
   const camera = { x: Math.sin(az) * flat, z: -Math.cos(az) * flat, heightM: s[1] / 2 - dist * Math.sin((pitch * Math.PI) / 180), yawDeg: -(az * 180) / Math.PI, pitchDeg: pitch };
-  const cam = fitFrame(cameraFrame(camera, '1:1'), yawOffsetDeg % 180 ? [s[2], s[1], s[0]] : s, 1 / radius);
+  return fitFrame(cameraFrame(camera, '1:1'), s, 1 / radius);
+}
+
+function drawModel(mesh: RasterMesh, size: StageModel['size'], yawOffsetDeg: number, cam: CameraFrame, px: number) {
   const buf = new RasterBuffer(px, px);
-  rasterizeMesh(buf, mesh, { x: 0, z: 0, yawDeg: 180, ref: { size: { w: s[0], h: s[1], d: s[2] }, yawOffsetDeg } }, cam, 1);
+  rasterizeMesh(buf, mesh, { x: 0, z: 0, yawDeg: 180, ref: { size, yawOffsetDeg } }, cam, 1);
   if (buf.budget <= 0) throw new ModelTooHeavy('模型里大面积重叠的面太多,画不动 —— 请先在三维软件里清理重叠面');
   const rgb = new Uint8Array(px * px * 3).fill(BG);
   shadeRaster(buf, cam, (x, y, tone) => rgb.fill(tone, (y * px + x) * 3, (y * px + x) * 3 + 3));

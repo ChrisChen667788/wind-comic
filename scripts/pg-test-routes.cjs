@@ -190,6 +190,16 @@ async function main() {
   assert.equal(events.length, 1);
   assert.equal(events[0].basis, 'reported');
   assert.equal(Number(events[0].credits), 12);
+  {
+    const { modelCreditLines } = requireLocal('./lib/repos/stage-credit-report.ts');
+    const linked = randomUUID(), other = randomUUID();
+    await db.run('UPDATE stage_model_jobs SET model_id=? WHERE id=?', [linked, row.id]);
+    const credits = await modelCreditLines(db, u.id, linked, other);
+    assert.deepEqual(credits.get(linked), [{ channel: 'api', basis: 'reported', amount: 12 }]);
+    assert.equal(credits.has(other), false);
+    assert.equal((await modelCreditLines(db, randomUUID(), linked, other)).size, 0);
+    console.log('OK model comparison settlements by owner and explicit job link');
+  }
   await db.run('DELETE FROM stage_model_credit_events WHERE job_id=?', [row.id]);
   await db.run('DELETE FROM stage_model_jobs WHERE id=?', [row.id]);
   await db.run("DELETE FROM cost_log WHERE engine='tripo-3d' AND user_id=?", [u.id]);

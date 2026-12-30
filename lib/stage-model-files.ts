@@ -36,6 +36,23 @@ export async function readModelFile(url: string): Promise<Buffer | null> {
   return f ? fs.promises.readFile(f.absPath).catch(() => null) : null;
 }
 
+/** 比较和导出必须核对当前原件，不能使用上次排练留下的网格缓存。 */
+export async function readVerifiedStageModel(url: string) {
+  if (!isStageModelUrl(url) || !url.startsWith('/api/serve-file?key=')) return null;
+  const { contentHashKey } = await import('./storage');
+  const { MODEL_FILE_MAX_MB } = await import('./stage-models');
+  const source = await readModelFile(url);
+  if (!source || source.length > MODEL_FILE_MAX_MB * 1024 * 1024) return null;
+  return url === '/api/serve-file?key=' + contentHashKey(source) ? source : null;
+}
+
+export async function readVerifiedMesh(url: string): Promise<RasterMesh | null> {
+  const source = await readVerifiedStageModel(url);
+  if (!source) return null;
+  const parsed = readGlb(source);
+  return parsed.ok ? parsed.mesh : null;
+}
+
 /** 取一个模型的网格;文件没了 / 读不了返回 null(草图里画成同尺寸的方块) */
 export async function loadStageMesh(url: string): Promise<RasterMesh | null> {
   if (!isStageModelUrl(url)) return null;

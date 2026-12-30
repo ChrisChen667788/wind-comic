@@ -13,6 +13,8 @@ vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: w
 vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
 
 import { unzipSync, strFromU8 } from 'fflate';
+import { GET as compareModels } from '@/app/api/stage-models/compare/route';
+import { renderModelPair } from '@/lib/stage-model-render';
 import { GET as exportBlender } from '@/app/api/stage-models/[id]/blender/route';
 import { revisionState } from '@/lib/model-revision';
 import { switchPropGrade } from '@/lib/stage-grade';
@@ -479,4 +481,102 @@ it('未分组原件也能往返，新旧模型独立且可在原位来回切换'
   const next = switchPropGrade(original,all,edited.id);
   expect(next).toMatchObject({modelId:edited.id,scale:1.2,x:4,z:8,yawDeg:30});
   expect(switchPropGrade(next,all,base.id)).toEqual(original);
+});
+
+describe('同机位比较', () => {
+  const compare = (l: string, r: string) =>
+    compareModels(new Request('http://t/api/stage-models/compare?' + new URLSearchParams({ left: l, right: r })));
+
+  it.each(['missing', 'changed'])('rejects %s originals even with a cached mesh', async (state) => {
+    const original = freshGlb();
+    const group = { modelGroup: '展品' };
+    const a = (await upload(original, group)).body.model;
+    const b = (await upload(freshGlb(), group)).body.model;
+    expect(await loadStageMesh(a.url)).not.toBeNull();
+    const file = path.join(LOCAL_STORAGE_ROOT, contentHashKey(original) + '.glb');
+    try {
+      if (state === 'missing') fs.unlinkSync(file);
+      else fs.writeFileSync(file, freshGlb());
+      const result = await compare(a.id, b.id);
+      expect(result.status).toBe(409);
+      expect(await result.text()).not.toContain('data:image');
+    } finally {
+      fs.writeFileSync(file, original);
+    }
+    expect((await compare(a.id, b.id)).status).toBe(200);
+  });
+
+  it('uses one physical scale in both directions, without fitting each model independently', async () => {
+    const { model } = (await upload(freshGlb(), { modelGroup: '长椅' })).body;
+    const mesh = (await loadStageMesh(model.url))!;
+    const big = { ...model, size: { w: 2, h: 2, d: 2 } };
+    const small = { ...model, size: { w: 1, h: 1, d: 1 } };
+    const [a,b] = renderModelPair(small,big,mesh,mesh);
+    const [c,d] = renderModelPair(big,small,mesh,mesh);
+    expect(a.equals(d)).toBe(true);
+    expect(b.equals(c)).toBe(true);
+    const sharp = (await import('sharp')).default;
+    async function covered(png: Buffer) {
+      const { data, info } = await sharp(png).greyscale().raw().toBuffer({resolveWithObject:true});
+      expect(info.width).toBe(400);
+      return data.filter(x => x !== 248).length;
+    }
+    const pixels = await covered(a);
+    expect(pixels).toBeGreaterThan(1000);
+    expect(await covered(b)).toBeGreaterThan(2 * pixels);
+  });
+
+  it('rejects unauthenticated, duplicate, unrelated and foreign models', async () => {
+    const add = async (modelGroup: string, category = 'prop') =>
+      (await upload(freshGlb(), {modelGroup,category})).body.model.id;
+    const a = await add('树');
+    expect((await compare(a, a)).status).toBe(400);
+    expect((await compare(a, '')).status).toBe(400);
+    expect((await compare(a, await add('花'))).status).toBe(409);
+    expect((await compare(a, await add('树','scene'))).status).toBe(409);
+    who='u-other';
+    const b=await add('树');
+    expect((await compare(a,b)).status).toBe(404);
+    who='u-1335';
+    expect((await compare(a,b)).status).toBe(404);
+    who='';
+    expect((await compare(a,b)).status).toBe(401);
+  });
+
+  it('reports only linked settlements for this owner, separating API, Studio and reuse without writing', async () => {
+    const create = async (grade: string) => (await upload(freshGlb(), { modelGroup: '灯笼', grade })).body.model;
+    const a = await create('white'), b = await create('fine');
+    const event = (channel: string, basis: string, credits: number, user = who, eventUser = user) => {
+      const job = 'compare-' + crypto.randomUUID();
+      db.prepare(`INSERT INTO stage_model_jobs
+        (id,user_id,request_key,status,category,grade,prompt,model_id,created_at,updated_at)
+        VALUES (?,?,?,'done','prop','fine','unpublished-description',?,?,?)`).run(job,user,job,b.id,now(),now());
+      db.prepare('INSERT INTO stage_model_credit_events(job_id,user_id,channel,basis,credits,created_at) VALUES(?,?,?,?,?,?)')
+        .run(job,eventUser,channel,basis,credits,now());
+    };
+    event('api','reported',4);
+    event('api','reported',6);
+    event('studio','estimated',2);
+    event('studio','reused',0);
+    event('api','reported',100,'u-other');
+    event('api','reported',200,who,'u-other');
+    const count = () => db.prepare('SELECT total_changes() AS n').get();
+    const before = count();
+    const res = await compare(a.id,b.id);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    const {models} = await res.json();
+    expect(models.map((m: StageModel) => m.id)).toEqual([a.id,b.id]);
+    expect(models[0].credits).toEqual([]);
+    expect(models[1].credits).toEqual([
+      {channel:'api',basis:'reported',amount:10},
+      {channel:'studio',basis:'estimated',amount:2},
+      {channel:'studio',basis:'reused',amount:1},
+    ]);
+    for(const m of models){
+      expect(m.image).toMatch(/^data:image\/png;base64,iVBOR/);
+      expect(Object.keys(m).sort()).toEqual(['credits','grade','id','image','name','size','triangles']);
+    }
+    expect(count()).toEqual(before);
+  });
 });

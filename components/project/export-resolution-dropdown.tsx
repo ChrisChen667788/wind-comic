@@ -164,8 +164,8 @@ export function ExportResolutionDropdown({
     </Popover>
     {rights !== null && <AssetRightsDialog key={projectId} projectId={projectId} close={() => setRights(null)}
       download={rights ? purpose => { window.open(rights + '&purpose=' + purpose, '_blank', 'noopener'); setRights(null); } : undefined} />}
-    {comparing && <ManifestComparison key={projectId} close={() => setComparing(false)} />}
-    {relink && <MediaRelink key={projectId} projectId={projectId} close={() => setRelink(false)} />}
+    {comparing && <ManifestComparison key={'comparison-' + projectId} close={() => setComparing(false)} />}
+    {relink && <MediaRelink key={'relink-' + projectId} projectId={projectId} close={() => setRelink(false)} />}
     </>
   );
 }

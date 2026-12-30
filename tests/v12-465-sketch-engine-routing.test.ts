@@ -28,7 +28,23 @@ vi.mock('@/lib/first-frame', async (importOriginal) => {
 // Seedream 出图后的画幅守门要下载图片 —— 这里只关心发出去的请求
 vi.mock('@/lib/image-aspect-guard', () => ({ ensureImageAspect: async (u: string) => u }));
 
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.restoreAllMocks(); });
+afterEach(async () => {
+  // The orchestrator starts provider imports in its constructor. Finish those imports before
+  // restoring mocks, resetting modules for the next case or closing the worker's log channel.
+  try {
+    await vi.dynamicImportSettled();
+    if (vi.isMockFunction(console.warn)) {
+      const failures = vi.mocked(console.warn).mock.calls.filter(([line]) =>
+        /^\[Hybrid\] (image|video|tts)-provider init failed/.test(String(line)),
+      );
+      expect(failures, '内置引擎必须在当前测试内完成注册').toHaveLength(0);
+    }
+  } finally {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  }
+});
 
 describe('v12.465 · stripSketchLock 只去掉草图锁那一句', () => {
   it('去锁句、保留其余提示词(包括换行后追加的画中字说明)', async () => {
@@ -40,36 +56,37 @@ describe('v12.465 · stripSketchLock 只去掉草图锁那一句', () => {
   });
 });
 
+const testEnv: NodeJS.ProcessEnv = { NODE_ENV: 'test' };
 describe('v12.465 · 谁能按草图构图(sketchEnginesFor)', () => {
   it('默认:fal + Seedream;**MiniMax 不在内**(它收图只当人像参考)', () => {
-    expect(sketchEnginesFor(PNG, {})).toEqual(['falflux', 'seedream']);
-    expect(sketchEnginesFor(HTTP_SKETCH, {})).toEqual(['falflux', 'seedream']);
+    expect(sketchEnginesFor(PNG, testEnv)).toEqual(['falflux', 'seedream']);
+    expect(sketchEnginesFor(HTTP_SKETCH, testEnv)).toEqual(['falflux', 'seedream']);
     for (const env of [{}, { MJ_SKETCH_IMAGE_PROMPT: '1', KONTEXT_GATEWAY_IMAGE_INPUT: '1' }]) {
-      expect(sketchEnginesFor(HTTP_SKETCH, env)).not.toContain('minimax-multi');
-      expect(sketchEnginesFor(HTTP_SKETCH, env)).not.toContain('minimax-single');
+      expect(sketchEnginesFor(HTTP_SKETCH, { ...testEnv, ...env })).not.toContain('minimax-multi');
+      expect(sketchEnginesFor(HTTP_SKETCH, { ...testEnv, ...env })).not.toContain('minimax-single');
     }
   });
 
   it('MJ 垫图默认关,MJ_SKETCH_IMAGE_PROMPT=1 才开;网关 kontext 沿用 KONTEXT_GATEWAY_IMAGE_INPUT=1 且只收公网草图', () => {
-    expect(sketchEnginesFor(PNG, { MJ_SKETCH_IMAGE_PROMPT: '1' })).toEqual(['falflux', 'seedream', 'mj']);
-    expect(sketchEnginesFor(PNG, { KONTEXT_GATEWAY_IMAGE_INPUT: '1' }), '内联草图不给网关 kontext').toEqual(['falflux', 'seedream']);
-    expect(sketchEnginesFor(HTTP_SKETCH, { KONTEXT_GATEWAY_IMAGE_INPUT: '1' })).toEqual(['falflux', 'seedream', 'kontext']);
+    expect(sketchEnginesFor(PNG, { ...testEnv, MJ_SKETCH_IMAGE_PROMPT: '1' })).toEqual(['falflux', 'seedream', 'mj']);
+    expect(sketchEnginesFor(PNG, { ...testEnv, KONTEXT_GATEWAY_IMAGE_INPUT: '1' }), '内联草图不给网关 kontext').toEqual(['falflux', 'seedream']);
+    expect(sketchEnginesFor(HTTP_SKETCH, { ...testEnv, KONTEXT_GATEWAY_IMAGE_INPUT: '1' })).toEqual(['falflux', 'seedream', 'kontext']);
   });
 
   it('关掉 Seedream 参考图生图(或整档)就不算它', () => {
-    expect(sketchEnginesFor(PNG, { SEEDREAM_I2I_DISABLE: '1' })).toEqual(['falflux']);
-    expect(sketchEnginesFor(PNG, { IMAGE_SEEDREAM_DISABLE: '1' })).toEqual(['falflux']);
+    expect(sketchEnginesFor(PNG, { ...testEnv, SEEDREAM_I2I_DISABLE: '1' })).toEqual(['falflux']);
+    expect(sketchEnginesFor(PNG, { ...testEnv, IMAGE_SEEDREAM_DISABLE: '1' })).toEqual(['falflux']);
   });
 });
 
 describe('v12.465 · sketchTargets:只算当前可用的', () => {
   it('按可用性过滤;都不可用 → 空,并说出来(不静默)', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(sketchTargets(PNG, { falflux: false, seedream: true, mj: true }, {})).toEqual(['seedream']);
-    expect(sketchTargets(PNG, { falflux: true, seedream: true }, {})).toEqual(['falflux', 'seedream']);
+    expect(sketchTargets(PNG, { falflux: false, seedream: true, mj: true }, testEnv)).toEqual(['seedream']);
+    expect(sketchTargets(PNG, { falflux: true, seedream: true }, testEnv)).toEqual(['falflux', 'seedream']);
     expect(warn).not.toHaveBeenCalled();
-    expect(sketchTargets(PNG, { 'minimax-multi': true, 'minimax-single': true, mj: true }, {}), '只有 MiniMax / MJ(没开垫图)').toEqual([]);
-    expect(sketchTargets('/api/serve-file?key=x', { falflux: true, seedream: true }, {}), '引擎取不到的站内地址').toEqual([]);
+    expect(sketchTargets(PNG, { 'minimax-multi': true, 'minimax-single': true, mj: true }, testEnv), '只有 MiniMax / MJ(没开垫图)').toEqual([]);
+    expect(sketchTargets('/api/serve-file?key=x', { falflux: true, seedream: true }, testEnv), '引擎取不到的站内地址').toEqual([]);
     expect(warn).toHaveBeenCalledTimes(2);
   });
 });

@@ -2,11 +2,9 @@ import { zipSync, strToU8 } from 'fflate';
 import { createHash } from 'node:crypto';
 import { requireUser } from '@/lib/auth-guard';
 import { getStageModel } from '@/lib/repos/stage-model-repo';
-import { readModelFile } from '@/lib/stage-model-files';
-import { contentHashKey } from '@/lib/storage';
+import { readVerifiedStageModel } from '@/lib/stage-model-files';
 import { readGlb } from '@/lib/glb';
 import { fitToSize } from '@/lib/stage-props';
-import { MODEL_FILE_MAX_MB } from '@/lib/stage-models';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,13 +17,8 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const model = await getStageModel(id, g.userId);
   if (!model) return fail('找不到模型。', 404);
   try {
-    const source = await readModelFile(model.url);
-    if (
-      !source ||
-      source.length > MODEL_FILE_MAX_MB * 1024 * 1024 ||
-      model.url !== '/api/serve-file?key=' + contentHashKey(source)
-    )
-      return fail('原件缺失或内容已变化，请检查模型文件。', 409);
+    const source = await readVerifiedStageModel(model.url);
+    if (!source) return fail('原件缺失或内容已变化，请检查模型文件。', 409);
     const parsed = readGlb(source);
     if (!parsed.ok) return fail('原件不能安全解析，请核对模型。', 409);
     const { min, max, triangles } = parsed.mesh;

@@ -20,6 +20,7 @@ import { resizeModel, type ModelUnit } from '@/lib/model-units';
 import { revisionState } from '@/lib/model-revision';
 import { inspectModel } from '@/lib/model-inspection';
 import { readGlb } from '@/lib/glb';
+import { ModelComparison } from './model-comparison';
 import { StageModelGenerator } from './stage-model-generator';
 
 const authInit = (init: RequestInit = {}): RequestInit => {
@@ -233,6 +234,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           }} /></label>
         </div>
       </div>}
+      {editingModel && <ModelComparison key={'compare-' + editingModel.id} model={editingModel} items={mine} />}
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 
       {suggested.length > 0 && (
