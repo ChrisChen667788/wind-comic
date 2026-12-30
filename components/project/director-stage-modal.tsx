@@ -646,7 +646,7 @@ export function DirectorStageModal({
                 ))}
                 <span className="cinema-mono opacity-60 ml-auto">{fov.toFixed(0)}° 视角</span>
               </div>
-              <StageCameraPath scene={framed} camera={scene.camera} path={scene.cameraPath}
+              <StageCameraPath shotNumber={shotNumber} scene={framed} camera={scene.camera} path={scene.cameraPath}
                 edit={cameraPath=>setScene(s=>({...s,cameraPath}))}
                 preview={camera=>setScene(s=>({...s,camera}))} />
               <StageLensBoard scene={framed} change={camera => setScene(s => ({ ...s, camera }))} />
