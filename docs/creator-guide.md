@@ -30,6 +30,16 @@
 
 场景标题不单独占镜。动作另起一行加 △，其余非空行各占一镜。点「核对逐镜文本」查看解析结果。锁定稿沿用开机的 10 字门槛，每次最多 32,000 字。含待脱敏内容、会在配音时被清理的括号指示或需调整的广告措辞时，先修改原稿。锁定稿不自动补广告结尾，请把必要文案写进原稿。创作简报无法覆盖锁定台词。
 
+**Station example (English)**
+
+Choose **保留全文** (Preserve full text) to keep the scene, action and dialogue fixed and treat plain prose as narration. Choose **只拆分镜** (Split into shots only) to keep each speaker’s words in order while allowing action edits during review. Label each spoken line with its speaker in this mode.
+
+Click **核对逐镜文本** to check the three shots before generation. The heading `场景：夜班车站` sets the location for all three. It takes no shot of its own.
+
+1. 小雨 asks, “Can we still make it?”
+2. The train pulls in. The `△` line gets a silent shot of its own.
+3. 阿南 replies, “We have time.”
+
 锁定稿跳过创意扩写、导演和编剧改写，也不额外比选草稿。分镜图、视频与配音仍按配置处理。页面和队列根据实际拆出的镜数及每镜时长估价，最终以服务方账单为准。续跑或审稿时若对白与输入不一致，会在后续制作前显示原文行号和差异类型。锁定保护的是本次创作的剧本文本，不能保证语音合成的读音、时长或画面字幕效果，也不限制成片后的手工编辑。
 
 ## 在创作页填写简报
