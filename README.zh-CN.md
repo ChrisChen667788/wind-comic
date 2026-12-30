@@ -69,6 +69,8 @@ docker run -p 127.0.0.1:3100:3100 --rm -v wind-comic-demo:/app/data \
 
 打开 [localhost:3100](http://localhost:3100)，用 `demo@qfmanju.ai` 和刚设置的密码登录。按 Ctrl+C 停止，项目保留在命名卷中。每次运行这段试用命令都会重新生成签名密钥，已有会话会失效。长期使用请按[部署指南](docs/DEPLOYMENT.md)保存固定密钥。
 
+Windows PowerShell 用户请按 [docs/DEPLOYMENT.md → Windows PowerShell 本地演示](docs/DEPLOYMENT.md#windows-powershell-本地演示) 设置环境变量并运行演示。
+
 ### 先试一场戏
 
 进入 **创作工坊**，粘贴下面四行，选 **只拆分镜**，再展开 **核对逐镜文本**。不用启动生成就能看到结果。

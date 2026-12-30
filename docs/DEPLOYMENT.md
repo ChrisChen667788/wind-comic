@@ -114,6 +114,53 @@ PostgreSQL 仍回 500 的情况(都不是 `db_unreachable` 能概括的,看日�
 
 `MOCK_ENGINES=1` 时演示素材(分镜 SVG、假视频)的链接按 `APP_URL` 拼。默认的 `http://localhost:3100` 只在 NAS 本机浏览器里有效;从别的电脑打开要把 `APP_URL` 设成浏览器实际访问的地址(例:`http://192.168.1.10:3100`),否则分镜图显示不出来。演示产物是确定性假素材,不代表真实生成质量。
 
+### Windows PowerShell 本地演示
+
+适用于 Windows + Docker Desktop。所有环境变量只在当前 PowerShell 会话生效，关闭窗口即失效；不会写入配置文件，也不会提交密钥。
+
+已验证环境示例：Windows 11、PowerShell 7.x、Docker Desktop（Compose v2.x）。如果你在其他版本上验证通过，请在 issue 里注明系统、PowerShell 与 Compose 版本。
+
+1. 在干净的 PowerShell 会话里设置仅本次会话生效的密钥（输入密码时不回显）：
+
+```powershell
+$bytes = New-Object byte[] 32
+[System.Security.Cryptography.RNGCryptoServiceProvider]::Create().GetBytes($bytes)
+$env:JWT_SECRET = -join ($bytes | ForEach-Object { $_.ToString("x2") })
+
+$securePassword = Read-Host -AsSecureString "Demo password"
+$env:DEMO_PASSWORD = [System.Net.NetworkCredential]::new("", $securePassword).Password
+```
+
+> 上面的随机值仅用于本地演示。不要把生成的值打印、截图或提交；长期使用请改用 `openssl rand -hex 32` 或等效强随机源生成固定密钥。
+
+2. 运行演示 Compose（保持回环地址绑定与模拟引擎）：
+
+```powershell
+docker compose -f docker-compose.demo.yml up
+```
+
+3. 等容器健康检查变绿后，在另一个 PowerShell 窗口确认健康接口返回 200：
+
+```powershell
+$response = Invoke-WebRequest -Uri http://localhost:3100/api/health -UseBasicParsing
+$response.StatusCode
+$response.Content
+# 期望: 200 与 {"ok":true,"checks":{"db":"ok","auth":"ok"}}
+```
+
+4. 打开 [http://localhost:3100](http://localhost:3100)，用 `demo@qfmanju.ai` 和刚设置的 `DEMO_PASSWORD` 登录，再导入演示工程《雨夜信号》。
+
+5. 停止演示：
+
+```powershell
+# 在运行 docker compose 的窗口按 Ctrl+C，然后执行：
+docker compose -f docker-compose.demo.yml down
+```
+
+命名卷 `wind-comic-demo` 会保留项目数据；如需清理，请确认后再执行 `docker volume rm wind-comic-demo`。
+
+PowerShell 里不要照抄 Bash 的 `export` / `read -s` 写法：环境变量通过 `$env:` 设置，且仅当前会话有效。
+
 ## 拓扑二:多副本(水平扩容)
 
 三个就绪件 **必须同时配齐**:
