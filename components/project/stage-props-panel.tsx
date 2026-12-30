@@ -8,6 +8,7 @@
  */
 
 import { useState } from 'react';
+import { StagePartPicker } from './stage-part-picker';
 import { StageGradePicker } from './stage-grade-picker';
 import { X } from '@phosphor-icons/react';
 import { AddModelButton, StageModelLibrary } from '@/components/assets/stage-model-library';
@@ -88,6 +89,7 @@ export function StagePropsPanel({ props, actors, shotText, onChange, onStandIn, 
             )}
             <button type="button" onClick={() => onChange(props.filter((q) => q.id !== p.id))} aria-label={`移走 ${p.name}`}
               className="p-0.5 rounded border border-[var(--cinema-border)] opacity-70 hover:opacity-100"><X size={11} /></button>
+            {!p.modelId.startsWith('builtin:') && <StagePartPicker key={p.url} model={p} onChange={hiddenNodes => patch(p.id, {hiddenNodes})} />}
           </div>
         );
       })}

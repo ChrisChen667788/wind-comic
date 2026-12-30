@@ -13,6 +13,7 @@ vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: w
 vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
 
 import { unzipSync, strFromU8 } from 'fflate';
+import { GET as partList } from '@/app/api/stage-models/[id]/parts/route';
 import { GET as compareModels } from '@/app/api/stage-models/compare/route';
 import { renderModelPair } from '@/lib/stage-model-render';
 import { GET as exportBlender } from '@/app/api/stage-models/[id]/blender/route';
@@ -173,6 +174,49 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     return { status: res.status, body: await res.json() };
   };
   const read = async (shot: number) => (await STAGE_GET(new Request(`http://t/s?shot=${shot}`) as any, params(PID))).json();
+
+  it('does not list stale node names after the cached file has been replaced', async () => {
+    const source = freshGlb();
+    const { model } = (await upload(source)).body;
+    expect(await loadStageMesh(model.url)).not.toBeNull();
+    const file = path.join(LOCAL_STORAGE_ROOT, contentHashKey(source) + '.glb');
+    try {
+      fs.writeFileSync(file, freshGlb());
+      const result = await partList(new Request('http://t/parts'), params(model.id));
+      expect(result.status).toBe(409);
+      expect(await result.json()).not.toHaveProperty('parts');
+    } finally {
+      fs.writeFileSync(file, source);
+    }
+  });
+
+  it('lists parts for the owner and reopens two distinct placements with independent visibility', async () => {
+    const bytes = boxGlb(0.57, 0.68, 0.4, {}, { nodes: [
+      {name:'车身',children:[1,2]}, {name:'车门',mesh:0}, {name:'车门',mesh:0,translation:[1.3,0,0]},
+    ] });
+    const { model } = (await upload(bytes,{modelGroup:'轿车'})).body;
+    const request = () => partList(new Request('http://t/parts'),params(model.id));
+    const res=await request();
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({url:model.url,parts:[
+      {node:0,name:'车身'}, {node:1,name:'车门'}, {node:2,name:'车门'},
+    ]});
+    const a = {...placeModel(model, []), hiddenNodes: [2]};
+    const b = placeModel(model,[a]);
+    expect((await stage({shotNumber:56,props:[a,b]})).status).toBe(200);
+    const scene=(await read(56)).scene;
+    expect(scene.props[0].hiddenNodes).toEqual([2]);
+    expect(scene.props[1].hiddenNodes).toBeUndefined();
+    expect((await stage({shotNumber:56,props:[a,b]})).body.changed).toBe(false);
+    const restore=await stage({shotNumber:56,props:[{...a,hiddenNodes:undefined},b]});
+    expect(restore.status).toBe(200);
+    expect(restore.body.changed).toBe(true);
+    expect((await read(56)).scene.props[0].hiddenNodes).toBeUndefined();
+    who='u-other';
+    expect((await request()).status).toBe(404);
+    who='';
+    expect((await request()).status).toBe(401);
+  });
 
   it('复用前一镜的机位和光线，目标镜头保留自己的道具和演员', async () => {
     const { reuseStageSetup } = await import('@/lib/stage-blocking');

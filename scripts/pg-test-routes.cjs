@@ -376,6 +376,28 @@ async function main() {
     assert.equal(await updateStageModel(model.id,'not-the-owner',{modelGroup:'wrong'}),null);
     assert.equal((await getStageModel(model.id,u.id)).modelGroup,'河岸');
     assert.equal((await updateStageModel(model.id,u.id,{modelGroup:''})).modelGroup,undefined);
+    {
+      const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+      const {placeModel}=requireLocal('./lib/stage-models.ts');
+      const stage=requireLocal('./app/api/projects/[id]/stage/route.ts');
+      const sample=await createProject({userId:u.id,title:'placement'});
+      const context={params:Promise.resolve({id:sample.id})};
+      const left=placeModel(model,[]),right=placeModel(model,[left]);
+      const save=async hiddenNodes=>await (await stage.POST(req('POST',{
+        shotNumber:2,camera:{x:0,z:0,yawDeg:0},actors:[{id:'a0',name:'A',x:0,z:5}],
+        props:[{...left,hiddenNodes},right],
+      }),context)).json();
+      const readScene=async()=> (await (await stage.GET(new Request('http://localhost/stage?shot=2',{headers:req().headers}),context)).json()).scene;
+      assert.equal((await save([2,1])).saved,true);
+      const reload=await readScene();
+      assert.deepEqual(reload.props[0].hiddenNodes,[2,1]);
+      assert.equal(reload.props[1].hiddenNodes,undefined);
+      assert.equal((await save([1,2])).changed,false);
+      assert.equal((await save([])).changed,true);
+      assert.equal((await readScene()).props[0].hiddenNodes,undefined);
+      assert(await deleteProjectCascade(sample.id,u.id));
+      console.log('OK node visibility persists per placement, restores and invalidates cached views');
+    }
     assert(await deleteStageModel(model.id,u.id));
     console.log('OK grouped stage model survives reload, owner check and ungroup');
   }

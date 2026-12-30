@@ -17,7 +17,10 @@ import type { StageActor, StageScene } from './stage-blocking';
 import { cameraFrame, thirdsOf } from './stage-lens';
 
 /** 舞台上引用一个模型所需的全部信息。存快照而不只存 id:素材从库里删掉后,已经摆好的镜头不受影响 */
+export const MAX_HIDDEN_NODES = 128;
 export interface StageModelRef {
+  /** Visibility is local to this placement, never stored on the shared model. */
+  hiddenNodes?: number[];
   /** 自带白模 `builtin:<key>`,或素材库里的 id */
   modelId: string;
   /** 模型文件地址;只认站内地址(见 isStageModelUrl) */
@@ -92,6 +95,13 @@ export function validateModelRef(raw: unknown, what: string): Checked<StageModel
   if (r.yawOffsetDeg !== undefined && r.yawOffsetDeg !== null && r.yawOffsetDeg !== 0) {
     if (![90, 180, 270].includes(r.yawOffsetDeg)) return bad(`${what}的正面修正只能是 0 / 90 / 180 / 270 度`);
     out.yawOffsetDeg = r.yawOffsetDeg;
+  }
+  if (r.hiddenNodes !== undefined) {
+    const ids: unknown = r.hiddenNodes;
+    if (!Array.isArray(ids) || ids.length > MAX_HIDDEN_NODES ||
+        !ids.every(id => Number.isSafeInteger(id) && id >= 0 && id <= 0xffffffff))
+      return bad(`${what}的隐藏部件无效，最多隐藏 ${MAX_HIDDEN_NODES} 个节点`);
+    if (ids.length) out.hiddenNodes = Array.from(new Set<number>(ids));
   }
   if (r.white === true) out.white = true;
   if (r.solid === true) out.solid = true;
@@ -174,10 +184,10 @@ export function fitToSize(min: ArrayLike<number>, max: ArrayLike<number>, size: 
   };
 }
 
-export interface Placement { x: number; z: number; yM?: number; yawDeg: number; ref: Pick<StageModelRef, 'size' | 'yawOffsetDeg'> }
+export interface Placement { x: number; z: number; yM?: number; yawDeg: number; ref: Pick<StageModelRef, 'size' | 'yawOffsetDeg' | 'hiddenNodes'> }
 
 /** 道具 → 摆放参数(含缩放) */
-export const placementOf = (p: StageProp): Placement => ({ x: p.x, z: p.z, yM: p.yM, yawDeg: p.yawDeg, ref: { size: propSizeM(p), yawOffsetDeg: p.yawOffsetDeg } });
+export const placementOf = (p: StageProp): Placement => ({ x: p.x, z: p.z, yM: p.yM, yawDeg: p.yawDeg, ref: { size: propSizeM(p), yawOffsetDeg: p.yawOffsetDeg, hiddenNodes: p.hiddenNodes } });
 
 /**
  * 人物替身怎么摆:身高对齐这个人物的身高(缺省 1.7 米),朝向跟人物;没设朝向就正对机位起始方向。
@@ -189,7 +199,7 @@ export function standInPlacement(a: Pick<StageActor, 'x' | 'z' | 'heightM' | 'fa
   return {
     x: a.x, z: a.z,
     yawDeg: typeof a.facingDeg === 'number' && Number.isFinite(a.facingDeg) ? a.facingDeg : 180,
-    ref: { size: { w: ref.size.w * k, h: ref.size.h * k, d: ref.size.d * k }, yawOffsetDeg: ref.yawOffsetDeg },
+    ref: { size: { w: ref.size.w * k, h: ref.size.h * k, d: ref.size.d * k }, yawOffsetDeg: ref.yawOffsetDeg, hiddenNodes: ref.hiddenNodes },
   };
 }
 
@@ -379,5 +389,5 @@ export function describePropsCn(scene: StageScene, shownActors: ActorOnScreen[],
 
 /** 会影响布局草图的那部分(改了就要重渲、旧分镜要标待重渲);名字不算 */
 export function propsFingerprint(props: StageProp[] | undefined): string {
-  return JSON.stringify((props || []).map((p) => [p.url, p.category, p.x, p.z, p.yM ?? 0, modelYawDeg(p.yawDeg, p), propSizeM(p), p.en ?? '']));
+  return JSON.stringify((props || []).map((p) => [p.url, p.category, p.x, p.z, p.yM ?? 0, modelYawDeg(p.yawDeg, p), propSizeM(p), p.en ?? '', [...(p.hiddenNodes ?? [])].sort((a,b) => a-b)]));
 }

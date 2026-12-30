@@ -24,6 +24,6 @@ export function gradeOptions(items: StageModel[], ref: StageModelRef, category: 
 export function switchPropGrade(prop: StageProp, items: StageModel[], id: string): StageProp {
   const model = gradeOptions(items, prop, prop.category).find((m) => m.id === id);
   if (!model || model.id === prop.modelId) return prop;
-  const { white, solid, yawOffsetDeg, ...current } = prop;
+  const { white, solid, yawOffsetDeg, hiddenNodes, ...current } = prop;
   return { ...current, ...toModelRef(model) };
 }

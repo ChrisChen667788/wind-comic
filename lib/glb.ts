@@ -41,7 +41,11 @@ export interface GlbStats {
   generator?: string;
 }
 
+/** Half-open float offsets in positions, including any descendants. Index is local to this GLB. */
+export interface GlbPart { node: number; name: string; start: number; end: number }
+
 export interface GlbMesh extends GlbStats {
+  parts?: GlbPart[];
   /** 每 9 个数一个三角形(三个顶点的 xyz),已应用节点变换 */
   positions: Float32Array;
 }
@@ -162,7 +166,8 @@ function parse(buf: Uint8Array): GlbMesh {
   let triangles = 0, visits = 0, primitives = 0;
   const budget = { elements: MAX_ELEMENTS };
   const cache = new Map<string, { pos: Float64Array; tri: number[] }>();
-  const stack: { node: unknown; m: Mat }[] = [];
+  const parts: GlbPart[] = [];
+  const stack: { node: unknown; m: Mat; finish?: GlbPart }[] = [];
   // 入栈时就计数:一个节点可以声称有上百万个子节点
   const push = (nodes: unknown, m: Mat) => {
     const list = Array.isArray(nodes) ? nodes : [];
@@ -171,10 +176,17 @@ function parse(buf: Uint8Array): GlbMesh {
   };
   push(scene.nodes, IDENT);
   while (stack.length) {
-    const { node, m } = stack.pop()!;
+    const { node, m, finish } = stack.pop()!;
+    if (finish) { finish.end = triangles * 9; continue; }
     const n = isInt(node) ? json.nodes?.[node] : undefined;
     if (!n) fail('场景引用了不存在的节点');
     const world = mul(m, nodeMatrix(n));
+    const label = typeof n.name === 'string' ? n.name.trim().slice(0, 80) : '';
+    if (label && isInt(node)) {
+      const part = { node, name: label, start: triangles * 9, end: 0 };
+      parts.push(part);
+      stack.push({ node, m, finish: part });
+    }
     push(n.children, world);
     const mesh = isInt(n.mesh) ? json.meshes?.[n.mesh] : undefined;
     // 蒙皮网格的顶点由骨骼定位、忽略节点自身变换(glTF 规范);静止姿态下等于网格原坐标
@@ -219,7 +231,8 @@ function parse(buf: Uint8Array): GlbMesh {
   }
   if (!(Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]) > 0)) fail('模型没有体积');
   const generator = typeof json.asset?.generator === 'string' ? json.asset.generator.slice(0, 80) : undefined;
-  return { triangles, materials: Array.isArray(json.materials) ? json.materials.length : 0, textures: Array.isArray(json.images) ? json.images.length : 0, min, max, positions, ...(generator ? { generator } : {}) };
+  const named = parts.filter((part) => part.end > part.start);
+  return { ...(named.length ? { parts: named } : {}), triangles, materials: Array.isArray(json.materials) ? json.materials.length : 0, textures: Array.isArray(json.images) ? json.images.length : 0, min, max, positions, ...(generator ? { generator } : {}) };
 }
 
 /** 解析 GLB;任何问题都变成一句用户看得懂的话,不抛 */

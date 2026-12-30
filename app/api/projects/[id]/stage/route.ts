@@ -82,7 +82,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   // 但草图的地平线 / 透视已经不同(对抗复审撞到:俯仰 0→5° 存了,导演台草图还是旧地平线)
   const cam = (c?: StageScene['camera']) => c && [c.x, c.z, c.yawDeg, c.lens ?? '35', c.heightM ?? 1.6, c.pitchDeg ?? 0].join('|');
   // v13.35:道具 / 场景 / 替身换了也算 —— 场景模型和没填英文名的道具不进提示词,但草图会跟着变
-  const models = (s: StageScene) => `${propsFingerprint(s.props)}|${JSON.stringify((s.actors || []).map((a) => a.standIn && [a.id, a.standIn.url, a.standIn.yawOffsetDeg ?? 0]))}`;
+  const models = (s: StageScene) => `${propsFingerprint(s.props)}|${JSON.stringify((s.actors || []).map((a) => a.standIn && [a.id, a.standIn.url, a.standIn.yawOffsetDeg ?? 0, [...(a.standIn.hiddenNodes ?? [])].sort((a,b) => a-b)]))}`;
   // 草图只看画面:人挪了二三十厘米、提示词那句没变,已出的分镜不必打成待重渲,但草图要跟上(重渲不花钱)
   const look = (s: StageScene) => JSON.stringify((s.actors || []).map((a) => [a.id, a.x, a.z, a.heightM ?? 1.7, a.facingDeg ?? null, a.posePreset ?? null]));
   const changed = directive !== beforeDirective

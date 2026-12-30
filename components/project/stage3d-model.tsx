@@ -7,10 +7,11 @@
  * 文件读不到时画一个同尺寸的线框方块并告诉调用方 —— 位置和大小仍然是对的,不能让整个 3D 视口跟着崩。
  */
 
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, type ReactNode } from 'react';
 import { useGLTF } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { Box3, MeshStandardMaterial, type Mesh, type Object3D } from 'three';
+import { updatePartVisibility } from '@/lib/stage-node-visibility';
 import { clone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { fitToSize, modelYawDeg, type Placement } from '@/lib/stage-props';
 
@@ -22,9 +23,9 @@ const WHITE = '#c9ccd1';
  */
 export const modelYawRad = (at: Pick<Placement, 'yawDeg' | 'ref'>): number => Math.PI - (modelYawDeg(at.yawDeg, at.ref) * Math.PI) / 180;
 
-function Loaded({ url, size, white, tint, onReady }: { url: string; size: Placement['ref']['size']; white?: boolean; tint?: string; onReady: () => void }) {
+function Loaded({ url, size, white, tint, hiddenNodes, onReady }: { url: string; hiddenNodes?: number[]; size: Placement['ref']['size']; white?: boolean; tint?: string; onReady: () => void }) {
   // 后两个 false:不装 Draco / Meshopt 解码器(默认会去外网 CDN 取),入库时就不收这两种压缩
-  const { scene } = useGLTF(url, false, false);
+  const { scene, parser } = useGLTF(url, false, false);
   const { w, h, d } = size;
   // 克隆与量尺寸只做一次:调缩放时只改外层的比例,不必把几十万面的模型再复制一遍
   const { object, min, max } = useMemo(() => {
@@ -33,6 +34,10 @@ function Loaded({ url, size, white, tint, onReady }: { url: string; size: Placem
     const box = new Box3().setFromObject(object, true);
     return { object, min: box.min.toArray(), max: box.max.toArray() };
   }, [scene]);
+  useLayoutEffect(
+    () => updatePartVisibility(scene, object, parser.associations, hiddenNodes),
+    [scene, object, parser, hiddenNodes],
+  );
   const fit = fitToSize(min, max, { w, h, d });
   const offset = fit.origin.map((v) => -v * fit.scale) as [number, number, number];
   const material = useMemo(() => (white || tint ? new MeshStandardMaterial({ color: tint ?? WHITE, roughness: 0.85 }) : null), [white, tint]);
@@ -78,7 +83,7 @@ export function StageModelObject({ url, at, white, tint, onPointerDown, onState 
     <group position={[at.x, (at.yM ?? 0) + 0.002, -at.z]} rotation={[0, modelYawRad(at), 0]} onPointerDown={onPointerDown}>
       <ModelBoundary key={url} fallback={<Placeholder size={at.ref.size} failed />} onError={() => onState(url, 'failed')}>
         <Suspense fallback={<Placeholder size={at.ref.size} />}>
-          <Loaded url={url} size={at.ref.size} white={white} tint={tint} onReady={ready} />
+          <Loaded url={url} size={at.ref.size} hiddenNodes={at.ref.hiddenNodes} white={white} tint={tint} onReady={ready} />
         </Suspense>
       </ModelBoundary>
     </group>

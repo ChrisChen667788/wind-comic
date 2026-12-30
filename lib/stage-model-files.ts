@@ -64,7 +64,7 @@ export async function loadStageMesh(url: string): Promise<RasterMesh | null> {
     console.warn(`[stage-models] 读不到模型 ${url}:${r ? r.error : '文件不存在'} —— 草图里先画成方块`);
     return null;
   }
-  const mesh: RasterMesh = { positions: r.mesh.positions, min: r.mesh.min, max: r.mesh.max };
+  const mesh: RasterMesh = { positions: r.mesh.positions, parts: r.mesh.parts, min: r.mesh.min, max: r.mesh.max };
   remember(url, mesh);
   return mesh;
 }

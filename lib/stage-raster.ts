@@ -13,7 +13,7 @@ import { poseOf, type StageScene } from './stage-blocking';
 import { cameraFrame, type CameraFrame } from './stage-lens';
 import { fitToSize, modelYawDeg, placementOf, standInPlacement, type Placement, type StageModelRef } from './stage-props';
 
-export interface RasterMesh { positions: Float32Array; min: ArrayLike<number>; max: ArrayLike<number> }
+export interface RasterMesh { parts?: import('./glb').GlbPart[]; positions: Float32Array; min: ArrayLike<number>; max: ArrayLike<number> }
 
 /** 画布:沿光轴深度 + 面法线(相机坐标)+ 属于第几件模型(0 = 没画到) */
 export class RasterBuffer {
@@ -53,7 +53,15 @@ export function rasterizeMesh(buf: RasterBuffer, mesh: RasterMesh, at: Placement
   const p = mesh.positions;
   const W = buf.w, H = buf.h;
   const v = new Float64Array(9);   // 舞台坐标 ×3 顶点
+  // Keep the original bounding box. Hiding a part must not move or re-scale the remaining geometry.
+  const hidden = new Set(at.ref.hiddenNodes);
+  const ranges = hidden.size ? mesh.parts?.filter(part => hidden.has(part.node)) : undefined;
+  let next = 0;
   for (let i = 0; i < p.length && buf.budget > 0; i += 9) {
+    if (ranges) {
+      while (next < ranges.length && ranges[next].start <= i) i = Math.max(i, ranges[next++].end);
+      if (i >= p.length) break;
+    }
     for (let k = 0; k < 3; k++) {
       const mx = (p[i + k * 3] - origin[0]) * scale, my = (p[i + k * 3 + 1] - origin[1]) * scale, mz = (p[i + k * 3 + 2] - origin[2]) * scale;
       // glTF 正面 +Z → 舞台朝向 (sin, cos);与 3D 视口的旋转同一式(见 tests/stage-props-geometry)
