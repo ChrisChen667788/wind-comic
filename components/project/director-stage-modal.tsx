@@ -19,6 +19,7 @@
  * 3D 视口按需加载(three + r3f + drei 生产构建一个 948KB 的 chunk,不进项目页首包),WebGL2 不可用时整块退回 2D 预览。
  */
 
+import { StagePositionLocks, useStagePositions } from './stage-position-locks';
 import { reuseStageSetup } from '@/lib/stage-blocking';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -118,10 +119,11 @@ const SKETCH_SOURCE: Record<string, string> = {
 };
 
 export function DirectorStageModal({
-  projectId, shotNumber, shotTitle, shotText, draftKey, readFailed, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
+  projectId, shotNumber, shotTitle, shotText, lockProjectKey, draftKey, readFailed, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
 }: {
   projectId: string;
   draftKey?: string;
+  lockProjectKey?: string;
   readFailed?: boolean;
   shotNumber: number;
   shotTitle?: string;
@@ -137,7 +139,7 @@ export function DirectorStageModal({
   onClose: () => void;
   onSaved?: (scene: StageScene) => void;
 }) {
-  const [scene, setScene] = useState<StageScene>(() =>
+  const positions = useStagePositions(() =>
     initialScene?.camera
       ? initialScene
       : {
@@ -146,7 +148,9 @@ export function DirectorStageModal({
             id: `a${i}`, name: n, x: (i - ((characterNames?.length || 1) - 1) / 2) * 1.4, z: 5,
           })),
         },
+    lockProjectKey, draftKey,
   );
+  const { scene, setScene, actorLocked, propLocked } = positions;
   const [baseline, setBaseline] = useState(scene);
   const [pending, setPending] = useState<ReturnType<typeof readCameraDraft>>(() =>
     draftKey && !readFailed && typeof window !== 'undefined' ? readCameraDraft(draftKey, scene) : null
@@ -195,11 +199,16 @@ export function DirectorStageModal({
   const dragPointerRef = useRef<number | null>(null);
   const startDrag = (e: React.PointerEvent, target: NonNullable<DragTarget>) => {
     e.preventDefault();
+    if (target.kind !== 'camera' && (target.kind === 'prop'
+      ? scene.props?.some(p => p.id === target.id && propLocked(p))
+      : actorLocked(target.id))) return;
+    positions.start();
     dragRef.current = target;
     dragPointerRef.current = e.pointerId;
   };
   const endDrag = (e: React.PointerEvent) => {
     if (dragPointerRef.current !== null && e.pointerId !== dragPointerRef.current) return;
+    positions.stop();
     dragRef.current = null;
     dragPointerRef.current = null;
   };
@@ -485,6 +494,7 @@ export function DirectorStageModal({
           <span className="opacity-70">布光用于 3D 预览与视频提示词</span>
         </div>
 
+        <StagePositionLocks state={positions} />
         <div className="grid gap-4 md:grid-cols-2">
           {/* ── 俯视图:拖人、拖机位 ── */}
           <div>
@@ -493,13 +503,14 @@ export function DirectorStageModal({
               ref={svgRef} viewBox={`0 0 ${PW} ${PH}`} className="w-full rounded-md border border-[var(--cinema-border)] touch-none"
               onPointerMove={onPointerMove}
               onPointerUp={endDrag}
+              onPointerCancel={endDrag}
               onLostPointerCapture={endDrag}
               onPointerLeave={(e) => {
                 // 拖动中移出俯视图:改为捕获指针继续拖,而不是半路取消(朝向会停在一个中间角度,且没有任何提示)。
                 // 不在按下时就捕获 —— 那样 click / dblclick 会改派给 svg,双击外圈清除朝向就失效了。
                 if (!dragRef.current || e.pointerId !== dragPointerRef.current) return;
                 // 不支持捕获(或指针已松开)时 setPointerCapture 会抛 —— 那就按修前取消拖动
-                try { svgRef.current!.setPointerCapture(e.pointerId); } catch { dragRef.current = null; dragPointerRef.current = null; }
+                try { svgRef.current!.setPointerCapture(e.pointerId); } catch { positions.stop(); dragRef.current = null; dragPointerRef.current = null; }
               }}
             >
               <rect width={PW} height={PH} fill="rgba(127,127,127,0.06)" />
@@ -510,8 +521,8 @@ export function DirectorStageModal({
                 const pts = propFootprint(p).map(([x, z]) => `${wx2px(x)},${wz2py(z)}`).join(' ');
                 if (p.category === 'scene') return <polygon key={p.id} data-scene-footprint={p.id} points={pts} fill="none" stroke="currentColor" strokeOpacity={0.3} strokeDasharray="4 3" pointerEvents="none" />;
                 return (
-                  <g key={p.id} data-prop={p.id} tabIndex={0} role="button" style={{ cursor: 'grab', outline: 'none' }}
-                    aria-label={`${p.name}:方向键移动(Shift 大步),Q / E 转,Delete 移走`}
+                  <g key={p.id} data-prop={p.id} tabIndex={0} role="button" aria-disabled={propLocked(p)} style={{ cursor: propLocked(p) ? 'not-allowed' : 'grab', outline: 'none' }}
+                    aria-label={propLocked(p) ? p.name + " 坐标已锁" : `${p.name}:方向键移动(Shift 大步),Q / E 转,Delete 移走`}
                     onPointerDown={(e) => startDrag(e, { kind: 'prop', id: p.id })}
                     onKeyDown={(e) => onStageKey(e, { kind: 'prop', id: p.id })}
                     onFocus={() => setFocusId(p.id)} onBlur={() => setFocusId((f) => (f === p.id ? null : f))}>
@@ -525,9 +536,9 @@ export function DirectorStageModal({
               {scene.actors.map((a) => {
                 const p = projected.find((q) => q.id === a.id);
                 return (
-                  <g key={a.id} data-actor={a.id} onPointerDown={(e) => startDrag(e, { kind: 'actor', id: a.id })} style={{ cursor: 'grab', outline: 'none' }}
+                  <g key={a.id} data-actor={a.id} onPointerDown={(e) => startDrag(e, { kind: 'actor', id: a.id })} aria-disabled={actorLocked(a.id)} style={{ cursor: actorLocked(a.id) ? 'not-allowed' : 'grab', outline: 'none' }}
                     tabIndex={0} role="button"
-                    aria-label={`${a.name || a.id}:方向键移动(Shift 大步),Q / E 转朝向,Delete 清除朝向`}
+                    aria-label={actorLocked(a.id) ? (a.name || a.id) + " 坐标已锁" : `${a.name || a.id}:方向键移动(Shift 大步),Q / E 转朝向,Delete 清除朝向`}
                     onKeyDown={(e) => onStageKey(e, { kind: 'actor', id: a.id })}
                     onFocus={() => setFocusId(a.id)} onBlur={() => setFocusId((f) => (f === a.id ? null : f))}>
                     {focusId === a.id && (
@@ -547,7 +558,7 @@ export function DirectorStageModal({
                     <circle
                       data-facing-handle={a.id}
                       cx={wx2px(a.x)} cy={wz2py(a.z)} r={15} fill="none" stroke="transparent" strokeWidth={8}
-                      pointerEvents="stroke" style={{ cursor: 'alias' }}
+                      pointerEvents="stroke" style={{ cursor: actorLocked(a.id) ? 'not-allowed' : 'alias' }}
                       onPointerDown={(e) => { e.stopPropagation(); startDrag(e, { kind: 'facing', id: a.id }); }}
                       onDoubleClick={(e) => { e.stopPropagation(); patchActor(a.id, { facingDeg: undefined }); }}
                     >
@@ -648,7 +659,7 @@ export function DirectorStageModal({
                       actorName={a.name || a.id}
                       onRead={(v) => patchActor(a.id, { posePreset: v.posePreset, ...(v.facingDeg !== undefined ? { facingDeg: v.facingDeg } : {}) })}
                     />
-                    <button type="button" onClick={() => removeActor(a.id)} disabled={scene.actors.length <= 1}
+                    <button type="button" onClick={() => removeActor(a.id)} disabled={scene.actors.length <= 1 || actorLocked(a.id)}
                       aria-label={`移除 ${a.name || a.id}`} title={scene.actors.length <= 1 ? '至少留一个人' : '从这一镜的舞台上移除'}
                       className="p-0.5 rounded border border-[var(--cinema-border)] opacity-70 hover:opacity-100 disabled:opacity-30">
                       <X size={11} />
@@ -718,7 +729,7 @@ export function DirectorStageModal({
             </div>
             {/* v13.35 道具与场景模型:放在预览正下方,挑一件马上看得到效果 */}
             <div className="mt-3 border-t border-[var(--cinema-border)] pt-2">
-              <StagePropsPanel props={props} actors={scene.actors} shotText={shotText} onChange={setProps} onFocus={setFocusId}
+              <StagePropsPanel props={props} propLocked={propLocked} actors={scene.actors} shotText={shotText} onChange={setProps} onFocus={setFocusId}
                 onStandIn={(aid, m) => patchActor(aid, standInPatch(m))} />
             </div>
           </div>

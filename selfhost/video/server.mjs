@@ -97,26 +97,33 @@ function frameArg(id, imageUrl) {
   const m = imageUrl.match(INLINE_IMAGE);
   if (!m) return { image: imageUrl.startsWith('data:') ? '' : imageUrl };
   const file = path.join(OUT_DIR, `${id}-frame.${m[1].toLowerCase() === 'jpeg' ? 'jpg' : m[1].toLowerCase()}`);
-  try {
-    fs.writeFileSync(file, Buffer.from(m[2], 'base64'));
-  } catch (e) {
-    fs.rm(file, { force: true }, () => {});   // 写了一半的也删
-    throw e;
-  }
-  return { image: file, cleanup: file };
+  return { image: file, cleanup: file, bytes: Buffer.from(m[2], 'base64') };
 }
 
 async function runJob({ id, body }) {
   const out = path.join(OUT_DIR, `${id}.mp4`);
-  let frame = { image: '' };
+  let frame;
+  let result;
   try {
-    frame = frameArg(id, body.image_url);   // 写临时首帧也可能失败(磁盘满):算这个任务失败,服务不能跟着挂
-    await runCommand(id, body, out, frame.image);
-  } catch (e) {
-    tasks.set(id, { status: 'failed', error: `准备首帧或起命令失败:${e instanceof Error ? e.message : String(e)}` });
-  } finally {
-    if (frame.cleanup) fs.rm(frame.cleanup, { force: true }, () => {});
+    // Remember the path before writing, including a partial write on a full disk.
+    frame = frameArg(id, body.image_url);
+    if (frame.cleanup) {
+      fs.writeFileSync(frame.cleanup, frame.bytes, { mode: 0o600 });
+      delete frame.bytes;
+    }
+    result = await runCommand(id, body, out, frame.image);
+  } catch {
+    result = { status: 'failed', error: '准备首帧或起命令失败，请检查存储空间和文件权限' };
   }
+  // A terminal state is also a promise that the private input has been removed.
+  if (frame?.cleanup) {
+    const error = await new Promise(resolve => fs.rm(frame.cleanup, { force: true }, resolve));
+    if (error) {
+      console.error(`[selfhost] ${id} frame cleanup failed (${error.code || 'unknown'})`);
+      result = { status: 'failed', error: '临时首帧清理失败，请联系管理员检查存储权限' };
+    }
+  }
+  tasks.set(id, result);
 }
 
 async function runCommand(id, body, out, image) {
@@ -129,43 +136,48 @@ async function runCommand(id, body, out, image) {
     model: body.model || process.env.SELFHOST_VIDEO_MODEL || '',
   });
   if (!argv.length) {
-    tasks.set(id, { status: 'failed', error: 'VIDEO_CMD 未配置(本服务只编排,不自带推理)' });
-    return;
+    return { status: 'failed', error: 'VIDEO_CMD 未配置(本服务只编排,不自带推理)' };
   }
 
   console.log(`[selfhost] ${id} → ${argv[0]} …(${argv.length - 1} 个参数)`);
-  await new Promise((resolve) => {
+  return new Promise((resolve) => {
     // shell:false —— prompt 来自外部,绝不进 shell
     const child = spawn(argv[0], argv.slice(1), { shell: false, stdio: ['ignore', 'pipe', 'pipe'] });
     let stderrTail = '';
     child.stderr.on('data', (d) => { stderrTail = (stderrTail + d.toString()).slice(-2000); });
     child.stdout.on('data', (d) => process.stdout.write(`[${id}] ${d}`));
 
+    let timedOut = false;
     const timer = setTimeout(() => {
+      timedOut = true;
       child.kill('SIGKILL');
-      tasks.set(id, { status: 'failed', error: `推理超时(${Math.round(TASK_TIMEOUT_MS / 60000)} 分钟),已杀掉以释放显存` });
     }, TASK_TIMEOUT_MS);
 
     child.on('error', (e) => {
       clearTimeout(timer);
-      tasks.set(id, { status: 'failed', error: `起不来:${e.message}` });
-      resolve();
+      resolve({ status: 'failed', error: `起不来:${e.message}` });
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (tasks.get(id)?.status === 'failed') return resolve();
-      // 退出码 0 不代表出片了 —— 必须确认文件真的在,否则就是「成功了但没有产物」
-      if (code === 0 && fs.existsSync(out) && fs.statSync(out).size > 0) {
-        tasks.set(id, { status: 'succeeded', url: `/files/${id}.mp4` });
-      } else {
-        tasks.set(id, {
-          status: 'failed',
-          error: code === 0
-            ? `退出码 0 但产物不存在或为空(${out})—— 命令里的 {out} 是否被用上了?`
-            : `退出码 ${code}${stderrTail ? `:${stderrTail.slice(-400)}` : ''}`,
-        });
+      if (timedOut) {
+        return resolve({ status: 'failed', error: `推理超时(${Math.round(TASK_TIMEOUT_MS / 60000)} 分钟),已杀掉以释放显存` });
       }
-      resolve();
+      if (code === 0 && fs.existsSync(out)) {
+        try {
+          const stat = fs.statSync(out);
+          if (stat.isFile() && stat.size > 0) {
+            return resolve({ status: 'succeeded', url: `/files/${id}.mp4` });
+          }
+        } catch {
+          return resolve({ status: 'failed', error: '无法读取推理产物' });
+        }
+      }
+      resolve({
+        status: 'failed',
+        error: code === 0
+          ? '退出码 0 但产物不存在或为空，请检查命令里的 {out}'
+          : `退出码 ${code}${stderrTail ? `:${stderrTail.slice(-400)}` : ''}`,
+      });
     });
   });
 }

@@ -9,11 +9,13 @@ import { poseOf, type StageActor } from '@/lib/stage-blocking';
 
 export function StageGradePicker({
   props,
+  propLocked,
   actors,
   onChange,
   onStandIn,
 }: {
   props: StageProp[];
+  propLocked?: (p: StageProp) => boolean;
   actors: StageActor[];
   onChange: (props: StageProp[]) => void;
   onStandIn: (id: string, m: StageModel | null) => void;
@@ -96,6 +98,7 @@ export function StageGradePicker({
                     aria-describedby={hint}
                     aria-label={title + ' 的档位'}
                     className="block w-full min-w-0 rounded bg-zinc-900 p-2 text-white"
+                    disabled={!t.actor && props.some(p => p.id === t.id && propLocked?.(p))}
                     value={t.ref.modelId}
                     onChange={(e) => {
                       const model = options.find((m) => m.id === e.target.value);

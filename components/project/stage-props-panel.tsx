@@ -34,8 +34,9 @@ function NumberField({ value, allow, onValue, ...rest }: { value: number; allow:
   );
 }
 
-export function StagePropsPanel({ props, actors, shotText, onChange, onStandIn, onFocus }: {
+export function StagePropsPanel({ props, propLocked, actors, shotText, onChange, onStandIn, onFocus }: {
   props: StageProp[];
+  propLocked?: (p: StageProp) => boolean;
   actors: StageActor[];
   shotText?: string;
   onChange: (next: StageProp[]) => void;
@@ -66,6 +67,7 @@ export function StagePropsPanel({ props, actors, shotText, onChange, onStandIn, 
       ))}
       {props.map((p) => {
         const s = propSizeM(p);
+        const locked = propLocked?.(p);
         return (
           <div key={p.id} className="flex flex-wrap items-center gap-1 text-[11px]" data-prop-row={p.id} onFocus={() => onFocus?.(p.id)} onBlur={() => onFocus?.(null)}>
             <span className="w-16 truncate" title={`${p.name}:宽 ${s.w.toFixed(2)} × 高 ${s.h.toFixed(2)} × 深 ${s.d.toFixed(2)} 米`}>{p.name}</span>
@@ -77,23 +79,23 @@ export function StagePropsPanel({ props, actors, shotText, onChange, onStandIn, 
                 className={`min-w-0 flex-1 bg-transparent border rounded px-1 py-0.5 text-[11px] ${p.en && !isPromptEn(p.en) ? 'border-red-500' : 'border-[var(--cinema-border)]'}`} />
             ) : <span className="flex-1 truncate opacity-60" title="环境是什么以剧本的场景描述为准;白模只决定空间关系">场景 · 只用于 3D 预览和草图</span>}
             <label className="flex items-center gap-0.5" title="朝向(度),180 = 正面朝机位">转
-              <NumberField step={15} aria-label={`${p.name} 的朝向`} value={p.yawDeg} allow={Number.isFinite} onValue={(v) => patch(p.id, { yawDeg: ((v % 360) + 360) % 360 })} />
+              <NumberField disabled={locked} step={15} aria-label={`${p.name} 的朝向`} value={p.yawDeg} allow={Number.isFinite} onValue={(v) => patch(p.id, { yawDeg: ((v % 360) + 360) % 360 })} />
             </label>
             <label className="flex items-center gap-0.5" title="在实际尺寸上放大或缩小">×
-              <NumberField min={0.1} max={20} step={0.1} aria-label={`${p.name} 的缩放`} value={p.scale ?? 1} allow={(v) => v >= 0.05 && v <= 20} onValue={(v) => patch(p.id, { scale: v })} />
+              <NumberField disabled={locked} min={0.1} max={20} step={0.1} aria-label={`${p.name} 的缩放`} value={p.scale ?? 1} allow={(v) => v >= 0.05 && v <= 20} onValue={(v) => patch(p.id, { scale: v })} />
             </label>
             {p.category === 'prop' && (
               <label className="flex items-center gap-0.5" title="离地高度(米)">高
-                <NumberField min={0} max={20} step={0.1} aria-label={`${p.name} 的离地高度`} value={p.yM ?? 0} allow={(v) => v >= 0 && v <= 20} onValue={(v) => patch(p.id, { yM: v })} />
+                <NumberField disabled={locked} min={0} max={20} step={0.1} aria-label={`${p.name} 的离地高度`} value={p.yM ?? 0} allow={(v) => v >= 0 && v <= 20} onValue={(v) => patch(p.id, { yM: v })} />
               </label>
             )}
-            <button type="button" onClick={() => onChange(props.filter((q) => q.id !== p.id))} aria-label={`移走 ${p.name}`}
+            <button type="button" disabled={locked} onClick={() => onChange(props.filter((q) => q.id !== p.id))} aria-label={`移走 ${p.name}`}
               className="p-0.5 rounded border border-[var(--cinema-border)] opacity-70 hover:opacity-100"><X size={11} /></button>
             {!p.modelId.startsWith('builtin:') && <StagePartPicker key={p.url} model={p} onChange={hiddenNodes => patch(p.id, {hiddenNodes})} />}
           </div>
         );
       })}
-      <StageGradePicker props={props} actors={actors} onChange={onChange} onStandIn={onStandIn} />
+      <StageGradePicker props={props} propLocked={propLocked} actors={actors} onChange={onChange} onStandIn={onStandIn} />
       <AddModelButton open={open} onClick={() => setOpen((o) => !o)} title="家具、房间、街巷等白模,或你自己上传的模型" />
       {open && (
         <div className="max-h-80 overflow-y-auto rounded-md border border-[var(--cinema-border)] p-2">

@@ -185,7 +185,18 @@ const [image, out] = process.argv.slice(2);
 const isFile = !!image && fs.existsSync(image);
 fs.writeFileSync(out + '.json', JSON.stringify({ image, isFile, bytes: isFile ? fs.readFileSync(image).toString('base64') : null }));
 fs.writeFileSync(out, 'fake-mp4');`);
-    child = spawn(process.execPath, ['selfhost/video/server.mjs'], {
+    // Only the server child sees this shim. Simulate slow storage and an unlink error.
+    const storage = path.join(dir, 'storage.cjs');
+    fs.writeFileSync(storage, `const fs = require('node:fs');
+const path = require('node:path');
+const remove = fs.rm.bind(fs);
+fs.rm = (file, options, done) => {
+  if (!file.includes('-frame.')) return remove(file, options, done);
+  if (fs.existsSync(path.join(process.env.OUT_DIR, 'deny-removal')))
+    return setImmediate(() => done(Object.assign(new Error('denied'), { code: 'EACCES' })));
+  setTimeout(() => remove(file, options, done), 350);
+};`);
+    child = spawn(process.execPath, ['--require', storage, 'selfhost/video/server.mjs'], {
       env: { ...process.env, PORT: '0', OUT_DIR: dir, VIDEO_CMD: `${process.execPath} ${cmd} {image} {out}` },
       stdio: ['ignore', 'ignore', 'ignore', 'ipc'],
     });
@@ -230,6 +241,21 @@ fs.writeFileSync(out, 'fake-mp4');`);
     expect(seen.isFile).toBe(true);
     expect(seen.bytes).toBe(PNG.toString('base64'));
     expect(fs.existsSync(path.join(dir, `${id}-frame.png`)), '临时首帧要删').toBe(false);
+  });
+  it('清理失败时不报成功，不公开临时文件路径，仍能接下一单', async () => {
+    const deny = path.join(dir, 'deny-removal');
+    fs.writeFileSync(deny, '1');
+    try {
+      const { id } = await run(FRAME);
+      const task = await (await fetch(`http://127.0.0.1:${port}/generate/${id}`)).json();
+      expect(task).toMatchObject({ status: 'failed', error: expect.stringContaining('临时首帧') });
+      expect(task.error).not.toContain(dir);
+      expect(task.url).toBeUndefined();
+    } finally {
+      fs.rmSync(deny, { force: true });
+    }
+    const next = await run(FRAME);
+    expect(fs.existsSync(next.seen.image)).toBe(false);
   });
   it('公网首帧原样给;认不出的内嵌内容当没给', async () => {
     expect((await run('https://cdn.example/f.png')).seen.image).toBe('https://cdn.example/f.png');
