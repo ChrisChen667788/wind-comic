@@ -23,8 +23,9 @@ import { DEFAULT_RIG } from '@/lib/stage-light-rig';
  * 不拖动时不占 GPU。不支持 WebGL 由调用方退回 2D 预览(探测在弹窗里,不从本文件导入以免 three 进首包)。
  */
 
-import { Component, useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Canvas, useFrame, type ThreeEvent } from '@react-three/fiber';
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { frameBudget, onContextLoss } from '@/lib/stage-frame-budget';
+import { addAfterEffect, Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera, Grid, Line } from '@react-three/drei';
 import { Plane, Vector3, WebGLRenderer, type Camera, type Object3D } from 'three';
 import {
@@ -365,6 +366,32 @@ export class GlBoundary extends Component<{ fallback: ReactNode; children: React
   render() { return this.state.failed ? this.props.fallback : this.props.children; }
 }
 
+// A local measurement starts only when this viewport renders. Idle time and
+// other viewports' frames must not drive resolution changes.
+function StageFrameMonitor({ onChange, onLost }: {
+  onChange: (reduced:boolean) => void;
+  onLost: () => void;
+}) {
+  const canvas = useThree(state => state.gl.domElement);
+  const start = useRef<number | null>(null);
+  useFrame(() => { start.current = performance.now(); }, -100);
+  useEffect(() => onContextLoss(canvas, onLost), [canvas, onLost]);
+  useEffect(() => {
+    const sample = frameBudget();
+    let last = false;
+    return addAfterEffect(() => {
+      if (start.current === null) return;
+      const reduced = sample(performance.now() - start.current);
+      start.current = null;
+      if (reduced !== last) {
+        last = reduced;
+        onChange(reduced);
+      }
+    });
+  }, [onChange]);
+  return null;
+}
+
 export default function Stage3DViewport({
   scene, projected, view, onActorMove, onPropMove, onCameraMove, fallback, guides,
 }: {
@@ -380,6 +407,9 @@ export default function Stage3DViewport({
 }) {
   const { width, height } = frameSize(scene.aspect);
   const [glFailed, setGlFailed] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const [generation, setGeneration] = useState(0);
+  const lost = useCallback(() => setGlFailed(true), []);
   const anchors = useRef(new Map<string, Object3D>());
   const labels = useRef(new Map<string, HTMLElement>());
   const [models, setModels] = useState<Record<string, 'ready' | 'failed'>>({});
@@ -391,20 +421,31 @@ export default function Stage3DViewport({
     console.warn('[stage3d] WebGL 渲染器建不起来,退回 2D:', err);
     setGlFailed(true);
   }), []);
-  if (glFailed) return <>{fallback}</>;
+  const retry = <>
+    {fallback}
+    <button type="button" className="mt-2 rounded border px-2 py-1 text-xs" onClick={() => {
+      setModels({});
+      setReduced(false);
+      setGeneration(n => n + 1);
+      setGlFailed(false);
+    }}>重试 3D 预览</button>
+  </>;
+  if (glFailed) return retry;
   // 机位视角的画布宽高比必须等于画幅 —— three 的 aspect 取自画布尺寸,比例一错人就被拉伸、出画判定对不上
   const ratio = view === 'lens' ? `${width} / ${height}` : '4 / 3';
   return (
-    <GlBoundary fallback={fallback}>
+    <GlBoundary key={generation} fallback={retry}>
       <div
         className="relative w-full overflow-hidden rounded-md border border-[var(--cinema-border)] bg-[#15171c] mx-auto touch-none"
         style={{ aspectRatio: ratio, maxHeight: 420, maxWidth: view === 'lens' ? `${(420 * width) / height}px` : undefined }}
         data-stage3d-view={view}
+        data-preview-quality={reduced ? 'reduced' : 'normal'}
         data-models-ready={`${urls.length - pending}/${urls.length}`}
       >
         <Canvas
-          frameloop="demand" dpr={[1, 2]} gl={glFactory as any}
+          frameloop="demand" dpr={reduced ? 0.8 : [1, 2]} gl={glFactory as any}
         >
+          <StageFrameMonitor onChange={setReduced} onLost={lost} />
           <StageContents scene={scene} projected={projected} view={view} onActorMove={onActorMove} onPropMove={onPropMove} onCameraMove={onCameraMove} onModelState={onModelState} anchors={anchors} />
           <LabelProjector anchors={anchors} labels={labels} />
         </Canvas>
@@ -437,6 +478,7 @@ export default function Stage3DViewport({
           </div>
         )}
       </div>
+      {reduced && <p role="status" className="mt-1 text-[11px] opacity-75">已降低预览分辨率，流畅后自动恢复。保存站位和输出画幅不变。</p>}
     </GlBoundary>
   );
 }

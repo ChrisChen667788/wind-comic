@@ -50,7 +50,16 @@ import { StagePropsPanel, standInPatch } from './stage-props-panel';
 function webgl2Available(): boolean {
   if (typeof document === 'undefined') return false;
   try {
-    return !!document.createElement('canvas').getContext('webgl2');
+    const probe = document.createElement('canvas').getContext('webgl2');
+    if (!probe || probe.isContextLost?.()) return false;
+    // The renderer creates its own context. Release this temporary one on
+    // each open or retry so it does not compete with the live preview.
+    try {
+      probe.getExtension?.('WEBGL_lose_context')?.loseContext();
+    } catch {
+      // Optional extension. Failure to release does not prevent rendering.
+    }
+    return true;
   } catch {
     return false;
   }
@@ -224,6 +233,7 @@ export function DirectorStageModal({
 
   const [preview, setPreview] = useState<PreviewMode>('2d');
   const [gl, setGl] = useState(false);
+  const [probeFailed, setProbeFailed] = useState(false);
   // WebGL2 探测放到挂载后:SSR 时没有 document,首帧一律 2D,避免水合不一致
   useEffect(() => {
     const ok = webgl2Available();
@@ -717,6 +727,14 @@ export function DirectorStageModal({
               ))}
               <span className="ml-auto opacity-60">{preview === 'orbit' ? '拖人物/机位摆位 · 右键平移' : `画幅 ${framed.aspect || '未设'} · 与最终草图同一套几何`}</span>
             </div>
+            {!gl && <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
+              <button type="button" className="rounded border px-2 py-1" onClick={() => {
+                const ok = webgl2Available();
+                setProbeFailed(!ok);
+                if (ok) { setGl(true); setPreview('lens'); }
+              }}>重试 3D 预览</button>
+              {probeFailed && <span role="status">WebGL2 仍不可用，可在平面预览继续编辑和保存。</span>}
+            </div>}
             {guides.controls}
             {preview === '2d' ? flat : (
               <Stage3DViewport
@@ -724,7 +742,7 @@ export function DirectorStageModal({
                 fallback={(
                   <div>
                     {flat}
-                    <p className="mt-1 text-[10px] opacity-60">这台设备建不起 3D 画布(WebGL2),已换成平面预览 —— 构图与草图口径不受影响</p>
+                    <p className="mt-1 text-[10px] opacity-60">3D 预览暂时不可用，已切换到平面预览。可以继续编辑和保存站位。</p>
                   </div>
                 )}
                 onActorMove={(aid, x, z) => patchActor(aid, { x, z })}

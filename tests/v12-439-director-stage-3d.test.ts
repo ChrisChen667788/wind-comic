@@ -346,6 +346,25 @@ describe('v12.439 · 弹窗与项目页接线', () => {
       expect(root.textContent).toContain('平面');
     });
 
+    it('已丢失的探测上下文保持平面预览，重试后释放临时上下文', async () => {
+      const orig = HTMLCanvasElement.prototype.getContext;
+      const release = vi.fn();
+      let lost = true;
+      HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, id: string) {
+        if (id !== 'webgl2' || this.isConnected) return null;
+        return { isContextLost: () => lost, getExtension: (key: string) =>
+          key === 'WEBGL_lose_context' ? { loseContext: release } : null };
+      } as unknown as typeof orig;
+      restore = () => { HTMLCanvasElement.prototype.getContext = orig; };
+      const root = await open('9:16');
+      expect(root.textContent).not.toContain('3D 机位视角');
+      const { fireEvent, getByRole, waitFor } = await import('@testing-library/react');
+      lost = false;
+      fireEvent.click(getByRole(root, 'button', { name: '重试 3D 预览' }));
+      await waitFor(() => expect(root.textContent).toContain('3D 机位视角'));
+      expect(release).toHaveBeenCalledOnce();
+    });
+
     it('有 WebGL2 时默认进 3D 机位视角,画布宽高比 = 项目画幅', async () => {
       const orig = HTMLCanvasElement.prototype.getContext;
       // 只骗过弹窗的探测。jsdom 画布尺寸为 0,r3f 不会真建 WebGL 上下文 —— 3D 起不来的退回路径

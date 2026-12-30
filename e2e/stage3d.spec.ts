@@ -127,7 +127,7 @@ test.describe('导演台 3D 视口(真 WebGL)', () => {
         const orbitBox = await page.locator('[data-stage3d-label]').first().boundingBox();
         return Math.hypot(orbitBox!.x - lensBox!.x, orbitBox!.y - lensBox!.y);
       }, { timeout: 15_000, message: '换了视角标签却没动' }).toBeGreaterThan(5);
-      await expect(page.getByText('这台设备建不起 3D 画布')).toHaveCount(0);
+      await expect(page.getByText('3D 预览暂时不可用，已切换到平面预览。')).toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('02-after-toggle.png') });
       // 关掉导演台 —— 另一条卸载路径(整个弹窗连同画布一起走)
       // 导演台自己的关闭按钮(页面上另有一个 title=「关闭 (Esc)」的按钮,别点错)
@@ -147,19 +147,28 @@ test.describe('导演台 3D 视口(真 WebGL)', () => {
     await page.addInitScript(() => {
       const orig = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, ...rest: unknown[]) {
-        if (/webgl/i.test(type) && this.isConnected) return null;
+        if (/webgl/i.test(type) && this.isConnected && !document.documentElement.hasAttribute('data-test-webgl-restored')) return null;
         return (orig as (...a: unknown[]) => unknown).call(this, type, ...rest);
       } as typeof orig;
     });
     const errors = watchErrors(page);
     try {
       await openStage(page, pid, token);
-      await expect(page.getByText('这台设备建不起 3D 画布'), '没退回 2D').toBeVisible({ timeout: 60_000 });
+      await expect(page.getByText('3D 预览暂时不可用，已切换到平面预览。'), '没退回 2D').toBeVisible({ timeout: 60_000 });
       await expect(page.locator('[data-stage3d-view] canvas'), '黑框还在').toHaveCount(0);
       await page.screenshot({ path: testInfo.outputPath('03-fallback.png') });
       // 退回后再点 3D 视角:仍然稳稳退回,不抛
       await page.getByRole('tab', { name: '3D 自由视角' }).click();
-      await expect(page.getByText('这台设备建不起 3D 画布')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByText('3D 预览暂时不可用，已切换到平面预览。')).toBeVisible({ timeout: 30_000 });
+      await expect(page.locator('[data-stage3d-view] canvas')).toHaveCount(0);
+      // 恢复 WebGL 后从同一面板重试，必须真正画出场景。
+      await page.evaluate(() => document.documentElement.setAttribute('data-test-webgl-restored', ''));
+      const retry = page.getByRole('button', { name: '重试 3D 预览', exact: true });
+      await retry.click();
+      await expect(page.locator('[data-stage3d-view="orbit"] canvas')).toBeVisible({ timeout: 30_000 });
+      await expect.poll(() => canvasSpread(page), { timeout: 30_000 }).toBeGreaterThan(8);
+      await expect(retry).toHaveCount(0);
+      await expect(page.getByText('3D 预览暂时不可用，已切换到平面预览。')).toHaveCount(0);
       // 工厂里 console.warn 说明原因(不是 error);three 自己建上下文失败会打一条 console.error —— 那条是预期的
       const unexpected = errors.filter((e) => !/Error creating WebGL context/i.test(e));
       expect(unexpected, unexpected.join('\n')).toEqual([]);
