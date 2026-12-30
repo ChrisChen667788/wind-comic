@@ -220,6 +220,20 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     expect(refreshed).toMatchObject({ thumbnail: model.thumbnail, modelGroup: '归档后改组' });
     expect(await reconnectModel(who, refreshed, refreshed.thumbnail, false)).toBe(0);
   });
+  it('persists intentional axis crossing separately from the directive without invalidating the render',async()=>{
+    const shotNumber=83;
+    const first=await stage({shotNumber});
+    expect(first.status).toBe(200);
+    const saved=await stage({shotNumber,intentionalCrossing:true});
+    expect(saved.body.saved).toBe(true);
+    expect(saved.body.changed).toBe(false);
+    expect(saved.body.directive).toBe(first.body.directive);
+    expect((await read(shotNumber)).scene.intentionalCrossing).toBe(true);
+    expect((await stage({shotNumber,intentionalCrossing:'yes'})).status).toBe(400);
+    expect((await read(shotNumber)).scene.intentionalCrossing).toBe(true);
+    expect((await stage({shotNumber,intentionalCrossing:false})).status).toBe(200);
+    expect((await read(shotNumber)).scene.intentionalCrossing).toBeUndefined();
+  });
 
   it('reconnects only the original GLB and repairs owned shot links only on request',async()=>{
     const bytes=freshGlb();

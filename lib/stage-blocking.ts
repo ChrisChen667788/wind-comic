@@ -119,6 +119,8 @@ export interface StageCamera {
 }
 
 export interface StageScene {
+  /** Director annotation only. Never used to generate prompts or invalidate rendered media. */
+  intentionalCrossing?: boolean;
   lighting?: 'warm' | 'cool';
   actors: StageActor[];
   camera: StageCamera;
@@ -290,7 +292,10 @@ export function validateStagePayload(body: unknown, isPose: (v: unknown) => bool
   if (lighting != null && lighting !== 'warm' && lighting !== 'cool') {
     return { ok: false, error: '不支持的布光预设' };
   }
-  return { ok: true, scene: { actors, camera, ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
+  if (b.intentionalCrossing !== undefined && typeof b.intentionalCrossing !== 'boolean') {
+    return { ok: false, error: '有意越轴需为布尔值' };
+  }
+  return { ok: true, scene: { actors, camera, ...(b.intentionalCrossing ? { intentionalCrossing: true } : {}), ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
 }
 
 const norm180 = (deg: number) => {

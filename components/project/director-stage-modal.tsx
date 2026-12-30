@@ -19,6 +19,7 @@
  * 3D 视口按需加载(three + r3f + drei 生产构建一个 948KB 的 chunk,不进项目页首包),WebGL2 不可用时整块退回 2D 预览。
  */
 
+import { StageAxisReview } from './stage-axis-review';
 import { StageReversePair } from './stage-reverse-pair';
 import { StagePositionLocks, useStagePositions } from './stage-position-locks';
 import { reuseStageSetup } from '@/lib/stage-blocking';
@@ -351,7 +352,7 @@ export function DirectorStageModal({
     try {
       const r = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
+        body: JSON.stringify({ shotNumber, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b?.message || b?.error || `HTTP ${r.status}`);
@@ -382,7 +383,7 @@ export function DirectorStageModal({
       // 先存再渲 —— 服务端按**库里的**舞台渲图,不存就渲的是上一次的位置
       const s = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
+        body: JSON.stringify({ shotNumber, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
       });
       const sb = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sb?.error || `保存舞台失败 HTTP ${s.status}`);
@@ -496,6 +497,8 @@ export function DirectorStageModal({
         </div>
 
         <StagePositionLocks state={positions} />
+        <StageAxisReview projectId={projectId} shotNumber={shotNumber} scene={scene}
+          change={intentionalCrossing => setScene(s => ({ ...s, intentionalCrossing }))} />
         <div className="grid gap-4 md:grid-cols-2">
           {/* ── 俯视图:拖人、拖机位 ── */}
           <div>

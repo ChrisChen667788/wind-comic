@@ -390,6 +390,15 @@ async function main() {
       const stage=requireLocal('./app/api/projects/[id]/stage/route.ts');
       const sample=await createProject({userId:u.id,title:'placement'});
       const context={params:Promise.resolve({id:sample.id})};
+      const mark=async intentionalCrossing=>await (await stage.POST(req('POST',{
+        shotNumber:1,camera:{x:0,z:0,yawDeg:0},actors:[],intentionalCrossing
+      }),context)).json();
+      const note=async()=> (await (await stage.GET(new Request('http://localhost/stage?shot=1',{headers:req().headers}),context)).json()).scene.intentionalCrossing;
+      assert.equal((await mark(true)).saved,true);
+      assert.equal(await note(),true);
+      assert.equal((await mark(false)).changed,false);
+      assert.equal(await note(),undefined);
+      console.log('OK intentional crossing annotation round trip');
       const left=placeModel(model,[]),right=placeModel(model,[left]);
       const save=async hiddenNodes=>await (await stage.POST(req('POST',{
         shotNumber:2,camera:{x:0,z:0,yawDeg:0},actors:[{id:'a0',name:'A',x:0,z:5}],
@@ -409,10 +418,10 @@ async function main() {
       assert.equal((await save([])).changed,true);
       const {reconnectModel}=requireLocal('./lib/model-recovery.ts');
       const {STAGE_SCENE_TYPE}=requireLocal('./lib/stage-blocking.ts');
-      const stored=await db.get('SELECT data FROM project_assets WHERE project_id=? AND type=?',[sample.id,STAGE_SCENE_TYPE]);
+      const stored=await db.get('SELECT data FROM project_assets WHERE project_id=? AND type=? AND shot_number=2',[sample.id,STAGE_SCENE_TYPE]);
       const stale=JSON.parse(stored.data);
       stale.props[0].url='/api/serve-file?key='+'a'.repeat(32);
-      await db.run('UPDATE project_assets SET data=? WHERE project_id=? AND type=?',[JSON.stringify(stale),sample.id,STAGE_SCENE_TYPE]);
+      await db.run('UPDATE project_assets SET data=? WHERE project_id=? AND type=? AND shot_number=2',[JSON.stringify(stale),sample.id,STAGE_SCENE_TYPE]);
       await assert.rejects(reconnectModel(randomUUID(),model,model.thumbnail,true));
       // The group was cleared after the original model was created.
       await assert.rejects(reconnectModel(u.id,model,'superseded',true), /模型已变化/);
@@ -423,6 +432,8 @@ async function main() {
       assert.equal(await reconnectModel(u.id,currentModel,currentModel.thumbnail,true),1);
       assert.equal((await readScene()).props[0].url,model.url);
       assert.equal(await reconnectModel(u.id,currentModel,currentModel.thumbnail,true),0);
+      assert.equal(await note(),undefined);
+      assert.equal((await db.get('SELECT count(*) AS n FROM project_assets WHERE project_id=? AND type=? AND shot_number=1',[sample.id,STAGE_SCENE_TYPE])).n.toString(),'1');
       console.log('OK owner-only opt-in shot link recovery and repeat');
       assert.equal((await readScene()).props[0].hiddenNodes,undefined);
       assert(await deleteProjectCascade(sample.id,u.id));
