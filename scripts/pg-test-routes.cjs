@@ -399,6 +399,23 @@ async function main() {
       console.log('OK archive references count distinct shots, detect stale URL and isolate owners');
       assert.equal((await save([1,2])).changed,false);
       assert.equal((await save([])).changed,true);
+      const {reconnectModel}=requireLocal('./lib/model-recovery.ts');
+      const {STAGE_SCENE_TYPE}=requireLocal('./lib/stage-blocking.ts');
+      const stored=await db.get('SELECT data FROM project_assets WHERE project_id=? AND type=?',[sample.id,STAGE_SCENE_TYPE]);
+      const stale=JSON.parse(stored.data);
+      stale.props[0].url='/api/serve-file?key='+'a'.repeat(32);
+      await db.run('UPDATE project_assets SET data=? WHERE project_id=? AND type=?',[JSON.stringify(stale),sample.id,STAGE_SCENE_TYPE]);
+      await assert.rejects(reconnectModel(randomUUID(),model,model.thumbnail,true));
+      // The group was cleared after the original model was created.
+      await assert.rejects(reconnectModel(u.id,model,'superseded',true), /模型已变化/);
+      const currentModel=await getStageModel(model.id,u.id);
+      assert.equal(currentModel.thumbnail,model.thumbnail);
+      assert.equal(await reconnectModel(u.id,currentModel,currentModel.thumbnail,false),0);
+      assert.equal((await readScene()).props[0].url,stale.props[0].url);
+      assert.equal(await reconnectModel(u.id,currentModel,currentModel.thumbnail,true),1);
+      assert.equal((await readScene()).props[0].url,model.url);
+      assert.equal(await reconnectModel(u.id,currentModel,currentModel.thumbnail,true),0);
+      console.log('OK owner-only opt-in shot link recovery and repeat');
       assert.equal((await readScene()).props[0].hiddenNodes,undefined);
       assert(await deleteProjectCascade(sample.id,u.id));
       console.log('OK node visibility persists per placement, restores and invalidates cached views');

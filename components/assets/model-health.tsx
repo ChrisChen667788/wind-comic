@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { ModelRecovery } from './model-recovery';
 import { getToken } from '@/lib/auth';
 import type { auditModelArchive, ArchiveFileState } from '@/lib/model-archive';
 import type { StageModel } from '@/lib/stage-models';
@@ -14,7 +15,15 @@ const fileStates: Record<ArchiveFileState, string> = {
   unreadable: '无法读取',
 };
 
-export function ModelHealth({ model }: { model: StageModel }) {
+export function ModelHealth({
+  model,
+  onRecovered,
+}: {
+  model: StageModel;
+  onRecovered: (thumbnail: string) => void;
+}) {
+  const [message, setMessage] = useState('');
+  const [saving, setSaving] = useState(false);
   const [info, setInfo] = useState<Health>();
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,12 +63,16 @@ export function ModelHealth({ model }: { model: StageModel }) {
         <button
           type="button"
           className="rounded border border-[var(--cinema-amber)] px-2 py-1"
-          disabled={busy}
-          onClick={inspect}
+          disabled={busy || saving}
+          onClick={() => {
+            setMessage('');
+            void inspect();
+          }}
         >
           {busy ? '检查中…' : info || error ? '重新检查' : '检查归档'}
         </button>
       </div>
+      {message && <p role="status">{message}</p>}
       {error && <p role="alert">{error}</p>}
       {info && (
         <div aria-live="polite" className="space-y-2">
@@ -91,6 +104,17 @@ export function ModelHealth({ model }: { model: StageModel }) {
           )}
           {info.original !== 'ready' && <p>先核对存储位置、访问权限和原始备份。请保留镜头中的摆位。</p>}
           {info.references.stale > 0 && <p>核对这些镜头使用的模型版本，再决定是否更新引用。</p>}
+          <ModelRecovery
+            model={model}
+            info={info}
+            saving={saving}
+            onBusy={setSaving}
+            onRecovered={(thumbnail, notice) => {
+              onRecovered(thumbnail);
+              setMessage(notice);
+              void inspect();
+            }}
+          />
           <p className="opacity-70">检查只读取本地文件和当前账号可见的记录，不会生成模型或改变摆位。</p>
         </div>
       )}

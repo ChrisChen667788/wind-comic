@@ -13,6 +13,7 @@ vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: w
 vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
 
 import { unzipSync, strFromU8 } from 'fflate';
+import { POST as recover } from '@/app/api/stage-models/[id]/recover/route';
 import { GET as health } from '@/app/api/stage-models/[id]/health/route';
 import { GET as similarModels } from '@/app/api/stage-models/[id]/similar/route';
 import { GET as partList } from '@/app/api/stage-models/[id]/parts/route';
@@ -207,6 +208,60 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     } finally {
       fs.writeFileSync(file, source);
     }
+  });
+
+  it('rolls back a replacement preview if the model changed while the archive was being read', async () => {
+    const { reconnectModel, RecoveryConflict } = await import('@/lib/model-recovery');
+    const { model } = (await upload(freshGlb())).body;
+    expect((await patch(model.id, { modelGroup: '归档后改组' })).status).toBe(200);
+    await expect(reconnectModel(who, model, '/api/serve-file?key=' + 'a'.repeat(32), true))
+      .rejects.toBeInstanceOf(RecoveryConflict);
+    const refreshed = (await listStageModels(who)).find(m => m.id === model.id)!;
+    expect(refreshed).toMatchObject({ thumbnail: model.thumbnail, modelGroup: '归档后改组' });
+    expect(await reconnectModel(who, refreshed, refreshed.thumbnail, false)).toBe(0);
+  });
+
+  it('reconnects only the original GLB and repairs owned shot links only on request',async()=>{
+    const bytes=freshGlb();
+    const {model}=(await upload(bytes,{grade:'fine'})).body;
+    const file=path.join(LOCAL_STORAGE_ROOT,contentHashKey(bytes)+'.glb');
+    const png=path.join(LOCAL_STORAGE_ROOT,model.thumbnail.split('key=')[1]+'.png');
+    const backup=fs.readFileSync(png);
+    const request=async(buf?:Buffer,repair=false,expected=revisionState(model))=>recover(new Request('http://t/recover',
+      {method:'POST',...multipart({expected,repairLinks:repair?'yes':'no'},buf?{buf,name:'source.glb'}:undefined)} as any),params(model.id));
+    const jobs=()=>db.prepare('SELECT COUNT(*) AS n FROM stage_model_jobs').get();
+    const before=jobs();
+    const a={...placeModel(model,[]),x:1.2,yM:.3,hiddenNodes:[1]},b={...a,x:-1.7};
+    expect((await stage({shotNumber:59,props:[a]})).status).toBe(200);
+    expect((await stage({shotNumber:60,props:[b]})).status).toBe(200);
+    const broken=await read(59);
+    broken.scene.props[0].url='/api/serve-file?key='+'d'.repeat(32);
+    db.prepare("UPDATE project_assets SET data=? WHERE project_id=? AND type='stage-scene' AND shot_number=59")
+      .run(JSON.stringify(broken.scene),PID);
+    try{
+      fs.unlinkSync(file);fs.unlinkSync(png);
+      who='u-other';expect((await request(bytes)).status).toBe(404);
+      who='';expect((await request(bytes)).status).toBe(401);
+      who='u-1335';
+      expect((await request()).status).toBe(409);
+      expect((await request(freshGlb())).status).toBe(409);
+      expect((await request(bytes,false,'outdated')).status).toBe(409);
+      expect(fs.existsSync(file)).toBe(false);
+      const saved=await request(bytes);
+      expect(saved.status).toBe(200);
+      expect(await saved.json()).toMatchObject({repaired:0,reused:false,localOnly:false});
+      expect(fs.readFileSync(file).equals(bytes)).toBe(true);
+      expect(fs.readFileSync(png).equals(backup)).toBe(true);
+      expect((await read(59)).scene.props[0].url).toBe(broken.scene.props[0].url);
+      fs.unlinkSync(png);
+      const links=await request(undefined,true);
+      expect(await links.json()).toMatchObject({repaired:1,reused:true});
+      expect((await read(59)).scene.props[0]).toEqual(a);
+      expect((await read(60)).scene.props[0]).toEqual(b);
+      expect(fs.readFileSync(png).equals(backup)).toBe(true);
+      expect(await (await request(bytes,true)).json()).toMatchObject({repaired:0,reused:true});
+      expect(jobs()).toEqual(before);
+    }finally{fs.writeFileSync(file,bytes);fs.writeFileSync(png,backup)}
   });
 
   it('checks original, thumbnail, receipts and referenced shots separately without exposing origins', async()=>{

@@ -51,6 +51,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const [tagText, setTagText] = useState('');
   const [q, setQ] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [recovered, setRecovered] = useState<{id:string;at:number}>();
   const [similar, setSimilar] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   /** 生成面板;带着这段描述打开 */
@@ -174,7 +175,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const editingModel = mine.find((m) => m.id === editing);
   const grid = mode === 'pick' ? 'grid grid-cols-3 sm:grid-cols-4 gap-2' : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3';
   const card = (m: StageModel) => (
-    <ModelCard key={m.id} model={m} mode={mode} onPick={onPick} onSimilar={() => setSimilar(m.id)} onEdit={m.builtin ? undefined : () => setEditing(m.id === editing ? null : m.id)} onRemove={m.builtin ? undefined : () => remove(m)} />
+    <ModelCard key={m.id === recovered?.id ? m.id + recovered.at : m.id} model={m} mode={mode} onPick={onPick} onSimilar={() => setSimilar(m.id)} onEdit={m.builtin ? undefined : () => setEditing(m.id === editing ? null : m.id)} onRemove={m.builtin ? undefined : () => remove(m)} />
   );
 
   return (
@@ -238,7 +239,10 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           }} /></label>
         </div>
       </div>}
-      {editingModel && <ModelHealth key={revisionState(editingModel) + editingModel.thumbnail} model={editingModel} />}
+      {editingModel && <ModelHealth key={revisionState(editingModel)} model={editingModel} onRecovered={thumbnail => {
+        setRecovered({ id:editingModel.id, at:Date.now() });
+        setMine(list => list.map(row => row.id === editingModel.id ? { ...row, thumbnail } : row));
+      }} />}
       {editingModel && <ModelComparison key={'compare-' + editingModel.id} model={editingModel} items={mine} />}
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 

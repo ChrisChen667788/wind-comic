@@ -5,7 +5,7 @@
  * 再传一次拿回原来那件 —— 两次并发上传也不会变成两行。
  */
 import { nanoid } from 'nanoid';
-import { getDbDriver } from '../db-driver';
+import { getDbDriver, type DbExecutor } from '../db-driver';
 import { STAGE_SCENE_TYPE } from '../stage-blocking';
 import type { ModelCategory, ModelGrade, StageModel } from '../stage-models';
 
@@ -122,9 +122,15 @@ export async function updateStageModel(id: string, userId: string, patch: StageM
   return getStageModel(id, userId);
 }
 
+export async function stageModelSnapshot(db: DbExecutor, id: string, userId: string): Promise<StageModel | null> {
+  const row = await db.get<Row>('SELECT * FROM stage_models WHERE id = ? AND user_id = ?', [id, userId]);
+  return row ? toModel(row) : null;
+}
+
 export async function getStageModel(id: string, userId: string): Promise<StageModel | null> {
-  const row = await getDbDriver().get<Row>('SELECT * FROM stage_models WHERE id = ? AND user_id = ?', [id, userId]);
-  return row ? toModel(row, (await countShotsByModel(userId)).get(id)) : null;
+  const model = await stageModelSnapshot(getDbDriver(), id, userId);
+  if (model) model.usedCount = (await countShotsByModel(userId)).get(id) ?? 0;
+  return model;
 }
 
 /** 只删库里这一条;文件由定时清理按引用回收 —— 已经摆进镜头的模型不受影响 */
