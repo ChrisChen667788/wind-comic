@@ -399,6 +399,18 @@ async function main() {
       assert.equal((await mark(false)).changed,false);
       assert.equal(await note(),undefined);
       console.log('OK intentional crossing annotation round trip');
+      const {cameraAt,parseCameraPath}=requireLocal('./lib/stage-motion.ts');
+      const markPath=async cameraPath=>await (await stage.POST(req('POST',{
+        shotNumber:1,camera:{x:0,z:0,yawDeg:0},actors:[],cameraPath
+      }),context)).json();
+      const pathRead=async()=> (await (await stage.GET(new Request('http://localhost/stage?shot=1',{headers:req().headers}),context)).json()).scene.cameraPath;
+      const rawPath={start:{x:0,z:0,yawDeg:178},hold:{x:1,z:1,yawDeg:-178},end:{x:2,z:1,yawDeg:-140},durationMs:6000,pauseMs:1000,easing:'smooth'};
+      assert.equal((await markPath(rawPath)).saved,true);
+      assert.deepEqual(await pathRead(),parseCameraPath(rawPath));
+      assert.equal(Math.abs(cameraAt(await pathRead(),1250).yawDeg),180);
+      assert.equal((await markPath(undefined)).changed,false);
+      assert.equal(await pathRead(),undefined);
+      console.log('OK director stage camera curve and deletion');
       const left=placeModel(model,[]),right=placeModel(model,[left]);
       const save=async hiddenNodes=>await (await stage.POST(req('POST',{
         shotNumber:2,camera:{x:0,z:0,yawDeg:0},actors:[{id:'a0',name:'A',x:0,z:5}],

@@ -19,6 +19,7 @@
  * 3D 视口按需加载(three + r3f + drei 生产构建一个 948KB 的 chunk,不进项目页首包),WebGL2 不可用时整块退回 2D 预览。
  */
 
+import { StageCameraPath } from './stage-camera-path';
 import { useStageGuides } from './stage-safe-guides';
 import { StageLensBoard } from './stage-lens-board';
 import { StageAxisReview } from './stage-axis-review';
@@ -355,7 +356,7 @@ export function DirectorStageModal({
     try {
       const r = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
+        body: JSON.stringify({ shotNumber, cameraPath: scene.cameraPath, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b?.message || b?.error || `HTTP ${r.status}`);
@@ -386,7 +387,7 @@ export function DirectorStageModal({
       // 先存再渲 —— 服务端按**库里的**舞台渲图,不存就渲的是上一次的位置
       const s = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
+        body: JSON.stringify({ shotNumber, cameraPath: scene.cameraPath, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
       });
       const sb = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sb?.error || `保存舞台失败 HTTP ${s.status}`);
@@ -641,6 +642,9 @@ export function DirectorStageModal({
                 ))}
                 <span className="cinema-mono opacity-60 ml-auto">{fov.toFixed(0)}° 视角</span>
               </div>
+              <StageCameraPath camera={scene.camera} path={scene.cameraPath}
+                edit={cameraPath=>setScene(s=>({...s,cameraPath}))}
+                preview={camera=>setScene(s=>({...s,camera}))} />
               <StageLensBoard scene={framed} change={camera => setScene(s => ({ ...s, camera }))} />
               <StageReversePair scene={framed} change={camera => setScene(s => ({ ...s, camera }))} />
               {/* v12.441:姿态预设。只给固定词表不给自由输入 —— 提示词全链路是英文,

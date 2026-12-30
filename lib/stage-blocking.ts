@@ -21,6 +21,7 @@
  * 镜头焦距按 35mm 全画幅等效,水平视角 FOV = 2·atan(36 / (2f))。
  */
 
+import { parseCameraPath, type CameraPath } from './stage-motion';
 import type { ShotSize, CameraAngle, LensId } from './cinematography';
 import { poseHeightFactor } from './pose-skeleton';
 import { LENS_MM, sensorDims, horizontalFovDeg, verticalFovDeg, thirdsOf } from './stage-lens';
@@ -119,6 +120,7 @@ export interface StageCamera {
 }
 
 export interface StageScene {
+  cameraPath?: CameraPath;
   /** Director annotation only. Never used to generate prompts or invalidate rendered media. */
   intentionalCrossing?: boolean;
   lighting?: 'warm' | 'cool';
@@ -292,10 +294,12 @@ export function validateStagePayload(body: unknown, isPose: (v: unknown) => bool
   if (lighting != null && lighting !== 'warm' && lighting !== 'cool') {
     return { ok: false, error: '不支持的布光预设' };
   }
+  const cameraPath = parseCameraPath(b.cameraPath);
+  if (b.cameraPath !== undefined && !cameraPath) return { ok:false, error:'运镜关键帧、时长或缓动参数不正确' };
   if (b.intentionalCrossing !== undefined && typeof b.intentionalCrossing !== 'boolean') {
     return { ok: false, error: '有意越轴需为布尔值' };
   }
-  return { ok: true, scene: { actors, camera, ...(b.intentionalCrossing ? { intentionalCrossing: true } : {}), ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
+  return { ok: true, scene: { actors, camera, ...(cameraPath ? {cameraPath} : {}), ...(b.intentionalCrossing ? { intentionalCrossing: true } : {}), ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
 }
 
 const norm180 = (deg: number) => {

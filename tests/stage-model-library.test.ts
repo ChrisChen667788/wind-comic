@@ -220,6 +220,24 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     expect(refreshed).toMatchObject({ thumbnail: model.thumbnail, modelGroup: '归档后改组' });
     expect(await reconnectModel(who, refreshed, refreshed.thumbnail, false)).toBe(0);
   });
+  it('round trips a camera path without prompt changes and rejects invalid edits before writing',async()=>{
+    const shotNumber=84;
+    const c={x:1,z:2,yawDeg:0};
+    const cameraPath={start:{...c,unrelated:'drop'},hold:{...c,x:2},end:{...c,x:3},durationMs:4000,pauseMs:200,easing:'linear'};
+    const initial=await stage({shotNumber});
+    const saved=await stage({shotNumber,cameraPath});
+    expect(saved.status).toBe(200);
+    expect(saved.body.changed).toBe(false);
+    expect(saved.body.directive).toEqual(initial.body.directive);
+    const stored=(await read(shotNumber)).scene.cameraPath;
+    expect(stored.start).toEqual({...c,heightM:1.6,pitchDeg:0,lens:'35'});
+    expect(stored.end.x).toBe(3);
+    expect((await stage({shotNumber,cameraPath:{...cameraPath,pauseMs:4000}})).status).toBe(400);
+    expect((await read(shotNumber)).scene.cameraPath).toEqual(stored);
+    expect((await stage({shotNumber})).status).toBe(200);
+    expect((await read(shotNumber)).scene.cameraPath).toBeUndefined();
+  });
+
   it('persists intentional axis crossing separately from the directive without invalidating the render',async()=>{
     const shotNumber=83;
     const first=await stage({shotNumber});
