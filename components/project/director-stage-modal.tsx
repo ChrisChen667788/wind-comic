@@ -19,6 +19,7 @@
  * 3D 视口按需加载(three + r3f + drei 生产构建一个 948KB 的 chunk,不进项目页首包),WebGL2 不可用时整块退回 2D 预览。
  */
 
+import { StageReversePair } from './stage-reverse-pair';
 import { StagePositionLocks, useStagePositions } from './stage-position-locks';
 import { reuseStageSetup } from '@/lib/stage-blocking';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -630,6 +631,7 @@ export function DirectorStageModal({
                 ))}
                 <span className="cinema-mono opacity-60 ml-auto">{fov.toFixed(0)}° 视角</span>
               </div>
+              <StageReversePair scene={framed} change={camera => setScene(s => ({ ...s, camera }))} />
               {/* v12.441:姿态预设。只给固定词表不给自由输入 —— 提示词全链路是英文,
                   填中文动作会被视频模型当画面文字渲染(v2.22 的 CJK 乱码就是这么来的)。 */}
               <div className="col-span-2 space-y-1">

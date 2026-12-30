@@ -78,6 +78,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Restore from backup · 失效模型重连 | [v14.40.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.40.0) | [Restore a model and its preview](docs/stage-models.md) |
 | Model cost review · 资产成本复盘 | [v14.41.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.41.0) | [Review per-shot model cost](docs/stage-models.md) |
 | Placement locks · 场景坐标锁 | [v14.42.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.42.0) | [Placement locks](docs/stage-models.md) |
+| Shot and reverse shot · 正反打机位对 | [v14.43.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.43.0) | [Shot and reverse shot](docs/stage-models.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

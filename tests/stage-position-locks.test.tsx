@@ -31,7 +31,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); posts.
 
 it('protects an individual actor and set against keyboard, double-click, transforms and removal, without changing the saved schema', async () => {
   stage();
-  fireEvent.click(screen.getByText('1. 阿南'));
+  fireEvent.click(screen.getByRole('button', {name: '1. 阿南'}));
   fireEvent.click(screen.getByText('地面与场景'));
   fireEvent.click(screen.getByText('道具摆位'));
   const actor = document.querySelector('[data-actor="a0"]')!;
@@ -53,7 +53,7 @@ it('protects an individual actor and set against keyboard, double-click, transfo
 
 it('keeps global settings across shots without leaking single shot, revision, account or project settings', () => {
   const original = stage();
-  fireEvent.click(screen.getByText('1. 阿南'));
+  fireEvent.click(screen.getByRole('button', {name: '1. 阿南'}));
   fireEvent.click(screen.getByText('道具摆位'));
   original.unmount();
   const check = (actor: boolean, prop: boolean) => {
