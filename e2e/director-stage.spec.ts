@@ -127,9 +127,13 @@ test.describe('导演台走查(真浏览器)', () => {
       const fov85 = await fovText();
       log(`视角 35mm=${fov35} 85mm=${fov85}`);
       expect.soft(fov85, '换长焦视角应变窄').not.toBe(fov35);
-      const sliders = dlg.locator('input[type="range"]');
-      await sliders.nth(1).fill('2.4');   // 高机位但人还在画框里(85mm、平视,拉到 3 米以上人会整个落到画面下方之外)
-      await sliders.nth(0).fill('10');
+      // 折叠的布光面板也有滑杆，按相机控件的可访问名称定位。
+      const height = dlg.getByRole('slider', { name: /^机高/ });
+      const yaw = dlg.getByRole('slider', { name: /^朝向/ });
+      await height.fill('2.4');   // 高机位但人还在画框里(85mm、平视,拉到 3 米以上人会整个落到画面下方之外)
+      await yaw.fill('10');
+      await expect(height).toHaveValue('2.4');
+      await expect(yaw).toHaveValue('10');
       const d3 = await directive(page);
       log(`85mm+机高2.4+朝向10°: ${d3}`);
       // v12.465:没设俯仰 = 镜头水平 —— 照实说「抬高的平视」,不再写成俯拍(修前提示词说俯拍、预览和草图却是平的)
@@ -235,7 +239,9 @@ test.describe('导演台走查(真浏览器)', () => {
 
       log(`到此为止的页面报错: ${errors.length ? errors.join(' || ').slice(0, 1500) : '无'}`);
       // ⑩ 渲布局草图(竖屏项目 → 竖图)。先把机位放回 1.6 米、俯仰归零、35mm,草图里才看得到人
-      await stageDialog(page).locator('input[type="range"]').nth(1).fill('1.6');
+      const resetHeight = stageDialog(page).getByRole('slider', { name: /^机高/ });
+      await resetHeight.fill('1.6');
+      await expect(resetHeight).toHaveValue('1.6');
       await stageDialog(page).getByLabel('俯仰', { exact: true }).fill('0');
       await stageDialog(page).getByRole('button', { name: '35mm', exact: true }).click();
       await stageDialog(page).getByRole('button', { name: /渲布局草图/ }).click();

@@ -220,6 +220,26 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     expect(refreshed).toMatchObject({ thumbnail: model.thumbnail, modelGroup: '归档后改组' });
     expect(await reconnectModel(who, refreshed, refreshed.thumbnail, false)).toBe(0);
   });
+
+  it('keeps shot-specific lighting when changing cameras and rejects invalid replacements before writing', async () => {
+    const shotNumber = 85;
+    const lightRig = { version: 1, key: 1.8, fill: 0.5, ambient: 0 };
+    const source = await stage({shotNumber, lighting:'warm', lightRig:{...lightRig, other:'omit'}});
+    expect(source.body.directive).toContain('warm amber key light 1.8, fill light 0.5, ambient light 0');
+    const first = (await read(shotNumber)).scene;
+    expect(first.lightRig).toEqual(lightRig);
+    const { reuseStageSetup } = await import('@/lib/stage-blocking');
+    const second = reuseStageSetup(first, {camera:{x:3,z:2,yawDeg:0}, actors:[]}, true);
+    expect((await stage({...second,shotNumber})).status).toBe(200);
+    expect((await read(shotNumber)).scene).toMatchObject({camera:{x:3},lighting:'warm',lightRig});
+    expect((await stage({shotNumber,lightRig:{...lightRig,version:2}})).status).toBe(400);
+    expect((await read(shotNumber)).scene.lightRig).toEqual(lightRig);
+    expect((await stage({shotNumber:86,lightRig:{...lightRig,fill:0}})).status).toBe(200);
+    expect((await read(shotNumber)).scene.lightRig.fill).toBe(0.5);
+    expect((await stage({shotNumber})).status).toBe(200);
+    expect((await read(shotNumber)).scene.lightRig).toBeUndefined();
+  });
+
   it('round trips a camera path without prompt changes and rejects invalid edits before writing',async()=>{
     const shotNumber=84;
     const c={x:1,z:2,yawDeg:0};

@@ -21,6 +21,7 @@
  * 镜头焦距按 35mm 全画幅等效,水平视角 FOV = 2·atan(36 / (2f))。
  */
 
+import { lightCue, parseLightRig, type LightRig } from './stage-light-rig';
 import { parseCameraPath, type CameraPath } from './stage-motion';
 import type { ShotSize, CameraAngle, LensId } from './cinematography';
 import { poseHeightFactor } from './pose-skeleton';
@@ -120,6 +121,7 @@ export interface StageCamera {
 }
 
 export interface StageScene {
+  lightRig?: LightRig;
   cameraPath?: CameraPath;
   /** Director annotation only. Never used to generate prompts or invalidate rendered media. */
   intentionalCrossing?: boolean;
@@ -291,6 +293,8 @@ export function validateStagePayload(body: unknown, isPose: (v: unknown) => bool
   }
   const props = validateStageProps(b.props);
   if (!props.ok) return props;
+  const lightRig = parseLightRig(b.lightRig);
+  if (b.lightRig !== undefined && !lightRig) return { ok: false, error: '布光组版本或强度不正确' };
   const lighting = b.lighting;
   if (lighting != null && lighting !== 'warm' && lighting !== 'cool') {
     return { ok: false, error: '不支持的布光预设' };
@@ -300,7 +304,7 @@ export function validateStagePayload(body: unknown, isPose: (v: unknown) => bool
   if (b.intentionalCrossing !== undefined && typeof b.intentionalCrossing !== 'boolean') {
     return { ok: false, error: '有意越轴需为布尔值' };
   }
-  return { ok: true, scene: { actors, camera, ...(cameraPath ? {cameraPath} : {}), ...(b.intentionalCrossing ? { intentionalCrossing: true } : {}), ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
+  return { ok: true, scene: { actors, camera, ...(lightRig ? { lightRig } : {}), ...(cameraPath ? {cameraPath} : {}), ...(b.intentionalCrossing ? { intentionalCrossing: true } : {}), ...(lighting ? { lighting } : {}), ...(props.value.length ? { props: props.value } : {}) } };
 }
 
 const norm180 = (deg: number) => {
@@ -669,7 +673,7 @@ export function stageDirectiveForShot(scene: StageScene | null | undefined): str
   const projected = projectScene(scene);
   const inFrame = projected.filter((p) => p.inFrame);
   const setPieces = propsDirective(scene, inFrame);
-  const light = scene.lighting === 'warm' ? 'warm amber key light' : scene.lighting === 'cool' ? 'cool blue key light' : '';
+  const light = lightCue(scene.lighting, scene.lightRig);
   if (inFrame.length === 0 && !setPieces && !light) return '';
 
   const POS: Record<string, string> = {
@@ -759,6 +763,7 @@ export function aimPitchDeg(scene: StageScene): number {
 }
 
 /** 只取机位与光线，保留目标镜的演员、替身、布景和项目画幅。 */
-export function reuseStageSetup(target: StageScene, from: StageScene): StageScene {
-  return { ...target, camera: { ...from.camera }, lighting: from.lighting };
+export function reuseStageSetup(target: StageScene, from: StageScene, cameraOnly = false): StageScene {
+  const copied = { ...target, camera: { ...from.camera } };
+  return cameraOnly ? copied : { ...copied, lighting: from.lighting, lightRig: parseLightRig(from.lightRig) };
 }

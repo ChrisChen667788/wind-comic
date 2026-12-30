@@ -411,6 +411,20 @@ async function main() {
       assert.equal((await markPath(undefined)).changed,false);
       assert.equal(await pathRead(),undefined);
       console.log('OK director stage camera curve and deletion');
+      const rig={version:1,key:2,fill:0,ambient:0.3};
+      const writeRig=async (lightRig,x)=>stage.POST(req('POST',{
+        shotNumber:1,camera:{x,z:0,yawDeg:0},actors:[],lightRig
+      }),context);
+      const readRig=async()=> (await (await stage.GET(new Request('http://localhost/stage?shot=1',{headers:req().headers}),context)).json()).scene;
+      assert.equal((await writeRig(rig,0)).status,200);
+      assert.deepEqual((await readRig()).lightRig,rig);
+      assert.equal((await writeRig((await readRig()).lightRig,3)).status,200);
+      assert.equal((await writeRig({...rig,key:-1},1)).status,400);
+      assert.equal((await readRig()).camera.x,3);
+      assert.deepEqual((await readRig()).lightRig,rig);
+      assert.equal((await writeRig(undefined,3)).status,200);
+      assert.equal((await readRig()).lightRig,undefined);
+      console.log('OK per-shot lighting survives camera edits and invalid writes');
       const left=placeModel(model,[]),right=placeModel(model,[left]);
       const save=async hiddenNodes=>await (await stage.POST(req('POST',{
         shotNumber:2,camera:{x:0,z:0,yawDeg:0},actors:[{id:'a0',name:'A',x:0,z:5}],

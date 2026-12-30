@@ -84,6 +84,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Crop and overlay guides · 安全构图区 | [v14.46.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.46.0) | [Crop and overlay guides](docs/stage-models.md) |
 | Camera keyframes · 运镜关键帧 | [v14.47.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.47.0) | [Camera keyframes](docs/stage-models.md) |
 | Camera path review · 路径碰撞检查 | [v14.48.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.48.0) | [Camera path review](docs/stage-models.md) |
+| Shot lighting · 布光组版本 | [v14.49.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.49.0) | [Shot lighting](docs/stage-models.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

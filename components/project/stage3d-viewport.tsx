@@ -1,5 +1,7 @@
 'use client';
 
+import { DEFAULT_RIG } from '@/lib/stage-light-rig';
+
 /**
  * components/project/stage3d-viewport (v12.439) — 导演台 3D 视口。
  *
@@ -234,6 +236,7 @@ function StageContents({
   const vfov = verticalFovDeg(cam.lens, scene.aspect);
   const segments = useMemo(() => frustumSegments(scene), [scene]);
   const inFrame = useMemo(() => new Map(projected.map((p) => [p.id, p.inFrame])), [projected]);
+  const rig = scene.lightRig ?? DEFAULT_RIG;
   const canDrag = view === 'orbit';
 
   const start = (target: Drag) => (e: ThreeEvent<PointerEvent>) => {
@@ -257,8 +260,9 @@ function StageContents({
   };
   return (
     <>
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[4, 8, 3]} intensity={1.1}
+      <ambientLight intensity={rig.ambient} />
+      {rig.fill > 0 && <directionalLight position={[-4, 3, 2]} intensity={rig.fill} />}
+      <directionalLight position={[4, 8, 3]} intensity={rig.key}
         color={scene.lighting === 'warm' ? '#ffca8a' : scene.lighting === 'cool' ? '#a0caff' : '#ffffff'} />
 
       {view === 'lens' ? (

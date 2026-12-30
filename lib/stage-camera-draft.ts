@@ -1,3 +1,4 @@
+import { parseLightRig } from './stage-light-rig';
 import { POSE_PRESETS, type StageSketchInfo, validateStagePayload, type StageCamera, type StageScene } from './stage-blocking';
 
 /** One tab, one account, one storyboard revision. Never save actor names, prompts or URLs. */
@@ -6,12 +7,12 @@ export function cameraDraftKey(user: string, project: string, shot: number, asse
   return 'wind.stage.camera.v1.' + JSON.stringify([user, project, shot, asset]);
 }
 
-type Setup = Pick<StageScene, 'camera' | 'lighting'>;
+type Setup = Pick<StageScene, 'camera' | 'lighting' | 'lightRig'>;
 const lifetime = 24 * 60 * 60 * 1000;
 
-export function cameraSetup({camera, lighting}: Setup): Setup {
+export function cameraSetup({camera, lighting, lightRig}: Setup): Setup {
   const { x, z, yawDeg, pitchDeg, lens, heightM } = camera;
-  return { camera: { x, z, yawDeg, pitchDeg, lens, heightM }, lighting };
+  return { camera: { x, z, yawDeg, pitchDeg, lens, heightM }, lighting, lightRig: parseLightRig(lightRig) };
 }
 
 export const setupSignature = (s: Setup) => JSON.stringify(cameraSetup(s));
@@ -41,9 +42,9 @@ export function readCameraDraft(key: string, baseline: Setup): Setup | null {
           base === setupSignature(baseline) && setup?.camera &&
           (setup.lighting == null || setup.lighting === 'warm' || setup.lighting === 'cool')) {
         const camera: StageCamera = cameraSetup(setup).camera;
-        const result = validateStagePayload({camera, actors:[]}, () => false);
+        const result = validateStagePayload({camera, actors:[], lightRig:setup.lightRig}, () => false);
         if (result.ok && setupSignature(setup) !== base) {
-          return {camera:result.scene.camera, lighting:setup.lighting ?? undefined};
+          return {camera:result.scene.camera, lighting:setup.lighting ?? undefined, lightRig:result.scene.lightRig};
         }
       }
     }

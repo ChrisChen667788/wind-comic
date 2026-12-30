@@ -25,6 +25,7 @@ import { StageLensBoard } from './stage-lens-board';
 import { StageAxisReview } from './stage-axis-review';
 import { StageReversePair } from './stage-reverse-pair';
 import { StagePositionLocks, useStagePositions } from './stage-position-locks';
+import { StageLightPanel } from './stage-light-panel';
 import { reuseStageSetup } from '@/lib/stage-blocking';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
@@ -332,7 +333,7 @@ export function DirectorStageModal({
   }
 
   const [copying, setCopying] = useState(false);
-  async function copyPreviousSetup() {
+  async function copyPreviousSetup(cameraOnly = false) {
     setCopying(true);
     const startingScene = scene;
     try {
@@ -341,8 +342,8 @@ export function DirectorStageModal({
       const { scene: source } = await r.json();
       if (!source?.camera) throw new Error('上一镜还没有保存机位');
       if (latestScene.current !== startingScene) throw new Error('这镜刚刚有改动，请重新选择复用');
-      setScene(reuseStageSetup(startingScene, source));
-      setMsg('已复用上一镜机位和布光，保留当前演员与布景。保存后生效。');
+      setScene(reuseStageSetup(startingScene, source, cameraOnly));
+      setMsg(cameraOnly ? '已复用上一镜机位，保留本镜布光。保存后生效。' : '已复用上一镜机位和布光，保留当前演员与布景。保存后生效。');
     } catch (e) {
       setMsg(e instanceof Error ? e.message : '读取上一镜失败');
     } finally { setCopying(false); }
@@ -356,7 +357,7 @@ export function DirectorStageModal({
     try {
       const r = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, cameraPath: scene.cameraPath, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
+        body: JSON.stringify({ shotNumber, cameraPath: scene.cameraPath, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, lightRig: scene.lightRig, props }),
       });
       const b = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(b?.message || b?.error || `HTTP ${r.status}`);
@@ -387,7 +388,7 @@ export function DirectorStageModal({
       // 先存再渲 —— 服务端按**库里的**舞台渲图,不存就渲的是上一次的位置
       const s = await fetch(`/api/projects/${projectId}/stage`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber, cameraPath: scene.cameraPath, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, props }),
+        body: JSON.stringify({ shotNumber, cameraPath: scene.cameraPath, intentionalCrossing: scene.intentionalCrossing, actors: scene.actors, camera: scene.camera, lighting: scene.lighting, lightRig: scene.lightRig, props }),
       });
       const sb = await s.json().catch(() => ({}));
       if (!s.ok) throw new Error(sb?.error || `保存舞台失败 HTTP ${s.status}`);
@@ -498,12 +499,15 @@ export function DirectorStageModal({
             </select>
           </label>
           {shotNumber > 1 && <button type="button" className="rounded border px-2 py-1 disabled:opacity-50"
-            onClick={copyPreviousSetup} disabled={copying || saving || sketching}>
+            onClick={() => copyPreviousSetup()} disabled={copying || saving || sketching}>
             {copying ? '正在读取…' : '复用上一镜机位与布光'}
           </button>}
+          {shotNumber > 1 && <button type="button" className="rounded border px-2 py-1 disabled:opacity-50"
+            onClick={() => copyPreviousSetup(true)} disabled={copying || saving || sketching}>只复用上一镜机位</button>}
           <span className="opacity-70">布光用于 3D 预览与视频提示词</span>
         </div>
 
+        <StageLightPanel scene={scene} saved={baseline} change={patch => setScene(s => ({ ...s, ...patch }))} />
         <StagePositionLocks state={positions} />
         <StageAxisReview projectId={projectId} shotNumber={shotNumber} scene={scene}
           change={intentionalCrossing => setScene(s => ({ ...s, intentionalCrossing }))} />
