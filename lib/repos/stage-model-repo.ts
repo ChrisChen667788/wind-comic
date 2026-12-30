@@ -70,7 +70,8 @@ export async function listStageModels(userId: string): Promise<StageModel[]> {
  * 看得到的项目 = 自己的 + 参与协作的。
  */
 interface ShotReference { title: string; shot: number }
-async function countShotsByModel(userId: string, target?: { id: string; refs: ShotReference[] }): Promise<Map<string, number>> {
+type ReferenceAudit = { id: string; url: string; stale: number; unreadable: number };
+async function countShotsByModel(userId: string, target?: { id: string; refs: ShotReference[] }, audit?: ReferenceAudit): Promise<Map<string, number>> {
   const rows = await getDbDriver().query<{ data: string; title: string; shot_number: number }>(
     `SELECT a.data, p.title, a.shot_number FROM project_assets a JOIN projects p ON p.id = a.project_id
      WHERE a.type = ? AND (p.user_id = ? OR p.id IN (SELECT project_id FROM project_collaborators WHERE user_id = ?))
@@ -79,9 +80,18 @@ async function countShotsByModel(userId: string, target?: { id: string; refs: Sh
   );
   const out = new Map<string, number>();
   for (const { data, title, shot_number } of rows) {
-    let scene: { props?: { modelId?: string }[]; actors?: { standIn?: { modelId?: string } }[] };
-    try { scene = typeof data === 'string' ? JSON.parse(data) : data; } catch { continue; }
-    if (!Array.isArray(scene?.props ?? []) || !Array.isArray(scene?.actors ?? [])) continue;
+    let scene: { props?: { modelId?: string; url?: string }[]; actors?: { standIn?: { modelId?: string; url?: string } }[] };
+    try { scene = typeof data === 'string' ? JSON.parse(data) : data; } catch { if (audit) audit.unreadable++; continue; }
+    // Legacy snapshots can omit either array. An empty object cannot prove the model is unused.
+    if ((!Array.isArray(scene?.props) && !Array.isArray(scene?.actors)) ||
+        !Array.isArray(scene?.props ?? []) || !Array.isArray(scene?.actors ?? [])) {
+      if (audit) audit.unreadable++;
+      continue;
+    }
+    if (audit) {
+      const refs = [...(scene?.props ?? []), ...(scene?.actors ?? []).map(a => a?.standIn)];
+      if (refs.some(item => item?.modelId === audit.id && item.url !== audit.url)) audit.stale++;
+    }
     const ids = new Set([...(scene?.props ?? []).map((p) => p?.modelId), ...(scene?.actors ?? []).map((a) => a?.standIn?.modelId)]);
     if (target && ids.has(target.id)) target.refs.push({ title, shot: shot_number });
     for (const id of ids) if (id) out.set(id, (out.get(id) ?? 0) + 1);
@@ -128,4 +138,11 @@ export async function modelShotReferences(id: string, userId: string): Promise<S
   const refs: ShotReference[] = [];
   await countShotsByModel(userId, { id, refs });
   return refs;
+}
+
+
+export async function modelReferenceAudit(userId: string, id: string, url: string) {
+  const audit = { id, url, stale: 0, unreadable: 0 };
+  const shots = (await countShotsByModel(userId, undefined, audit)).get(id) ?? 0;
+  return { shots, stale: audit.stale, unreadable: audit.unreadable };
 }

@@ -392,6 +392,11 @@ async function main() {
       const reload=await readScene();
       assert.deepEqual(reload.props[0].hiddenNodes,[2,1]);
       assert.equal(reload.props[1].hiddenNodes,undefined);
+      const {modelReferenceAudit}=requireLocal('./lib/repos/stage-model-repo.ts');
+      assert.deepEqual(await modelReferenceAudit(u.id,model.id,model.url),{shots:1,stale:0,unreadable:0});
+      assert.equal((await modelReferenceAudit(u.id,model.id,'different')).stale,1);
+      assert.equal((await modelReferenceAudit(randomUUID(),model.id,model.url)).shots,0);
+      console.log('OK archive references count distinct shots, detect stale URL and isolate owners');
       assert.equal((await save([1,2])).changed,false);
       assert.equal((await save([])).changed,true);
       assert.equal((await readScene()).props[0].hiddenNodes,undefined);

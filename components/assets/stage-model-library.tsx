@@ -20,6 +20,7 @@ import { resizeModel, type ModelUnit } from '@/lib/model-units';
 import { revisionState } from '@/lib/model-revision';
 import { inspectModel } from '@/lib/model-inspection';
 import { readGlb } from '@/lib/glb';
+import { ModelHealth } from './model-health';
 import { ModelNeighbors } from './model-neighbors';
 import { ModelComparison } from './model-comparison';
 import { StageModelGenerator } from './stage-model-generator';
@@ -237,6 +238,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
           }} /></label>
         </div>
       </div>}
+      {editingModel && <ModelHealth key={revisionState(editingModel) + editingModel.thumbnail} model={editingModel} />}
       {editingModel && <ModelComparison key={'compare-' + editingModel.id} model={editingModel} items={mine} />}
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 

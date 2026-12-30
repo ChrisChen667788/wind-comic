@@ -13,6 +13,7 @@ vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: w
 vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
 
 import { unzipSync, strFromU8 } from 'fflate';
+import { GET as health } from '@/app/api/stage-models/[id]/health/route';
 import { GET as similarModels } from '@/app/api/stage-models/[id]/similar/route';
 import { GET as partList } from '@/app/api/stage-models/[id]/parts/route';
 import { GET as compareModels } from '@/app/api/stage-models/compare/route';
@@ -176,6 +177,23 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
   };
   const read = async (shot: number) => (await STAGE_GET(new Request(`http://t/s?shot=${shot}`) as any, params(PID))).json();
 
+  it('flags valid JSON without scene data as unreadable while preserving real references', async () => {
+    const { model } = (await upload(freshGlb())).body;
+    const items = ['null', '[]', '42', '{}', '{"actors":"invalid"}'];
+    const put = db.prepare(`INSERT INTO project_assets
+      (id, project_id, type, name, shot_number, data, media_urls, version, created_at, updated_at)
+      VALUES (?,?, 'stage-scene', 'test', ?, ?, '[]', 1, ?, ?)`);
+    const ids = items.map(() => crypto.randomUUID());
+    try {
+      items.forEach((data, i) => put.run(ids[i], PID, 120+i, data, now(), now()));
+      expect((await stage({ shotNumber: 119, props: [placeModel(model, [])] })).status).toBe(200);
+      const result = await health(new Request('http://t/health'), params(model.id));
+      expect((await result.json()).references).toEqual({ shots: 1, stale: 0, unreadable: items.length });
+    } finally {
+      for (const id of ids) db.prepare('DELETE FROM project_assets WHERE id=?').run(id);
+    }
+  });
+
   it('does not list stale node names after the cached file has been replaced', async () => {
     const source = freshGlb();
     const { model } = (await upload(source)).body;
@@ -189,6 +207,39 @@ describe('摆进镜头:记得用过、草图跟着变、删了素材不影响已
     } finally {
       fs.writeFileSync(file, source);
     }
+  });
+
+  it('checks original, thumbnail, receipts and referenced shots separately without exposing origins', async()=>{
+    const bytes=freshGlb();
+    const {model}=(await upload(bytes)).body;
+    const request=()=>health(new Request('http://t/health'),params(model.id));
+    const file=path.join(LOCAL_STORAGE_ROOT, contentHashKey(bytes)+'.glb');
+    const png=path.join(LOCAL_STORAGE_ROOT, model.thumbnail.split('key=')[1]+'.png');
+    const backup=fs.readFileSync(png);
+    const original=await request();
+    expect(original.headers.get('cache-control')).toContain('no-store');
+    expect(await original.json()).toEqual({original:'ready',preview:'ready',jobs:0,recorded:0,references:{shots:0,stale:0,unreadable:0}});
+    const p=placeModel(model,[]);
+    expect((await stage({shotNumber:58,props:[p,placeModel(model,[p])]})).status).toBe(200);
+    const job='receipt-'+crypto.randomUUID();
+    db.prepare("INSERT INTO stage_model_jobs(id,user_id,request_key,status,category,grade,prompt,model_id,created_at,updated_at) VALUES(?,?,?,'done','prop','fine','private',?,?,?)")
+      .run(job,who,job,model.id,now(),now());
+    try{
+      fs.unlinkSync(png);
+      const before=db.prepare('SELECT total_changes() AS n').get();
+      expect(await (await request()).json()).toEqual({original:'ready',preview:'missing',jobs:1,recorded:0,references:{shots:1,stale:0,unreadable:0}});
+      expect(db.prepare('SELECT total_changes() AS n').get()).toEqual(before);
+      expect(fs.existsSync(png)).toBe(false);
+      db.prepare("INSERT INTO stage_model_credit_events(job_id,user_id,channel,basis,credits,created_at) VALUES(?,?,'api','reported',12,?)").run(job,who,now());
+      fs.writeFileSync(png,Buffer.alloc(65));
+      fs.unlinkSync(file);
+      expect(await (await request()).json()).toMatchObject({original:'missing',preview:'damaged',recorded:1});
+      fs.writeFileSync(file,freshGlb());
+      fs.writeFileSync(png,backup);
+      expect(await (await request()).json()).toMatchObject({original:'damaged',preview:'ready'});
+      who='u-other';expect((await request()).status).toBe(404);
+      who='';expect((await request()).status).toBe(401);
+    }finally{fs.writeFileSync(png,backup);fs.writeFileSync(file,bytes)}
   });
 
   it('lists parts for the owner and reopens two distinct placements with independent visibility', async () => {
