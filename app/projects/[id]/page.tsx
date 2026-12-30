@@ -1418,6 +1418,7 @@ export default function ProjectDetailPage() {
         <DirectorStageModal
           key={JSON.stringify([stageShot.account, id, stageShot.assetId, stageShot.shotNumber])}
           readFailed={stageShot.readFailed}
+          initialSafeArea={showSafeArea}
           lockProjectKey={user?.id ? JSON.stringify([user.id, id]) : undefined}
           draftKey={cameraDraftKey(user?.id ?? '', id, stageShot.shotNumber, stageShot.assetId)}
           projectId={id}

@@ -19,6 +19,7 @@
  * 3D 视口按需加载(three + r3f + drei 生产构建一个 948KB 的 chunk,不进项目页首包),WebGL2 不可用时整块退回 2D 预览。
  */
 
+import { useStageGuides } from './stage-safe-guides';
 import { StageLensBoard } from './stage-lens-board';
 import { StageAxisReview } from './stage-axis-review';
 import { StageReversePair } from './stage-reverse-pair';
@@ -122,11 +123,12 @@ const SKETCH_SOURCE: Record<string, string> = {
 };
 
 export function DirectorStageModal({
-  projectId, shotNumber, shotTitle, shotText, lockProjectKey, draftKey, readFailed, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
+  projectId, shotNumber, shotTitle, shotText, initialSafeArea, lockProjectKey, draftKey, readFailed, initialScene, initialSketch, characterNames, aspect, onClose, onSaved,
 }: {
   projectId: string;
   draftKey?: string;
   lockProjectKey?: string;
+  initialSafeArea?: boolean;
   readFailed?: boolean;
   shotNumber: number;
   shotTitle?: string;
@@ -418,8 +420,10 @@ export function DirectorStageModal({
     return `${wx2px(scene.camera.x + Math.sin(a) * far)},${wz2py(scene.camera.z + Math.cos(a) * far)}`;
   };
 
+  const guides = useStageGuides(framed.aspect, !!initialSafeArea, preview === 'orbit');
   const flat = (
-    // 盒子本身按画幅收窄(与 3D 视口同一约束)—— 只靠 viewBox 会在竖屏时左右留出大片白底,看着像画面很宽
+    <div className="relative mx-auto w-full" style={{maxWidth: (420 * frame.width) / frame.height}}>
+    {/* 画幅边界同时限定平面预览和安全区。 */}
     <svg viewBox={`0 0 ${frame.width} ${frame.height}`}
       className="block w-full mx-auto rounded-md border border-[var(--cinema-border)] bg-white"
       style={{ aspectRatio: `${frame.width} / ${frame.height}`, maxHeight: 420, maxWidth: `${(420 * frame.width) / frame.height}px` }}>
@@ -450,6 +454,8 @@ export function DirectorStageModal({
         );
       })}
     </svg>
+    {guides.overlay}
+    </div>
   );
 
   return (
@@ -703,9 +709,10 @@ export function DirectorStageModal({
               ))}
               <span className="ml-auto opacity-60">{preview === 'orbit' ? '拖人物/机位摆位 · 右键平移' : `画幅 ${framed.aspect || '未设'} · 与最终草图同一套几何`}</span>
             </div>
+            {guides.controls}
             {preview === '2d' ? flat : (
               <Stage3DViewport
-                scene={framed} projected={projected} view={preview}
+                scene={framed} projected={projected} view={preview} guides={guides.overlay}
                 fallback={(
                   <div>
                     {flat}

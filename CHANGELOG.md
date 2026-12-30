@@ -81,6 +81,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Shot and reverse shot · 正反打机位对 | [v14.43.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.43.0) | [Shot and reverse shot](docs/stage-models.md) |
 | Continuity across cuts · 越轴提醒 | [v14.44.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.44.0) | [Continuity across cuts](docs/stage-models.md) |
 | Focal length comparison · 焦段对照板 | [v14.45.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.45.0) | [Focal length comparison](docs/stage-models.md) |
+| Crop and overlay guides · 安全构图区 | [v14.46.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.46.0) | [Crop and overlay guides](docs/stage-models.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

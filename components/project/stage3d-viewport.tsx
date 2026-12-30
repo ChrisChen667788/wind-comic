@@ -362,7 +362,7 @@ export class GlBoundary extends Component<{ fallback: ReactNode; children: React
 }
 
 export default function Stage3DViewport({
-  scene, projected, view, onActorMove, onPropMove, onCameraMove, fallback,
+  scene, projected, view, onActorMove, onPropMove, onCameraMove, fallback, guides,
 }: {
   scene: StageScene;
   projected: ProjectedActor[];
@@ -372,6 +372,7 @@ export default function Stage3DViewport({
   onCameraMove?: (x: number, z: number) => void;
   /** WebGL 起不来时显示的内容(调用方传 2D 预览) */
   fallback: ReactNode;
+  guides?: ReactNode;
 }) {
   const { width, height } = frameSize(scene.aspect);
   const [glFailed, setGlFailed] = useState(false);
@@ -403,6 +404,7 @@ export default function Stage3DViewport({
           <StageContents scene={scene} projected={projected} view={view} onActorMove={onActorMove} onPropMove={onPropMove} onCameraMove={onCameraMove} onModelState={onModelState} anchors={anchors} />
           <LabelProjector anchors={anchors} labels={labels} />
         </Canvas>
+        {view === 'lens' && guides}
         {/* 名字标签:画布外的普通 DOM,位置由 LabelProjector 每帧写入;首帧前先藏着,免得在左上角闪一下 */}
         <div className="pointer-events-none absolute inset-0 overflow-hidden" data-stage3d-labels>
           {scene.actors.map((a) => (
