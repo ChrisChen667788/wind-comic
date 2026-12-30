@@ -26,7 +26,7 @@ function remember(url: string, mesh: RasterMesh): void {
   }
 }
 
-async function readModelFile(url: string): Promise<Buffer | null> {
+export async function readModelFile(url: string): Promise<Buffer | null> {
   const builtin = url.match(/^\/stage-models\/([a-z0-9-]+\.glb)$/);
   if (builtin) return fs.promises.readFile(path.join(process.cwd(), 'public', 'stage-models', builtin[1])).catch(() => null);
   const key = url.match(/key=([a-f0-9]{32})$/)?.[1];

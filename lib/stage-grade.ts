@@ -1,3 +1,4 @@
+import { revisionGroup } from './model-revision';
 import { toModelRef, type StageModel, type ModelCategory } from './stage-models';
 import type { StageModelRef, StageProp } from './stage-props';
 
@@ -6,9 +7,15 @@ export function gradeOptions(items: StageModel[], ref: StageModelRef, category: 
   const origin = items.find(
     (m) => m.id === ref.modelId && m.url === ref.url && m.category === category && !m.builtin,
   );
-  if (!origin?.modelGroup?.trim()) return [];
+  if (!origin) return [];
+  const group = revisionGroup(origin);
+  if (
+    !origin.modelGroup &&
+    !items.some((m) => m.modelGroup === group && !m.builtin && m.category === category)
+  )
+    return [];
   return items
-    .filter((m) => !m.builtin && m.category === category && m.modelGroup === origin.modelGroup)
+    .filter((m) => !m.builtin && m.category === category && revisionGroup(m) === group)
     .sort(
       (a, b) => order[a.grade] - order[b.grade] || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
     );

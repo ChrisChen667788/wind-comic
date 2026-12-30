@@ -91,7 +91,7 @@ export function StageGradePicker({
                 <p>{title} 暂无可切换档位。请在素材库为同类模型填写相同组名。</p>
               ) : (
                 <label className="block min-w-0">
-                  {title} · {options[0].modelGroup}
+                  {title} · {options.find((m) => m.modelGroup)?.modelGroup}
                   <select
                     aria-describedby={hint}
                     aria-label={title + ' 的档位'}

@@ -70,6 +70,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Model calibration · 模型单位校准 | [v14.33.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.0) | [Check model scale and ground alignment](docs/stage-models.md) |
 | Model import confirmation · 模型入库确认 | [v14.33.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.33.1) | [Preview before upload and check duplicate imports](docs/stage-models.md) |
 | Model inspection · 模型几何体检 | [v14.34.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.34.0) | [Check geometry before uploading](docs/stage-models.md) |
+| Blender round trip · Blender 往返 | [v14.35.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.35.0) | [Edit a working copy in Blender](docs/stage-models.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

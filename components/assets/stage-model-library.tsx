@@ -17,6 +17,7 @@ import {
 } from '@/lib/stage-models';
 import { ModelScalePreview, type ScalePreview } from './model-scale-preview';
 import { resizeModel, type ModelUnit } from '@/lib/model-units';
+import { revisionState } from '@/lib/model-revision';
 import { inspectModel } from '@/lib/model-inspection';
 import { readGlb } from '@/lib/glb';
 import { StageModelGenerator } from './stage-model-generator';
@@ -67,7 +68,22 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   const suggested = useMemo(() => (mode === 'pick' && !q.trim() ? suggestForShot(shotText, shown) : []), [mode, q, shotText, shown]);
 
   const [preview, setPreview] = useState<ScalePreview>();
-  function inspect(file: File) {
+  async function exportRevision(model: StageModel) {
+    if (uploading) return;
+    setUploading(true); setMsg(null);
+    try {
+      const response = await fetch('/api/stage-models/' + encodeURIComponent(model.id) + '/blender', authInit({ cache: 'no-store' }));
+      if (!response.ok) throw new Error((await response.json()).error || '原件不可用');
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(await response.blob());
+      link.href = url; link.download = 'blender-revision.zip'; link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      setMsg({ text: '已生成工作副本。原始模型可能含作者信息，请核对后再分享。' });
+    } catch { setMsg({ text: '导出失败，请核对模型原件。', bad: true }); }
+    finally { setUploading(false); }
+  }
+
+  function inspect(file: File, original?: StageModel) {
     setPreview(undefined);
     setMsg(null);
     if (!/\.glb$/i.test(file.name)) return setMsg({ text: '只收 .glb 文件 —— Blender、Tripo 等工具导出时选 glTF Binary (.glb)', bad: true });
@@ -83,7 +99,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       const parsed = readGlb(new Uint8Array(reader.result));
       if (!parsed.ok) return setMsg({ text: parsed.error, bad: true });
       const { min, max } = parsed.mesh;
-      setPreview({ file, inspection: inspectModel(parsed.mesh, file.size), bounds: { min, max }, category: category === 'all' ? 'prop' : category });
+      setPreview({ file, original, inspection: inspectModel(parsed.mesh, file.size), bounds: { min, max }, category: original?.category ?? (category === 'all' ? 'prop' : category) });
     };
     try { reader.readAsArrayBuffer(file); } catch { failed(); }
   }
@@ -96,6 +112,10 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       const form = new FormData();
       form.set('file', preview.file);
       form.set('category', preview.category);
+      if (preview.original) {
+        form.set('revisionOf', preview.original.id);
+        form.set('revisionState', revisionState(preview.original));
+      }
       form.set('fileUnit', unit);
       form.set('yawOffsetDeg', String(yaw));
       const r = await fetch('/api/stage-models', authInit({ method: 'POST', body: form }));
@@ -106,6 +126,10 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       // 让刚传的这件一定看得到:清掉会把它筛掉的条件
       setQ(''); setGrade(''); setTagText(''); if (category !== 'all') setCategory(b.model.category);
       setEditing(b.model.id);
+      if (preview.original && !b.reused) {
+        setMsg({ text: '修订已单独入库。原镜头未改动，可在导演台切换档位并随时切回。' });
+        return;
+      }
       setMsg({ text: b.reused ? `库里已经有这个文件(「${b.model.name}」),直接用它,没有重复存` : `已入库 —— 核对一下分类、实际尺寸和英文名` });
     } catch (e) {
       setMsg({ text: `上传失败:${e instanceof Error ? e.message : String(e)}`, bad: true });
@@ -199,6 +223,16 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
             : job.credits ? `,${account}实扣 ${job.credits} 积分` : '';
           setMsg({ text: `「${m.name}」生成好了,已入库${charge}。请核对实际尺寸、朝向和英文名。` });
         }} />
+      {editingModel && <div className="space-y-2 rounded border border-[var(--cinema-border)] p-2 text-xs">
+        <p>Blender 修订 · {editingModel.name}</p>
+        <p>按已保存的尺寸导出工作副本。精修后导入自包含 GLB，确认前可核对尺寸与面数。</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={uploading} className={pill(false)} onClick={() => void exportRevision(editingModel)}>导出 Blender 修订包</button>
+          <label className={pill(false)}>导入修订<input aria-label="导入修订" type="file" disabled={uploading} accept=".glb,model/gltf-binary" className="sr-only" onChange={e => {
+            const file = e.target.files?.[0]; e.target.value = ''; if (file) inspect(file, editingModel);
+          }} /></label>
+        </div>
+      </div>}
       {editingModel && <ModelEditor key={editingModel.id} model={editingModel} onSave={(p) => save(editingModel.id, p)} onClose={() => setEditing(null)} />}
 
       {suggested.length > 0 && (

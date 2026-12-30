@@ -11,7 +11,8 @@ import { readBodyCapped } from '@/lib/asset-storage';
 import { isCategory, isGrade, rankModels, MODEL_FILE_MAX_MB, MODEL_TAGS_MAX } from '@/lib/stage-models';
 import { checkModelFields } from '@/lib/stage-model-input';
 import { ingestStageModel } from '@/lib/stage-model-ingest';
-import { listStageModels } from '@/lib/repos/stage-model-repo';
+import { revisionGroup, revisionState } from '@/lib/model-revision';
+import { getStageModel, listStageModels } from '@/lib/repos/stage-model-repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -59,6 +60,20 @@ export async function POST(request: NextRequest) {
   });
   if (!fields.ok) return bad(fields.error);
 
+  const revisionOf = form.get('revisionOf');
+  if (revisionOf !== null) {
+    if (typeof revisionOf !== 'string' || !revisionOf || revisionOf.length > 80) return bad('请重新选择原模型');
+    const base = await getStageModel(revisionOf, g.userId);
+    if (!base) return bad('找不到原模型', 404);
+    if (revisionState(base) !== form.get('revisionState')) return bad('原模型设置已变化，请刷新后再比较', 409);
+    fields.value.category = base.category;
+    fields.value.modelGroup = revisionGroup(base);
+    fields.value.name = base.name.slice(0, 35) + ' · 修订';
+    fields.value.promptEn = base.promptEn;
+    fields.value.tags = base.tags;
+    fields.value.grade = base.grade;
+    fields.value.yawOffsetDeg ??= base.yawOffsetDeg;
+  }
   const r = await ingestStageModel(g.userId, Buffer.from(await file.arrayBuffer()), { ...fields.value, category: fields.value.category!, name: fields.value.name! });
   if (!r.ok) return bad(r.error, r.status);
   return NextResponse.json({ model: r.model, reused: r.reused }, { status: r.reused ? 200 : 201 });

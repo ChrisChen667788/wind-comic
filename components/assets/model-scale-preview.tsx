@@ -1,11 +1,12 @@
 'use client';
 import { useState } from 'react';
 import { calibrateModel, modelUnits, type ModelUnit } from '@/lib/model-units';
-import { MODEL_CATEGORIES, type ModelCategory } from '@/lib/stage-models';
+import { MODEL_CATEGORIES, type StageModel, type ModelCategory } from '@/lib/stage-models';
 import type { inspectModel } from '@/lib/model-inspection';
 import type { GlbStats } from '@/lib/glb';
 
 export type ScalePreview = {
+  original?: StageModel;
   inspection: ReturnType<typeof inspectModel>;
   file: File;
   bounds: Pick<GlbStats, 'min' | 'max'>;
@@ -24,7 +25,7 @@ export function ModelScalePreview({
 }) {
   const { inspection } = preview;
   const [unit, setUnit] = useState<ModelUnit>('auto');
-  const [yaw, setYaw] = useState(0);
+  const [yaw, setYaw] = useState(preview.original?.yawOffsetDeg ?? 0);
   const result = calibrateModel(preview.bounds, preview.category, unit);
   const size = result?.size;
   const scale = size ? 94 / Math.max(size.w, size.h, size.d) : 0;
@@ -44,6 +45,22 @@ export function ModelScalePreview({
       <p className="break-all">
         {preview.file.name} · {MODEL_CATEGORIES[preview.category]}
       </p>
+      {preview.original && (
+        <section aria-label="修订差异" className="space-y-1 rounded border border-amber-300/30 p-2">
+          <p>原模型 · {preview.original.name}</p>
+          <p>
+            {preview.original.triangles} 面 → {inspection.triangles} 面 · 正面修正{' '}
+            {preview.original.yawOffsetDeg}° → {yaw}°
+          </p>
+          {size &&
+            (['w', 'h', 'd'] as const).map((axis) => (
+              <p key={axis}>
+                {{ w: '宽', h: '高', d: '深' }[axis]} {preview.original!.size[axis]} 米 → {size[axis]} 米
+              </p>
+            ))}
+          <p>新文件单独入库，已有镜头保留原档。已入库的相同文件沿用现有设置。</p>
+        </section>
+      )}
       <section className="space-y-1 rounded bg-white/5 p-2" aria-label="模型几何检查">
         <p>
           {inspection.triangles.toLocaleString('zh-CN')} 个三角面 · {inspection.materials} 个材质 ·{' '}

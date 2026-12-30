@@ -12,6 +12,10 @@ let who = 'u-1335';
 vi.mock('@/app/api/auth/lib', () => ({ getUserFromRequest: () => (who ? { sub: who } : null) }));
 vi.mock('@/lib/auth-guard', async (orig) => ({ ...(await orig<object>()), requireProjectAccess: vi.fn(async () => ({ ok: true, userId: who })) }));
 
+import { unzipSync, strFromU8 } from 'fflate';
+import { GET as exportBlender } from '@/app/api/stage-models/[id]/blender/route';
+import { revisionState } from '@/lib/model-revision';
+import { switchPropGrade } from '@/lib/stage-grade';
 import { db, now } from '@/lib/db';
 import { GET, POST } from '@/app/api/stage-models/route';
 import { GET as REFERENCES, PATCH, DELETE } from '@/app/api/stage-models/[id]/route';
@@ -437,4 +441,42 @@ it('同一模型使用米、厘米和毫米分别标定，服务端重算并保�
   }
   expect((await upload(freshGlb(), {fileUnit:'inch'})).status).toBe(400);
   expect((await upload(boxGlb(3,301,1), {fileUnit:'m'})).status).toBe(400);
+});
+
+it('Blender 工作副本只允许本人下载，清单无内部地址和账号，旧设置不能静默覆盖', async () => {
+  const bytes = freshGlb();
+  const base: StageModel = (await upload(bytes,{yawOffsetDeg:'90'})).body.model;
+  const get = () => exportBlender(new Request('http://t/x'),params(base.id));
+  const result = await get();
+  expect(result.headers.get('cache-control')).toContain('no-store');
+  const files = unzipSync(new Uint8Array(await result.arrayBuffer()));
+  expect(Object.keys(files).sort()).toEqual(['README.md','model.glb','revision.json']);
+  expect(Buffer.from(files['model.glb']).equals(bytes)).toBe(true);
+  const note = strFromU8(files['revision.json']);
+  expect(JSON.parse(note)).toMatchObject({sizeMeters:base.size,triangles:12,yawOffsetDeg:90,origin:'bottom center'});
+  expect(note).not.toContain(base.url);
+  expect(note).not.toContain(who);
+  const revision = {revisionOf:base.id,revisionState:revisionState(base)};
+  who = 'u-other';
+  expect((await get()).status).toBe(404);
+  expect((await upload(freshGlb(),revision)).status).toBe(404);
+  who = 'u-1335';
+  expect((await patch(base.id,{name:'换名'})).status).toBe(200);
+  expect((await upload(freshGlb(),revision)).status).toBe(409);
+});
+
+it('未分组原件也能往返，新旧模型独立且可在原位来回切换', async () => {
+  const base: StageModel = (await upload(freshGlb(),{grade:'rough',yawOffsetDeg:'90'})).body.model;
+  const revision = {revisionOf:base.id,revisionState:revisionState(base)};
+  const file = freshGlb();
+  const edited: StageModel = (await upload(file,revision)).body.model;
+  expect(edited.id).not.toBe(base.id);
+  expect(edited.yawOffsetDeg).toBe(90);
+  expect((await upload(file,revision)).body.reused).toBe(true);
+  const all = await listStageModels(who);
+  expect(all.find(m=>m.id===base.id)?.modelGroup).toBeUndefined();
+  const original = {...placeModel(base,[]),scale:1.2,x:4,z:8,yawDeg:30};
+  const next = switchPropGrade(original,all,edited.id);
+  expect(next).toMatchObject({modelId:edited.id,scale:1.2,x:4,z:8,yawDeg:30});
+  expect(switchPropGrade(next,all,base.id)).toEqual(original);
 });
