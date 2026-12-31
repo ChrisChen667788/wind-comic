@@ -106,22 +106,12 @@ export default function TemplatesMarketPage() {
       ) : templates.length === 0 ? (
         <div className="flex flex-col items-center gap-2 text-white/60 text-sm py-16">
           <Acorn className="w-8 h-8 text-white/20" />
-          还没有模板 —— 在项目「技术监看」里把出片好的项目「存为模板」即可上架。
+          还没有模板。可从项目的「技术监看」选择「存为模板」，检查公开范围后匿名发布。
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {templates.map((t) => (
             <div key={t.id} className="rounded-xl border border-white/10 bg-white/[0.03] p-4 flex flex-col gap-3 hover:border-white/20 transition-colors">
-              {/* v9.7.12 模板预览片:首镜成片(静音循环)或分镜图 */}
-              {(t.payload?.previewVideoUrl || t.payload?.previewUrl) && (
-                <div className="rounded-lg overflow-hidden bg-black/30 h-28 -mt-1">
-                  {t.payload?.previewVideoUrl ? (
-                    <video src={t.payload.previewVideoUrl} className="w-full h-full object-cover" autoPlay muted loop playsInline preload="metadata" />
-                  ) : (
-                    <img loading="lazy" decoding="async" src={t.payload!.previewUrl} alt={t.title} className="w-full h-full object-cover" />
-                  )}
-                </div>
-              )}
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <div className="text-sm font-medium text-white/90 truncate">{t.title}</div>

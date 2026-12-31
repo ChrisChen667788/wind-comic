@@ -1,6 +1,7 @@
 /**
  * POST /api/templates/[id]/use · v9.6.8 — 记一次「用此模板起片」(use_count++),返回最新模板(含 payload)。
  */
+import { marketCard } from '@/lib/template-public';
 import { NextResponse } from 'next/server';
 import { requireUser } from '@/lib/auth-guard';
 import { recordTemplateUse, getTemplate } from '@/lib/repos/template-repo';
@@ -13,7 +14,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const _g = await requireUser(request);
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const { id } = await params;
+  const template = await getTemplate(id);
+  if (template?.visibility !== 'public') return NextResponse.json({ error: '模板不存在' }, { status: 404 });
   const ok = await recordTemplateUse(id);
   if (!ok) return NextResponse.json({ error: '模板不存在' }, { status: 404 });
-  return NextResponse.json({ ok: true, template: await getTemplate(id) });
+  return NextResponse.json({ ok: true, template: marketCard({ ...template, useCount: template.useCount + 1 }) });
 }

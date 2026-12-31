@@ -15,6 +15,7 @@ import { getLatestQualityScore } from '@/lib/quality-scores';
 import { evaluateQualityGate } from '@/lib/quality-gate';
 import { dialogueLinesFromShots, buildLipSyncPlan } from '@/lib/lipsync-plan';
 import { extractTemplate, type TemplateElementSummary } from '@/lib/template-market';
+import { marketCard, marketFields } from '@/lib/template-public';
 import { saveTemplate } from '@/lib/repos/template-repo';
 import { persistAsset } from '@/lib/asset-storage';
 import type { ScriptShot } from '@/types/agents';
@@ -37,6 +38,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const _g = await requireProjectAccess(request, id, 'edit');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
+  const publish = (await request.json().catch(() => null))?.visibility === 'public';
 
   const proj = await d.get<any>('SELECT title, style_id, locked_characters FROM projects WHERE id = ?', [id]);
   if (!proj) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
@@ -76,11 +78,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   };
   // v9.7.13:落盘独立副本(内容寻址进 .storage)→ 源项目删了预览仍在;落盘失败回退原 URL
   // v13.10:分镜预览取首镜当前那行 —— firstMedia 的 ORDER BY shot_number LIMIT 1 不分新旧,第 1 镜重生过就取到旧图
-  let previewUrl = await (async () => {
+  let previewUrl = publish ? undefined : await (async () => {
     const first = (await listLatestStoryboards(id))[0];
     try { const u = JSON.parse(first?.media_urls || '[]'); return Array.isArray(u) && u[0] ? String(u[0]) : undefined; } catch { return undefined; }
   })();
-  let previewVideoUrl = await firstMedia('video');
+  let previewVideoUrl = publish ? undefined : await firstMedia('video');
   if (previewUrl) { try { const p = await persistAsset(previewUrl, { ext: '.jpg', contentType: 'image/jpeg' }); if (p?.url) previewUrl = p.url; } catch { /* 保留原 URL */ } }
   if (previewVideoUrl) { try { const p = await persistAsset(previewVideoUrl, { ext: '.mp4', contentType: 'video/mp4' }); if (p?.url) previewVideoUrl = p.url; } catch { /* 保留原 URL */ } }
 
@@ -112,6 +114,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     sourceProjectId: id,
   });
 
+  if (publish) {
+    const clean = marketFields(template);
+    const row = await saveTemplate({ ownerId: userId, visibility: 'public', template: clean, payload: { style: clean.style } });
+    return NextResponse.json({ ok: true, template: marketCard(row) });
+  }
   const saved = await saveTemplate({
     template,
     ownerId: userId,
@@ -122,7 +129,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       ...(previewUrl ? { previewUrl } : {}),
       ...(previewVideoUrl ? { previewVideoUrl } : {}),
     },
-    visibility: 'public',
+    visibility: 'private',
   });
 
   return NextResponse.json({ ok: true, template: saved });

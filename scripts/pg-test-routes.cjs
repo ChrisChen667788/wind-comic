@@ -876,6 +876,35 @@ async function main() {
   const otherToken = requireLocal('./app/api/auth/lib.ts').signToken(other);
   const guest = (method = 'GET', body) =>
     new Request('http://localhost/', { method, body: JSON.stringify(body), headers: { authorization: 'Bearer ' + otherToken } });
+  {
+    const share = requireLocal('./lib/template-share.ts');
+    const projectTemplate = requireLocal('./app/api/projects/[id]/save-template/route.ts');
+    const publish = await projectTemplate.POST(req('POST', { visibility: 'public' }), ctx);
+    assert.equal(publish.status, 200);
+    const market = (await publish.json()).template;
+    assert.equal(market.ownerId, undefined);
+    const stored = await requireLocal('./lib/repos/template-repo.ts').getTemplate(market.id);
+    assert.equal(stored.sourceProjectId, undefined);
+    assert.deepEqual(Object.keys(stored.payload), ['style']);
+    const a = await globalAssets.createGlobalAsset({
+      userId: u.id, type: 'template', name: 'private title', metadata: {
+        exampleIdea: 'private prompt', references: ['private image'], styleRecommendation: 'Cinematic',
+      },
+    });
+    const link = await share.createShareToken({ assetId: a.id, ownerUserId: u.id });
+    const arg = { params: Promise.resolve({ token: link.token }) };
+    const clone = requireLocal('./app/api/templates/shared/[token]/clone/route.ts');
+    const result = await clone.POST(guest('POST', {}), arg);
+    assert.equal(result.status, 200);
+    const copy = await globalAssets.getGlobalAssetById((await result.json()).newAssetId);
+    assert.equal(copy.userId, other.id);
+    assert.equal(copy.metadata.styleRecommendation, 'Cinematic');
+    assert(!JSON.stringify(copy).includes('private'));
+    assert(!JSON.stringify(copy).includes(link.token));
+    await share.deleteToken(link.token, u.id);
+    assert.equal((await clone.POST(guest('POST', {}), arg)).status, 404);
+    console.log('OK anonymous template and second account clone');
+  }
   assert.equal((await inv.GET(guest(), ctx)).status, 403);
   const { token: invite } = await (await inv.POST(req('POST', { role: 'viewer' }), ctx)).json();
   const ic = { params: Promise.resolve({ token: invite }) };

@@ -322,6 +322,7 @@ export function TemplateLibraryPicker({
    * v2.19 加 expiresInDays 参数 — null 表示 "永久", 否则按天数生成 expires_at。
    */
   const handleSharePersonal = async (t: PersonalTemplate, expiresInDays: number | null) => {
+    if (!window.confirm('公开分享会保留可识别的内置画风、镜数、画幅与单镜时长。原名称、作者、私有媒体、提示词和音色均不分享。继续生成链接？')) return;
     setSharingId(t.id);
     try {
       const res = await fetch('/api/templates/share', {

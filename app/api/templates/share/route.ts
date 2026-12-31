@@ -12,7 +12,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getUserFromRequest } from '../../auth/lib';
+import { requireUser } from '@/lib/auth-guard';
 import { getGlobalAssetById } from '@/lib/repos/global-asset-repo'; // v9.0.3b: async, 双驱动
 import {
   createShareToken,
@@ -23,15 +23,6 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-function resolveUserId(request: Request): string {
-  const payload = getUserFromRequest(request);
-  if (payload?.sub) return payload.sub;
-  // v12.233(对抗复检收尾):删「无 token 回落 DB 第一个用户」——
-  // 那等于匿名即以第一注册用户身份读写,且把行为记到真人头上。
-  // 改哨兵:匿名请求查到的永远是空集,既不泄露也不误伤(与 v12.218 同款处理)。
-  return '__no_auth__';
-}
-
 function buildShareUrl(request: Request, token: string): string {
   const host = request.headers.get('host') || 'localhost:3000';
   const proto = request.headers.get('x-forwarded-proto') || 'http';
@@ -39,7 +30,9 @@ function buildShareUrl(request: Request, token: string): string {
 }
 
 export async function POST(request: NextRequest) {
-  const userId = resolveUserId(request);
+  const auth = requireUser(request);
+  if (!auth.ok) return NextResponse.json({ message: auth.message }, { status: auth.status });
+  const { userId } = auth;
   let body: any = {};
   try { body = await request.json(); } catch { /* swallow */ }
 
@@ -75,7 +68,9 @@ export async function POST(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  const userId = resolveUserId(request);
+  const auth = requireUser(request);
+  if (!auth.ok) return NextResponse.json({ message: auth.message }, { status: auth.status });
+  const { userId } = auth;
   const tokens = await listTokensForOwner(userId);
   return NextResponse.json({
     tokens: tokens.map((t) => ({
@@ -86,7 +81,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const userId = resolveUserId(request);
+  const auth = requireUser(request);
+  if (!auth.ok) return NextResponse.json({ message: auth.message }, { status: auth.status });
+  const { userId } = auth;
   const token = request.nextUrl.searchParams.get('token');
   if (!token) return NextResponse.json({ error: '缺 token 参数' }, { status: 400 });
   const ok = await deleteToken(token, userId);

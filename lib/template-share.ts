@@ -5,6 +5,7 @@
  */
 
 import { getDbDriver } from './db-driver';
+import { sharedStory } from './template-public';
 import { nanoid } from 'nanoid';
 import { getGlobalAssetById } from './repos/global-asset-repo'; // v9.0.4b: async
 import type { GlobalAsset } from '@/types/agents';
@@ -56,7 +57,10 @@ export async function createShareToken(opts: {
 export async function getByToken(token: string): Promise<TemplateShareToken | null> {
   const row = await getDbDriver().get<TokenRow>(`SELECT * FROM template_share_tokens WHERE token = ?`, [token]);
   if (!row) return null;
-  if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return null;
+  if (row.expires_at !== null) {
+    const expires = new Date(row.expires_at).getTime();
+    if (!Number.isFinite(expires) || expires <= Date.now()) return null;
+  }
   return rowToToken(row);
 }
 
@@ -99,6 +103,13 @@ export async function getTemplateAssetForToken(token: string): Promise<{ token: 
   const t = await getByToken(token);
   if (!t) return null;
   const asset = await getGlobalAssetById(t.assetId);
-  if (!asset || asset.type !== 'template') return null;
+  if (!asset || asset.type !== 'template' || asset.userId !== t.ownerUserId) return null;
   return { token: t, asset };
+}
+
+/** Public pages, social previews and copies all receive the same anonymous structure. */
+export async function readSharedStructure(token: string) {
+  const found = await getTemplateAssetForToken(token);
+  if (!found) return null;
+  return { token: found.token, asset: sharedStory(found.asset.metadata) };
 }

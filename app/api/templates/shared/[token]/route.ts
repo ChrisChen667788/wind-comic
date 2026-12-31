@@ -12,46 +12,30 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getDbDriver } from '@/lib/db-driver';
 import {
-  getTemplateAssetForToken,
+  readSharedStructure,
   incrementViewCount,
 } from '@/lib/template-share';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
-async function resolveOwnerName(userId: string): Promise<string | null> {
-  try {
-    const row = await getDbDriver().get('SELECT name FROM users WHERE id = ?', [userId]) as
-      | { name: string }
-      | undefined;
-    return row?.name || null;
-  } catch {
-    return null;
-  }
-}
-
 export async function GET(_request: NextRequest, { params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const found = await getTemplateAssetForToken(token);
+  const found = await readSharedStructure(token);
   if (!found) {
     return NextResponse.json({ error: '分享链接不存在或已过期' }, { status: 404 });
   }
   // 公开读取 +view_count (失败容忍)
   await incrementViewCount(token);
-  const ownerName = await resolveOwnerName(found.token.ownerUserId);
   return NextResponse.json({
-    token,
     template: {
       // 用 asset.name + metadata 重组成 StoryTemplate-shape
-      id: `shared-${found.token.assetId}`,
+      id: 'shared-story',
       name: found.asset.name,
       description: found.asset.description,
       ...(found.asset.metadata || {}),
     },
-    ownerName,
-    ownerUserId: found.token.ownerUserId,
     viewCount: found.token.viewCount + 1, // +1 因为本次 view 还没 commit 到 DB 的 row
     cloneCount: found.token.cloneCount,
     createdAt: found.token.createdAt,

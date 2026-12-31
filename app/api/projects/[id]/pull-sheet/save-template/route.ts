@@ -14,6 +14,7 @@ import { getOwnedProject } from '@/lib/repos/project-repo';
 import { getUserFromRequest } from '../../../../auth/lib';
 import { buildPullSheetFromScript, type PullSheet } from '@/lib/pull-sheet';
 import { extractTemplate, type TemplateElementSummary } from '@/lib/template-market';
+import { marketFields } from '@/lib/template-public';
 import { saveTemplate } from '@/lib/repos/template-repo';
 
 export const runtime = 'nodejs';
@@ -99,6 +100,11 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   });
 
   const synopsisHint = `${sheet.shotCount} 镜 / ${sheet.totalDurationSec}s${pacingTone ? ` · ${pacingTone}` : ''};场景 ${distinctScenes.size}、角色 ${distinctChars.size}`;
+  if (body?.visibility === 'public') {
+    const clean = marketFields(template);
+    const row = await saveTemplate({ template: clean, ownerId: payload.sub, payload: { style: clean.style }, visibility: 'public' });
+    return NextResponse.json({ ok: true, templateId: row.id, title: row.title, visibility: row.visibility });
+  }
   const saved = await saveTemplate({
     template,
     ownerId: payload.sub,
@@ -114,7 +120,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       },
       ...(sheet.shots.find((s) => s.thumbnail)?.thumbnail ? { previewUrl: sheet.shots.find((s) => s.thumbnail)!.thumbnail! } : {}),
     },
-    visibility: body?.visibility === 'public' ? 'public' : 'private',
+    visibility: 'private',
   });
 
   return NextResponse.json({ ok: true, templateId: saved.id, title: saved.title, visibility: saved.visibility });

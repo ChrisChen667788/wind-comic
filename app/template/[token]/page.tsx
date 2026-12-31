@@ -14,7 +14,7 @@
 
 import type { Metadata } from 'next';
 import SharedTemplateClient from './template-client';
-import { getTemplateAssetForToken } from '@/lib/template-share';
+import { readSharedStructure } from '@/lib/template-share';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +24,7 @@ export async function generateMetadata({
   params: Promise<{ token: string }>;
 }): Promise<Metadata> {
   const { token } = await params;
-  const found = await getTemplateAssetForToken(token);
+  const found = await readSharedStructure(token);
 
   if (!found) {
     return {

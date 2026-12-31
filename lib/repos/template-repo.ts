@@ -65,7 +65,7 @@ function mapRow(r: any): StoredTemplate {
     sourceProjectId: r.source_project_id ?? undefined,
     ownerId: r.owner_id ?? null,
     payload: safeJson<TemplatePayload | null>(r.payload, null),
-    visibility: r.visibility === 'private' ? 'private' : 'public',
+    visibility: r.visibility === 'public' ? 'public' : 'private',
     useCount: r.use_count ?? 0,
     ratingCount: r.rating_count ?? 0,
     ratingAvg: (r.rating_count ?? 0) > 0 ? Math.round(((r.rating_sum ?? 0) / r.rating_count) * 10) / 10 : 0,

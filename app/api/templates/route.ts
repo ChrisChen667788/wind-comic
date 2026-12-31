@@ -5,9 +5,9 @@
  * v9.7.16:?fav=1 只看当前用户收藏;并返 `favoriteIds`(当前用户收藏集)给前端标心。
  */
 import { NextResponse } from 'next/server';
-import { getDbDriver } from '@/lib/db-driver';
+import { marketCard } from '@/lib/template-public';
 import { getUserFromRequest } from '../auth/lib';
-import { listMarketTemplates, listFavoriteTemplates, listFavoriteIds, type StoredTemplate } from '@/lib/repos/template-repo';
+import { listMarketTemplates, listFavoriteTemplates } from '@/lib/repos/template-repo';
 import { searchTemplates } from '@/lib/template-market';
 
 export const runtime = 'nodejs';
@@ -33,13 +33,10 @@ export async function GET(request: Request) {
   };
 
   const userId = await resolveUser(request);
-  let templates: StoredTemplate[];
-  if (url.searchParams.get('fav') === '1') {
-    // 我的收藏(经同一套过滤/排序)
-    templates = searchTemplates(await listFavoriteTemplates(userId), query) as StoredTemplate[];
-  } else {
-    templates = await listMarketTemplates(query, { limit: 60 });
-  }
-  const favoriteIds = await listFavoriteIds(userId);
-  return NextResponse.json({ templates, favoriteIds });
+  const favorites = userId === '__no_auth__' ? [] : await listFavoriteTemplates(userId);
+  const visible = favorites.filter(row => row.visibility === 'public');
+  const source = url.searchParams.get('fav') === '1' ? visible : await listMarketTemplates({}, { limit: 60 });
+  // Filter after projection so queries cannot match a private title or prompt.
+  const templates = searchTemplates(source.map(marketCard), query);
+  return NextResponse.json({ templates, favoriteIds: visible.map(row => row.id) });
 }

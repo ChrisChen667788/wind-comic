@@ -9,7 +9,7 @@
  */
 
 import { ImageResponse } from 'next/og';
-import { getTemplateAssetForToken } from '@/lib/template-share';
+import { readSharedStructure } from '@/lib/template-share';
 
 export const runtime = 'nodejs';
 export const size = { width: 1200, height: 630 };
@@ -22,7 +22,7 @@ export default async function OgImage({
   params: Promise<{ token: string }>;
 }) {
   const { token } = await params;
-  const found = await getTemplateAssetForToken(token);
+  const found = await readSharedStructure(token);
 
   // 默认值 (token 不存在 / 已过期 仍要返回一张合理的图, 不要 500)
   let icon = '📄';
