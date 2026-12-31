@@ -218,17 +218,37 @@ jobs:
           fi
           # 不同构建可能含时间戳等差异。首个成功任务创建完整提交索引，后来的只复制它。
           CANON="$NAME:commit-$GITHUB_SHA"
-          if ! docker buildx imagetools inspect "$CANON" > /dev/null 2> "$RUNNER_TEMP/index-error"; then
-            if ! grep -Eiq 'manifest unknown|manifest_unknown|: not found|404 Not Found' "$RUNNER_TEMP/index-error"; then
-              cat "$RUNNER_TEMP/index-error" >&2
-              exit 1
+          # GHCR 有时会在写入后短暂返回 404。只重试可见性错误，不把权限问题当作缺失。
+          missing() {
+            if grep -Eiq 'denied|unauthorized|forbidden|401 Unauthorized|403 Forbidden' "$RUNNER_TEMP/index-error"; then return 1; fi
+            grep -Eiq 'manifest unknown|manifest_unknown|: not found|404 Not Found|not found: not found' "$RUNNER_TEMP/index-error"
+          }
+          inspect_index() {
+            local delay
+            for delay in 0 3 8 15 30; do
+              sleep "$delay"
+              if docker buildx imagetools inspect "$@" >"$RUNNER_TEMP/result" 2>"$RUNNER_TEMP/index-error"; then
+                cat "$RUNNER_TEMP/result"
+                return 0
+              fi
+              if ! missing; then cat "$RUNNER_TEMP/index-error" >&2; return 1; fi
+            done
+            return 2
+          }
+          # 主线和标签分开构建。另一个任务可能刚刚建立索引，先等已有摘要可见。
+          if ! INFO=$(docker buildx imagetools inspect "$CANON" 2>"$RUNNER_TEMP/index-error"); then
+            if ! missing; then cat "$RUNNER_TEMP/index-error" >&2; exit 1; fi
+            sleep 5
+            if ! INFO=$(docker buildx imagetools inspect "$CANON" 2>"$RUNNER_TEMP/index-error"); then
+              if ! missing; then cat "$RUNNER_TEMP/index-error" >&2; exit 1; fi
+              docker buildx imagetools create -t "$CANON" "$NAME@$AMD" "$NAME@$ARM"
+              INFO=$(inspect_index "$CANON")
             fi
-            docker buildx imagetools create -t "$CANON" "$NAME@$AMD" "$NAME@$ARM"
           fi
-          DIGEST=$(docker buildx imagetools inspect "$CANON" | awk '$1=="Digest:" && !found {print $2; found=1}')
+          DIGEST=$(awk '$1=="Digest:" && !found {print $2; found=1}' <<< "$INFO")
           [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
           SOURCE="$NAME@$DIGEST"
-          docker buildx imagetools inspect "$SOURCE" --raw |
+          inspect_index "$SOURCE" --raw |
             jq -e '[.manifests[].platform | select(.os=="linux") | .architecture] | sort == ["amd64","arm64"]' >/dev/null
           TAGS=()
           : > "$RUNNER_TEMP/published-tags"
@@ -243,7 +263,16 @@ jobs:
             echo "$t" >> "$RUNNER_TEMP/published-tags"
           done <<< "$IMAGE_TAGS"
           [[ ${#TAGS[@]} -gt 0 ]] || exit 1
-          docker buildx imagetools create "${TAGS[@]}" "$SOURCE"
+          for delay in 0 5 15 30; do
+            sleep "$delay"
+            if grep -Fxq "$NAME:latest" "$RUNNER_TEMP/published-tags"; then
+              [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" == "$GITHUB_SHA" ]] || exit 1
+            fi
+            if docker buildx imagetools create "${TAGS[@]}" "$SOURCE" 2>"$RUNNER_TEMP/index-error"; then
+              break
+            fi
+            if ! missing || [[ "$delay" == 30 ]]; then cat "$RUNNER_TEMP/index-error" >&2; exit 1; fi
+          done
           echo "$DIGEST" > "$RUNNER_TEMP/index-digest"
 
       - name: Verify the manifest really has both architectures
@@ -252,13 +281,35 @@ jobs:
           NAME='${{ steps.img.outputs.name }}'
           SHA_TAG="$NAME:sha-$(echo '${{ github.sha }}' | cut -c1-7)"
           EXPECTED=$(cat "$RUNNER_TEMP/index-digest")
+          # 看见旧摘要不等于成功，等待副本收敛后仍要逐个完全匹配。
+          verify_tag() {
+            local t=$1 delay actual info
+            for delay in 0 3 8 15 30 60; do
+              sleep "$delay"
+              if info=$(docker buildx imagetools inspect "$t" 2>"$RUNNER_TEMP/index-error"); then
+                actual=$(awk '$1=="Digest:" && !found {print $2; found=1}' <<< "$info")
+                echo "检查 $t $actual"
+                if [[ "$actual" == "$EXPECTED" ]]; then return 0; fi
+              elif ! grep -Eiq 'manifest unknown|manifest_unknown|: not found|404 Not Found' "$RUNNER_TEMP/index-error"; then
+                cat "$RUNNER_TEMP/index-error" >&2
+                return 1
+              fi
+            done
+            return 1
+          }
+          verify_tag "$NAME:commit-$GITHUB_SHA"
           while IFS= read -r t; do
-            ACTUAL=$(docker buildx imagetools inspect "$t" | awk '$1=="Digest:" && !found {print $2; found=1}')
-            echo "检查 $t $ACTUAL"
-            [[ "$ACTUAL" == "$EXPECTED" ]] || exit 1
+            verify_tag "$t"
           done < "$RUNNER_TEMP/published-tags"
           echo "检查 $SHA_TAG"
-          OUT=$(docker buildx imagetools inspect "$SHA_TAG" --raw)
+          for delay in 0 3 8 15 30; do
+            sleep "$delay"
+            if OUT=$(docker buildx imagetools inspect "$NAME@$EXPECTED" --raw 2>"$RUNNER_TEMP/index-error"); then break; fi
+            if [[ "$delay" == 30 ]] || ! grep -Eiq 'manifest unknown|manifest_unknown|: not found|404 Not Found' "$RUNNER_TEMP/index-error"; then
+              cat "$RUNNER_TEMP/index-error" >&2
+              exit 1
+            fi
+          done
           # 合成成功 ≠ 合对了。逐个确认两种架构都在 manifest 里 ——
           # 少一个的话,那一半用户拉下来才会发现,而那时已经发出去了。
           #

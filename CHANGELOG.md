@@ -90,6 +90,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Storyboard layouts · 分镜密度切换 | [v14.52.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.52.0) | [Storyboard layouts](docs/creator-guide.md) |
 | Compare candidate frames · 候选图对比与撤销 | [v14.53.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.53.0) | [Inspect a batch, pick a frame and undo](docs/creator-guide.md) |
 | Trace references · 参考图来源追踪 | [v14.54.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.54.0) | [Review planned references for a shot](docs/creator-guide.md) |
+| Edit shot action · 动作和固定外形分栏 | [v14.55.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.55.0) | [Change the action without overwriting character details](docs/creator-guide.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

@@ -552,6 +552,14 @@ async function main() {
     assert.equal((await noteList())[0].line,null);
     assert.equal((await notes.DELETE(noteRequest('DELETE',{id:point.id,version:2}),context)).status,200);
     assert.equal((await noteList()).length,0);
+    const beforeAction=await read();
+    const shotEdit={revision:beforeAction.scriptRevision,index:0,changes:{action:'Turn around'}};
+    const saveAction=(edit)=>PATCH(req('PATCH',{assetId:asset.id,shotEdit:edit}),context);
+    assert.equal((await saveAction({...shotEdit,changes:{characters:[]}})).status,400);
+    assert.equal((await saveAction(shotEdit)).status,200);
+    assert.equal((await saveAction(shotEdit)).status,409);
+    assert.deepEqual((await read()).data,{...beforeAction.data,shots:[{...shots[0],action:'Turn around'}]});
+    console.log('OK action-only edits preserve cast and reject stale revisions');
     console.log('OK script review notes expire on revision and retain resolution status');
     assert(await deleteProjectCascade(p.id,u.id));
     console.log('OK polish history preserves shots and rejects stale saves');

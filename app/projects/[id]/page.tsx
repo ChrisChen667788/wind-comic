@@ -62,6 +62,8 @@ import { ParamLinkagePanel } from '@/components/project/param-linkage-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
+import { ShotActionFields } from '@/components/project/shot-action-fields';
+import { changedShotFields, readShotFields } from '@/lib/shot-fields';
 import { pickScriptAsset } from '@/lib/script-asset';
 
 // 代码分割:时间线是 projects 详情页里最重的组件(~1182 行 + 拖拽/音频依赖),
@@ -173,7 +175,8 @@ export default function ProjectDetailPage() {
   // Editing state
   const [editingShot, setEditingShot] = useState<number | null>(null);
   const [editingCharacter, setEditingCharacter] = useState<string | null>(null);
-  const [shotDraft, setShotDraft] = useState<{ sceneDescription: string; dialogue: string; emotion: string }>({ sceneDescription: '', dialogue: '', emotion: '' });
+  const [shotDraft, setShotDraft] = useState(() => readShotFields());
+  const [shotBase, setShotBase] = useState<{assetId:string;revision:string;original:ReturnType<typeof readShotFields>}>();
   const [characterDraft, setCharacterDraft] = useState<string>('');
   const [saving, setSaving] = useState(false);
   // AI 助手侧栏开关 — alt+/ 也能呼出
@@ -255,61 +258,47 @@ export default function ProjectDetailPage() {
   };
 
   const startEditShot = (shotIndex: number, shot: any) => {
+    const original = readShotFields(shot);
+    setShotBase({ assetId: scriptAsset.id, revision: scriptAsset.scriptRevision, original });
+    setShotDraft(original);
     setEditingShot(shotIndex);
-    setShotDraft({
-      sceneDescription: shot.sceneDescription || '',
-      dialogue: shot.dialogue || '',
-      emotion: shot.emotion || '',
-    });
   };
 
   const cancelEditShot = () => {
     setEditingShot(null);
-    setShotDraft({ sceneDescription: '', dialogue: '', emotion: '' });
+    setShotBase(undefined);
+    setShotDraft(readShotFields());
   };
 
   const saveShot = async (shotIndex: number) => {
-    if (!project) return;
-    const assets = project.assets || [];
-    const scriptAsset: any = pickScriptAsset(assets.filter((a: any) => a.type === 'script') as any[]).row; // 主稿:第一条可能是翻译稿
-    if (!scriptAsset) return;
-
-    const script = (scriptAsset?.data?.shots?.[0]?.shotId || scriptAsset?.data?.shots?.[0]?.scriptSource) ? scriptAsset.data : project.scriptData || scriptAsset?.data;
-    if (!script) return;
-
-    const updatedShots = (script.shots || []).map((s: any, i: number) =>
-      i === shotIndex ? {
-        ...s, ...shotDraft,
-        ...(s.scriptSource && ((s.dialogue || '') !== shotDraft.dialogue || (s.sceneDescription || '') !== shotDraft.sceneDescription)
-          ? { scriptSource: { ...s.scriptSource, edited: true } } : {}),
-      } : s
-    );
-    const updatedData = { ...scriptAsset.data, shots: updatedShots };
-
+    if (!project || !shotBase || editingShot !== shotIndex || saving) return;
+    const { assetId, revision, original } = shotBase;
+    const changes = changedShotFields(original, shotDraft);
+    if (!Object.keys(changes).length) return cancelEditShot();
     setSaving(true);
     try {
+      if (assetId !== scriptAsset?.id || revision !== scriptAsset.scriptRevision)
+        throw new Error('当前主稿已变化，请先复制改动再重新打开。');
       const res = await fetch(`/api/projects/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ assetId: scriptAsset.id, data: updatedData }),
+        body: JSON.stringify({ assetId, shotEdit: { revision, index: shotIndex, changes } }),
       });
-      if (res.ok) {
-        setProject((prev: any) => ({
-          ...prev,
-          scriptData: prev.scriptData
-            ? { ...prev.scriptData, shots: updatedShots }
-            : prev.scriptData,
-          assets: prev.assets.map((a: any) =>
-            a.id === scriptAsset.id ? { ...a, data: updatedData } : a
-          ),
-        }));
-        setEditingShot(null);
-      }
+      const result = await res.json().catch(() => null);
+      if (!res.ok || !result?.shot || !result.scriptRevision)
+        throw new Error(result?.message || '保存失败，请保留改动后重试。');
+      setProject((prev: any) => {
+        if (prev?.id !== id) return prev;
+        const current = prev.assets.find((a:any) => a.id === assetId);
+        if (current?.scriptRevision !== revision) return prev;
+        const shots = current.data.shots.slice();
+        shots[shotIndex] = result.shot;
+        return { ...prev, assets: prev.assets.map((a: any) => a.id === assetId
+          ? { ...a, scriptRevision:result.scriptRevision, data:{ ...a.data, shots } } : a) };
+      });
+      cancelEditShot();
     } catch (e) {
-      // v12.300:此前只 console.error —— 弹框保持打开、loading 消失、零提示,
-      // 用户不知道该重试还是放弃,也不确定内容有没有存进去。
-      console.error('Failed to save shot:', e);
-      showToast({ title: '保存失败', description: (e instanceof Error ? e.message : '请检查网络后重试').slice(0, 120), type: 'error', duration: 4000 });
+      showToast({ title: '保存失败', description: (e instanceof Error ? e.message : '请检查网络后重试').slice(0, 120), type: 'error', duration: 5000 });
     } finally {
       setSaving(false);
     }
@@ -407,7 +396,7 @@ export default function ProjectDetailPage() {
   // v12.425 导演评分可能只有壳没有分(旧项目/评审未跑完)——
   // 光判 review 存在就打印出「undefined/100」,截图里真出现过。以「有没有分」为准。
   const reviewScore = normalizeReviewScore(review?.overallScore);
-  const script = (scriptAsset?.data?.shots?.[0]?.shotId || scriptAsset?.data?.shots?.[0]?.scriptSource) ? scriptAsset.data : project.scriptData || scriptAsset?.data;
+  const script = Array.isArray(scriptAsset?.data?.shots) && scriptAsset.data.shots.length ? scriptAsset.data : project.scriptData || scriptAsset?.data;
   const referenceHistory = activeTab === 'storyboard' ? groupReferenceHistory(assets) : undefined;
   const boardScripts = storyboardScriptMap(Array.isArray(script?.shots) ? script.shots : []);
 
@@ -711,12 +700,13 @@ export default function ProjectDetailPage() {
                           <button onClick={() => saveShot(i)} disabled={saving} className="cinema-btn-primary !text-xs !py-1 disabled:opacity-50">
                             <Save className="w-3 h-3" /> 保存
                           </button>
-                          <button onClick={cancelEditShot} className="cinema-btn-ghost !text-xs !py-1">
+                          <button onClick={cancelEditShot} disabled={saving} className="cinema-btn-ghost !text-xs !py-1">
                             <X className="w-3 h-3" /> 取消
                           </button>
                         </div>
                       ) : (
-                        <button onClick={() => startEditShot(i, shot)} className="cinema-btn-ghost !text-xs !py-1">
+                        project.canEdit !== false && script === scriptAsset?.data && scriptAsset?.scriptRevision &&
+                        <button disabled={saving} onClick={() => startEditShot(i, shot)} className="cinema-btn-ghost !text-xs !py-1">
                           <Pencil className="w-3 h-3" /> 编辑
                         </button>
                       )}
@@ -725,7 +715,9 @@ export default function ProjectDetailPage() {
 
                   <ShotSource source={shot.scriptSource} />
                   {editingShot === i ? (
-                    <div className="space-y-2.5 mt-2">
+                    <fieldset disabled={saving} className="min-w-0 space-y-2.5 mt-2">
+                      <ShotActionFields shot={shot} cast={script.characters} locked={project.lockedCharacters}
+                        value={shotDraft.action} onChange={action => setShotDraft(d => ({ ...d, action }))} />
                       <div>
                         <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">场景描述</label>
                         <textarea
@@ -753,10 +745,11 @@ export default function ProjectDetailPage() {
                           className="cinema-input w-full text-sm"
                         />
                       </div>
-                    </div>
+                    </fieldset>
                   ) : (
                     <>
                       <p className="cinema-subhead text-sm opacity-90">{shot.sceneDescription}</p>
+                      {typeof shot.action === 'string' && shot.action && <p className="mt-1.5 text-xs [overflow-wrap:anywhere]">动作 · {shot.action}</p>}
                       {shot.dialogue && <p className="text-xs text-[var(--cinema-blue)] mt-1.5 italic">「{shot.dialogue}」</p>}
                       {shot.beat && <p className="cinema-mono text-[10px] opacity-50 mt-1">节拍 · {shot.beat}</p>}
                     </>

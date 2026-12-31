@@ -29,8 +29,16 @@ function publish(flag: string, isTag=false) {
       'mkdir -p "$RUNNER_TEMP/digest-amd64" "$RUNNER_TEMP/digest-arm64"',
       'echo amd > "$RUNNER_TEMP/digest-amd64/amd64"',
       'echo arm > "$RUNNER_TEMP/digest-arm64/arm64"',
-      'gh() { if [[ "$FLAG" == old ]]; then echo other; else echo "$GITHUB_SHA"; fi; }',
+      'gh() { if [[ "$FLAG" == old || -f "$RUNNER_TEMP/moved" ]]; then echo other; else echo "$GITHUB_SHA"; fi; }',
+      'sleep() { if [[ "$FLAG" == deniedLate && $1 != 0 ]]; then exit 78; fi; }',
       'docker() {',
+      '  if [[ "$FLAG" == deniedLate && $3 == create ]]; then echo "denied: not found" >&2; return 1; fi',
+      '  if [[ "$FLAG" == moved && $3 == create && ! -f "$RUNNER_TEMP/moved" ]]; then touch "$RUNNER_TEMP/moved"; echo "layer: not found" >&2; return 1; fi',
+      '  if [[ "$FLAG" == lag && $3 == create && ! -f "$RUNNER_TEMP/tried" ]]; then touch "$RUNNER_TEMP/tried"; echo "not found: not found" >&2; return 1; fi',
+      '  if [[ "$FLAG" == stale && $4 == *:latest && ! -f "$RUNNER_TEMP/old" ]]; then touch "$RUNNER_TEMP/old"; echo "Digest: previous"; return 0; fi',
+      '  if [[ "$FLAG" == lag && $4 == *:sha-* && ! -f "$RUNNER_TEMP/lag" ]]; then touch "$RUNNER_TEMP/lag"; echo "fixture: not found" >&2; return 1; fi',
+      '  if [[ "$FLAG" == lag && $4 == *:commit-* && ! -f "$RUNNER_TEMP/index" ]]; then touch "$RUNNER_TEMP/index"; echo "fixture: not found" >&2; return 1; fi',
+      '  if [[ "$FLAG" == missing && $4 == *:latest ]]; then echo "fixture: not found" >&2; return 1; fi',
       '  [[ "$1 $2" == "buildx imagetools" ]] || return 2',
       '  if [[ $3 == create ]]; then echo "CREATE $*"; touch "$RUNNER_TEMP/pushed"; return 0; fi',
       '  if [[ $4 == *:commit-* && ! -f "$RUNNER_TEMP/pushed" ]]; then',
@@ -78,4 +86,22 @@ it('fails when an alias diverges and never moves latest from an old run',()=>{
   const old=publish('old');
   expect(old.status).toBe(0);
   expect(old.created[0]).not.toContain(':latest');
+});
+
+it.each(['lag','stale'])('rechecks delayed registry visibility without replacing the commit index (%s)',flag=>{
+  const result=publish(flag);
+  expect(result.status,result.error).toBe(0);
+  expect(result.created).toHaveLength(1);
+  expect(result.created[0]).not.toContain(':commit-');
+  expect(result.created[0]).toContain(image+'@'+digest);
+});
+
+it('keeps the job red when the registry never exposes the published alias',()=>{
+  expect(publish('missing').status).toBe(1);
+});
+
+it.each(['deniedLate','moved'])('never retries a denied write or moves latest after main advances (%s)',flag=>{
+  const result=publish(flag);
+  expect(result.status).toBe(1);
+  expect(result.created).toEqual([]);
 });

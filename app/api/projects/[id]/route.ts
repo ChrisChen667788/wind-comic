@@ -1,3 +1,4 @@
+import { applyShotFields } from '@/lib/shot-fields';
 import { isPrimaryScript } from '@/lib/script-asset';
 import { scriptAssetRevision } from '@/lib/polish-revision';
 import { getDbDriver } from '@/lib/db-driver';
@@ -35,6 +36,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       id: a.id,
       type: a.type,
       name: a.name,
+      ...(a.type === 'script' && isPrimaryScript(a.name) && typeof a.data === 'string'
+        ? {scriptRevision: scriptAssetRevision(a.data)} : {}),
       data: JSON.parse(a.data || '{}'),
       mediaUrls,
       ...(['character','scene','storyboard','storyboard-sketch','styleBible'].includes(a.type) && {
@@ -108,7 +111,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const { assetId, data } = body;
 
-  if (!assetId || (data === undefined && body.polishRevision === undefined)) {
+  if (!assetId || (data === undefined && body.polishRevision === undefined && body.shotEdit === undefined)) {
     return NextResponse.json({ message: 'assetId and data are required' }, { status: 400 });
   }
 
@@ -118,6 +121,22 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const asset = await getAsset(assetId);
   if (!asset || asset.project_id !== id) return NextResponse.json({ message: 'Asset not found' }, { status: 404 });
+
+  if (body.shotEdit !== undefined) {
+    const edit = body.shotEdit;
+    if (data !== undefined || body.polishRevision !== undefined || !edit || typeof edit.revision !== 'string')
+      return NextResponse.json({ message: '请只提交本镜改动。' }, { status: 400 });
+    const conflict = () => NextResponse.json({ message: '主稿已更新。请复制当前改动，刷新后重新核对。' }, { status: 409 });
+    if (asset.type !== 'script' || !isPrimaryScript(asset.name) || typeof asset.data !== 'string' ||
+        scriptAssetRevision(asset.data) !== edit.revision) return conflict();
+    const stored = safeJsonParse<Record<string, unknown> | null>(asset.data, null, { context: 'shot-edit' });
+    if (!stored) return conflict();
+    const updated = applyShotFields(stored, edit.index, edit.changes);
+    if (!updated) return NextResponse.json({ message: '请检查镜头、可编辑字段和文字长度。' }, { status: 400 });
+    if (!await updateAssetDataInProject(assetId, id, updated, asset.data)) return conflict();
+    return NextResponse.json({ success: true, shot: updated.shots[edit.index],
+      scriptRevision: scriptAssetRevision(JSON.stringify(updated)) });
+  }
 
   if (body.polishRevision !== undefined) {
     if (asset.type === 'script' && !isPrimaryScript(asset.name))

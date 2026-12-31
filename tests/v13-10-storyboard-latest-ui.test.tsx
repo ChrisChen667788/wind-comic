@@ -124,3 +124,32 @@ describe('v13.10 · 导演台 / 创建页节点图', () => {
     expect(screen.getByText(/新稿二/)).toBeTruthy();
   }, 20_000);
 });
+
+it('edits an action on a legacy script without resending its appearance, and reopens the saved value', async () => {
+  const call=routeFetch();
+  const patch:unknown[]=[];
+  const shot={shotNumber:1,action:'站立',characters:['小满'],dialogue:'来了'};
+  const script={shots:[shot],characters:[{name:'小满',appearance:'圆眼镜'}]};
+  const scriptRow={id:'main',name:'剧本',type:'script',data:script,scriptRevision:'first'};
+  vi.stubGlobal('fetch',async (url:string,init?:RequestInit)=>{
+    if (String(url)==='/api/projects/p-v1310') {
+      if (init?.method==='PATCH') {
+        patch.push(JSON.parse(String(init.body)));
+        return Response.json({success:true,scriptRevision:'second',shot:{...shot,action:'挥手'}});
+      }
+      return Response.json({...PROJECT,scriptData:{shots:[{shotNumber:1,action:'旧缓存'}]},assets:[scriptRow]});
+    }
+    return call(url,init);
+  });
+  await renderPage();
+  fireEvent.click(screen.getByRole('tab',{name:/剧本/}));
+  fireEvent.click(await screen.findByRole('button',{name:'编辑'}));
+  expect(screen.getByText('圆眼镜')).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('本镜动作'),{target:{value:'挥手'}});
+  fireEvent.click(screen.getByRole('button',{name:'保存'}));
+  expect(await screen.findByText('动作 · 挥手')).toBeTruthy();
+  expect(patch).toEqual([{assetId:'main',shotEdit:{revision:'first',index:0,changes:{action:'挥手'}}}]);
+  fireEvent.click(screen.getByRole('button',{name:'编辑'}));
+  expect((screen.getByLabelText('本镜动作') as HTMLTextAreaElement).value).toBe('挥手');
+  expect(screen.getByText('圆眼镜')).toBeTruthy();
+},30000);
