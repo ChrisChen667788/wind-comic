@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { executionGraph } from '@/lib/workflow-replay';
+import { executionGraph, type StudioMode } from '@/lib/workflow-replay';
 import { ReplayPanel, type StudioRecord, type ReplayRequest } from './replay-panel';
 import { nanoid } from 'nanoid';
 import {
@@ -31,6 +31,7 @@ export default function WorkflowStudioPage() {
   const [running, setRunning] = useState(false);
   const [ideaInput, setIdeaInput] = useState('一个都市悬疑短剧');
   const [msg, setMsg] = useState<string | null>(null);
+  const [interrupted, setInterrupted] = useState<{ graph: WorkflowGraph; mode: StudioMode; idea: string; attempt: string } | null>(null);
   const [record, setRecord] = useState<StudioRecord | null>(null);
   const [runSteps, setRunSteps] = useState<Array<{ nodeId: string; kind: string; status: string; ms: number; reused?: boolean; error?: string }> | null>(null);
   const [savedList, setSavedList] = useState<Array<{ id: string; name: string }>>([]);
@@ -86,7 +87,31 @@ export default function WorkflowStudioPage() {
     finally { setSaving(false); }
   };
 
+  const recover = async () => {
+    if (!interrupted || running) return;
+    setRunning(true);
+    const { graph: last, mode, idea, attempt } = interrupted;
+    try {
+      const res = await fetch(`/api/workflows/${encodeURIComponent(last.id)}/execute/stream`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({ mode, input: { idea }, recover: attempt }),
+      });
+      const result = await res.json();
+      if (!res.ok) throw new Error(result.error || '查询失败');
+      if (result.pending) return setMsg('上次运行仍在处理中，请稍后再查询。');
+      if (!result.checkpoint || !Array.isArray(result.steps)) throw new Error('记录不完整');
+      setRecord({ ...result.checkpoint, graph: last, mode, idea });
+      setRunSteps(result.steps);
+      setInterrupted(null);
+      setMsg(`已取回上次结果，可用 ${result.checkpoint.available.length} 步。本次查询未运行任何步骤。`);
+    } catch (e) {
+      setMsg(e instanceof Error ? e.message : '连接中断，请稍后查询');
+    } finally { setRunning(false); }
+  };
+
   const run = async (mode: 'dry-run' | 'real', retry?: ReplayRequest) => {
+    if (interrupted || running) return;
+    const attempt = nanoid(24);
     const supported = executionGraph(graph, mode);
     if (retry && !supported) return;
     if (mode === 'real' && !retry && !window.confirm('将从头执行整条工作流，可能产生费用。确认继续？')) return;
@@ -99,11 +124,13 @@ export default function WorkflowStudioPage() {
       const saved = await fetch('/api/workflows', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(graph) });
       if (!saved.ok) throw new Error('工作流未保存，已停止执行');
       const { parseSSEChunk } = await import('@/lib/sse');
+      if (supported) setInterrupted({ graph, mode, idea: ideaInput, attempt });
       const res = await fetch(`/api/workflows/${encodeURIComponent(graph.id)}/execute/stream`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ mode, input: { idea: ideaInput }, expectedGraph: supported ? undefined : graph, studio: supported ? { graph, ...retry } : undefined }),
+        body: JSON.stringify({ mode, input: { idea: ideaInput }, onFailure: supported ? 'continue' : 'abort', expectedGraph: supported ? undefined : graph, studio: supported ? { graph, attempt, ...retry } : undefined }),
       });
       if (!res.ok || !res.body) {
+        if ([400, 401, 403, 404, 409].includes(res.status)) setInterrupted(null);
         const b = await res.json().catch(() => ({}));
         throw new Error(b?.error || `HTTP ${res.status}`);
       }
@@ -125,10 +152,12 @@ export default function WorkflowStudioPage() {
           else if (ev.event === 'step-done') setStatus(ev.data.nodeId, 'done');
           else if (ev.event === 'step-error') setStatus(ev.data.nodeId, 'failed');
           else if (ev.event === 'done') {
+            setInterrupted(null);
             const checkpoint = ev.data?.checkpoint;
             if (checkpoint) setRecord({ ...checkpoint, graph, idea: ideaInput, mode });
             if (Array.isArray(ev.data?.result?.steps)) setRunSteps(ev.data.result.steps);
-            setMsg(ev.data?.result?.ok ? `${tag} 执行完成 ✓` : `${tag} 完成 (有失败步骤)`);
+            setMsg(!retry && ev.data?.result?.steps?.some((s: {status: string}) => s.status === 'skipped')
+              ? `${tag} 有步骤未执行，请核对运行结果` : ev.data?.result?.ok ? `${tag} 执行完成 ✓` : `${tag} 完成 (有失败步骤)`);
             if (!checkpoint) setMsg(prev => prev + ' · 当前流程或结果不支持局部复用');
             finished = true;
           } else if (ev.event === 'error') {
@@ -137,7 +166,7 @@ export default function WorkflowStudioPage() {
         }
       }
       if (!finished) throw new Error('连接中断，执行结果待核对，请勿重复提交');
-    } catch (e) { setMsg('执行失败: ' + (e instanceof Error ? e.message : '')); }
+    } catch (e) { setMsg('未收到完整结果， ' + (e instanceof Error ? e.message : '')); }
     finally { setRunning(false); }
   };
 
@@ -147,13 +176,13 @@ export default function WorkflowStudioPage() {
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-sm"><ArrowLeft className="w-4 h-4" /> 返回</Link>
         <h1 className="inline-flex items-center gap-2 text-lg font-semibold"><Workflow className="w-5 h-5 text-indigo-400" /> Agent 编排工作室</h1>
         <div className="flex gap-2">
-          <button onClick={save} disabled={saving || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={save} disabled={saving || !!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} 保存
           </button>
-          <button onClick={() => run('dry-run')} disabled={running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={() => run('dry-run')} disabled={!!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} dry-run
           </button>
-          <button onClick={() => run('real')} disabled={running || !validation.valid} title="真跑 orchestrator (需配置 LLM key)" className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={() => run('real')} disabled={!!interrupted || running || !validation.valid} title="真跑 orchestrator (需配置 LLM key)" className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} 真实运行
           </button>
         </div>
@@ -161,10 +190,18 @@ export default function WorkflowStudioPage() {
 
       {msg && <div className="mb-3 text-sm text-amber-300">{msg}</div>}
 
-      {record && !running && <ReplayPanel key={record.id} record={record} graph={graph} idea={ideaInput} run={run} />}
+      {interrupted && !running && <div className="mb-4 p-4 border border-amber-400/40 rounded-lg text-sm space-y-3">
+        <p>上次请求可能已执行。请在本页查询，结果在同一台服务器最多保留 15 分钟。不会自动重试。</p>
+        <button className="cinema-btn cinema-btn-primary mr-4" onClick={recover}>查询上次结果</button>
+        <button className="underline" onClick={() => {
+          if (!window.confirm('关闭后将无法在本页找回上次结果。已发出的调用仍可能计费，确定关闭？')) return;
+          setInterrupted(null); setRecord(null); setRunSteps(null); setMsg(null);
+        }}>放弃恢复</button>
+      </div>}
+      {record && !interrupted && !running && <ReplayPanel key={record.id} record={record} graph={graph} idea={ideaInput} run={run} />}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 左: 编辑 */}
-        <fieldset disabled={running} className="min-w-0 lg:col-span-2 space-y-3">
+        <fieldset disabled={running || !!interrupted} className="min-w-0 lg:col-span-2 space-y-3">
           <div className="flex items-center gap-2">
             <input value={graph.name} onChange={(e) => setName(e.target.value)} className="cinema-input min-w-0 flex-1 !text-sm" placeholder="工作流名称" />
             {savedList.length > 0 && (
@@ -255,7 +292,7 @@ export default function WorkflowStudioPage() {
                         : <span className="w-3 h-3 inline-block rounded-full border border-white/20" />}
                       {graph.nodes.find((n) => n.id === s.nodeId)?.label || s.nodeId}
                     </span>
-                    <span className="text-white/40 tabular-nums">{s.reused ? '复用' : s.ms ? `${s.ms}ms` : ''}</span>
+                    <span className="text-white/40 tabular-nums">{s.reused ? '复用' : s.status === 'failed' ? '失败' : s.status === 'skipped' ? (record?.available.includes(s.nodeId) ? '保留' : '未执行') : s.ms ? `${s.ms}ms` : ''}</span>
                   </div>
                 ))}
               </div>

@@ -13,7 +13,7 @@ import { getWorkflow } from '@/lib/agent-workflow';
 import { executeWorkflow } from '@/lib/workflow-engine';
 import { runWorkflowReal, checkRealRunCapability } from '@/lib/workflow-real-runner';
 import { createSSEResponse, type SSESend } from '@/lib/sse';
-import { beginStudioRun } from '@/lib/workflow-checkpoints';
+import { beginStudioRun, recoverStudioRun } from '@/lib/workflow-checkpoints';
 import '@/lib/workflow-builtins';
 
 export const runtime = 'nodejs';
@@ -29,9 +29,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (wf.userId !== payload.sub) return new Response(JSON.stringify({ error: 'Forbidden' }), { status: 403 });
 
   let body: any = {};
-  try { body = await request.json(); } catch {}
+  try { body = request.body ? await request.json() : {}; } catch {
+    return Response.json({ error: '工作流请求不完整' }, { status: 400 });
+  }
   const mode = body?.mode === 'real' ? 'real' : 'dry-run';
-  const onFailure = body?.onFailure === 'continue' ? 'continue' : 'abort';
+  const onFailure: 'continue' | 'abort' = body?.onFailure === 'continue' ? 'continue' : 'abort';
   const input = body?.input && typeof body.input === 'object' ? body.input : {};
   // v12.448(对抗复查挖出,v4.1.4 起就在):input.projectId 此前**从不校验归属** —— 真跑会把结果写进这个项目、
   // 编排器还会读它的导演台站位与参考视频;任何登录用户填别人的项目号就能越权读写。带了就必须有编辑权限。
@@ -47,6 +49,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return Response.json({error:'工作流已更改，请重新核对后再执行。本次没有运行任何步骤。'},{status:409});
   }
 
+  if (body?.recover !== undefined) {
+    const status = recoverStudioRun({ owner: payload.sub, graph: wf.graph, mode, input }, body.recover);
+    return status ? Response.json(status, { headers: { 'Cache-Control': 'no-store' } })
+      : Response.json({ error: '暂时查不到这次运行。请核对原工作流、服务实例和时间，不要重复提交。' }, { status: 404 });
+  }
   if (mode === 'real') {
     const cap = checkRealRunCapability();
     if (!cap.llm) return new Response(JSON.stringify({ error: cap.reason }), { status: 400 });
@@ -59,6 +66,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   return createSSEResponse(async (send: SSESend, signal) => {
     const hooks = {
       signal, replay: studio?.replay, states: studio?.states,
+      onFailure: studio ? onFailure : undefined,
       onStepStart: (nodeId: string, kind: string) => send({ event: 'step-start', data: { nodeId, kind } }),
       onStepDone: (nodeId: string) => send({ event: 'step-done', data: { nodeId } }),
       onStepError: (nodeId: string, error: string) => send({ event: 'step-error', data: { nodeId, error } }),

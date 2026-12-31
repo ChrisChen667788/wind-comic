@@ -7,6 +7,7 @@ export interface StudioRecord extends ReplayBasis {
   id: string;
   mode: StudioMode;
   idea: string;
+  failed: string[];
   seconds: number;
   rate: number;
 }
@@ -22,6 +23,7 @@ export function ReplayPanel({ graph, record, idea, run }: {
   idea: string;
   run: (mode: StudioMode, request: ReplayRequest) => void;
 }) {
+  const unchanged = JSON.stringify(record.graph) === JSON.stringify(graph);
   const [selected, setSelected] = useState<string[]>([]);
   const targets = selected.filter(id => graph.nodes.some(n => n.id === id));
   const { mode, seconds, rate } = record;
@@ -39,13 +41,19 @@ export function ReplayPanel({ graph, record, idea, run }: {
     <h2 className="font-semibold text-sm mb-2">局部重跑 · {mode === 'real' ? '真实运行' : '试跑'}</h2>
     <p className="text-white/75 leading-5">勾选要重新生成的步骤或最终目标。自动补齐有变化的上游，未选下游等待更新。服务端最多保留 15 分钟。</p>
     {mode === 'real' && <p className="text-white/75">角色设计先读取风格，场景设计再读取角色参考。</p>}
+    {record.failed.length > 0 && <div className="my-3 rounded-lg bg-rose-400/10 p-3 text-rose-200">
+      <p>已保留 {record.available.length} 个可用结果。失败步骤为 {record.failed.map(id => record.graph.nodes.find(n => n.id === id)?.label || id).join('、')}。</p>
+      {unchanged ? <button className="mt-2 underline underline-offset-4" onClick={() => setSelected(record.failed)}>
+        仅选中失败步骤
+      </button> : <p>流程已修改，请重新选择目标并检查上游。</p>}
+    </div>}
     <div className="flex flex-wrap items-center gap-2 my-3">
       {order.levels.map((ids, i) => <div key={i} className="flex flex-wrap gap-1 items-center">
         {i > 0 && <span aria-hidden="true" className="text-white/50">→</span>}
         {ids.map(id => {
           const node = graph.nodes.find(n => n.id === id)!;
           const action = plan?.run.includes(id) ? '重算' : plan?.reuse.includes(id) ? '复用'
-            : plan?.stale.includes(id) ? '待更新' : record.available.includes(id) ? '保留' : '无结果';
+            : plan?.stale.includes(id) ? '待更新' : record.failed.includes(id) ? '失败' : record.available.includes(id) ? '保留' : '无结果';
           const color = action === '重算' ? 'bg-amber-400/10 border-amber-400/50 text-amber-200'
             : action === '复用' ? 'bg-emerald-400/10 border-emerald-400/40 text-emerald-200' : 'border-white/15 text-white/70';
           return <label key={id} className={`cursor-pointer rounded-lg border px-2 py-2 break-all ${color}`}>
