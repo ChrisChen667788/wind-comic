@@ -11,6 +11,8 @@
  * 投影法对条漫/规则网格准;不规则跨栏布局切不准(需 CV,暂不支持),后端 hint 会提示。
  */
 
+import { GridControls } from '@/components/comic/grid-controls';
+import { gridGeometry, gridPanels, type Grid } from '@/lib/comic-grid';
 import { useRef, useState } from 'react';
 import { Upload, Link as LinkIcon, GridFour, Warning as AlertTriangle, CircleNotch as Loader2, Rows, Scissors, FilmReel, Download, FilmSlate, X, Sparkle as Sparkles } from '@phosphor-icons/react';
 import Link from 'next/link';
@@ -31,6 +33,9 @@ export default function ComicPanelsPage() {
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null);
   const [detecting, setDetecting] = useState(false);
   const [panels, setPanels] = useState<Panel[] | null>(null);
+  const [grid,setGrid]=useState<Grid>();
+  const [imageVersion,setImageVersion]=useState(0);
+  const generation=useRef(0);
   const [summary, setSummary] = useState('');
   const [hint, setHint] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
@@ -82,49 +87,81 @@ export default function ComicPanelsPage() {
     }
   };
 
-  const uploadFile = async (file: File) => {
-    if (!file.type.startsWith('image/')) { showToast({ title: '只能上传图片', type: 'error' }); return; }
-    if (file.size > 10 * 1024 * 1024) { showToast({ title: '图片太大(上限 10MB)', type: 'error' }); return; }
-    const form = new FormData();
-    form.append('file', file);
+  const sourceRequest = useRef(0);
+  const gridEdits = useRef(0);
+  const [uploading, setUploading] = useState(false);
+  const replacePage = async (source: File | string) => {
+    if (grid && !window.confirm('替换原图会清除手动分格和气泡。请先保存分格。确定替换？')) return;
+    const request = ++sourceRequest.current;
+    const before = gridEdits.current;
+    const byUrl = typeof source === 'string';
+    const failure = byUrl ? 'URL 抓取失败' : '上传失败';
+    setUploading(true);
     try {
-      const res = await fetch('/api/upload/character-face', { method: 'POST', body: form });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast({ title: body.error || '上传失败', type: 'error' }); return; }
+      const form = new FormData();
+      if (!byUrl) form.append('file', source);
+      const res = await fetch('/api/upload/character-face', byUrl ? {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ imageUrl: source }),
+      } : { method: 'POST', body: form });
+      const body = await res.json().catch(() => null);
+      if (request !== sourceRequest.current) return;
+      if (!res.ok || typeof body?.url !== 'string' || !body.url.trim()) {
+        showToast({ title: body?.error || failure, type: 'error' });
+        return;
+      }
+      if (before !== gridEdits.current) {
+        showToast({ title: '分格或气泡刚有改动，已保留原图。请保存后再替换。', type: 'warning' });
+        return;
+      }
       resetResult();
       setImageUrl(body.url);
       setImagePreview(body.url);
-    } catch (e) {
-      // 断网/传输层失败:fetch 直接 throw,若不接住就是静默的未处理 rejection、用户毫无反馈。
-      showToast({ title: e instanceof Error ? e.message : '上传失败,请检查网络', type: 'error' });
+      if (byUrl) {
+        setShowUrlInput(false);
+        setUrlDraft(current => current.trim() === source ? '' : current);
+      }
+    } catch {
+      if (request === sourceRequest.current) showToast({ title: failure + '，请检查网络', type: 'error' });
+    } finally {
+      if (request === sourceRequest.current) setUploading(false);
     }
   };
 
-  const acceptUrl = async () => {
+  const uploadFile = (file: File) => {
+    if (!file.type.startsWith('image/')) { showToast({ title: '只能上传图片', type: 'error' }); return; }
+    if (file.size > 10 * 1024 * 1024) { showToast({ title: '图片太大(上限 10MB)', type: 'error' }); return; }
+    void replacePage(file);
+  };
+
+  const acceptUrl = () => {
     const trimmed = urlDraft.trim();
     if (!trimmed) return;
     if (!/^https?:\/\//i.test(trimmed)) { showToast({ title: 'URL 必须以 http(s):// 开头', type: 'error' }); return; }
-    try {
-      const res = await fetch('/api/upload/character-face', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageUrl: trimmed }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) { showToast({ title: body.error || 'URL 抓取失败', type: 'error' }); return; }
-      resetResult();
-      setImageUrl(body.url);
-      setImagePreview(body.url);
-      setShowUrlInput(false);
-      setUrlDraft('');
-    } catch (e) {
-      showToast({ title: e instanceof Error ? e.message : 'URL 抓取失败,请检查网络', type: 'error' });
-    }
+    void replacePage(trimmed);
   };
 
-  const resetResult = () => { setPanels(null); setSummary(''); setHint(''); setErrorMsg(''); setNatural(null); setCropped(null); setCropError(''); };
+  const updateGrid=(next:Grid)=>{
+    gridEdits.current++;
+    if(!grid || JSON.stringify(gridGeometry(grid))!==JSON.stringify(gridGeometry(next))){
+      generation.current++;
+      setDetecting(false);setCropping(false);
+      setCropped(null);setCropError('');setErrorMsg('');setHint('');
+      const cells=gridPanels(next);
+      setPanels(cells);
+      setSummary('手动分格 · '+cells.length+' 格 · '+(next.rtl?'从右到左':'从左到右'));
+    }
+    setGrid(next);
+  };
+
+  const resetResult = () => { generation.current++; setImageVersion(v=>v+1); setGrid(undefined); setDetecting(false); setCropping(false); setPanels(null); setSummary(''); setHint(''); setErrorMsg(''); setNatural(null); setCropped(null); setCropError(''); };
 
   const detect = async () => {
     if (!imageUrl) { showToast({ title: '先上传一张漫画图', type: 'error' }); return; }
+    if(grid?.bubbles.some(r=>r.some(Boolean))&&!window.confirm('自动分格会清除已输入的气泡。确定继续？'))return;
+    const token=++generation.current;
+    gridEdits.current++;
+    setGrid(undefined);setSummary('');
     setDetecting(true);
     setPanels(null); setErrorMsg(''); setHint(''); setCropped(null); setCropError('');
     try {
@@ -133,6 +170,7 @@ export default function ComicPanelsPage() {
         body: JSON.stringify({ imageUrl }),
       });
       const body = await res.json().catch(() => ({}));
+      if(token!==generation.current)return;
       if (!res.ok) {
         const msg = body.message || `分格失败 (HTTP ${res.status})`;
         setErrorMsg(msg); showToast({ title: msg, type: 'error' });
@@ -143,24 +181,27 @@ export default function ComicPanelsPage() {
       setHint(body.hint || '');
       showToast({ title: `检出 ${body.panelCount} 格`, type: 'success' });
     } catch (e) {
+      if(token!==generation.current)return;
       const msg = e instanceof Error ? e.message : '网络错误,分格失败';
       setErrorMsg(msg); showToast({ title: msg, type: 'error' });
     } finally {
-      setDetecting(false);
+      if(token===generation.current)setDetecting(false);
     }
   };
 
   /** 裁图:把检出的每格从原图真正裁出来,得到可喂给单图变视频的素材图。 */
   const crop = async () => {
     if (!imageUrl) return;
+    const token=++generation.current;
     setCropping(true);
     setCropped(null); setCropError('');
     try {
       const res = await fetch('/api/comic/crop', {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ imageUrl }),
+        body: JSON.stringify({ imageUrl, grid:grid&&gridGeometry(grid) }),
       });
       const body = await res.json().catch(() => ({}));
+      if(token!==generation.current)return;
       if (!res.ok || !body?.ok) {
         const msg = body?.message || `裁图失败 (HTTP ${res.status})`;
         setCropError(msg); showToast({ title: msg, type: 'error' });
@@ -176,10 +217,11 @@ export default function ComicPanelsPage() {
         showToast({ title: `已裁出 ${body.count} 格`, type: 'success' });
       }
     } catch (e) {
+      if(token!==generation.current)return;
       const msg = e instanceof Error ? e.message : '网络错误,裁图失败';
       setCropError(msg); showToast({ title: msg, type: 'error' });
     } finally {
-      setCropping(false);
+      if(token===generation.current)setCropping(false);
     }
   };
 
@@ -191,26 +233,27 @@ export default function ComicPanelsPage() {
           漫转视频 · 分格台
         </h1>
         <p className="text-sm text-[var(--soft)] mt-1">
-          传一张漫画 → 投影法自动检出每格边界(条漫/规则网格最准)。分格后每格加动效 → 拼成动态漫剧(下一步)。
+          上传漫画，自动分格或手动调节网格。按阅读顺序裁出每格，再逐格加动效并拼接。
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 输入区 */}
-        <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
+        <div className="min-w-0 bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
           <label className="text-xs text-[var(--soft)] uppercase tracking-wider">漫画图</label>
           <div
             onClick={() => !imagePreview && fileRef.current?.click()}
-            className={`aspect-[3/4] max-h-[420px] rounded-xl overflow-hidden flex items-center justify-center border relative ${
-              imagePreview ? 'border-[#E8C547]/30 bg-black/20' : 'cursor-pointer border-dashed border-white/15 bg-white/[0.02] hover:bg-white/5'
+            className={`w-full rounded-xl overflow-hidden flex items-center justify-center border relative ${
+              imagePreview ? 'border-[#E8C547]/30 bg-black/20' : 'aspect-[3/4] max-h-[420px] cursor-pointer border-dashed border-white/15 bg-white/[0.02] hover:bg-white/5'
             }`}
           >
             {imagePreview ? (
               // 原图 + 分格框叠层。框用百分比定位,自适应任意显示尺寸。
-              <div className="relative w-full h-full">
+              <div key={imageVersion} className="relative mx-auto w-full"
+                style={natural?{maxWidth:420*natural.w/natural.h}:undefined}>
                 <img
                   loading="lazy" decoding="async" src={imagePreview} alt="comic"
-                  className="w-full h-full object-contain"
+                  className="block h-auto w-full"
                   onLoad={e => setNatural({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })}
                 />
                 {panels && natural && natural.w > 0 && natural.h > 0 && panels.map((p, i) => (
@@ -247,6 +290,7 @@ export default function ComicPanelsPage() {
               <LinkIcon className="w-3.5 h-3.5" /> 用 URL
             </button>
           </div>
+          {uploading && <p role="status" className="text-xs">正在读取原图，完成前会保留当前分格。</p>}
           {showUrlInput && (
             <div className="flex gap-1">
               <input type="url" value={urlDraft} onChange={e => setUrlDraft(e.target.value)}
@@ -258,15 +302,17 @@ export default function ComicPanelsPage() {
 
           <button
             onClick={detect}
-            disabled={detecting || !imageUrl}
+            disabled={detecting || cropping || !imageUrl}
             className="w-full px-4 py-2.5 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center justify-center gap-2"
           >
             {detecting ? (<><Loader2 className="w-4 h-4 animate-spin" /> 分格中…</>) : (<><Rows className="w-4 h-4" weight="bold" /> 自动分格</>)}
           </button>
+          {natural && <GridControls key={imageVersion} width={natural.w} height={natural.h} grid={grid}
+            busy={detecting||cropping} onChange={updateGrid} />}
         </div>
 
         {/* 结果区 */}
-        <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5">
+        <div className="min-w-0 bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5">
           <label className="text-xs text-[var(--soft)] uppercase tracking-wider">分格结果</label>
           {errorMsg ? (
             <div className="mt-3 text-center py-8">
@@ -295,7 +341,7 @@ export default function ComicPanelsPage() {
                             <span className="inline-block w-3 h-3 rounded-sm align-middle mr-1" style={{ background: BOX_COLORS[i % BOX_COLORS.length] }} />
                             <span className="text-white align-middle">{i + 1}</span>
                           </td>
-                          <td className="py-1.5 pr-3 text-[var(--muted)]">{p.row}/{p.col}</td>
+                          <td className="py-1.5 pr-3 text-[var(--muted)]">{p.row+1}/{p.col+1}</td>
                           <td className="py-1.5 pr-3 text-[var(--muted)]">{p.x},{p.y}</td>
                           <td className="py-1.5 text-[var(--muted)]">{p.w}×{p.h}</td>
                         </tr>
@@ -326,6 +372,7 @@ export default function ComicPanelsPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {cropped.map((c, i) => (
                       <div key={i} className="rounded-lg overflow-hidden border border-white/10 bg-black/20">
+                        {grid?.bubbles[c.row]?.[c.col] && <p className="whitespace-pre-wrap p-2 text-xs [overflow-wrap:anywhere]">{grid.bubbles[c.row][c.col]}</p>}
                         <img loading="lazy" decoding="async" src={c.url} alt={`分格 ${i + 1}`} className="w-full h-auto object-contain bg-black/30" />
                         <div className="flex items-center justify-between px-2 py-1.5 gap-1">
                           <span className="text-[10px] text-[var(--soft)]">第 {i + 1} 格</span>
@@ -347,7 +394,7 @@ export default function ComicPanelsPage() {
               )}
 
               <p className="text-[11px] text-[var(--soft)] mt-3 opacity-70 leading-relaxed">
-                ✦ 流程:分格 → 裁图(本页)→ 每格「单图变视频」加动效 → 下面**按分格顺序**贴回真片段拼成动态漫剧。
+                每格可以单独下载或送到「单图变视频」加动效。生成后在下方按阅读顺序添加片段。
               </p>
 
               {/* v12.256 真片段 → 动态漫剧:按分格顺序贴每格动效片段,顺序拼接 + 可选配乐 */}
@@ -357,7 +404,7 @@ export default function ComicPanelsPage() {
                   <span className="text-sm text-white font-medium">拼成动态漫剧 · 真片段按分格顺序</span>
                 </div>
                 <p className="text-[11px] text-[var(--soft)] mb-3 opacity-70 leading-relaxed">
-                  把每格「单图变视频」出的成片 URL **按阅读顺序**贴进来(≥2 段),顺序拼接成动态漫剧。可选配乐。
+                  至少添加两段。修改分格或阅读方向后，已添加的片段仍保持原顺序，请核对后再合成。
                   片段最好同编码/分辨率(通常同一 provider 出的就是),否则顺序拼接可能报错。
                 </p>
 
@@ -410,7 +457,7 @@ export default function ComicPanelsPage() {
             </div>
           ) : (
             <div className="mt-3 text-center text-[var(--soft)] text-sm opacity-60 py-10">
-              上传漫画后点「自动分格」——检出的格子会框在左图上,明细列在这里。
+              上传漫画后选择自动分格或应用手动网格。在原图上核对边界和阅读顺序。
             </div>
           )}
         </div>

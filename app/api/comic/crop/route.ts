@@ -14,14 +14,17 @@ import { detectComicPanels } from '@/lib/comic-panels-extract';
 import { cropPanels } from '@/lib/comic-crop';
 import { serveFilePathUrl } from '@/lib/serve-file-sign';
 import { LOCAL_STORAGE_ROOT } from '@/lib/storage';
-import { summarizePanels } from '@/lib/comic-panels';
+import sharp from 'sharp';
+import { createHash } from 'node:crypto';
+import { parseGrid, gridPanels, gridGeometry, maxComicCells } from '@/lib/comic-grid';
+import { summarizePanels, type Panel } from '@/lib/comic-panels';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 /** 单次裁图上限:正常漫画就几格~十几格,封顶防病态图算出成百上千格拖垮服务。 */
-const MAX_PANELS = 30;
+const MAX_PANELS = maxComicCells;
 
 export async function POST(request: NextRequest) {
   const g = requireUser(request);
@@ -50,11 +53,25 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const panels = await detectComicPanels(absPath, {
-      contentThreshold: numOr(body?.contentThreshold),
-      minGutterRatio: numOr(body?.minGutterRatio),
-      minBandRatio: numOr(body?.minBandRatio),
-    });
+    let panels: Panel[];
+    if (body.grid !== undefined) {
+      const meta = await sharp(absPath).metadata();
+      const rotate = (meta.orientation ?? 1) >= 5;
+      const w = (rotate ? meta.height : meta.width) || 0;
+      const h = (rotate ? meta.width : meta.height) || 0;
+      const grid = parseGrid(body.grid, w, h);
+      if (!grid || !w || !h || w * h > 64_000_000)
+        return NextResponse.json({ message: '请核对原图尺寸、分格数量和边界。手动分格上限为 6400 万像素。' }, {status:400});
+      panels = gridPanels(grid);
+      // A different reading order must never overwrite already shared crops.
+      stem += '-grid-' + createHash('sha256').update(JSON.stringify(gridGeometry(grid))).digest('hex').slice(0,24);
+    } else {
+      panels = await detectComicPanels(absPath, {
+        contentThreshold: numOr(body?.contentThreshold),
+        minGutterRatio: numOr(body?.minGutterRatio),
+        minBandRatio: numOr(body?.minBandRatio),
+      });
+    }
     if (panels.length === 0) {
       return NextResponse.json({
         ok: true, panels: [], count: 0,
@@ -63,7 +80,7 @@ export async function POST(request: NextRequest) {
       });
     }
     const capped = panels.slice(0, MAX_PANELS);
-    const cropped = await cropPanels(absPath, capped, LOCAL_STORAGE_ROOT, stem);
+    const cropped = await cropPanels(absPath, capped, LOCAL_STORAGE_ROOT, stem, body.grid !== undefined);
     return NextResponse.json({
       ok: true,
       count: cropped.length,
