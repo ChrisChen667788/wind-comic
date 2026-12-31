@@ -22,7 +22,7 @@ it('blocks invalid form submissions, then maps chosen values', async () => {
   change(screen.getByRole('textbox'), idea);
   change(screen.getByRole('combobox', { name: /画幅/ }), '9:16');
   change(screen.getByRole('combobox', { name: /单镜/ }), '8s');
-  fireEvent.click(screen.getByRole('button'));
+  fireEvent.click(screen.getByRole('button', { name: '预填到创作页' }));
   await waitFor(() => expect(apply).toHaveBeenCalledWith({ idea, style: 'Film', duration: '8s', aspect: '9:16' }));
 });
 it('uses single-use, bounded, in-memory transfers scoped to the current user', () => {
@@ -41,7 +41,7 @@ it('uses single-use, bounded, in-memory transfers scoped to the current user', (
 it('keeps the local script after a load error', async () => {
   render(<TemplateInputsForm apply={async () => { throw Error('请重试'); }}/>);
   fireEvent.change(screen.getByRole('textbox'), { target: { value: idea } });
-  fireEvent.click(screen.getByRole('button'));
+  fireEvent.click(screen.getByRole('button', { name: '预填到创作页' }));
   expect((await screen.findByRole('alert')).textContent).toBe('请重试');
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe(idea);
 });

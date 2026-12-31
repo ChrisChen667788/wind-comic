@@ -105,6 +105,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Search project assets · 从搜索结果回到原镜 | [v14.67.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.67.0) | [Find dialogue, shots and failed clips, then jump to the matching card](components/project/workspace-search.tsx) |
 | Template inputs · 模板参数带入创作工坊 | [v14.68.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.68.0) | [Carry an idea, shot length and aspect ratio into an editable draft](lib/template-inputs.ts) |
 | Public template fields · 跨账号分享模板 | [v14.69.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.69.0) | [Preview which fields other creators can use](lib/template-public.ts) |
+| Template preview · 模板两镜试跑 | [v14.70.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.70.0) | [Check two sample shots before committing to a render](lib/template-sample.ts) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

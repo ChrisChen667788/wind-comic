@@ -1,5 +1,6 @@
 'use client';
 
+import { TemplateSample } from './template-sample';
 import { useState } from 'react';
 import { PROJECT_ASPECTS } from '@/lib/video-aspect';
 import { defaultShotDuration, shotDurations } from '@/lib/shot-video-capabilities';
@@ -39,6 +40,8 @@ export function TemplateInputsForm({ style, apply }: {
         {PROJECT_ASPECTS.map(a => <option key={a}>{a}</option>)}
       </select>
     </label>
+    <TemplateSample key={JSON.stringify([duration, aspect, style])} {...{ duration, aspect, style }}
+      disabled={busy} chooseDuration={value => { setDuration(value); warn(''); }}/>
     <p className="opacity-75">仅预填参数。创意留在本页内存，不传到模板市场。进入创作页后再决定是否开机。</p>
     {!checked.ok && <p className="text-amber-200" role="status">{checked.error}</p>}
     {message && <p className="text-rose-300" role="alert">{message}</p>}
