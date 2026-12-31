@@ -199,3 +199,89 @@ it('previews cross-scene fields and rejects outdated receipts after rights or sc
   expect((await read()).shots).toEqual([data.shots[0],{...data.shots[1],cameraAngle:'低机位'}]);
   expect((await report()).rows).toHaveLength(2);
 });
+
+it('exports only cleared local storyboards, strips metadata and rejects outsiders', async () => {
+  const { GET: sheets } = await import('@/app/api/projects/[id]/review-sheets/route');
+  const { serveFilePathUrl } = await import('@/lib/serve-file-sign');
+  const { default: sharp } = await import('sharp');
+  const { mkdtemp, rm } = await import('node:fs/promises');
+  const { join } = await import('node:path');
+  const { tmpdir } = await import('node:os');
+  const { id, owner, viewer, stranger, save, report } = await project();
+  const folder = await mkdtemp(join(tmpdir(), 'wc-sheet-'));
+  const read = () => sheets(new Request('http://localhost'), {params: Promise.resolve({id})});
+  try {
+    expect((await read()).status).toBe(404);
+    const path = join(folder, 'internal.png');
+    await sharp({ create: {width: 800, height: 200, channels: 3, background: 'red'} })
+      .withExif({IFD0:{Artist:'fixture-only'}}).png().toFile(path);
+    await createAsset({projectId:id, type:'script', name:'剧本', data:{shots:[
+      {shotNumber:4, duration:2, dialogue:'你好', scriptSource:{scene:3}},
+      {shotNumber:1, dialogue:'https://example.invalid/private'},
+    ]}});
+    await createAsset({projectId:id, type:'storyboard', name:'board', shotNumber:4,
+      mediaUrls:[serveFilePathUrl(path)], data:{duration:5}});
+    expect(await (await read()).text()).not.toContain('<img');
+    const [row] = (await report()).rows;
+    expect((await save({...row, source:'自制', scope:'internal', expires:''})).status).toBe(200);
+    actor.sub = stranger;
+    expect((await read()).status).toBe(403);
+    actor.sub = viewer;
+    const r = await read();
+    expect(r.headers.get('Cache-Control')).toContain('no-store');
+    expect(r.headers.get('Content-Disposition')).toContain('attachment');
+    const body = await r.text();
+    expect(body).toContain('第 4 镜 · 5 秒');
+    expect(body).toContain('第 3 场');
+    expect(body).toContain('你好');
+    expect(body.indexOf('第 1 镜')).toBeLessThan(body.indexOf('第 4 镜'));
+    expect(body).not.toMatch(/internal.png|example.invalid|serve-file|fixture-only/);
+    const image = Buffer.from(body.match(/base64,([^"]+)/)?.[1] ?? '', 'base64');
+    const meta = await sharp(image).metadata();
+    expect(meta.format).toBe('jpeg');
+    expect(meta.width).toBe(600);
+    expect(meta.exif).toBeUndefined();
+  } finally {
+    await rm(folder, {recursive:true, force:true});
+    await deleteProjectCascade(id,owner);
+  }
+});
+
+
+it.each(['withdraw','renew','replace','supersede','script','remove viewer'])(
+  'checks access, current picture and rights again after rendering a thumbnail (%s)', async change => {
+    const { GET: sheets } = await import('@/app/api/projects/[id]/review-sheets/route');
+    const media = await import('@/lib/handoff-media');
+    const { default: sharp } = await import('sharp');
+    const { id, owner, viewer, save, report } = await project();
+    const draw = vi.spyOn(media,'readLocalMedia');
+    try {
+      const shot = {projectId:id, type:'storyboard', name:'board', shotNumber:4, mediaUrls:['/api/serve-file?key=sample']};
+      const board = await createAsset(shot);
+      const [row] = (await report()).rows;
+      expect((await save({...row,source:'自制',scope:'internal',expires:''})).status).toBe(200);
+      const bytes = await sharp({create:{width:10,height:10,channels:3,background:'red'}}).png().toBuffer();
+      actor.sub = viewer;
+      draw.mockImplementationOnce(async () => {
+        if (change === 'withdraw') db.prepare('DELETE FROM project_asset_rights WHERE project_id=?').run(id);
+        if (change === 'renew') db.prepare('UPDATE project_asset_rights SET revision=revision+1 WHERE project_id=?').run(id);
+        if (change === 'script') await createAsset({projectId:id,type:'script',name:'new script',data:{shots:[{shotNumber:4,dialogue:'new text'}]}});
+        if (change === 'replace') await updateAsset(board.id,{mediaUrls:['/api/serve-file?key=other']});
+        if (change === 'supersede') {
+          db.prepare("UPDATE project_assets SET created_at='2020-01-01' WHERE id=?").run(board.id);
+          await createAsset({...shot,mediaUrls:['/api/serve-file?key=new']});
+        }
+        if (change === 'remove viewer') db.prepare('DELETE FROM project_collaborators WHERE project_id=? AND user_id=?').run(id,viewer);
+        return {state:'ready',bytes};
+      });
+      const response = await sheets(new Request('http://localhost'),{params:Promise.resolve({id})});
+      expect(draw).toHaveBeenCalledOnce();
+      expect(response.status).toBe(change==='remove viewer'?403:409);
+      expect(response.headers.get('Content-Disposition')).toBeNull();
+      expect(await response.text()).not.toContain('base64');
+    } finally {
+      draw.mockRestore();
+      await deleteProjectCascade(id,owner);
+    }
+  },
+);

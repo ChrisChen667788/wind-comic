@@ -64,6 +64,7 @@ import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
 import { BoardFocus } from '@/components/project/board-focus';
 import type { BoardNote } from '@/lib/board-proof';
+import { ReviewSheets } from '@/components/project/review-sheets';
 import { BoardProof } from '@/components/project/board-proof';
 import { CopyShotPanel } from '@/components/project/copy-shot-panel';
 import { ShotActionFields } from '@/components/project/shot-action-fields';
@@ -882,6 +883,7 @@ export default function ProjectDetailPage() {
                 </div>
               ) : null}
 
+              <ReviewSheets key={'review-sheets-' + id} project={id}/>
               <BoardProof project={id} boards={storyboards} scripts={boardScripts} editable={project.canEdit !== false}
                 onSave={acceptBoardNote}/>
               <StoryboardDensity key={id} numbers={storyboards.map(sb => sb.shotNumber)}>

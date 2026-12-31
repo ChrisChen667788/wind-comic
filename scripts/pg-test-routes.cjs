@@ -557,6 +557,13 @@ async function main() {
     assert.deepEqual(marked.proof,proof);
     assert.deepEqual(marked.focus,focus);
     console.log('OK focus region survives alongside the text proof');
+    const sheets=requireLocal('./app/api/projects/[id]/review-sheets/route.ts');
+    const response=await sheets.GET(req(),{params:Promise.resolve({id:p.id})});
+    assert.equal(response.status,200);
+    const html=await response.text();
+    assert.match(html,/第 6 镜/);
+    assert.doesNotMatch(html,/example.invalid|冬站|<img/);
+    console.log('OK review sheet hides private URLs and review annotations');
     assert(await deleteProjectCascade(p.id,u.id));
     console.log('OK per-board text return persists and blocks a stale revision');
   }
