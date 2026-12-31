@@ -604,13 +604,16 @@ it('插叙集按剧情日给整片分镜、视频和重生传同一张旧造型�
   const cast = [{character:'林晚',imageUrl:LIN}];
   const a = make();
   a.o.setProjectId(later);
-  await a.o.runStoryboardRenderer([{...board,imageUrl:''}],script,cast,[]);
+  const renderedBoards=await a.o.runStoryboardRenderer([{...board,imageUrl:''}],script,cast,[]);
+  expect(renderedBoards[0].referenceTrace?.nodes.some((node:any)=>node.roles.includes('cast'))).toBe(true);
   expect(h.calls[0].opts.referenceImages?.[0] || h.calls[0].opts.cref).toBe(asInline('before-injury'));
   h.calls.length=0;
   Object.assign(h.on,{fal:false,minimax:true});
   const b = make();
   b.o.setProjectId(later);
-  await b.o.runVideoProducer([board],'minimax',cast,[],script);
+  const clips=await b.o.runVideoProducer([board],'minimax',cast,[],script);
+  expect(clips[0].referenceTrace?.nodes.some((node:any)=>node.roles.includes('cast'))).toBe(true);
+  expect(JSON.stringify(clips[0].referenceTrace)).not.toContain('serve-file');
   await b.o.regenerateShot(1,board,{videoProvider:'minimax',projectId:later});
   expect(h.calls.map(c=>c.opts.subjectReferences[0].imageUrl)).toEqual([url,url]);
   expect(b.o.getLockedSubjectReferences(['林晚'])[0].imageUrl).toBe(LIN);

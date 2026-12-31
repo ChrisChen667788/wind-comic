@@ -874,6 +874,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           duration: 10,
           // v2.12 Sprint A.4: cameo retry 痕迹落库, 详情页"分镜" tab 直接读 data 渲染徽章
           ...(sb.imageUrl && !hasStoryboardImage(sb.imageUrl) && { provenance: 'placeholder' }),
+          referenceTrace: sb.referenceTrace,
           cameoScore: sb.cameoScore,
           cameoRetried: sb.cameoRetried,
           cameoAttempts: sb.cameoAttempts,
@@ -949,6 +950,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           await saveAsset(projectId, 'video', `视频 ${v.shotNumber}`, {
             duration: v.duration || 5,
             status: v.status,
+            referenceTrace: v.referenceTrace,
             sourceDurationSeconds: v.sourceDurationSeconds,
             nativeAudio: v.nativeAudio === true,
             coverImageUrl: v.coverImageUrl || null,

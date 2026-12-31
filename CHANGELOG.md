@@ -89,6 +89,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Adaptive preview · 低性能预览 | [v14.51.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.51.0) | [Adaptive preview](docs/stage-models.md) |
 | Storyboard layouts · 分镜密度切换 | [v14.52.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.52.0) | [Storyboard layouts](docs/creator-guide.md) |
 | Compare candidate frames · 候选图对比与撤销 | [v14.53.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.53.0) | [Inspect a batch, pick a frame and undo](docs/creator-guide.md) |
+| Trace references · 参考图来源追踪 | [v14.54.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.54.0) | [Review planned references for a shot](docs/creator-guide.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

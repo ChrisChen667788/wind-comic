@@ -3,6 +3,7 @@ import { scriptAssetRevision } from '@/lib/polish-revision';
 import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../auth/lib';
 import { isPlaceholderAsset } from '@/lib/placeholder-provenance';
+import { assetReferenceKeys } from '@/lib/reference-trace-server';
 import { normalizeAssetRow } from '@/lib/asset-storage';
 import { listProjectAssets, getAsset, updateAssetDataInProject } from '@/lib/repos/asset-repo';
 import { getOwnedProject, deleteProjectCascade, setProjectArchived } from '@/lib/repos/project-repo';
@@ -36,6 +37,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       name: a.name,
       data: JSON.parse(a.data || '{}'),
       mediaUrls,
+      ...(['character','scene','storyboard','storyboard-sketch','styleBible'].includes(a.type) && {
+        referenceKeys:assetReferenceKeys(id,a.media_urls,persistentUrl),
+      }),
       isPlaceholder,
       persistentUrl,
       shotNumber: a.shot_number,

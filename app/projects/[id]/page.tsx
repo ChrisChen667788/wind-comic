@@ -26,6 +26,7 @@ import { latestStoryboardByShot } from '@/lib/storyboard-latest';
 import { Eyebrow, TimecodeChip, FilmStripDivider, EmptyState } from '@/components/cinema/primitives';
 import { ExportResolutionDropdown } from '@/components/project/export-resolution-dropdown';
 import { PlatformExportDropdown } from '@/components/project/platform-export-dropdown';
+import { groupReferenceHistory, ReferenceHistory } from '@/components/project/reference-history';
 import { StoryboardDensity, BoardText, hasBoardNumber, storyboardScriptMap } from '@/components/project/storyboard-density';
 import { ShotWorkshopTab, toWorkshopStoryboards } from '@/components/project/shot-workshop-tab';
 import { CommentThread } from '@/components/collab/comment-thread';
@@ -407,6 +408,7 @@ export default function ProjectDetailPage() {
   // 光判 review 存在就打印出「undefined/100」,截图里真出现过。以「有没有分」为准。
   const reviewScore = normalizeReviewScore(review?.overallScore);
   const script = (scriptAsset?.data?.shots?.[0]?.shotId || scriptAsset?.data?.shots?.[0]?.scriptSource) ? scriptAsset.data : project.scriptData || scriptAsset?.data;
+  const referenceHistory = activeTab === 'storyboard' ? groupReferenceHistory(assets) : undefined;
   const boardScripts = storyboardScriptMap(Array.isArray(script?.shots) ? script.shots : []);
 
   const tabs = [
@@ -919,6 +921,7 @@ export default function ProjectDetailPage() {
                           <TimecodeChip seconds={dur} />
                         </div>
                         <BoardText mode={mode} text={sbText} shot={scriptShot} />
+                        {mode !== 'grid' && referenceHistory && <ReferenceHistory shot={sb.shotNumber} history={referenceHistory} />}
                         {/* v7.2 单镜头摄影台 — 机位摘要 chip + 入口 */}
                         <button
                           onClick={() => setCinemaShot({ shotNumber: sb.shotNumber, title: sbText.slice(0, 60) || undefined, spec: curSpec, emotion: scriptShot?.emotion })}

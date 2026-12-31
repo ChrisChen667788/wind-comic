@@ -148,3 +148,12 @@ export function latestStoryboardForShot<T extends StoryboardRowLike>(
 export function currentProjectAssets<T extends StoryboardRowLike & { type: string }>(rows: readonly T[]): T[] {
   return [...rows.filter(row => row.type !== STORYBOARD), ...latestStoryboardByShot(rows)];
 }
+
+/** Read-only attribution history, never an input list for rendering or paid work.
+ * Keep replaced boards and interleave video events with the same ordering as the current board. */
+export function referenceHistoryRows<T extends StoryboardRowLike>(rows: readonly T[]) {
+  return rows.filter(row => row.type === STORYBOARD || row.type === 'video')
+    .reverse()
+    .sort((a,b) => cmpRecency(b,a))
+    .map(row => ({ row, kind: row.type === STORYBOARD ? '分镜' as const : '视频' as const }));
+}

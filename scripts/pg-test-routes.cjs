@@ -394,8 +394,10 @@ async function main() {
         const {createAsset,getLatestStoryboard}=requireLocal('./lib/repos/asset-repo.ts');
         const pick=requireLocal('./app/api/projects/[id]/candidates/pick/route.ts');
         const shotNumber=5;
+        const {traceReferences}=requireLocal('./lib/reference-trace-server.ts');
+        const referenceTrace=traceReferences(sample.id,['test-ref'],[['scene','test-ref']]);
         const addBatch=label=>createAsset({projectId:sample.id,type:'candidate_set',shotNumber,name:label,
-          data:{candidates:[{id:'tile',variantLabel:label,imageUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}]}});
+          data:{referenceTrace,candidates:[{id:'tile',variantLabel:label,imageUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}]}});
         const batch=await addBatch('left');
         await addBatch('right');
         const before=await createAsset({projectId:sample.id,type:'storyboard',shotNumber,name:'old',mediaUrls:['before']});
@@ -405,6 +407,8 @@ async function main() {
         const live=await getLatestStoryboard(sample.id,shotNumber);
         assert.equal(live.id,chosen.receipt);
         assert.equal(JSON.parse(live.data).variantLabel,'left');
+        assert.deepEqual(JSON.parse(live.data).referenceTrace,referenceTrace);
+        console.log('OK reference trace survives a candidate choice');
         assert.equal((await apply({shotNumber:6,undoReceipt:chosen.receipt})).status,409);
         const restored=await (await apply({undoReceipt:chosen.receipt})).json();
         assert.equal(restored.imageUrl,'before');

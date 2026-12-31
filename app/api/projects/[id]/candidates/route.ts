@@ -15,6 +15,7 @@
  * 并发复用 v12.32 的 GEN_CONCURRENCY_STORYBOARD(默认 2)。
  */
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
+import { traceReferences } from '@/lib/reference-trace-server';
 import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
@@ -114,6 +115,10 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
         for (const u of [refs.cref, ...refs.extras]) if (u && !refImages.includes(u)) refImages.push(u);
 
         const setId = 'cand-' + randomUUID();
+        const referenceTrace = traceReferences(projectId,refImages,[
+          ['cast',[refs.cref,...refs.extras]], ['library',ctx.lockedCharacters?.map(c=>c.imageUrl)],
+          ['style',useStyleBible !== false ? ctx.styleAnchorUrl : undefined],
+        ]);
         const settings = {
           aspectRatio: effectiveAspect, count:n, estimatedUnitCny: EST_COST_PER_IMG_CNY,
           referenceCount:refImages.length, styleReference:!!(useStyleBible !== false && ctx.styleAnchorUrl),
@@ -159,7 +164,7 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
             id: setId,
             projectId, type: 'candidate_set', name: `Shot ${shotNumber} 候选集(${done.length})`,
             mediaUrls: done.map((d) => d.imageUrl),
-            data: { shotNumber, settings, storyboardBaseline: baseline, candidates: done },
+            data: { shotNumber, settings, storyboardBaseline: baseline, candidates: done, referenceTrace },
             shotNumber,
           });
         } catch {

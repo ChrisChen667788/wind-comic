@@ -176,6 +176,27 @@ describe('重画分镜', () => {
 });
 
 describe('九宫格候选', () => {
+  it('stores project-scoped source identities in the generated set and after replacement', async () => {
+    const {referenceKey}=await import('@/lib/reference-trace-server');
+    const {listAssetsByType}=await import('@/lib/repos/asset-repo');
+    const project=await mk();
+    const result=await call('candidates',project,{shotNumber:2,basePrompt:'she turns',count:4});
+    const batch=(await listAssetsByType(project,'candidate_set'))[0];
+    expect(result.text).toContain(batch.id);
+    const trace=JSON.parse(batch.data).referenceTrace;
+    expect(trace.nodes.map((n:any)=>n.key)).toEqual([referenceKey(project,LU),referenceKey(project,GRAN)]);
+    expect(trace.nodes[0].roles).toContain('library');
+    for (const ref of [BASE,LU]) {
+      const redraw=await call('regenerate-storyboard',project,{shotNumber:2,customPrompt:'she turns',referenceImageUrl:ref});
+      expect(redraw.status).toBe(200);
+    }
+    const boards=await listAssetsByType(project,'storyboard');
+    const traces=boards.filter(b=>b.shot_number===2).map(b=>JSON.parse(b.data).referenceTrace).filter(Boolean);
+    expect(traces).toHaveLength(2);
+    expect(new Set(traces.map(t=>t.nodes.find((n:any)=>n.roles.includes('upload')).key)))
+      .toEqual(new Set([BASE,LU].map(url=>referenceKey(project,url))));
+    expect(JSON.stringify(traces)).not.toMatch(/https?:|serve-file|data:image/);
+  });
   it('**每一格都用这一镜的人**', async () => {
     await call('candidates', pid, { shotNumber: 2, basePrompt: 'she turns', count: 4 });
     expect(h.images).toHaveLength(4);

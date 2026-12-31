@@ -22,6 +22,8 @@
 import { NextRequest } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { createAsset, listAssetsByType } from '@/lib/repos/asset-repo';
+import { traceReferences } from '@/lib/reference-trace-server';
+import type { ReferenceTrace } from '@/lib/reference-trace';
 import { persistAsset } from '@/lib/asset-storage';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { PROJECT_CONTEXT_COLUMNS, parseProjectContext, type ProjectContext } from '@/lib/orchestrator-project-context';
@@ -90,7 +92,7 @@ async function getProjectContext(projectId: string): Promise<ProjectContext & { 
   return { ...ctx, styleAnchorUrl };
 }
 
-async function persistStoryboard(projectId: string, shotNumber: number, imageUrl: string, prompt: string): Promise<void> {
+async function persistStoryboard(projectId: string, shotNumber: number, imageUrl: string, prompt: string, referenceTrace: ReferenceTrace): Promise<void> {
   try {
     // v12.343:名叫 persistStoryboard,却只写了 DB 行 —— 图片本身从没落过盘。
     // 存进去的是引擎外链(hailuo-*.aliyuncs.com 之类),几天后 403,于是「重生成功」
@@ -98,7 +100,7 @@ async function persistStoryboard(projectId: string, shotNumber: number, imageUrl
     // 主管线 create-pipeline 一直走 persistAsset,只有这条重生路径漏接。
     const persisted = await persistAsset(imageUrl).catch(() => null);
     const finalUrl = persisted?.url || imageUrl;
-    if (!persisted) console.warn(`[regen-sb] 落盘失败,回退外链(会过期):${imageUrl.slice(0, 80)}`);
+    if (!persisted) console.warn('[regen-sb] 落盘失败，外链会过期。');
 
     // 更新该 shot_number 对应的 storyboard asset (insert new row, 保留历史)
     const id = `sb-${projectId}-${shotNumber}-${Date.now()}`;
@@ -106,7 +108,7 @@ async function persistStoryboard(projectId: string, shotNumber: number, imageUrl
       id, projectId, type: 'storyboard', name: `Shot ${shotNumber} (re-gen)`,
       mediaUrls: [finalUrl],
       persistentUrl: persisted?.url || null,
-      data: { prompt, regenerated: true, regeneratedAt: new Date().toISOString() },
+      data: { prompt, referenceTrace, regenerated: true, regeneratedAt: new Date().toISOString() },
       shotNumber,
     });
   } catch (e) {
@@ -264,7 +266,8 @@ export async function POST(
               const { FalFluxService } = await import('@/services/fal-flux.service');
               const edited = await new FalFluxService().editImage(repairBase, decision.editPrompt, { aspectRatio: effectiveAspect as any });
               if (edited && !edited.startsWith('data:')) {
-                await persistStoryboard(projectId, shotNumber, edited, decision.editPrompt);
+                await persistStoryboard(projectId, shotNumber, edited, decision.editPrompt,
+                  traceReferences(projectId,[repair.baseImageUrl],[['repair',repair.baseImageUrl,shotNumber]]));
                 send('complete', { shotNumber, imageUrl: edited, prompt: decision.editPrompt, mode: 'edit' });
                 controller.close();
                 return;
@@ -308,7 +311,13 @@ export async function POST(
           return;
         }
 
-        await persistStoryboard(projectId, shotNumber, imageUrl, finalPrompt);
+        const layout = sketchLock === true ? effectiveSketchUrl : undefined;
+        await persistStoryboard(projectId, shotNumber, imageUrl, finalPrompt,
+          traceReferences(projectId,[...refImages,layout],[
+            ['upload',referenceImageUrl], ['cast',[refs.cref,...refs.extras]],
+            ['library',ctx.lockedCharacters?.map(c=>c.imageUrl)], ['layout',layout],
+            ['style',useStyleBible !== false ? ctx.styleAnchorUrl : undefined],
+          ]));
         send('complete', { shotNumber, imageUrl, prompt: finalPrompt });
         controller.close();
       } catch (e) {

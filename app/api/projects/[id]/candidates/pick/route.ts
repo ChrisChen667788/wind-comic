@@ -8,6 +8,7 @@
  * 200 → { ok:true, shotNumber, pickedId, imageUrl }
  * 400 非法 id / 404 无候选集 / 401 未登录 / 403 非属主
  */
+import { readTrace } from '@/lib/reference-trace';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbDriver, type DbExecutor } from '@/lib/db-driver';
@@ -21,7 +22,7 @@ export const dynamic = 'force-dynamic';
 
 interface StoredCandidate { id: string; index?: number; variantLabel?: string; prompt?: string; imageUrl: string }
 
-function parseData(raw: unknown): { candidates?: StoredCandidate[]; storyboardBaseline?: string | null } {
+function parseData(raw: unknown): { candidates?: StoredCandidate[]; storyboardBaseline?: string | null; referenceTrace?: unknown } {
   if (!raw) return {};
   if (typeof raw === 'object') return raw as { candidates?: StoredCandidate[] };
   if (typeof raw === 'string') { try { return JSON.parse(raw) ?? {}; } catch { return {}; } }
@@ -107,7 +108,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       await createAsset({
         id: receipt, projectId, type:'storyboard', name:`Shot ${shotNumber}(九宫格选定 ${pickedId})`,
         mediaUrls:[imageUrl], persistentUrl: pickedPersisted?.url || null, shotNumber,
-        data:{prompt:picked.prompt || '',fromCandidate:pickedId,variantLabel:picked.variantLabel,picked:true,
+        data:{referenceTrace:readTrace(stored.referenceTrace),prompt:picked.prompt || '',fromCandidate:pickedId,variantLabel:picked.variantLabel,picked:true,
           pickedAt:new Date().toISOString(),candidateSetId:batch.id,pickReceipt:receipt,previousStoryboardId:previous?.id ?? null},
       },tx);
       if ((await getLatestStoryboard(projectId,shotNumber,tx))?.id !== receipt) throw new StalePick();

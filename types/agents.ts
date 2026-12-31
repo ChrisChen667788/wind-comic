@@ -190,6 +190,7 @@ export interface Script {
 
 // 分镜
 export interface Storyboard {
+  referenceTrace?: import('@/lib/reference-trace').ReferenceTrace;
   shotNumber?: number;
   imageUrl: string;
   prompt: string;
@@ -241,6 +242,7 @@ export interface Storyboard {
 
 // 视频片段
 export interface VideoClip {
+  referenceTrace?: import('@/lib/reference-trace').ReferenceTrace;
   id?: string;
   shotId?: string;
   shotNumber?: number;

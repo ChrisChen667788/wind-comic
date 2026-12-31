@@ -2700,6 +2700,14 @@ ${shots.map((s, i) => {
 
       // 把 cameo retry 痕迹挂到 storyboard 上 — A.4 仪表盘 (分镜 tab) 直接消费这些字段
       const out: Storyboard = { shotNumber: sb.shotNumber, imageUrl: finalImageUrl, prompt: renderPrompt };
+      const { traceReferences } = await import('@/lib/reference-trace-server');
+      out.referenceTrace = traceReferences(this.projectId || '', [crefUrl, crefAlt, finalSref, ...refsWithBible, sketchUrlForShot], [
+        ['library', shotCast.lockedCharacters?.map(c=>c.imageUrl)],
+        ['cast', [crefUrl,crefAlt,...(refsPick.extraCrefs ?? [])]],
+        ['scene', [...this.sceneRefImages, ...(refsPick.reason.srefSource.endsWith('-anchor') ? [srefUrl] : [])]],
+        ['style', [this.styleAnchorImageUrl,refsPick.reason.srefSource==='fallback' ? srefUrl : undefined]],
+        ['recent',recentRendered], ['layout',sketchUrlForShot],
+      ]);
       if (cameoOutcome) {
         if (cameoOutcome.finalScore != null) out.cameoScore = cameoOutcome.finalScore;
         if (cameoOutcome.retried) {
@@ -3541,7 +3549,14 @@ ${shots.map((s, i) => {
       // 剪辑时上限取可用片长，避免续接成功后仍被裁成单段。
       const designedDur = (shot as any)?.duration ?? (fromGroup ? 5 : undefined);
       const clipDuration = designedDur && designedDur > 0 ? Math.max(2, Math.min(designedDur, fromGroup ? 15 : veoSeconds || 8)) : 8;
-      const clip = { shotNumber: board.shotNumber, videoUrl, duration: clipDuration, status: isValidVideoUrl(videoUrl) ? 'completed' as const : 'error' as const, nativeAudio: clipNativeAudio };
+      const { traceReferences } = await import('@/lib/reference-trace-server');
+      const referenceTrace = traceReferences(this.projectId || '', [...mrBundle.subjectImages,...mrBundle.referenceImages,mrBundle.styleImage], [
+        ['library', shotCast.lockedCharacters?.map(c=>c.imageUrl)], ['cast',mrBundle.subjectImages],
+        ['scene',sceneRefUrl], ['style',styleAnchorUrl], ['shot',board.imageUrl,curShotNum],
+        ['recent',prevStoryboardUrl,prevStoryboard?.shotNumber ?? i],
+        ['last',prevShotLastFrame,curShotNum-1], ['anchor',this.globalAnchorFrame],
+      ], hasFirstFrame ? rawFirstFrame : undefined);
+      const clip = { shotNumber: board.shotNumber, referenceTrace, videoUrl, duration: clipDuration, status: isValidVideoUrl(videoUrl) ? 'completed' as const : 'error' as const, nativeAudio: clipNativeAudio };
 
       // v2.9 P1 Keyframes: 异步抽末帧存进 shotLastFrames,下一 shot 开始时会读它作参考图
       // fire-and-forget —— 抽帧耗时 ~0.5s,不阻塞主推理流,失败也不影响本 shot 结果
