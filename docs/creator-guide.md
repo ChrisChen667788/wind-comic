@@ -87,3 +87,9 @@ Click **核对逐镜文本** to check the three shots before generation. The hea
 - 缺图时先去补图，或取消使用角色参考。若当前插件只能按文字生成，核对区会提醒你先调整选择。重生前若本机图像内容、外链地址、草图、角色权重或候选插件顺序改变，即便数量相同也会暂停，等你再次确认。相同外链地址下的内容变化无法离线识别。
 
 In the shot workshop, review the reference counts before redrawing. The review prepares local images and counts remote links without fetching them. It lists missing and omitted images, keeps layout sketches separate, and requires another click if a local image, link, sketch, character weight or candidate plugin order changes. Edits behind unchanged remote URLs cannot be detected offline. Final delivery depends on the engine used.
+
+## 在分镜页核对对白
+
+在项目的「分镜」中，用「小图总览」检查画面节奏，「对白详览」显示完整对白和画面描述，「逐镜评审」放大单列画面并补充动作与情绪。点击卡片或用键盘聚焦卡片内的操作，会选中这个镜头。「上一镜」和「下一镜」按实际存在的镜头切换，缺号时会跳过。旧分镜缺少有效镜号时仍能预览，不能从这张卡片修改机位。新分镜载入时保留当前选择，已删除的镜头恢复后也不会抢回焦点。
+
+切换布局会尽量让当前镜头停留在原来的屏幕位置。已将它滚出画面时，以第一个可见镜头为准。接近页面首尾时位置受滚动范围限制。缺少对应剧本和明确没有对白会分别提示。布局只影响本次查看，不改剧本，也不会发起重绘。

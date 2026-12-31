@@ -26,6 +26,7 @@ import { latestStoryboardByShot } from '@/lib/storyboard-latest';
 import { Eyebrow, TimecodeChip, FilmStripDivider, EmptyState } from '@/components/cinema/primitives';
 import { ExportResolutionDropdown } from '@/components/project/export-resolution-dropdown';
 import { PlatformExportDropdown } from '@/components/project/platform-export-dropdown';
+import { StoryboardDensity, BoardText, hasBoardNumber, storyboardScriptMap } from '@/components/project/storyboard-density';
 import { ShotWorkshopTab, toWorkshopStoryboards } from '@/components/project/shot-workshop-tab';
 import { CommentThread } from '@/components/collab/comment-thread';
 import { PresenceAvatars } from '@/components/collab/presence-avatars';
@@ -406,6 +407,7 @@ export default function ProjectDetailPage() {
   // 光判 review 存在就打印出「undefined/100」,截图里真出现过。以「有没有分」为准。
   const reviewScore = normalizeReviewScore(review?.overallScore);
   const script = (scriptAsset?.data?.shots?.[0]?.shotId || scriptAsset?.data?.shots?.[0]?.scriptSource) ? scriptAsset.data : project.scriptData || scriptAsset?.data;
+  const boardScripts = storyboardScriptMap(Array.isArray(script?.shots) ? script.shots : []);
 
   const tabs = [
     // v6.4: 导演台 — 全链路环节总览 + 跳转编辑
@@ -867,25 +869,37 @@ export default function ProjectDetailPage() {
                 </div>
               ) : null}
 
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
-                {storyboards.map((sb: any) => {
+              <StoryboardDensity key={id} numbers={storyboards.map(sb => sb.shotNumber)}>
+                {(mode, current) => storyboards.map((sb: any) => {
+                  if (!hasBoardNumber(sb.shotNumber)) {
+                    return (
+                      <div key={sb.id} className="cinema-card min-w-0 overflow-hidden">
+                        {sb.mediaUrls?.[0] && <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name || '未编号分镜'} className={`w-full ${frameClass} object-cover`} />}
+                        <div className="px-2.5 py-1.5">
+                          <p className="text-xs opacity-75">缺少有效镜号 · 仅预览</p>
+                          <BoardText mode={mode} text={storyboardText(sb.data)} />
+                        </div>
+                      </div>
+                    );
+                  }
                   const dur = (sb.data?.duration as number) || 5;
                   const curSpec: ShotSpec = specOverrides[sb.shotNumber] || (sb.data?.cameraSpec ? normalizeShotSpec(sb.data.cameraSpec) : seedSpecFromCameraAngle(sb.data?.cameraAngle));
                   const hasSaved = !!specOverrides[sb.shotNumber] || !!sb.data?.cameraSpec;
-                  const scriptShot = (script?.shots || [])[sb.shotNumber - 1];
+                  const scriptShot = boardScripts.get(sb.shotNumber);
                   // v13.9:重生分镜图 / 九宫格选定的行只有 data.prompt,只认 description 时卡片显示「——」
                   const sbText = storyboardText(sb.data);
                   return (
                     <div
                       key={sb.id}
                       data-shot={sb.shotNumber}
-                      className="cinema-card relative overflow-hidden hover:border-[var(--cinema-amber-deep)] transition-colors scroll-mt-24"
+                      aria-current={current === sb.shotNumber ? 'true' : undefined}
+                      className={`cinema-card relative min-w-0 overflow-hidden hover:border-[var(--cinema-amber-deep)] transition-colors scroll-mt-44 aria-[current=true]:border-[var(--cinema-amber)] ${mode === 'lines' ? 'sm:grid sm:grid-cols-[38%_1fr] sm:items-start' : ''}`}
                     >
                       {/* Sprint A.4 · 右上角 Cameo 徽章 (没分数时不渲染) */}
                       <CameoBadge data={sb.data || {}} />
                       {sb.mediaUrls?.[0] ? (
                         <div
-                          className="relative cursor-pointer group/insp"
+                          className={`relative cursor-pointer group/insp ${mode === 'review' && isVertical ? 'mx-auto max-w-[320px]' : ''}`}
                           onClick={() => setInspectShot({ shotNumber: sb.shotNumber, imageUrl: sb.mediaUrls[0], description: sbText || undefined, dialogue: scriptShot?.dialogue, emotion: scriptShot?.emotion, duration: dur, data: sb.data || {}, specSummary: describeShotSpec(curSpec) })}
                         >
                           <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
@@ -904,9 +918,7 @@ export default function ProjectDetailPage() {
                           <span className="cinema-mono text-[9px] tracking-widest opacity-60">SHOT {String(sb.shotNumber).padStart(2, '0')}</span>
                           <TimecodeChip seconds={dur} />
                         </div>
-                        <p className="cinema-subhead text-[11px] line-clamp-2 opacity-85 leading-snug">
-                          {sbText.slice(0, 60) || '——'}
-                        </p>
+                        <BoardText mode={mode} text={sbText} shot={scriptShot} />
                         {/* v7.2 单镜头摄影台 — 机位摘要 chip + 入口 */}
                         <button
                           onClick={() => setCinemaShot({ shotNumber: sb.shotNumber, title: sbText.slice(0, 60) || undefined, spec: curSpec, emotion: scriptShot?.emotion })}
@@ -950,7 +962,7 @@ export default function ProjectDetailPage() {
                     </div>
                   );
                 })}
-              </div>
+              </StoryboardDensity>
             </div>
           )}
 
