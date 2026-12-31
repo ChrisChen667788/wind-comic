@@ -471,8 +471,8 @@ export default function ProjectDetailPage() {
   return (
     <div className="cinema-page min-h-screen text-white">
       {/* Nav — 影院风:左侧返回 + 项目"场记板"标题 + 右侧综合评分仪表 */}
-      <nav className="sticky top-0 z-50 bg-[var(--cinema-surface)]/85 backdrop-blur-xl border-b border-[var(--cinema-border)]">
-        <div className="max-w-6xl mx-auto px-6 py-3 flex items-center justify-between gap-4">
+      <nav className="relative lg:sticky top-0 z-50 bg-[var(--cinema-surface)]/85 backdrop-blur-xl border-b border-[var(--cinema-border)]">
+        <div className="max-w-6xl mx-auto px-6 py-3 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between lg:gap-4">
           <div className="flex items-center gap-3 min-w-0">
             <Link href="/dashboard/projects" className="cinema-btn-ghost cinema-btn !p-2">
               <ArrowLeft className="w-4 h-4" />
@@ -485,7 +485,7 @@ export default function ProjectDetailPage() {
               <div className="cinema-headline text-lg truncate">{project.title}</div>
             </div>
           </div>
-          <div className="flex items-center gap-2 flex-shrink-0">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2">
             {/* v3.0 P0.2: presence — 现在谁在看这个项目 (Yjs awareness)
                 v3.1.3 P3: 透传 activeTab → 别人头像下方显示"在 镜头工坊"等 chip */}
             {user && (
@@ -615,7 +615,7 @@ export default function ProjectDetailPage() {
 
         {/* v12.198:多角色档案(建成后补/改配角人脸,写 locked_characters → 每镜注入 subject_reference) */}
         <CharacterCastPanel projectId={id} />
-        {project.id===id && <AssetViews project={id} account={user?.id} assets={assets}
+        {project.id===id && <AssetViews project={id} account={user?.id} assets={assets} scripts={boardScripts} checks={checks}
           open={(view,target)=>{ setJumpAsset({target,project:id});setActiveTab(view); }}/> }
 
         {/* Tabs — v12.42 两级工作流主轴(创作 → 精修 → 审校 → 交付),收敛 18 个平铺 Tab */}
@@ -624,13 +624,14 @@ export default function ProjectDetailPage() {
           <div
             role="tablist"
             aria-label="工作流分组"
-            className="flex items-center gap-1 cinema-card p-1 w-fit"
+            className="grid grid-cols-2 w-full max-w-full gap-1 cinema-card p-1 sm:flex sm:flex-wrap sm:w-fit"
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               e.preventDefault();
               const i = TAB_GROUPS.findIndex(g => g.key === activeGroup);
               const ni = (i + (e.key === 'ArrowRight' ? 1 : TAB_GROUPS.length - 1)) % TAB_GROUPS.length;
               setActiveTab(TAB_GROUPS[ni].tabKeys[0]);
+              e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[ni]?.focus();
             }}
           >
             {TAB_GROUPS.map(g => {
@@ -642,7 +643,7 @@ export default function ProjectDetailPage() {
                   aria-selected={on}
                   tabIndex={on ? 0 : -1}
                   onClick={() => { if (g.key !== activeGroup) setActiveTab(g.tabKeys[0]); }}
-                  className={`flex items-center gap-1.5 px-3.5 py-1.5 text-xs whitespace-nowrap transition-colors ${
+                  className={`flex items-center justify-center gap-1.5 px-2 sm:px-3.5 py-2 sm:py-1.5 text-xs transition-colors ${
                     on
                       ? 'bg-[var(--cinema-amber)] text-black font-semibold'
                       : 'text-[var(--cinema-text-2)] hover:text-[var(--cinema-text)] hover:bg-[var(--cinema-surface-2)]'
@@ -659,7 +660,7 @@ export default function ProjectDetailPage() {
           <div
             role="tablist"
             aria-label={`${TAB_GROUPS.find(g => g.key === activeGroup)?.label || ''} 环节`}
-            className="flex items-center gap-0.5 cinema-card overflow-x-auto p-1 w-fit"
+            className="flex flex-wrap max-w-full items-center gap-0.5 cinema-card p-1 w-fit"
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
               e.preventDefault();
@@ -667,6 +668,7 @@ export default function ProjectDetailPage() {
               const i = Math.max(0, keys.indexOf(activeTab));
               const ni = (i + (e.key === 'ArrowRight' ? 1 : keys.length - 1)) % keys.length;
               setActiveTab(keys[ni]);
+              e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[ni]?.focus();
             }}
           >
             {groupTabs.map(t => {
@@ -678,7 +680,7 @@ export default function ProjectDetailPage() {
                   aria-selected={on}
                   tabIndex={on ? 0 : -1}
                   onClick={() => setActiveTab(t.key)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-xs whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs whitespace-nowrap transition-colors ${
                     on
                       ? 'bg-[var(--cinema-amber)] text-black font-semibold'
                       : 'text-[var(--cinema-text-2)] hover:text-[var(--cinema-text)] hover:bg-[var(--cinema-surface-2)]'

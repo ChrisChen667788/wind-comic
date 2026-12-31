@@ -1,3 +1,4 @@
+import { checkWorkspaceNavigation } from './helpers/workspace-navigation';
 import { test, expect } from '@playwright/test';
 import Database from 'better-sqlite3';
 import jwt from 'jsonwebtoken';
@@ -46,7 +47,7 @@ test('演示工程:导入 → 工作台全真 → 导出可用', async ({ page, 
     [token, JSON.stringify(user)] as [string, string],
   );
   await page.goto(`/projects/${projectId}`, { waitUntil: 'domcontentloaded' });
-  await page.waitForTimeout(2000);
+  await checkWorkspaceNavigation(page);
   await expect(page.locator('body')).toContainText(/雨夜信号/);
 
   // ── 4. 导出即刻可用(EDL 文本 + 平台导出端点响应)──

@@ -28,6 +28,17 @@ vi.mock('@/services/minimax.service', () => {
   return { MinimaxService, hasMinimax: () => true };
 });
 
+// 模拟引擎返回的是占位链接。让合成和抽帧走媒体不可用的分支，
+// 保留真实编排、时间线和降级逻辑，避免测试时到公网下载不存在的视频。
+vi.mock('@/lib/composer-download', () => ({
+  downloadComposerMedia: vi.fn().mockRejectedValue(new Error('Fixture has no media bytes')),
+}));
+
+vi.mock('@/lib/ssrf-guard', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@/lib/ssrf-guard')>(),
+  safeFetch: vi.fn(async () => new Response(null, { status: 404 })),
+}));
+
 vi.mock('@/services/midjourney.service', () => ({
   MidjourneyService: vi.fn(),
   hasMidjourney: () => false,
@@ -196,6 +207,10 @@ describe('HybridOrchestrator', () => {
 
     const videos = await orch.runVideoProducer(storyboards, 'minimax');
     expect(videos.length).toBe(storyboards.length);
+    for (const video of videos) {
+      expect(video.videoUrl).toBe('https://example.com/video.mp4');
+      expect(video.coverImageUrl).toBeFalsy();
+    }
 
     const editResult = await orch.runEditor(videos, script);
     expect(editResult.timeline.length).toBe(videos.length);

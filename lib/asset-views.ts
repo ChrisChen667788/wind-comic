@@ -56,3 +56,25 @@ export function restoreViews(raw: string | null): ViewMemory {
     return { view: data.view, saved: [...new Set<string>(valid)].slice(0, maxSaved) };
   } catch { return fallback; }
 }
+
+export function assetTitle({asset,view}: ViewItem) {
+  const name = asset.name || workspaceViews[view];
+  return (asset.shotNumber ? '第 ' + asset.shotNumber + ' 镜 · ' : '') + name + ' · v' + (asset.version || 1);
+}
+
+// Number only visually identical labels, in id order independent of fetch order.
+// A pin always stores the actual id, never the position or the displayed suffix.
+export function titlesForView(items: ViewItem[]) {
+  const byTitle=new Map<string, string[]>();
+  const labels=new Map<string,string>();
+  for (const item of items) {
+    const title=assetTitle(item);
+    const ids=byTitle.get(title);
+    if (ids) ids.push(item.asset.id);
+    else byTitle.set(title,[item.asset.id]);
+  }
+  for (const [title,ids] of byTitle) {
+    ids.sort().forEach((id,i)=>labels.set(id,ids.length===1 ? title : title+' · 同名 '+(i+1)+'/'+ids.length));
+  }
+  return labels;
+}

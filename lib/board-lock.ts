@@ -7,6 +7,7 @@ export type BoardCheck = {
   videos: {id: string; reviewed: boolean; blocked?: 'missing' | 'placeholder'}[];
 };
 export type BoardDecision = 'lock' | 'unlock' | 'approve' | 'return';
+export const blockedLabel={placeholder:'示意片',missing:'缺少视频'};
 export const boardLabels = {
   open: '未锁定', locked: '已锁定', changed: '分镜或主稿已变化', unlocked: '已解锁', missing: '缺少分镜图',
 };

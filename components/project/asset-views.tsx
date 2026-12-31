@@ -2,12 +2,14 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { lineageIndex } from '@/lib/asset-lineage';
+import { WorkspaceSearch } from './workspace-search';
+import type { SearchMetadata } from '@/lib/workspace-search';
 import { AssetLineage } from './asset-lineage';
-import { indexViews, maxSaved, restoreViews, viewIds, workspaceViews,
-  type ViewAsset, type ViewItem, type ViewMemory, type WorkspaceView } from '@/lib/asset-views';
+import { indexViews, titlesForView, maxSaved, restoreViews, viewIds, workspaceViews,
+  type ViewAsset, type ViewMemory, type WorkspaceView } from '@/lib/asset-views';
 
 export const assetAnchor = (id: string) => 'workspace-asset-' + id;
-type Props = {
+type Props = SearchMetadata & {
   project: string;
   account?: string;
   assets: ViewAsset[];
@@ -19,29 +21,9 @@ export function AssetViews(props: Props) {
   return <ProjectViews {...props} key={scope} storageKey={props.account ? 'wc:views:1:' + scope : undefined}/>;
 }
 
-export function assetTitle({asset,view}: ViewItem) {
-  const name = asset.name || workspaceViews[view];
-  return (asset.shotNumber ? '第 ' + asset.shotNumber + ' 镜 · ' : '') + name + ' · v' + (asset.version || 1);
-}
+export {assetTitle} from '@/lib/asset-views';
 
-// Number only visually identical labels, in id order independent of fetch order.
-// A pin always stores the actual id, never the position or the displayed suffix.
-function titlesForView(items: ViewItem[]) {
-  const byTitle=new Map<string, string[]>();
-  const labels=new Map<string,string>();
-  for (const item of items) {
-    const title=assetTitle(item);
-    const ids=byTitle.get(title);
-    if (ids) ids.push(item.asset.id);
-    else byTitle.set(title,[item.asset.id]);
-  }
-  for (const [title,ids] of byTitle) {
-    ids.sort().forEach((id,i)=>labels.set(id,ids.length===1 ? title : title+' · 同名 '+(i+1)+'/'+ids.length));
-  }
-  return labels;
-}
-
-function ProjectViews({ assets, project, open, storageKey }: Props & { storageKey?: string }) {
+function ProjectViews({ assets, project, open, storageKey, checks, scripts }: Props & { storageKey?: string }) {
   const { index, groups } = useMemo(() => indexViews(project, assets), [assets, project]);
   const labels=useMemo(()=>new Map(viewIds.map(v=>[v,titlesForView(groups.get(v)??[])] as const)),[groups]);
   const [result, select] = useState<string>();
@@ -72,6 +54,11 @@ function ProjectViews({ assets, project, open, storageKey }: Props & { storageKe
   return <details className="cinema-card mb-4 p-3 text-xs">
     <summary className="cursor-pointer py-2 font-medium">项目工作区 · 已固定 {shared.length} 项</summary>
     <p className="mb-3 opacity-80">在不同视图间保留常用素材。定位会打开对应项目卡片。</p>
+    <WorkspaceSearch index={index} scripts={scripts} checks={checks} jump={item => {
+      select(undefined);
+      save({ ...state, view: item.view });
+      open(item.view, item.asset.id);
+    }}/>
     <div role="group" aria-label="素材视图" className="flex flex-wrap gap-1">
       {viewIds.map(v => <button key={v} type="button" aria-pressed={v === view}
         className="rounded px-3 py-2 aria-pressed:bg-amber-200 aria-pressed:text-black"

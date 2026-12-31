@@ -1,9 +1,8 @@
 'use client';
 
 import {useState} from 'react';
-import {boardLabels,type BoardCheck,type BoardDecision} from '@/lib/board-lock';
+import {boardLabels,blockedLabel,type BoardCheck,type BoardDecision} from '@/lib/board-lock';
 
-const blockedLabel={placeholder:'示意片',missing:'缺少视频'};
 const pending=(video:BoardCheck['videos'][number])=>!video.blocked&&!video.reviewed;
 type Props={
   project:string;
