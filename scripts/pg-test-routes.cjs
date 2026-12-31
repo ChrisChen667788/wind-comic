@@ -535,6 +535,23 @@ async function main() {
     console.log('OK shot copy rechecks the preview and applies one concurrent save');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset,getAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {PATCH}=requireLocal('./app/api/projects/[id]/board-notes/route.ts');
+    const {describeBoard}=requireLocal('./lib/repos/board-notes.ts');
+    const p=await createProject({userId:u.id,title:'proof'});
+    const board=await createAsset({projectId:p.id,type:'storyboard',name:'board',shotNumber:6,mediaUrls:['https://example.invalid/frame'],data:{prompt:'test'}});
+    const read=async()=>{const row=await getAsset(board.id);return describeBoard(row,JSON.parse(row.data));};
+    const proof={returned:true,lines:[{kind:'sign',expected:'东站',observed:'冬站'}]};
+    const payload={number:6,id:board.id,revision:(await read()).revision,proof};
+    const patch=()=>PATCH(req('PATCH',payload),{params:Promise.resolve({id:p.id})});
+    const responses=await Promise.all([patch(),patch()]);
+    assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+    assert.deepEqual((await read()).proof,proof);
+    assert(await deleteProjectCascade(p.id,u.id));
+    console.log('OK per-board text return persists and blocks a stale revision');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
     const {PATCH} = requireLocal('./app/api/projects/[id]/route.ts');

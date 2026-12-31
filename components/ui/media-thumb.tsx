@@ -10,28 +10,32 @@
  * 填充一律 contain(见 lib/media-frame),缩略图和全屏看到的是同一张完整画面。
  */
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { ImageBroken as ImageOff } from '@phosphor-icons/react';
 import { ASSET_MEDIA_FIT, ASSET_MATTE_CLASS } from '@/lib/media-frame';
 
-export function MediaThumb({
-  src,
-  alt = '',
-  className,
-  note = '素材已失效',
-  loading = 'lazy',
-}: {
+type MediaThumbProps = {
   src?: string | null;
   alt?: string;
   className?: string;
   /** 挂掉时显示的说明。调用方按语境改,比如上传件说「预览不可用」。 */
   note?: string;
   loading?: 'lazy' | 'eager';
-}) {
-  const [broken, setBroken] = useState(false);
-  // src 换了就给一次新机会 —— 否则重试/换图后永远停在失效态。
-  useEffect(() => { setBroken(false); }, [src]);
+};
 
+// 图片刚挂载就可能报错。按来源重建状态，避免后执行的 effect 清掉这次失败。
+export function MediaThumb(props: MediaThumbProps) {
+  return <ThumbnailSource key={props.src ?? ''} {...props} />;
+}
+
+function ThumbnailSource({
+  src,
+  alt = '',
+  className,
+  note = '素材已失效',
+  loading = 'lazy',
+}: MediaThumbProps) {
+  const [broken, setBroken] = useState(false);
   if (!src || broken) {
     return (
       <div

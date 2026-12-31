@@ -62,6 +62,7 @@ import { ParamLinkagePanel } from '@/components/project/param-linkage-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
+import { BoardProof } from '@/components/project/board-proof';
 import { CopyShotPanel } from '@/components/project/copy-shot-panel';
 import { ShotActionFields } from '@/components/project/shot-action-fields';
 import { changedShotFields, readShotFields } from '@/lib/shot-fields';
@@ -877,6 +878,9 @@ export default function ProjectDetailPage() {
                 </div>
               ) : null}
 
+              <BoardProof project={id} boards={storyboards} scripts={boardScripts} editable={project.canEdit !== false}
+                onSave={(assetId,note)=>setProject((prev:any)=>prev?.id===id?{...prev,assets:prev.assets.map((a:any)=>
+                  a.id===assetId?{...a,boardNote:note}:a)}:prev)}/>
               <StoryboardDensity key={id} numbers={storyboards.map(sb => sb.shotNumber)}>
                 {(mode, current) => storyboards.map((sb: any) => {
                   if (!hasBoardNumber(sb.shotNumber)) {
@@ -926,6 +930,7 @@ export default function ProjectDetailPage() {
                           <span className="cinema-mono text-[9px] tracking-widest opacity-60">SHOT {String(sb.shotNumber).padStart(2, '0')}</span>
                           <TimecodeChip seconds={dur} />
                         </div>
+                        {sb.boardNote?.proof?.returned && <p className="text-xs text-amber-300">文字校样退回 · 第 {sb.shotNumber} 镜</p>}
                         <BoardText mode={mode} text={sbText} shot={scriptShot} />
                         {mode !== 'grid' && referenceHistory && <ReferenceHistory shot={sb.shotNumber} history={referenceHistory} />}
                         {/* v7.2 单镜头摄影台 — 机位摘要 chip + 入口 */}

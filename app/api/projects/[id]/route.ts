@@ -1,3 +1,5 @@
+import { describeBoard } from '@/lib/repos/board-notes';
+import { latestStoryboardByShot } from '@/lib/storyboard-latest';
 import { applyShotFields } from '@/lib/shot-fields';
 import { isPrimaryScript } from '@/lib/script-asset';
 import { scriptAssetRevision } from '@/lib/polish-revision';
@@ -27,7 +29,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   // 加载项目资产 — v4.2.3: 走 async asset-repo (DbDriver), SQLite/PG 双驱动
   const assets = await listProjectAssets(id) as any[];
+  const currentBoards = new Set(latestStoryboardByShot(assets).map(row=>row.id));
   const parsedAssets = assets.map(a => {
+    const data = JSON.parse(a.data || '{}');
     const { mediaUrls, persistentUrl } = normalizeAssetRow(a);
     // v12.427:必须在 normalize **之前**的原始行上判 —— 它会把 mediaUrls[0] 换成
     // persistentUrl,历史 mock 的 /api/mock-assets/… 就此消失,客户端再也认不出来。
@@ -38,7 +42,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
       name: a.name,
       ...(a.type === 'script' && isPrimaryScript(a.name) && typeof a.data === 'string'
         ? {scriptRevision: scriptAssetRevision(a.data)} : {}),
-      data: JSON.parse(a.data || '{}'),
+      data,
+      ...(currentBoards.has(a.id) && {boardNote:describeBoard(a,data)}),
       mediaUrls,
       ...(['character','scene','storyboard','storyboard-sketch','styleBible'].includes(a.type) && {
         referenceKeys:assetReferenceKeys(id,a.media_urls,persistentUrl),
