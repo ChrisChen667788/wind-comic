@@ -4,14 +4,16 @@
  * 用户从九宫格里选中一格 → 该候选帧「上位」为这镜的 storyboard 资产(后续视频生成的首帧 seed)。
  * 服务端权威:从落库的候选集取图(不信客户端传的 URL),校验 pickedId 合法。
  *
- * body: { shotNumber:number, pickedId:string }
+ * New clients send setId alongside pickedId. Undo requires the exact receipt for the still-current pick.
  * 200 → { ok:true, shotNumber, pickedId, imageUrl }
  * 400 非法 id / 404 无候选集 / 401 未登录 / 403 非属主
  */
+import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { getDbDriver } from '@/lib/db-driver';
-import { listAssetsByType, createAsset } from '@/lib/repos/asset-repo';
+import { getDbDriver, type DbExecutor } from '@/lib/db-driver';
+import { listAssetsByType, createAsset, getLatestStoryboard, getAsset } from '@/lib/repos/asset-repo';
 import { getUserFromRequest } from '../../../../auth/lib';
+import { storyboardBaseline } from '@/lib/candidate-baseline';
 import { validatePick } from '@/lib/candidate-grid';
 
 export const runtime = 'nodejs';
@@ -19,11 +21,37 @@ export const dynamic = 'force-dynamic';
 
 interface StoredCandidate { id: string; index?: number; variantLabel?: string; prompt?: string; imageUrl: string }
 
-function parseData(raw: unknown): { candidates?: StoredCandidate[] } {
+function parseData(raw: unknown): { candidates?: StoredCandidate[]; storyboardBaseline?: string | null } {
   if (!raw) return {};
   if (typeof raw === 'object') return raw as { candidates?: StoredCandidate[] };
-  if (typeof raw === 'string') { try { return JSON.parse(raw); } catch { return {}; } }
+  if (typeof raw === 'string') { try { return JSON.parse(raw) ?? {}; } catch { return {}; } }
   return {};
+}
+
+class StalePick extends Error {}
+const stale = () => NextResponse.json({error:'候选批次或分镜已改变，请刷新后核对。'}, {status:409});
+const forbidden = () => NextResponse.json({error:'没有该项目的编辑权限。'}, {status:403});
+
+async function owner(db:DbExecutor, projectId:string, lock=false) {
+  const suffix = lock && getDbDriver().dialect === 'postgres' ? ' FOR UPDATE' : '';
+  return (await db.get<{user_id:string}>('SELECT user_id FROM projects WHERE id = ?' + suffix, [projectId]))?.user_id;
+}
+
+async function undoPick(tx:DbExecutor, projectId:string, shotNumber:number, receipt:string) {
+  const row = await getLatestStoryboard(projectId,shotNumber,tx);
+  if (!row || row.id !== receipt || row.updated_at !== row.created_at || row.version !== 1) throw new StalePick();
+  const data = typeof row.data === 'string' ? JSON.parse(row.data) : row.data;
+  if (!data?.picked || data.pickReceipt !== receipt || !Object.hasOwn(data,'previousStoryboardId')) throw new StalePick();
+  // Only undo this unedited selection. Earlier storyboard rows and files are never removed.
+  const result = await tx.run(
+    'DELETE FROM project_assets WHERE id = ? AND project_id = ? AND type = ? AND shot_number = ? AND version = 1 AND updated_at = created_at',
+    [receipt,projectId,'storyboard',shotNumber],
+  );
+  if (result.changes !== 1) throw new StalePick();
+  const previous = await getLatestStoryboard(projectId,shotNumber,tx);
+  if ((previous?.id ?? null) !== data.previousStoryboardId) throw new StalePick();
+  const urls = typeof previous?.media_urls === 'string' ? JSON.parse(previous.media_urls) : previous?.media_urls;
+  return NextResponse.json({ok:true,undone:true,shotNumber,imageUrl:previous?.persistent_url || urls?.[0] || null});
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -31,51 +59,62 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  let body: { shotNumber?: number; pickedId?: string };
-  try { body = await request.json(); } catch { return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 }); }
-  const { shotNumber, pickedId } = body;
-  if (!shotNumber || typeof shotNumber !== 'number') return NextResponse.json({ error: 'shotNumber required' }, { status: 400 });
-  if (!pickedId || typeof pickedId !== 'string') return NextResponse.json({ error: 'pickedId required' }, { status: 400 });
-
-  // 属主守卫
-  try {
-    const proj = await getDbDriver().get('SELECT user_id FROM projects WHERE id = ?', [projectId]) as { user_id?: string } | undefined;
-    if (proj?.user_id && proj.user_id !== payload.sub) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
-  } catch { /* demo / 无 user_id → 放行 */ }
-
-  // 取该镜最新候选集(服务端权威)
-  let sets: any[] = [];
-  try { sets = await listAssetsByType(projectId, 'candidate_set'); } catch { sets = []; }
-  const forShot = sets
-    .filter((a) => (a.shot_number ?? a.shotNumber) === shotNumber)
-    .sort((a, b) => String(b.updated_at || b.created_at || '').localeCompare(String(a.updated_at || a.created_at || '')));
-  if (forShot.length === 0) return NextResponse.json({ error: '该镜还没有候选集,请先生成九宫格' }, { status: 404 });
-
-  const candidates = parseData(forShot[0].data).candidates || [];
-  try { validatePick(candidates, pickedId); } catch (e) {
-    return NextResponse.json({ error: e instanceof Error ? e.message : '无效候选' }, { status: 400 });
+  const body = await request.json().catch(() => null);
+  const {shotNumber, pickedId, setId, undoReceipt} = body ?? {};
+  if (!Number.isSafeInteger(shotNumber) || shotNumber < 1 ||
+      (setId !== undefined && (typeof setId !== 'string' || !setId)) ||
+      (undoReceipt !== undefined
+        ? (typeof undoReceipt !== 'string' || !undoReceipt || pickedId !== undefined || setId !== undefined)
+        : (typeof pickedId !== 'string' || !pickedId))) {
+    return NextResponse.json({error:'镜号或操作参数不正确。'}, {status:400});
   }
-  const picked = candidates.find((c) => c.id === pickedId)!;
-  if (!picked.imageUrl) return NextResponse.json({ error: '选中候选缺图' }, { status: 400 });
-
-  // 选中帧上位为该镜 storyboard(后续视频生成首帧)
+  const db = getDbDriver();
   try {
-    // v12.347:原本只存引擎外链。用户「选定」的动作意味着这张要当视频首帧进成片 ——
-    // 恰恰最该落盘的一张,却是唯一没落的,几天后 403 就变成「选了个空」。
+    if (await owner(db,projectId) !== payload.sub) return forbidden();
+    if (undoReceipt) return await db.transaction(async tx => {
+      if (await owner(tx,projectId,true) !== payload.sub) return forbidden();
+      return undoPick(tx,projectId,shotNumber,undoReceipt);
+    });
+
+    // Older clients omit setId. Resolve their latest batch only once, before persisting any image.
+    const batch = setId ? await getAsset(setId) : (await listAssetsByType(projectId,'candidate_set'))
+      .filter(row=>row.shot_number===shotNumber)
+      .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id))[0];
+    if (!batch || batch.project_id !== projectId || batch.type !== 'candidate_set' || batch.shot_number !== shotNumber) {
+      return NextResponse.json({error:'找不到这一镜的候选集。'}, {status:404});
+    }
+    const stored = parseData(batch.data);
+    const candidates = stored.candidates ?? [];
+    try { validatePick(candidates,pickedId); } catch {
+      return NextResponse.json({error:'无效候选。'}, {status:400});
+    }
+    const picked = candidates.find(c=>c.id === pickedId);
+    if (!picked?.imageUrl) return NextResponse.json({error:'选中候选缺图。'}, {status:400});
+    const baseline = storyboardBaseline(await getLatestStoryboard(projectId, shotNumber));
+    if (stored.storyboardBaseline !== undefined && stored.storyboardBaseline !== baseline) return stale();
     const { persistAsset } = await import('@/lib/asset-storage');
     const pickedPersisted = await persistAsset(picked.imageUrl).catch(() => null);
-    if (!pickedPersisted) console.warn(`[candidates/pick] 落盘失败,回退外链(会过期):${String(picked.imageUrl).slice(0, 80)}`);
-    await createAsset({
-      id: `sb-${projectId}-${shotNumber}-pick-${Date.now()}`,
-      projectId, type: 'storyboard', name: `Shot ${shotNumber}(九宫格选定 ${pickedId})`,
-      mediaUrls: [pickedPersisted?.url || picked.imageUrl],
-      persistentUrl: pickedPersisted?.url || null,
-      data: { prompt: picked.prompt || '', fromCandidate: pickedId, variantLabel: picked.variantLabel, picked: true, pickedAt: new Date().toISOString() },
-      shotNumber,
+    if (!pickedPersisted) console.warn('[candidates/pick] 落盘失败，回退外链，图片会过期。');
+    const imageUrl = pickedPersisted?.url || picked.imageUrl;
+    return await db.transaction(async tx => {
+      if (await owner(tx,projectId,true) !== payload.sub) return forbidden();
+      const snapshot = await getAsset(batch.id,tx);
+      if (!snapshot || snapshot.project_id !== projectId || snapshot.shot_number !== shotNumber ||
+          snapshot.type !== 'candidate_set' || snapshot.data !== batch.data) throw new StalePick();
+      const previous = await getLatestStoryboard(projectId,shotNumber,tx);
+      if (storyboardBaseline(previous) !== baseline) throw new StalePick();
+      const receipt = 'sb-pick-' + randomUUID();
+      await createAsset({
+        id: receipt, projectId, type:'storyboard', name:`Shot ${shotNumber}(九宫格选定 ${pickedId})`,
+        mediaUrls:[imageUrl], persistentUrl: pickedPersisted?.url || null, shotNumber,
+        data:{prompt:picked.prompt || '',fromCandidate:pickedId,variantLabel:picked.variantLabel,picked:true,
+          pickedAt:new Date().toISOString(),candidateSetId:batch.id,pickReceipt:receipt,previousStoryboardId:previous?.id ?? null},
+      },tx);
+      if ((await getLatestStoryboard(projectId,shotNumber,tx))?.id !== receipt) throw new StalePick();
+      return NextResponse.json({ok:true,shotNumber,pickedId,imageUrl,receipt});
     });
-  } catch (e) {
-    return NextResponse.json({ error: '选定落库失败: ' + (e instanceof Error ? e.message : String(e)).slice(0, 120) }, { status: 500 });
+  } catch (err) {
+    if (err instanceof StalePick) return stale();
+    return NextResponse.json({error:'未能更改分镜，请刷新后核对。'}, {status:500});
   }
-
-  return NextResponse.json({ ok: true, shotNumber, pickedId, imageUrl: picked.imageUrl });
 }

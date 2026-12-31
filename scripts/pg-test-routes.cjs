@@ -390,6 +390,32 @@ async function main() {
       const stage=requireLocal('./app/api/projects/[id]/stage/route.ts');
       const sample=await createProject({userId:u.id,title:'placement'});
       const context={params:Promise.resolve({id:sample.id})};
+      {
+        const {createAsset,getLatestStoryboard}=requireLocal('./lib/repos/asset-repo.ts');
+        const pick=requireLocal('./app/api/projects/[id]/candidates/pick/route.ts');
+        const shotNumber=5;
+        const addBatch=label=>createAsset({projectId:sample.id,type:'candidate_set',shotNumber,name:label,
+          data:{candidates:[{id:'tile',variantLabel:label,imageUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='}]}});
+        const batch=await addBatch('left');
+        await addBatch('right');
+        const before=await createAsset({projectId:sample.id,type:'storyboard',shotNumber,name:'old',mediaUrls:['before']});
+        const apply=payload=>pick.POST(req('POST',{shotNumber,...payload}),context);
+        const chosen=await (await apply({pickedId:'tile',setId:batch.id})).json();
+        assert.equal(chosen.ok,true);
+        const live=await getLatestStoryboard(sample.id,shotNumber);
+        assert.equal(live.id,chosen.receipt);
+        assert.equal(JSON.parse(live.data).variantLabel,'left');
+        assert.equal((await apply({shotNumber:6,undoReceipt:chosen.receipt})).status,409);
+        const restored=await (await apply({undoReceipt:chosen.receipt})).json();
+        assert.equal(restored.imageUrl,'before');
+        assert.equal((await getLatestStoryboard(sample.id,shotNumber)).id,before.id);
+        assert.equal((await apply({undoReceipt:chosen.receipt})).status,409);
+        const stale=await createAsset({projectId:sample.id,type:'candidate_set',shotNumber,name:'stale',
+          data:{storyboardBaseline:null,candidates:[{id:'tile',imageUrl:'unused'}]}});
+        assert.equal((await apply({pickedId:'tile',setId:stale.id})).status,409);
+        assert.equal((await getLatestStoryboard(sample.id,shotNumber)).id,before.id);
+        console.log('OK candidate exact set, stale selection, scoped undo and replay rejection');
+      }
       const mark=async intentionalCrossing=>await (await stage.POST(req('POST',{
         shotNumber:1,camera:{x:0,z:0,yawDeg:0},actors:[],intentionalCrossing
       }),context)).json();

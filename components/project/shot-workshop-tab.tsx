@@ -160,7 +160,7 @@ export function ShotWorkshopTab({
   const sortedShots = [...videos].sort((a, b) => a.shotNumber - b.shotNumber);
   const sbByShot = new Map(storyboards.map((s) => [s.shotNumber, s.imageUrl]));
   const getShotImage = (shotNumber: number): string | undefined => {
-    return sbOverrides[shotNumber] || sbByShot.get(shotNumber);
+    return Object.hasOwn(sbOverrides,shotNumber) ? sbOverrides[shotNumber] || undefined : sbByShot.get(shotNumber);
   };
 
   return (
@@ -358,7 +358,6 @@ export function ShotWorkshopTab({
           }
           onPick={(newUrl) => {
             setSbOverrides((prev) => ({ ...prev, [gridModalShot]: newUrl }));
-            setGridModalShot(null);
           }}
           onCancel={() => setGridModalShot(null)}
         />

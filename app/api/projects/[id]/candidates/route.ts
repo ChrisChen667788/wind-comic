@@ -15,9 +15,11 @@
  * 并发复用 v12.32 的 GEN_CONCURRENCY_STORYBOARD(默认 2)。
  */
 import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
+import { randomUUID } from 'node:crypto';
 import { NextRequest } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
-import { createAsset } from '@/lib/repos/asset-repo';
+import { createAsset, getLatestStoryboard } from '@/lib/repos/asset-repo';
+import { storyboardBaseline } from '@/lib/candidate-baseline';
 import { getUserFromRequest } from '../../../auth/lib';
 import { assertBudget } from '@/lib/budget-enforce';
 import { buildCandidatePrompts, clampCandidateCount, gridDimensions } from '@/lib/candidate-grid';
@@ -48,7 +50,7 @@ async function getProjectContext(projectId: string): Promise<ProjectContext & { 
       try { const arr = JSON.parse(bibleRow.media_urls); if (Array.isArray(arr) && arr[0]) styleAnchorUrl = arr[0]; } catch { /* ignore */ }
     }
   } catch (e) {
-    console.warn('[candidates] load ctx failed:', e);
+    console.warn('[candidates] 无法读取项目上下文。');
   }
   return { ...ctx, userId, styleAnchorUrl };
 }
@@ -64,13 +66,13 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
 
   let body: { shotNumber?: number; basePrompt?: string; count?: number; aspectRatio?: string; useStyleBible?: boolean; useCref?: boolean };
   try { body = await request.json(); } catch { return new Response('Invalid JSON', { status: 400 }); }
-  const { shotNumber, basePrompt, count, aspectRatio, useStyleBible, useCref } = body;
-  if (!shotNumber || typeof shotNumber !== 'number') return new Response('shotNumber required', { status: 400 });
+  const { shotNumber, basePrompt, count, aspectRatio, useStyleBible, useCref } = body || {};
+  if (!shotNumber || !Number.isSafeInteger(shotNumber) || shotNumber < 1) return new Response('shotNumber required', { status: 400 });
   if (!basePrompt || typeof basePrompt !== 'string' || basePrompt.trim().length < 5) return new Response('basePrompt too short (min 5)', { status: 400 });
   if (basePrompt.length > 2000) return new Response('basePrompt too long (max 2000)', { status: 400 });
 
   const ctx = await getProjectContext(projectId);
-  if (ctx.userId && ctx.userId !== payload.sub) return new Response('Forbidden', { status: 403 });
+  if (!ctx.userId || ctx.userId !== payload.sub) return new Response('Forbidden', { status: 403 });
 
   const n = clampCandidateCount(count);
   // 预算护栏:一次出 N 张图
@@ -79,6 +81,7 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
     return new Response(JSON.stringify({ error: '本月预算已达上限,候选生成已拦截', guard: budget.guard }), { status: 402, headers: { 'Content-Type': 'application/json' } });
   }
 
+  const baseline = storyboardBaseline(await getLatestStoryboard(projectId, shotNumber));
   const candidates = buildCandidatePrompts(basePrompt.trim(), { count: n });
 
   const encoder = new TextEncoder();
@@ -110,6 +113,11 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
         if (useStyleBible !== false && ctx.styleAnchorUrl) refImages.push(ctx.styleAnchorUrl);
         for (const u of [refs.cref, ...refs.extras]) if (u && !refImages.includes(u)) refImages.push(u);
 
+        const setId = 'cand-' + randomUUID();
+        const settings = {
+          aspectRatio: effectiveAspect, count:n, estimatedUnitCny: EST_COST_PER_IMG_CNY,
+          referenceCount:refImages.length, styleReference:!!(useStyleBible !== false && ctx.styleAnchorUrl),
+        };
         const done: Array<{ id: string; index: number; variantLabel: string; prompt: string; imageUrl: string }> = [];
 
         // 有界并发(复用 v12.32 GEN_CONCURRENCY_STORYBOARD,默认 2),逐格出图即推送
@@ -137,7 +145,7 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
                 send('candidate', { candidate: { id: cand.id, index: cand.index, variantLabel: cand.variantLabel, error: 'engine returned empty/mock' } });
               }
             } catch (e) {
-              send('candidate', { candidate: { id: cand.id, index: cand.index, variantLabel: cand.variantLabel, error: (e instanceof Error ? e.message : String(e)).slice(0, 120) } });
+              send('candidate', { candidate: { id: cand.id, index: cand.index, variantLabel: cand.variantLabel, error: '生成失败' } });
             }
           }
         };
@@ -148,19 +156,23 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
         // 候选集落库(供 /pick 服务端权威校验 + 取图)
         try {
           await createAsset({
-            id: `cand-${projectId}-${shotNumber}-${Date.now()}`,
+            id: setId,
             projectId, type: 'candidate_set', name: `Shot ${shotNumber} 候选集(${done.length})`,
             mediaUrls: done.map((d) => d.imageUrl),
-            data: { shotNumber, candidates: done },
+            data: { shotNumber, settings, storyboardBaseline: baseline, candidates: done },
             shotNumber,
           });
-        } catch (e) { console.warn('[candidates] persist set failed:', e); }
+        } catch {
+          send('error', {message:'候选集没有保存成功，当前图片仅供查看。请检查存储，重新生成会再次计费。'});
+          controller.close();
+          return;
+        }
 
         const ordered = done.sort((a, b) => a.index - b.index);
-        send('complete', { shotNumber, grid: gridDimensions(n), candidates: ordered });
+        send('complete', { shotNumber, setId, settings, grid: gridDimensions(n), candidates: ordered });
         controller.close();
       } catch (e) {
-        send('error', { message: (e instanceof Error ? e.message : String(e)).slice(0, 200) });
+        send('error', { message: '候选生成过程已中断，请核对任务记录。' });
         controller.close();
       }
     }),

@@ -54,7 +54,8 @@ vi.mock('@/lib/asset-storage', async (importOriginal) => {
 
 import { db, now } from '@/lib/db';
 import { createProject } from '@/lib/repos/project-repo';
-import { createAsset } from '@/lib/repos/asset-repo';
+import { createAsset, getLatestStoryboard, listAssetsByType } from '@/lib/repos/asset-repo';
+import { storyboardBaseline } from '@/lib/candidate-baseline';
 
 const projects: Record<'9:16' | '16:9', string> = { '9:16': '', '16:9': '' };
 
@@ -96,6 +97,10 @@ describe.each(['9:16', '16:9'] as const)('v12.467 · 出图路由 · %s 项目',
     await (await POST(jsonReq(`http://localhost/api/projects/${pid}/candidates`, {
       shotNumber: 1, basePrompt: '她回头看向门口,逆光', count: 4,
     }), params(pid))).text();
+    const [batch] = await listAssetsByType(pid, 'candidate_set');
+    const current = await getLatestStoryboard(pid, 1);
+    expect(current).not.toBeNull();
+    expect(JSON.parse(batch.data).storyboardBaseline).toBe(storyboardBaseline(current));
     expect(h.images).toHaveLength(4);
     expect(new Set(h.images.map((o) => o.aspectRatio))).toEqual(new Set([aspect]));
   });
