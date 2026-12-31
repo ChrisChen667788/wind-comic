@@ -10,6 +10,7 @@ import { Pulse as Activity, ArrowsClockwise as RefreshCw, CircleNotch as Loader2
 import { STATUS_META, type ProviderHealth, type HealthStatus } from '@/lib/provider-health';
 import { TripoCredits } from './tripo-credits';
 import { ShotCapabilitiesPanel } from './shot-capabilities';
+import { OmniCheck } from './omni-check';
 import { ArkSettingsPanel } from './ark-settings';
 import { getToken } from '@/lib/auth';
 import { useLocale } from '@/hooks/use-locale';
@@ -175,6 +176,7 @@ export default function HealthPage() {
 
       {data && <ShotCapabilitiesPanel locale={locale} refresh={data} />}
       {data?.admin && <ArkSettingsPanel onChange={() => void load(true)} />}
+      {data?.admin && <OmniCheck zh={locale.startsWith('zh')} />}
       {data && <p className="mb-3 text-xs text-[var(--muted)]">{t.healthPage.readOnly}</p>}
       {loading && !data ? (
         <div className="text-center py-16 text-[var(--muted)]"><Loader2 className="w-6 h-6 animate-spin mx-auto" /></div>
