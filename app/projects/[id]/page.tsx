@@ -64,6 +64,7 @@ import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
 import { BoardFocus } from '@/components/project/board-focus';
 import type { BoardNote } from '@/lib/board-proof';
+import { AssetViews, assetAnchor } from '@/components/project/asset-views';
 import { BoardLocks, ClipDecision } from '@/components/project/board-lock';
 import { isVideoUrl, type BoardCheck } from '@/lib/board-lock';
 import { ReviewSheets } from '@/components/project/review-sheets';
@@ -94,15 +95,15 @@ export default function ProjectDetailPage() {
   const frameClass = isVertical ? 'aspect-[9/16]' : 'aspect-video';
   const mainFrameClass = isVertical ? 'aspect-[9/16] max-w-[320px] mx-auto' : 'aspect-video';
   const [loading, setLoading] = useState(true);
-  const [jumpClip,setJumpClip]=useState<string>();
+  const [jumpAsset,setJumpAsset]=useState<{target:string;project:string}>();
   const [activeTab, setActiveTab] = useState<string>('script');
   useEffect(()=>{
-    if(activeTab!=='videos'||!jumpClip)return;
-    const card=document.getElementById('review-clip-'+jumpClip);
+    if(!jumpAsset||jumpAsset.project!==id)return;
+    const card=document.getElementById(assetAnchor(jumpAsset.target));
     card?.focus({preventScroll:true});
     card?.scrollIntoView({block:'center'});
-    setJumpClip(undefined);
-  },[activeTab,jumpClip]);
+    setJumpAsset(undefined);
+  },[activeTab,jumpAsset,id]);
   // The script is loaded after navigation. Native anchor scrolling may have already run.
   useEffect(() => {
     if (loading || activeTab !== 'script') return;
@@ -614,6 +615,8 @@ export default function ProjectDetailPage() {
 
         {/* v12.198:多角色档案(建成后补/改配角人脸,写 locked_characters → 每镜注入 subject_reference) */}
         <CharacterCastPanel projectId={id} />
+        {project.id===id && <AssetViews project={id} account={user?.id} assets={assets}
+          open={(view,target)=>{ setJumpAsset({target,project:id});setActiveTab(view); }}/> }
 
         {/* Tabs — v12.42 两级工作流主轴(创作 → 精修 → 审校 → 交付),收敛 18 个平铺 Tab */}
         <div className="mb-6 flex flex-col gap-2">
@@ -795,7 +798,7 @@ export default function ProjectDetailPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {characters.length === 0 && <div className="col-span-full"><EmptyState icon={Users} title="还没有角色" hint="生成剧本后,AI 角色设计师会自动产出角色设定与立绘" /></div>}
               {characters.map((c: any) => (
-                <div key={c.id} className="cinema-card overflow-hidden">
+                <div key={c.id} tabIndex={-1} id={assetAnchor(c.id)} className="cinema-card overflow-hidden">
                   {c.mediaUrls?.[0] && (
                     <img loading="lazy" decoding="async" src={c.mediaUrls[0]} alt={c.name} className={assetMediaClass('character', project?.aspect)} />
                   )}
@@ -837,7 +840,7 @@ export default function ProjectDetailPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {scenes.length === 0 && <div className="col-span-full"><EmptyState icon={Mountain} title="还没有场景" hint="生成剧本后,AI 场景设计师会自动产出场景视觉方案" /></div>}
               {scenes.map((s: any) => (
-                <div key={s.id} className="cinema-card overflow-hidden">
+                <div key={s.id} tabIndex={-1} id={assetAnchor(s.id)} className="cinema-card overflow-hidden">
                   {s.mediaUrls?.[0] && (
                     <img loading="lazy" decoding="async" src={s.mediaUrls[0]} alt={s.name} className={assetMediaClass('scene', project?.aspect)} />
                   )}
@@ -897,7 +900,7 @@ export default function ProjectDetailPage() {
 
               <BoardLocks key={id+'-locks'} checks={checks} {...lockProps}
                 images={new Map(storyboards.map(sb=>[sb.id,sb.mediaUrls?.[0]]))}
-                openVideo={clip=>{setJumpClip(clip);setActiveTab('videos');}}/>
+                openVideo={clip=>{setJumpAsset({target:clip,project:id});setActiveTab('videos');}}/>
               <ReviewSheets key={'review-sheets-' + id} project={id}/>
               <BoardProof project={id} boards={storyboards} scripts={boardScripts} editable={project.canEdit !== false}
                 onSave={acceptBoardNote}/>
@@ -922,7 +925,7 @@ export default function ProjectDetailPage() {
                   const sbText = storyboardText(sb.data);
                   return (
                     <div
-                      key={sb.id}
+                      key={sb.id} tabIndex={-1} id={assetAnchor(sb.id)}
                       data-shot={sb.shotNumber}
                       aria-current={current === sb.shotNumber ? 'true' : undefined}
                       className={`cinema-card relative min-w-0 overflow-hidden hover:border-[var(--cinema-amber-deep)] transition-colors scroll-mt-44 aria-[current=true]:border-[var(--cinema-amber)] ${mode === 'lines' ? 'sm:grid sm:grid-cols-[38%_1fr] sm:items-start' : ''}`}
@@ -1063,7 +1066,7 @@ export default function ProjectDetailPage() {
                 const url = v.mediaUrls?.[0];
                 const isVid = url && isVideoUrl(url);
                 return (
-                  <div key={v.id} id={'review-clip-'+v.id} tabIndex={-1} className="cinema-card overflow-hidden">
+                  <div key={v.id} id={assetAnchor(v.id)} tabIndex={-1} className="cinema-card overflow-hidden">
                     {url && (
                       isVid ? (
                         <ClipWithAudio
