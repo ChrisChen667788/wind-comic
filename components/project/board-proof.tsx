@@ -23,7 +23,7 @@ function ProofPanel({project,boards,scripts,editable,onSave}:Props){
   const rows=onlyReturned?returned:available;
   const board=rows.find(b=>b.id===target)??rows[0];
   if(!available.length)return null;
-  const draftId = board ? JSON.stringify([board.id,board.boardNote!.revision]) : '';
+  const draftId = board ? JSON.stringify([board.id,board.boardNote!.proofRevision ?? board.boardNote!.revision]) : '';
   const updateDraft = (lines?: ProofLine[]) => {
     setDrafts(current => {
       const next = new Map(current);

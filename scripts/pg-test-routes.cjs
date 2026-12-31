@@ -548,6 +548,15 @@ async function main() {
     const responses=await Promise.all([patch(),patch()]);
     assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
     assert.deepEqual((await read()).proof,proof);
+    const focus=[{kind:'change',x:0.6,y:0.5,w:0.4,h:0.3}];
+    const mark={id:board.id,number:6,focus,revision:(await read()).revision};
+    const focusPatch=()=>PATCH(req('PATCH',mark),{params:Promise.resolve({id:p.id})});
+    assert.equal((await focusPatch()).status,200);
+    assert.equal((await focusPatch()).status,409);
+    const marked=await read();
+    assert.deepEqual(marked.proof,proof);
+    assert.deepEqual(marked.focus,focus);
+    console.log('OK focus region survives alongside the text proof');
     assert(await deleteProjectCascade(p.id,u.id));
     console.log('OK per-board text return persists and blocks a stale revision');
   }

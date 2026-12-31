@@ -1,3 +1,4 @@
+import type {FocusBox} from './board-focus';
 import { detectTextInFrame } from './text-in-frame';
 import { storyboardText } from './storyboard-text';
 
@@ -5,7 +6,7 @@ export const proofLabels={sign:'招牌',dialogue:'对白',title:'标题'};
 export type ProofKind=keyof typeof proofLabels;
 export type ProofLine={kind:ProofKind;expected:string;observed:string};
 export type Proof={lines:ProofLine[];returned:boolean};
-export type BoardNote={ revision:string;proof?:Proof };
+export type BoardNote={ revision:string;proofRevision?:string;proof?:Proof;focus?:FocusBox[] };
 export type ProofBoard={ id:string;shotNumber:number;mediaUrls?:string[];data?:Record<string,unknown>;boardNote?:BoardNote };
 
 export function firstMismatch(expected:string,observed:string){

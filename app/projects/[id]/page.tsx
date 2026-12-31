@@ -62,6 +62,8 @@ import { ParamLinkagePanel } from '@/components/project/param-linkage-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
+import { BoardFocus } from '@/components/project/board-focus';
+import type { BoardNote } from '@/lib/board-proof';
 import { BoardProof } from '@/components/project/board-proof';
 import { CopyShotPanel } from '@/components/project/copy-shot-panel';
 import { ShotActionFields } from '@/components/project/shot-action-fields';
@@ -403,6 +405,8 @@ export default function ProjectDetailPage() {
   // 光判 review 存在就打印出「undefined/100」,截图里真出现过。以「有没有分」为准。
   const reviewScore = normalizeReviewScore(review?.overallScore);
   const script = Array.isArray(scriptAsset?.data?.shots) && scriptAsset.data.shots.length ? scriptAsset.data : project.scriptData || scriptAsset?.data;
+  const acceptBoardNote = (assetId:string,note:BoardNote)=>setProject((prev:any)=>prev?.id===id?{...prev,
+    assets:prev.assets.map((a:any)=>a.id===assetId?{...a,boardNote:note}:a)}:prev);
   const referenceHistory = activeTab === 'storyboard' ? groupReferenceHistory(assets) : undefined;
   const boardScripts = storyboardScriptMap(Array.isArray(script?.shots) ? script.shots : []);
 
@@ -879,8 +883,7 @@ export default function ProjectDetailPage() {
               ) : null}
 
               <BoardProof project={id} boards={storyboards} scripts={boardScripts} editable={project.canEdit !== false}
-                onSave={(assetId,note)=>setProject((prev:any)=>prev?.id===id?{...prev,assets:prev.assets.map((a:any)=>
-                  a.id===assetId?{...a,boardNote:note}:a)}:prev)}/>
+                onSave={acceptBoardNote}/>
               <StoryboardDensity key={id} numbers={storyboards.map(sb => sb.shotNumber)}>
                 {(mode, current) => storyboards.map((sb: any) => {
                   if (!hasBoardNumber(sb.shotNumber)) {
@@ -930,6 +933,8 @@ export default function ProjectDetailPage() {
                           <span className="cinema-mono text-[9px] tracking-widest opacity-60">SHOT {String(sb.shotNumber).padStart(2, '0')}</span>
                           <TimecodeChip seconds={dur} />
                         </div>
+                        {sb.boardNote && sb.mediaUrls?.[0] && <BoardFocus key={sb.id+sb.boardNote.revision} project={id}
+                          board={sb} editable={project.canEdit !== false} onSave={note=>acceptBoardNote(sb.id,note)} />}
                         {sb.boardNote?.proof?.returned && <p className="text-xs text-amber-300">文字校样退回 · 第 {sb.shotNumber} 镜</p>}
                         <BoardText mode={mode} text={sbText} shot={scriptShot} />
                         {mode !== 'grid' && referenceHistory && <ReferenceHistory shot={sb.shotNumber} history={referenceHistory} />}

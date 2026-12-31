@@ -23,7 +23,10 @@ vi.mock('next/navigation', () => ({
 const T = { june: '2026-06-01T00:00:00.000Z', july: '2026-07-01T00:00:00.000Z', aug: '2026-08-01T00:00:00.000Z', sep: '2026-09-01T00:00:00.000Z' };
 const img = (tag: string) => `https://cdn.example/${tag}.png`;
 const asset = (id: string, shot: number, name: string, data: Record<string, unknown>, media: string, created: string, updated = created) =>
-  ({ id, type: 'storyboard', name, data, mediaUrls: [media], persistentUrl: null, shotNumber: shot, version: 1, createdAt: created, updatedAt: updated, stale: false, isPlaceholder: false });
+  ({
+    id, type: 'storyboard', name, data,
+    boardNote: {revision:id, focus:id==='b1'||id==='a2'?[{kind:'keep',x:0,y:0,w:0.2,h:0.3}]:[]},
+    mediaUrls: [media], persistentUrl: null, shotNumber: shot, version: 1, createdAt: created, updatedAt: updated, stale: false, isPlaceholder: false });
 
 const ASSETS = [
   asset('a1', 1, '镜头 1', { description: '旧稿一:站台远景', duration: 6 }, img('sb-1-a'), T.june, T.sep),
@@ -85,6 +88,10 @@ describe('v13.10 · 项目页', () => {
     }
     expect(document.querySelector(`img[src="${img('sb-2-b')}"]`)).toBeTruthy();
     expect(document.querySelector(`img[src="${img('sb-3')}"]`)).toBeTruthy();
+    // b1 is current, while a2's box belongs to a replaced picture.
+    expect(screen.getAllByText(/^焦点区域 · /).map(button=>button.textContent)).toEqual([
+      '焦点区域 · 1','焦点区域 · 0','焦点区域 · 0',
+    ]);
   }, 30_000);
 
   it('一键成片重拍低分镜:用的是当前那行的文字,只有 description 的镜也不再被跳过', async () => {

@@ -63,10 +63,27 @@ it('persists a return only on the current board, invalidates replaced media and 
   expect(current).toEqual(await result.json());
   expect(current.proof).toEqual(proof);
   expect(JSON.parse((await getAsset(other.id))!.data)).toEqual(board.data);
+  const focus=[{kind:'subject',x:0.1,y:0.25,w:0.5,h:0.6}];
+  const mark={id:row.id,number:8,revision:current.revision,focus};
+  expect((await save({...mark,proof})).status).toBe(400);
+  expect((await save({...mark,focus:[{...focus[0],x:0.8}]})).status).toBe(400);
+  expect((await save(mark)).status).toBe(200);
+  expect((await save(mark)).status).toBe(409);
+  const noted=await read();
+  expect(noted).toMatchObject({proof,focus});
+  expect(noted.revision).not.toBe(current.revision);
+  expect(noted.proofRevision).toHaveLength(64);
+  expect(noted.proofRevision).toBe(current.proofRevision);
+  expect((await save({...payload,revision:noted.revision,proof:{lines:[],returned:false}})).status).toBe(200);
+  const cleared=await read();
+  expect(cleared.focus).toEqual(focus);
+  expect(cleared.proofRevision).not.toBe(noted.proofRevision);
   await updateAsset(row.id,{mediaUrls:['https://example.invalid/change']});
   expect((await read()).proof).toBeUndefined();
+  expect((await read()).focus).toBeUndefined();
   expect((await save({...payload,revision:current.revision})).status).toBe(409);
   const last=await read();
+  expect(last.proofRevision).not.toBe(cleared.proofRevision);
   db.prepare("UPDATE project_assets SET created_at='2020-01-01' WHERE id=?").run(row.id);
   await create('replacement');
   expect(await read()).toBeUndefined();
@@ -108,4 +125,21 @@ it('keeps unsaved lettering by shot while navigating and never reuses it on anot
   expect(observed().value).toBe('');
   expect(observed().matches(':disabled')).toBe(true);
   expect(request).not.toHaveBeenCalled();
+});
+
+it('keeps an open proof draft through a focus-only update and saves using the current revision',async()=>{
+  const request=vi.fn().mockResolvedValue({ok:true,json:async()=>({revision:'saved',proof})});
+  vi.stubGlobal('fetch',request);
+  const panel=(revision:string, proofRevision:string)=><BoardProof project="one" editable
+    boards={[{...board,boardNote:{revision,proofRevision}}]} scripts={new Map()} onSave={vi.fn()}/>;
+  const {rerender}=render(panel('before','same'));
+  fireEvent.click(screen.getByText(/文字校样 ·/));
+  fireEvent.change(await screen.findByLabelText('成图文字'),{target:{value:'星何旅馆'}});
+  rerender(panel('after','same'));
+  expect((screen.getByLabelText('成图文字') as HTMLTextAreaElement).value).toBe('星何旅馆');
+  fireEvent.click(screen.getByText('退回第 8 镜'));
+  await waitFor(()=>expect(request).toHaveBeenCalledTimes(1));
+  expect(JSON.parse(request.mock.calls[0][1].body)).toMatchObject({revision:'after',proof});
+  rerender(panel('other','replaced'));
+  expect((screen.getByLabelText('成图文字') as HTMLTextAreaElement).value).toBe('');
 });
