@@ -1,6 +1,8 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { lineageIndex } from '@/lib/asset-lineage';
+import { AssetLineage } from './asset-lineage';
 import { indexViews, maxSaved, restoreViews, viewIds, workspaceViews,
   type ViewAsset, type ViewItem, type ViewMemory, type WorkspaceView } from '@/lib/asset-views';
 
@@ -42,6 +44,8 @@ function titlesForView(items: ViewItem[]) {
 function ProjectViews({ assets, project, open, storageKey }: Props & { storageKey?: string }) {
   const { index, groups } = useMemo(() => indexViews(project, assets), [assets, project]);
   const labels=useMemo(()=>new Map(viewIds.map(v=>[v,titlesForView(groups.get(v)??[])] as const)),[groups]);
+  const [result, select] = useState<string>();
+  const graph = useMemo(() => result ? lineageIndex(project, assets) : null, [project, assets, result]);
   const [state, setState] = useState(() => restoreViews(null));
   const [unavailable, setUnavailable] = useState(!storageKey);
   const [ready, setReady] = useState(false);
@@ -71,7 +75,7 @@ function ProjectViews({ assets, project, open, storageKey }: Props & { storageKe
     <div role="group" aria-label="素材视图" className="flex flex-wrap gap-1">
       {viewIds.map(v => <button key={v} type="button" aria-pressed={v === view}
         className="rounded px-3 py-2 aria-pressed:bg-amber-200 aria-pressed:text-black"
-        onClick={() => save({ ...state, view: v })}>{workspaceViews[v]} · {groups.get(v)?.length}</button>)}
+        onClick={() => {select(undefined); save({ ...state, view: v });}}>{workspaceViews[v]} · {groups.get(v)?.length}</button>)}
     </div>
     <div className="my-3 grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <section>
@@ -83,6 +87,10 @@ function ProjectViews({ assets, project, open, storageKey }: Props & { storageKe
             return <li className="flex items-center gap-2 border-t border-white/10 py-1" key={asset.id}>
               <button type="button" className="min-w-0 flex-1 py-2 text-left underline [overflow-wrap:anywhere]"
                 onClick={() => open(view, asset.id)}>{labels.get(view)?.get(asset.id)}</button>
+              {(view==='storyboard'||view==='videos') && <button type="button" className="shrink-0 p-2 underline"
+                aria-expanded={asset.id===result} onClick={()=>select(result===asset.id?undefined:asset.id)}>
+                {result===asset.id?'收起':'来源'}
+              </button>}
               <button type="button" className="shrink-0 rounded border px-3 py-2 disabled:opacity-60"
                 disabled={!selected && shared.length >= maxSaved}
                 onClick={() => selected ? remove(asset.id) : save({ ...state, saved: [...shared, asset.id] })}>
@@ -110,6 +118,8 @@ function ProjectViews({ assets, project, open, storageKey }: Props & { storageKe
         {shared.length > 0 && <button type="button" className="py-2 underline" onClick={() => save({...state,saved:[]})}>清空固定项</button>}
       </section>
     </div>
+    {result && graph && <AssetLineage key={result} index={graph} result={result}
+      locate={new Map([...index.values()].map(({view,asset})=>[asset.id,()=>open(view,asset.id)]))}/>}
     <p role="status" className="opacity-80">{unavailable ? '当前只能在页面内保留选择。' : '仅在当前账号、项目和浏览器标签页保留。'}</p>
   </details>;
 }
