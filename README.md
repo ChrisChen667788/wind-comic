@@ -69,26 +69,22 @@
 
 ## ✨ Why Wind Comic?
 
-Most "AI video" tools give you a 5-second clip from a one-line prompt. **Wind Comic gives you a finished short-form drama** — script, character bible, multi-shot storyboards, voice-acted lines, BGM, mouth-synced characters (indicative 2D lip bar out of the box; photorealistic face-level lip-sync via BYO wav2lip/SadTalker/MuseTalk or Kling), and a final mp4 — from the same single line.
+Break a script into shots, stage the cast, then edit voice, captions and footage on a timeline. To change one performance, retake just that segment.
 
-It works because it doesn't try to be one giant model. It's an **honest multi-agent pipeline** where each role (Writer, Director, Producer, Character Designer, Storyboard Artist, Cameo Locker, Lipsync, Editor) is a specialist that hands off with strict consistency contracts. Plus a **real-time multiplayer timeline** to edit with your team like Figma for film.
+### Cloud Post Office
 
-```
-   "A reborn CEO confronts his cheating ex-fiancée at her wedding."
-                                       │
-                                       ▼
-   Writer ▶ Director ▶ Style Bible ▶ Char Designer ▶ Scene Designer ▶
-   ▶ Storyboard (vision-audited) ▶ Video (multi-engine race) ▶
-   ▶ TTS (per-character voice) ▶ Lipsync (Kling/Sync.so/Hailuo) ▶
-   ▶ Editor (j-cut/l-cut + BGM per act + CJK subtitles) ▶ final.mp4
+How do you deliver a letter with no address? Lan folds it into a plane and waits for the wind.
 
-   + Real-time collab timeline (Yjs CRDT)
-   + Bring-your-own LLM (3 env vars, 0 code change)
-   + Plug-in image/video providers (12+ supported)
-   + Lip-sync pipeline: viseme track → align score → drift auto-correct → engine render → back into timeline   (v10)
-   + Template market: save a hit project → rate / favorite / one-click remix (with its voices)               (v10)
-   + Per-project cost attribution + budget guard, four-dimension publish gate                                 (v10)
-```
+<table>
+<tr>
+<td width="50%"><img src="assets/showcase/cloud-post/release.webp" width="100%" alt="The courier launches a paper plane" /></td>
+<td width="50%"><img src="assets/showcase/cloud-post/reply.webp" width="100%" alt="A whale rises through the clouds above the plane" /></td>
+</tr>
+</table>
+
+The frame at six seconds starts the second shot. Two MiniMax H3 generations were edited into one silent short.
+
+**[Watch the short · 10.46 s · 1080p](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/cloud-post.mp4)** · [Script, reference frame and prompts](docs/cloud-post.md)
 
 ---
 
@@ -112,164 +108,31 @@ Three views of the same engine. **Open on GitHub to watch them animate** — flo
 
 ---
 
-## 🆕 New in v13.35 — build a 3D model once, use it in every shot
+## 🆕 Feature milestones
 
-**3D model library** *(v13.35)* — props, sets and character models, filed by category and by level of detail (white model / rough / finished) and shared across projects. Upload a GLB from Blender, Tripo or anything else: it is measured, counted and given a thumbnail on the way in, and uploading the same file again hands back the one you already have. When you open the director's console, models your shot description mentions come first, so you reuse before you make.
+| Versions | Workflow | What changed |
+|---|---|---|
+| [v14.47–14.51](https://github.com/ChrisChen667788/wind-comic/tree/v14.51.0) | **Camera moves and lighting** | Set keyframes, find where a move crosses a wall and save lighting per shot. Preview resolution adapts to keep the stage responsive. |
+| [v14.42–14.46](https://github.com/ChrisChen667788/wind-comic/tree/v14.46.0) | **Dialogue coverage** | Set up a shot and reverse shot, check the line of action, compare four focal lengths and preview a vertical crop. |
+| [v14.32–14.41](https://github.com/ChrisChen667788/wind-comic/tree/v14.41.0) | **3D assets** | Find an existing model, compare detail levels, refine a copy in Blender and review model costs by shot. |
+| [v14.21–14.31](https://github.com/ChrisChen667788/wind-comic/tree/v14.31.0) | **Cast continuity** | Check who fits the reference limit, compare appearances across shots and recast only the shots you choose. |
+| [v14.11–14.20](https://github.com/ChrisChen667788/wind-comic/tree/v14.20.0) | **Series production** | Pilot one episode, batch the season within a budget and compare cuts across episodes before delivery. |
+| [v14.1–14.10](https://github.com/ChrisChen667788/wind-comic/tree/v14.10.0) | **Script breakdown** | Start from a brief or a script, trace a shot to its source, revise a passage and review the cast and assets scene by scene. |
+| [v14.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.0.0) | **Project transfer** | Choose a v2 bundle to carry caption edits and timing across databases. The default export remains v1. |
+| [v13.35](https://github.com/ChrisChen667788/wind-comic/tree/v13.35.0) | **3D staging** | Save a prop once and reuse it across camera setups and scenes. |
+| v6–12 | **Editing and review** | Multi-track editing, lip sync, frame inspection and partial retakes. |
 
-**24 white models included** — tables, chairs, sofa, bed, bookshelf, door, window, stairs, street lamp, car, plus four sets (room, corridor, alley, rooftop). All are built by a Blender script in this repo and ship under MIT. Nothing to generate, nothing to upload.
+[Release guide](CHANGELOG.md) · [Full history and fixes](VERSIONS.md) · [Upgrade and rollback](docs/DEPLOYMENT.md)
 
-**On the stage** — drag, rotate, scale or raise them; a character model can stand in for an actor's mannequin. One set of spatial facts feeds four places: the 3D preview, the prompt (`Set pieces: rectangular table at frame center next to Lu Chen; sofa right of center in the background`), the staging check ("the cabinet hides Lin Wan's face") and the layout sketch, which now draws the models' real outlines and who stands behind what.
+<details>
+<summary>Earlier milestones and test results at release</summary>
 
-<table>
-<tr>
-<td width="50%"><img src="assets/v13/03-stage-models.jpg" alt="Director's console with a room, table, chair, bookshelf and sofa from the library; below, models matching this shot's description" width="100%" /></td>
-<td width="50%"><img src="assets/v13/04-whitebox-layout-sketch.jpg" alt="Layout sketch of the same shot: outlines of the room and furniture, with correct occlusion" width="100%" /></td>
-</tr>
-<tr>
-<td><sub>All five models come from the library. The shot mentions a dining table, chair, bookshelf and sofa, so those are listed first.</sub></td>
-<td><sub>The layout sketch of the same shot, drawn on the server: no engine call, no cost. It goes to the engines that actually follow a sketch.</sub></td>
-</tr>
-</table>
+| Release | Delivered | Historical test count |
+|---|---|---|
+| v10 | Voice casting, lip-sync correction, reusable templates and project budgets | **2135 tests** green |
+| v12.49–12.80 | Commercial spots with reusable product references across shots | **2712 tests** green |
 
-> **Limits**: models are static, so an actor with a pose (sitting, kneeling) keeps the mannequin. Set models fix the space but stay out of the prompt; the script's scene description says what the place is. Models using Draco or Meshopt compression, or with more than 500,000 faces, are turned away with a note on how to fix them. Sending the sketch to Seedream / Kontext is still unconfirmed by a real call (see below).
-
----
-
-## 🆕 New in v13.0 — the frame you set is the frame you get
-
-v13.0 consolidates **v12.461 – v12.473** (13 releases, 2026-09-30 → 10-09). One pattern ran through most of them: **settings that looked like they worked but had no code reading them**, and **engine requests that looked like they succeeded but sent the wrong thing**.
-
-**Aspect ratio, end to end** *(v12.464, 467, 468, 470 – 473)* — until v12.467 only full-film generation read the project's aspect ratio. Regenerating a single shot, self-healing retakes, segment retake, 4K re-render, recomposing after a chat edit, scene-image regeneration and the ad workshop each fell back to their own 16:9 or 9:16, so a 9:16 project could get a landscape shot back. They now all read `projects.aspect` through **one shared parser**. Prompt templates no longer hard-code `--ar 16:9` (a vertical project used to send Midjourney both `--ar 16:9` and `--ar 9:16`); Midjourney parameters are moved to the end and appear once, and non-Midjourney image engines and the video engines receive plain text. The create page no longer offers 2.35:1, which no video engine we ship can output; the ad workshop's aspect is now selectable and defaults to the project's.
-
-**Settings that finally have a reader** *(v12.464, 466, 469, 473)* — the format bar's **color space** now goes into storyboard prompts, its **safe-area** toggle drives the 9:16 overlay, and its aspect is a read-only display of the project's real aspect instead of a second, dead copy. The short-video planner dropped the resolution / frame-rate / upscaling / interpolation / motion-strength controls that nothing read (the defaults claimed 8K, 4× upscale and interpolation), and its aspect choice now carries over to the create page.
-
-**Director's console, finished** *(v12.462, 463, 465)* — add, remove and rename actors; the camera can **tilt**, and "aim at subjects" points a raised camera at the actors; the layout sketch re-renders when the blocking changes, and shots generated from the old blocking are marked stale. The sketch goes only to engines that compose from it (fal Kontext, Seedream; Midjourney as an opt-in) — never to MiniMax, whose reference input is portrait-only. The full walkthrough — real WebGL (software-rendered in CI) and real MediaPipe pose inference — now runs in CI.
-
-<table>
-<tr>
-<td width="50%"><img src="assets/v13/01-director-stage-3d-tilt.jpg" alt="Director's console: camera raised to 2.6 m and tilted 19° down after 'aim at subjects'; the 3D camera view looks down on the three actors" width="100%" /></td>
-<td width="50%"><img src="assets/v13/02-director-stage-flat.jpg" alt="The same camera in the flat preview: the horizon line moves up as the camera tilts down" width="100%" /></td>
-</tr>
-<tr>
-<td><sub>Camera raised to 2.6 m, then <b>aim at subjects</b>: it tilts 19° down and the console now calls it a high-angle shot. The 3D view, the flat preview, the prompt line and the layout sketch all use this one camera.</sub></td>
-<td><sub>Same camera, flat preview: the horizon sits high in the frame because the lens points down. Before v12.465 a raised camera still looked level, while the prompt already said "high angle".</sub></td>
-</tr>
-</table>
-
-**Engine requests that were silently wrong** *(v12.461, 465, 471, 472)* — MiniMax's `subject_reference[].image_file` had been sent as an array since v2.20 while the official schema is a string, so **every MiniMax generation with reference images was rejected (2013) and quietly fell back to another engine**; a live call found it. The Vidu host default existed twice, one copy wrong (that copy had no reader, so no request ever used it — removed before anyone wired it up); Midjourney prompts carried duplicated and mid-prompt parameters; video engines were handed Midjourney syntax as prompt text.
-
-> **Not verified yet:** sketch delivery to Seedream / kontext / Midjourney follows their documented request formats but could not be confirmed with a live generation (gateway quota exhausted / no Midjourney channel / upstream saturated on 10-01, 10-06 and 10-08); `npx tsx scripts/probe-sketch-engines.ts --yes <engine>` re-runs the check, one paid image per engine. fal is unverified (no key configured).
-
----
-
-## 🆕 New in v12.315 – v12.330 — direct the shot, don't re-roll the dice
-
-Every tool can generate a clip. These three let you **direct** one — and they compose into a single loop: *inspect → locate → retake only what's broken*.
-
-**Director's console** *(v12.316–318)* — place the actors and the camera on a top-down stage; the exact blocking becomes two things a model can actually use: a **precise staging directive** appended to the prompt (`"Lin Wan at frame left in full shot; Lu Chen right of center in wide shot"`), and a **layout sketch** fed through the existing `[STORYBOARD LOCK]` channel (layout only — style still comes from the prompt; the sketch goes only to engines that actually compose from it — fal Kontext and Seedream, with Midjourney image prompts as an opt-in; MiniMax's reference input is portrait-only, so it never gets the sketch. When no such engine is available the lock is skipped, and if generation falls back to an engine that didn't receive the sketch the lock line is stripped — never claimed). Shot size and camera angle are **derived from the geometry**, not typed in by hand, so lens/framing and the written spec can't disagree; the camera can tilt up and down (v12.465), and "aim at subjects" points a raised camera at the actors in one click — the prompt, the 3D preview and the layout sketch all describe the same camera. A deterministic composition audit reports *who is out of frame, who is occluding whom, whether the camera clips an actor* — **before you spend a cent generating**.
-
-**Segment retake** *(v12.315)* — hate two seconds of an eight-second shot? Retake **those two**. The other six aren't regenerated: they're re-encoded **once**, in the same pass that splices in the new two seconds, at x264 crf 17 (the visually-lossless range). It's not a byte copy — `-c copy` can only cut on keyframes, and here the cut has to land on the exact frame you picked. The whole audio track keeps the source's sample rate and channel layout, so the spliced seconds don't shift pitch. Shot duration is unchanged by construction, which means the compressed timeline, voice-over delays, subtitle starts and EDL record-ins **need no recomputation**. Takes are versioned like voice retakes — adopt or roll back. **End to end since v12.459:** box the bad frames in the frame inspector → a free dry-run shows what will be generated → confirm, and the server generates the patch *starting from the source frame at the cut-in point*, splices it, checks the video frame count before recording the take, and lists it for preview. The first adoption keeps the original as a take of its own, so rolling back is one click. If every video engine fails it refuses instead of splicing in a still-image placeholder, and the request is synchronous (engines take ~30–120 s).
-
-**Frame-by-frame inspection** *(v12.328–330)* — step through a finished shot frame by frame, box the broken stretch, and hand that exact range to segment retake. Frames are extracted with **accurate seek** (`-ss` after `-i`, not the fast keyframe-only seek), and the timestamp under each frame uses the **same frame-snapping** as the retake planner — so the frame you picked is the frame it cuts at. When the strip is thinned to stay responsive, it says so; frames that fail to decode are reported, not silently skipped.
-
-Also in this range: fonts are **self-hosted** so builds no longer depend on a network fetch; the director paths finally receive the **target language** (non-Chinese projects used to get Chinese scripts and rely on a costly after-the-fact re-translation); the in-process rate limiter **bounds and evicts** its bucket table (the key contained an attacker-supplied email — an unbounded memory vector), and eviction never releases an active block; collaborative comments arriving over Yjs are **validated and field-whitelisted**, so a peer can no longer overwrite another author's name or text.
-
----
-
-## 🆕 New in v12 — the quality loop era
-
-**Sketch-Lock storyboarding** — every shot first renders a B/W composition sketch, then the final frame is generated *locked to that composition* (toggle at creation time, or per-shot in the Shot Workshop). Camera language finally survives the diffusion lottery.
-
-**Emotion-driven camera** — shots missing camera movement get one derived from story beats (hook→push-in, chase→handheld, reveal→zoom-in, farewell→pull-out, emotion temperature → push/orbit/crane). Even the Ken Burns degradation follows the intended move.
-
-**Engine matrix, honestly** — Veo · MiniMax (Hailuo) · Kling (official Beijing API) · **HappyHorse 1.1 (Alibaba, v12.272 — joint video+audio in one pass)** with a one-line env priority (`VIDEO_ENGINE_ORDER=kling,minimax,veo,happyhorse`), base64 first-frame channel for local assets, and an *honest* fallback chain: a failed shot becomes a labeled animatic, never a still image masquerading as video.
-
-**The quality loop** — ffprobe-powered film health report (aspect/duration/fps/bitrate/audio/degraded shots) per project *and* per series; batch re-render of degraded shots (2-way concurrent); a season-export health gate so no broken episode sneaks into the compilation; an engine weather bar so you know *before* you hit generate.
-
-**Round-trip storyboards** — export the pull sheet as CSV / Markdown / print-ready PDF (with character sheet + health appendix), edit in Excel, import it back — changed visual fields offer one-click re-render of exactly the affected shots.
-
-**Writer resilience** — truncated or quote-mangled LLM scripts are salvaged (bracket-stack completion + content-quote escaping) instead of being silently replaced by a template. The real 23KB incident dump lives in the test fixtures.
-
-## 🆕 Earlier: v6 → v10 — from *demo* to *production platform*
-
-> v3 shipped the pipeline. **v6 turned it into a production studio; v7–v9 hardened it into a platform; v10 closed the lip-sync, template-market, and cost loops.** Reusable characters, a prompt IDE, novel→season auto-splitting with real voiceover, a 60-style gallery, a director's control room, team credit budgets, an industry-grade script audit (**Polish Pro**, v7.1), a **premium design pass** (v8.3), a **fully-migrated Postgres backend** (v9), a **lip-sync delivery pipeline + template market + cost observability** (v10), and a live API health board — every screen below is a **real capture of the running app**.
-
-<p align="center">
-  <img src="assets/v10/landing.jpg" alt="Wind Comic landing — 青枫漫剧 AI Animation Agent Studio, 8 agents · 7 engines · 3 consistency guards, looping cinematic hero" width="100%" />
-  <br/><sub>v10 landing — looping cinematic hero, 8 collaborating agents · 7 media engines · 3 consistency guards.</sub>
-</p>
-
-### 🎙️ v10 — Lip-sync delivery · Template market · Cost guard *(Stage 16)*
-
-- **🎙️ Voice & lip-sync, end-to-end** — per-character voice routing (auto by name + manual pick/audition) → TTS → **viseme keyframe track** → measured **mouth-vs-audio alignment score** (Web-Audio) → **drift auto-correct** → pluggable engine render (wav2lip / SadTalker / MuseTalk, BYO `LIPSYNC_API_URL`) → written back into the timeline. One-click **whole-film lip-sync** with a Vision **QC self-heal loop** (weak shots auto re-render).
-- **🧩 Template market** — turn a hit project into a reusable template (style + multi-ref elements + pacing + **voices**), with a **preview clip**, **★ ratings & ♥ favorites**, quality score, and **one-click remix** that prefills a new project.
-- **💴 Cost observability + budget guard** — per-project cost attribution by stage (LLM / image / video / TTS / lip-sync), saving hints, and an **ok/warn/over budget guard**. The **publish-readiness gate** is now four-dimensional: picture-vs-script · consistency · lip-sync alignability · **measured mouth-vs-audio**.
-
-<table>
-<tr>
-<td width="50%"><img src="assets/v10/create.jpg" /><br/><sub><b>创作工坊</b> — one line → film: style presets · multi-ref element shelf · character lock · live preview · gold-neon genre gallery</sub></td>
-<td width="50%"><img src="assets/v10/templates.jpg" /><br/><sub><b>模板市场</b> — preview clips · ★ ratings / ♥ favorites · quality score · one-click remix (carries voices)</sub></td>
-</tr>
-<tr>
-<td width="50%"><img src="assets/v10/qc.jpg" /><br/><sub><b>成片质检 + 配音口型</b> — four-dimension publish gate · consistency trend · viseme track (animated mouth + measured alignment) · per-shot Vision scores</sub></td>
-<td width="50%"><img src="assets/v10/cost.jpg" /><br/><sub><b>技术监看 · 成本归因</b> — per-stage cost share (video / image / LLM / TTS / lip-sync) + saving hints</sub></td>
-</tr>
-</table>
-
-> Every screen above is a **real capture of the running v10 app**. Design language (v8.3 *Taste* pass — Plus Jakarta Sans + Phosphor icons, gold machined-bezel cards, spring motion, AI gold-neon genre emblems) carries across all of them.
-
-> Notes are consolidated **per major version** — the full minor-by-minor changelog lives in [`VERSIONS.md`](VERSIONS.md) / [`ROADMAP.md`](ROADMAP.md).
-
-| Major version | What landed |
-|---|---|
-| **v6 · Production studio** | **Character Studio** (reusable cast, multi-view turnaround + 8-field **DNA identity lock**, cross-project **Cameo IP**) · **Prompt Workbench** (`@`-mention assets + compile-preview + readiness score) · **Long-form Intake** (novel → chapter-aware episodes, **real TTS narration** + burned SRT, N-episode parallel) · 60-look **Style Gallery** · **Director Console** (4-stage pipeline, stale-detection, single-stage rerun) · **Team Workspace** (credit pool + RBAC + real invite links) · **API Health Board** (live gateway status + balance) · top-tier model repointing (`veo3.1-pro`) + supplement gateway backfilling TTS / Midjourney / Kling. |
-| **v7 · Platform hardening** | Writer/Director on DeepSeek **`deepseek-v4-pro`** with a **universal MiniMax fallback** on any error / out-of-credits / timeout (3-tier LLM health board) · tiered models (**`deepseek-v4-flash`** for speed) that cured the reasoning-token instability · **Polish Studio Pro** — industry script audit: AIGC-readiness score, Save-the-Cat 3-act beat-gap detection, on-the-nose dialogue flags, per-character identity anchors. |
-| **v8 · AI director station + premium design** | Per-shot **cinematography console** (景别/机位/镜头/运镜/焦点) + **continuity & seed lock** + emotion/rhythm curves + JSON↔visual **parameter linkage**, all converging into an **11-tab director station** · **Taste design pass**: Plus Jakarta Sans + Phosphor icons, gold machined-bezel cards, spring motion, an asymmetric **bento dashboard**, 60 AI-rendered **style thumbnails**, and AI **gold-neon genre icons** (18 templates + 5 modes + 8 looks). |
-| **v9 · Postgres platform + monetization** | Full SQLite↔Postgres **dual-driver** cutover — **17 core tables/clusters** migrated to async repos, verified end-to-end on Postgres with **transaction commit + rollback** atomicity (default stays SQLite, same file, **zero split-brain**; `DB_DRIVER=pg` is opt-in) · multi-platform **distribution-pack** generator (抖音 / 快手 / 视频号 / 小红书 / YouTube Shorts / B站) · **real binary AAF export** (MS-CFB container, for Avid) alongside EDL / FCP7 XML (Premiere, DaVinci) · plus **quality & consistency depth** (publish-readiness gate, rebirth loop, consistency report) and the **Kling-style multi-reference + one-click film** fusion. |
-| **v10 · Lip-sync delivery · template market · cost** *(Stage 16)* | **Voice & lip-sync end-to-end** — per-character voice routing (auto + manual audition), viseme keyframe track, measured **mouth-vs-audio alignment** + **drift auto-correct**, pluggable engine render (wav2lip/SadTalker/MuseTalk) **plus a zero-config built-in 2D engine that works out of the box (no BYO key)**, written **back into the timeline**, one-click whole-film with a Vision **QC self-heal** loop · **Template market** — save→rate/favorite→one-click remix (carries voices), preview clips, quality score · **Cost observability** — per-project stage attribution + **budget guard**, and a **four-dimension publish gate** (picture · consistency · lip-sync · measured alignment). **2135 tests** green on both drivers. |
-| **v12.49–v12.80 · Commercial Ad Factory** *(Stage 22)* | **电商/品牌广告工厂全链** — 一句 brief(或**贴商品 URL 自动出 brief**)→ 竖屏成片:现代写实+photoreal **双硬锚**(Director 跑偏古装/3D 的实测病根双修 + plan 确定性净化保险)· **结构化 Hook/CTA 文字卡**(ffmpeg drawtext 零乱码,Hook 公式化选句:问句>感叹,**批量 Hook 变体 A/B**,品牌色可配)· **karaoke 词级扫光字幕**(对齐 TTS 真实时长,抖音/小红书**安全区避让**)· **BGM sidechain 自动闪避** · **《广告法》合规净化**(绝对化用语/医疗红线,全入口覆盖)· **质量三防线+账本**(逐镜 VLM 门禁 photoreal/烤字/畸变→定向重生 · 视频瞬时错误同引擎重试 · 坏 mp4 完整性拦截 · **失败镜 Ken Burns 兜底保时长** · quality_report 健康分)· **发布预检**(三平台硬指标)· rembg 商用安全抠图(产品跨镜一致)+ Kling Elements 打通 · LLM 网关 429/503 **健康感知自动降级**。**2712 tests** green。 |
-| **v12.82–v12.120 · Ad Factory 深化 + 供给链扩容** | **视频通道扩容**(qyt-vidu(Vidu Q3 via 网关 `/ent/v2`)入链 pri=75 · minimax 轮询超时可调 · Seedream 4.5 图像尾梯队(720x1280 原生竖屏,实测 14s/张))· **素材质量闭环**(Pexels B-roll 双层兜底 + 人设感知检索 + 烤字/字幕 VLM 抽查(B-roll 与 AI 镜双向)+ 结果缓存 LRU)· **响度归一 -14 LUFS**(实测 -13.62/-1.42 dBTP 命中平台标准)· **成片抽帧封面精选**(VLM 打分,零 T2I 额度)+ 发布包封面链(chosen>AnyText>候选)· **karaoke 长台词折行+行内缩字**(libass 实渲验证)· **英文广告链**(语言感知 CTA + 6 条英文合规红线)· 合规词表可扩展(env+JSON)· 导演/编剧自检修正轮入账 + 导演台 HEALTH KPI + 包装车间结构化结果面板 · LLM 健康缓存全端点对齐(拥堵实测:fable-5 断粮 403 → opus→sonnet→OpenRouter→MiniMax 五级无感降级)。**2780 tests** green。 |
-| **v13 · Settings that work, frames that match** *(v12.461–v12.473)* | **Aspect ratio end to end** — single-shot regen, self-healing retakes, segment retake, 4K re-render, chat-edit recompose, scene-image regen and the ad workshop all read `projects.aspect` through one parser; prompt templates stop hard-coding `--ar 16:9`, Midjourney params go last and appear once, other engines get plain text · **settings with a reader** — format-bar color space reaches storyboard prompts, safe-area drives the 9:16 overlay, short-video planner drops the controls nothing read · **director's console finished** — actor management, camera tilt + aim at subjects, sketch re-render + stale marking, sketch routed only to engines that compose from it, full walkthrough in CI · **MiniMax reference images fixed** (`image_file` had been an array since v2.20 — every call with references was rejected) |
-
-### 📂 More modules — earlier (v6–v8) captures
-
-> Features that still ship. **Director console · novel→season · finished-film station · team workspace · Cinema timeline are refreshed to v10** (live demo data). The **style gallery, API health board, Polish Pro audit, and character turnaround** are kept as earlier (v6–v8) captures because they show fuller sample output (the full style grid / live balances / a complete Pro audit / a 3-view turnaround sheet).
-
-### 🎬 Director Console — the whole film as one control room *(v6.4)*
-Every stage at a glance — what's ready, what's gone stale because you changed something upstream, and a one-click rerun that knows exactly which downstream stages it invalidates.
-<p align="center"><img src="assets/v10/director-console.png" width="100%" /></p>
-
-### 📖 Novel → season, with real voiceover *(v6.2)*
-Paste a full novel; Wind Comic splits it into episodes by chapter markers (or by target length), picks a narration mode, and can render a real narration track + burnable subtitles for the whole season in parallel.
-<p align="center"><img src="assets/v10/story-intake.jpg" width="100%" /></p>
-
-### 🎨 Style Gallery — 60 cinematic looks, one click *(v6.3)*
-Lock a consistent visual identity before you generate. Search, filter by category, and apply any preset straight into the creation workshop.
-<p align="center"><img src="assets/v6/styles.jpg" width="100%" /></p>
-
-### 🩺 API Health Board — never get surprised by a dead key *(v6.7)*
-Live status for every model and gateway: 正常 / 额度用尽 / 配置缺失 / 不可达, with real balance read-out and a "去充值 / 补配置" hint. Keys are never stored or returned.
-<p align="center"><img src="assets/v6/health.jpg" width="100%" /></p>
-
-### 🩺 Polish Studio — Pro industry audit *(v7.1)*
-Paste a draft, hit **Pro**: deepseek-v4-pro returns a polished script **plus a full industry diagnostic** — AIGC-pipeline readiness score (e.g. 85/100), style profile, first-3-second hook strength, Save-the-Cat 3-act breakdown with missing beats called out, on-the-nose dialogue lines flagged, and per-character Cameo/Seedance identity anchors so every shot stays on-model.
-<p align="center"><img src="assets/v8/polish-pro-audit.jpg" width="100%" /></p>
-
-### 👤 Character Studio + Cameo IP turnaround *(v6.0 / v7.x)*
-Every character gets a real 3-view turnaround sheet (front / three-quarter / back) with a locked structured "DNA prompt" — face geometry, skin tone, signature props, color palette, silhouette identity, full body pose — so the same actor reads identically across all 6 shots. The Cameo IP economy lets the same character travel between projects.
-<p align="center"><img src="assets/v8/character-studio.jpg" width="100%" /></p>
-
-### 🎬 Finished film + 11-tab director station *(v8.0)*
-One project, eleven tabs of cockpit-grade control: 导演台 · 剧本 · 角色 · 场景 · 分镜 · 连贯性 · 视频 · 镜头工坊 · Cinema 时间线 · 节奏分析 · 成片质检 · 技术监看 · 参数联动 · 评论协作 · 完整播放. The finished film plays right in the workspace with a 90/100 audit badge and one-click `mp4` / platform export.
-<p align="center"><img src="assets/v10/final-film.jpg" width="100%" /></p>
-
-### 👥 Team Workspace *(v6.5)*  ·  🎞️ Cinema Timeline + narration track *(v6.2.4)*
-<table>
-<tr>
-<td width="50%"><img src="assets/v10/team.jpg" /><br/><sub>Credit pool + per-member allocations, RBAC, real invite links.</sub></td>
-<td width="50%"><img src="assets/v10/cinema-timeline.png" /><br/><sub>Multi-track timeline; narration audio + subtitles burned in.</sub></td>
-</tr>
-</table>
+</details>
 
 ---
 
@@ -288,22 +151,22 @@ One project, eleven tabs of cockpit-grade control: 导演台 · 剧本 · 角色
 
 ## 🚀 Production tools
 
-### 1. **Multi-agent pipeline, not one black-box model**
+### 1. **Multi-agent production**
 Director plans the story → Writer drafts dialogue under McKee structure → Style Bible Frame locks the look → Character Designer extracts an 8-dimension **DNA signature** of each character → Storyboard renders with Vision Audit (auto-regen on <70 score) → Video producer races multiple engines (Minimax / Veo / Kling) → Editor cuts j/l-cut on emotional beats and burns CJK subtitles.
 
-### 2. **The visual coherence trick — Style Bible Frame** (v2.20)
+### 2. **The visual coherence trick — Style Bible Frame**
 We render **one canonical "key art" frame from the Director's plan**, then pass it as the first `--sref` of every subsequent storyboard render. Net effect: all 6 shots feel like they came from the same show, not 6 random Midjourney runs. (Most competitors only carry a 2-frame rolling chain — shot 6 doesn't know what shot 1 looked like.)
 
-### 3. **9:16 by default + 12 short-drama trope templates** (v2.20 P0.2)
+### 3. **9:16 by default + 12 short-drama trope templates**
 Writer prompt detects 短剧/漫剧 genres and switches to vertical canvas + injects proven hook patterns (重生回到 N 年前 · 当街掌掴 + 秘密身份 · 系统提示音突响 · etc). McKee 3-act still backs it; tropes are the surface.
 
-### 4. **Real CJK subtitle burning** (v2.22)
+### 4. **Real CJK subtitle burning**
 The garbled-Chinese-text-in-AI-video problem solved properly: we **strip dialogue text** from the video prompt (so the model doesn't try to draw garbled glyphs) + add aggressive negatives (`--no text --no chinese --no captions`) + post-bake real subtitles with ffmpeg `subtitles` filter using a system CJK font (PingFang / Noto Sans CJK).
 
-### 5. **Character consistency = cref + sref + 8-dim DNA + Cameo Vision Retry** (v2.21 P1.2)
+### 5. **Character consistency = cref + sref + 8-dim DNA + Cameo Vision Retry**
 Beyond reference image hacks, we run each character's turnaround sheet through Vision LLM to extract structured features (eye shape / jaw angle / hair style / signature outfit etc.), then inject as natural-language anchor into every shot prompt. Combined with cameo-vision-retry: if a shot's character match scores <75, we auto-regen with boosted cw.
 
-### 6. **Logic-Pro-style multi-track timeline with real-time collab** (v3.1.1–v3.1.3)
+### 6. **Logic-Pro-style multi-track timeline with real-time collab**
 - 3 tracks: shots / BGM / subtitle
 - **Real BGM waveform** decoded via Web Audio API (not procedural)
 - **Drag-to-retime + edge handles** to resize duration
@@ -314,7 +177,7 @@ Beyond reference image hacks, we run each character's turnaround sheet through V
 ### 7. **Lipsync that actually works** (zh / en; needs a public video URL + audio ≥ 2s)
 Kling lip-sync API for talking heads, with Sync.so and Hailuo as auto-fallback. The pipeline strips dialogue from the prompt so the model only generates lip *motion*; we then sync the lips to the TTS audio in post. **Real-machine limits:** dialogue audio must be ≥ 2 seconds and the source video must be reachable at a public URL; ja/ko/ru currently degrade to no lip-sync (honest skip, surfaced in the engine-weather panel).
 
-### 8. **Conflict / reversal / cliffhanger pacing audit — v2** (v2.21 P1.1 → v12.275)
+### 8. **Conflict / reversal / cliffhanger pacing audit — v2**
 After Writer finishes, we score each shot 0-10 on a Chinese-conflict-word dictionary + detect emotional polarity reversals + cliffhanger keywords.
 
 **v12.275 turned scoring into diagnosis.** An average score hides the difference between a story that *builds* and one that peaks in shot 1 — `[1,2,4,9]` and `[9,4,2,1]` both average 4. So v2 adds four things the average cannot see:
@@ -326,7 +189,7 @@ After Writer finishes, we score each shot 0-10 on a Chinese-conflict-word dictio
 
 Every finding points at the shots to change. All pure functions over existing fields — **no extra LLM calls, no added cost**.
 
-### 9. **Bring Your Own LLM** (v3.1.3)
+### 9. **Bring Your Own LLM**
 Every text-LLM call (Director / Writer / Vision / Audit) goes through one OpenAI-compatible `chat/completions` endpoint. Want to swap to DeepSeek / OpenAI / Claude (via OpenRouter) / Qwen / local Ollama? **Edit 3 lines in `.env`. Zero code change.** See [`docs/llm-providers.md`](docs/llm-providers.md) for the full matrix.
 
 ### 10. **8786 tests, TypeScript strict, no fake "coming soon"s**
@@ -416,7 +279,7 @@ Every feature listed above is in `main`, type-checked, unit-tested, and visible 
 2. **能交付进专业剪辑线,支撑平台正在扶持的「真人+AI 协作」。** EDL / FCP7 XML(Premiere、达芬奇可导入)/ **真二进制 AAF**(MS-CFB,面向 Avid,尚未在 Avid 实机验证)导出 —— AI 出的素材可以进人类剪辑师的工程,而不是只能整片直出。**Seedance/即梦、可灵、TapNow、OiiOii 都没有结构化时间线导出**(2026-09-25 核查;即梦的「去剪映编辑」送的是散素材,不是时间线)。但这不是「全部竞品的空白」:Descript 早有,开源的 [openframe](https://github.com/murongg/openframe) 也已能导出 FCPXML/EDL。
 3. **自托管 + 开源 + BYO key,服务 B 端代工与品牌定制。** 行业正从 C 端投流转向文旅/品牌定制 B 单(客单价数十万至百万级),这类客户对**数据不出私域**与**成本可控**有硬要求 —— 闭源 SaaS 天然做不到。
 
-### 🚨 合规:2026-09-01 起的硬门槛(距今不足 1 个月)
+### 合规说明（2026 年 8 月核验）
 
 广电总局《微短剧发展管理办法》**2026 年 9 月 1 日施行**:
 
@@ -428,120 +291,41 @@ Every feature listed above is in `main`, type-checked, unit-tested, and visible 
 
 ---
 
-## 🆕 New in v11 → v12 — pull-replicate, smart editing & management
-
-Real puppeteer captures of the running app (`node scripts/capture-v12.mjs`). 核心迭代:
-
-- **阶段十九 AI 拉片复刻(v11.1.x)**:拉片五栏真值表(出厂参数,非 AI 看图猜)· 外部视频 ffmpeg 拆条 + BYO Vision 打标 · 替换工作台(「全员换猫」级全局替换)+ 复刻起片(保原片镜头结构/时长)· 复刻保真度对照 · 存为私有模板。
-- **项目/资产管理(v11.2.0)**:我的项目 / 我的资产 删除 + 下架(级联清理 + 属主守卫)。
-- **模型雷达(v10.6.3)**:一键扫描各 API 最新模型 + 同家族自动升级(四护栏 + 回滚)。
-- **钩子审计三指标(v10.6.2)**:开场 3 秒钩子 / 集尾悬念 / BGM 卡点对齐率。
-- **阶段二十 A 智能剪辑(v12.0.x,五刀全交付)**:卡点剪辑(切点吸附音乐拍点)· 情绪节奏曲线(峰值镜 breathe / 动作镜快切)· 侧重强调(关键镜不压 + 沉稳转场)· 转场审美(按镜头关系选转场)· **一句指令调风格(v12.0.4,BYO)**——「快节奏燃向」/「慢叙抒情」一句话调 pacing 力度 + 转场软硬,无 key 走规则、配 key LLM 解析自由文本。
-- **阶段二十 B 预览音频(v12.1.x)**:片段预览叠播配音(静音裸片 + 同步配音轨)+ 成片音频体检自愈(ffprobe 缺流补轨)。
-- **阶段二十一 角色/资产一致性升级 · 全局资产记忆库 v2(v12.2.x,五刀全交付)**:对标同构竞品 OiiOii「角色高维特征向量 + 跨场景一致性」——名称归一修 DNA 漏注入 · DNA/场景锚落库(rerun/重启复用、早镜不漏) · **给 `global_assets.embedding` 死列通电**(BYO 文本嵌入 + 内存余弦检索) · 建角色入口「相似角色」推荐一键复用(防重复建/跨集漂移) · **身份漂移检测**(逐镜视觉 embedding 余弦距离标 outlier 漂移镜)。全程**无 key 走确定性地板(精确名+文本匹配),有 key 向量增强**,诚实降级。
-- **安全加固(v11.1.4)**:JWT 公开兜底密钥根除(进程级随机密钥,旧泄露值作废)。
-
-| 我的项目 · 删除/下架管理 | 拉片表 + 复刻工作台 |
-|---|---|
-| ![我的项目](docs/screenshots/v12/01-my-projects-manage.jpg) | ![拉片](docs/screenshots/v12/04-pull-sheet-replicate.jpg) |
-
-| 素材库 · 资产管理 | API 健康 · 模型雷达 |
-|---|---|
-| ![素材库](docs/screenshots/v12/02-my-assets-manage.jpg) | ![模型雷达](docs/screenshots/v12/03-api-health-model-radar.jpg) |
-
-| 钩子审计三指标 | 一句指令调剪辑风格(v12.0.4) |
-|---|---|
-| ![钩子审计](docs/screenshots/v12/05-pacing-hook-audit.jpg) | ![剪辑风格](docs/screenshots/v12/06-edit-style-instruction.jpg) |
-
-| 片段预览音频:三态徽章 + 带声试听(v12.1.2) | |
-|---|---|
-| ![片段音频预览](docs/screenshots/v12/07-clip-audio-preview.jpg) | 左:带配音(TTS 叠层)+ 带声试听开关 · 右:片段无独立音轨(成片含配乐+配音) |
-
-完整逐版本核心迭代见 [`VERSIONS.md`](VERSIONS.md);阶段计划见 `docs/stage18`–`docs/stage20`。
-
----
-
 ## 🎬 Screenshots
 
-### 📸 v12.425 资产真机截图(captured 2026-09-06)
+**From script to storyboard** · We loaded stills from both clips into a Wind Comic v14.51.0 example project. Four cards mark the beats. Start close on Lan’s expression and finish wide enough to see how small the plane looks beside the whale.
 
-> 全部由 `node scripts/capture-v12-425.mjs` 对着**本机真实数据**跑出来。脚本带空壳检测与近重复检测:
-> 页面没渲染出来、或者「点了 tab 但视图没变」的,一律删掉并如实报告 —— **一张截图冒充两张,比少一张更糟。**
->
-> **📚 完整 18 张 + 每张的实现逻辑与工作流架构说明:[docs/SCREENSHOTS-v12.425.md](docs/SCREENSHOTS-v12.425.md)**
-> (单独成文是为了不让首页替访客扛下载量 —— README 引用媒体有 12MB 预算门禁。)
-> **v12.426 补记**:上面「我的项目」那张(`docs/screenshots/v12/01-my-projects-manage.jpg`)已重拍。
-> 旧图里卡片大半是渐变占位 —— 不是没作品,是**封面被冻结成了一次失败的快照**:流水线末尾抄一份第 1 镜的
-> `imageUrl` 就再不重算,于是出图全挂时的 mock 兜底图被永久写死(30 个项目里 12 个如此,其中 3 个明明各有
-> 11~12 张真分镜还活着)。现改为**读时解析**,并清掉了 21 个夹具/无素材项目(下架,可一键恢复)。
+<img src="assets/showcase/cloud-post/board.jpg" width="100%" alt="Four storyboard cards with descriptions, durations, focal lengths and camera moves" />
 
+**Find a reference for a retake.** Open the library to find Lan under characters and the valley under scenes. Shot numbers lead back to the original frames.
 
-| 角色转身图 · v12.425 修的就是这里 | 导演台 · 全链路控片 |
+<img src="assets/showcase/cloud-post/assets.jpg" width="100%" alt="Wind Comic library with four numbered boards, the valley, Lan and the script" />
+
+[See the script and camera controls](docs/cloud-post.md) · [Earlier UI gallery](docs/SCREENSHOTS-v12.425.md)
+
+<details>
+<summary>Where are aspect ratio, frame rate and safe areas set?</summary>
+
+[Find the format bar in this earlier interface](assets/v12-425/13-storyboard-specs.jpg)
+
+Choose the aspect ratio when creating a project. The format bar displays `projects.aspect` and sets the final frame rate (24, 25 or 30 fps) for the film and EDL/AAF timecodes. Color space affects future storyboard prompts. Vertical safe areas are preview guides.
+
+画幅在创建项目时选择，格式条显示项目的 `projects.aspect`。成片帧率按格式条设置(24 / 25 / 30fps)，导出 EDL 和 AAF 时也用它计算时间码。色彩空间会写入后续的分镜图提示词。竖屏安全区辅助线仅供预览。
+
+</details>
+
+<details>
+<summary>How a 3D set becomes a framing reference</summary>
+
+Place the actors and furniture on the stage, then export a sketch from the same camera position.
+
+| 3D staging | Layout sketch |
 |---|---|
-| ![角色转身图](assets/v12-425/08-character-sheets.jpg) | ![导演台](assets/v12-425/10-director-console.jpg) |
-| 立绘原生 896×1152 竖构图,修前被塞进 355×200 横框 + `object-cover`,**裁掉 56%**,必须点全屏才看得到完整图。现在框比例跟素材走、填充改 `object-contain`。 | 四个环节各自可寻址:剧本 / 角色·场景 / 分镜 / 成片,任一环单独「编辑」或「重跑」,并预告重跑的下游影响。 |
+| ![Actors and furniture on the stage](assets/v13/03-stage-models.jpg) | ![Occlusion from the same camera](assets/v13/04-whitebox-layout-sketch.jpg) |
 
-| 拉片分析 · 五栏出厂真值 | 分镜规格 · 出厂参数 + 一致性仪表 |
-|---|---|
-| ![拉片](assets/v12-425/15-pull-sheet.jpg) | ![分镜规格](assets/v12-425/13-storyboard-specs.jpg) |
-| 每镜给出叙事要素 / 时间 / 镜头语言 / 影像处理 / 声音五栏,且是**流水线生成时的真实摄影语言,不是 AI 事后看图反推**;可导出 CSV / 剧本册 MD / PDF,也能回灌外部片子做复刻。 | 画幅取项目创建时选定的 `projects.aspect`(整片生成、分镜构图、导演台同一来源),格式条只读显示;成片帧率按格式条设置(24 / 25 / 30fps),EDL / AAF 导出的时间码也用它;片段重拍按该镜原片的真实帧率缝合;色彩空间写进之后出的分镜图提示词(默认「不指定」,不加任何色彩描述);安全框开关项目页的竖屏安全区预览叠层(只影响预览,不进成片)。右侧逐镜一致性打分,低分镜一键跳转重生。 |
+[Staging and camera rehearsal](docs/stage-models.md)
 
----
-
-### 📸 v12.402 – v12.416 screenshots (captured 2026-09-03)
-
-> All captured by `node scripts/capture-v12-416.mjs` against real local data (1440×900 @2x, downscaled to 1600px wide).
-> The script has **blank-page detection** and **near-duplicate detection**: a screen that failed to render, or one where
-> "the tab was clicked but the view never changed", is deleted and reported honestly —
-> **one screenshot masquerading as two is worse than one missing.**
-
-> ~~Only one project-page shot: clicking the tabs and scrolling the body both leave the view unchanged.~~
-> **This conclusion was wrong and is retracted (v12.425.)** The tab bar sits below the fold, so a coordinate click
-> missed it; `scrollIntoView` followed by `el.click()` switches tabs fine. See the v12.425 section above for 12 shots
-> taken that way.
-
-**Measured performance** (local dev server, `curl` time-to-first-byte): landing **46 ms**;
-console pages (projects / assets / engine health / usage) **22–38 ms**.
-Tests: **5294 passing · 0 failing**; preflight **10/10**; CI all five jobs green.
-
-
-Below is the **foundational v3 pipeline** (the v6 studio screens are in the [New in v6](#-new-in-v6--from-demo-to-studio) section above). Every panel is **a real puppeteer capture of the running app** (run `node scripts/capture-screenshots.mjs` / `node scripts/capture-v6.mjs` to refresh).
-
-### Workspace overview
-The 创作总览 dashboard: 99 projects + 4 case studies + recent activity feed + system status (engines in use, model versions).
-<p align="center"><img src="assets/screenshot-dashboard-v3.1.3.jpg" width="100%" /></p>
-
-### Asset library
-Cross-project reusable: 角色 / 场景 / 视频 / 音乐 / 字幕 / 模板 — 1467 assets in this demo project.
-<p align="center"><img src="assets/screenshot-assets-v3.1.3.jpg" width="100%" /></p>
-
-### Project library
-Every short film with auto-generated cinematic covers + status badges + quality donut.
-<p align="center"><img src="assets/screenshot-projects-v3.1.3.jpg" width="100%" /></p>
-
-### Creation workspace — live multi-agent canvas
-The whole pipeline as a live agent flow: Writer / Character Designer / Scene Designer / Storyboard Artist / Video Producer / Editor nodes wired together with progress streaming per node, plus a chat side-rail showing every agent message in real time.
-<p align="center"><img src="assets/v8/creation-canvas.jpg" width="100%" /></p>
-
-### Per-project script + shot list with beats
-The 剧本 tab: every shot with duration, emotion tag (警觉 / 凝重 / 惊恐 / 暴风的沉着 / 镇定的专注…) and a one-line **beat note** (从表面到深层警觉 / 从无知到悉知威胁 / 从警戒到遭受袭击 …) so the rhythm of the cut is legible at a glance.
-<p align="center"><img src="assets/v8/script-shotlist.jpg" width="100%" /></p>
-
-### 🆕 Cinema Timeline (v3.1.1–v3.1.3 — multi-track + collab)
-3-track layout (SHOTS / BGM / SUBTITLE), drag-to-retime, double-click subtitles to rewrite, drag edges to resize, **real BGM waveform** (Web Audio decode), live other-user cursors with name labels, segment lock indicators.
-<p align="center"><img src="assets/screenshot-cinema-timeline-v3.1.3.jpg" width="100%" /></p>
-
-### 🆕 Pacing Analysis (v2.21 P1.4)
-KPI: 平均冲突分 / 反转数 / 通过状态. Per-shot conflict-score bar chart with reversal arrows + emotional polarity icons. Color-coded green (≥7) / amber (4-6) / red (<4). Below: actionable warnings + suggestions.
-<p align="center"><img src="assets/screenshot-pacing-v3.1.3.jpg" width="100%" /></p>
-
-### 🆕 Comments + @mentions (v3.0 P0.1)
-Project-level + per-shot threaded comments with @-autocomplete and notification bell. Each shot collapses for context.
-<p align="center"><img src="assets/screenshot-comments-v3.1.3.jpg" width="100%" /></p>
-
-### 🆕 Shot Workshop (v2.16 P1.4 + v2.23 P0.2)
-Per-shot "改 prompt 重生" (regenerate image with custom prompt + reference image upload) and "4K 重渲" (Kling Master 4K re-render, plan-gated).
-<p align="center"><img src="assets/screenshot-workshop-v3.1.3.jpg" width="100%" /></p>
+</details>
 
 ---
 
