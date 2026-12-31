@@ -9,6 +9,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
+import { executionGraph } from '@/lib/workflow-replay';
+import { ReplayPanel, type StudioRecord, type ReplayRequest } from './replay-panel';
 import { nanoid } from 'nanoid';
 import {
   STEP_CATALOG, validateWorkflow, topoSort, defaultWorkflow,
@@ -29,7 +31,8 @@ export default function WorkflowStudioPage() {
   const [running, setRunning] = useState(false);
   const [ideaInput, setIdeaInput] = useState('一个都市悬疑短剧');
   const [msg, setMsg] = useState<string | null>(null);
-  const [runSteps, setRunSteps] = useState<Array<{ nodeId: string; kind: string; status: string; ms: number; error?: string }> | null>(null);
+  const [record, setRecord] = useState<StudioRecord | null>(null);
+  const [runSteps, setRunSteps] = useState<Array<{ nodeId: string; kind: string; status: string; ms: number; reused?: boolean; error?: string }> | null>(null);
   const [savedList, setSavedList] = useState<Array<{ id: string; name: string }>>([]);
 
   const loadList = useCallback(async () => {
@@ -65,7 +68,7 @@ export default function WorkflowStudioPage() {
   }));
 
   const loadWorkflow = async (id: string) => {
-    setRunSteps(null); setMsg(null);
+    setRecord(null); setRunSteps(null); setMsg(null);
     const res = await fetch(`/api/workflows/${encodeURIComponent(id)}`, { headers: authHeaders() });
     if (res.ok) { const b = await res.json(); setGraph(b.workflow.graph); }
   };
@@ -83,23 +86,28 @@ export default function WorkflowStudioPage() {
     finally { setSaving(false); }
   };
 
-  const run = async (mode: 'dry-run' | 'real') => {
+  const run = async (mode: 'dry-run' | 'real', retry?: ReplayRequest) => {
+    const supported = executionGraph(graph, mode);
+    if (retry && !supported) return;
+    if (mode === 'real' && !retry && !window.confirm('将从头执行整条工作流，可能产生费用。确认继续？')) return;
     setRunning(true); setMsg(null);
     // v4.1.5: 初始化每步为 pending, SSE 边跑边亮
     setRunSteps(graph.nodes.map((n) => ({ nodeId: n.id, kind: n.kind, status: 'pending', ms: 0 })));
     const tag = mode === 'real' ? '真实运行' : 'dry-run';
     try {
       // 先存再跑 (stream 读持久化的)
-      await fetch('/api/workflows', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(graph) });
+      const saved = await fetch('/api/workflows', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify(graph) });
+      if (!saved.ok) throw new Error('工作流未保存，已停止执行');
       const { parseSSEChunk } = await import('@/lib/sse');
       const res = await fetch(`/api/workflows/${encodeURIComponent(graph.id)}/execute/stream`, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ mode, input: { idea: ideaInput } }),
+        body: JSON.stringify({ mode, input: { idea: ideaInput }, expectedGraph: supported ? undefined : graph, studio: supported ? { graph, ...retry } : undefined }),
       });
       if (!res.ok || !res.body) {
         const b = await res.json().catch(() => ({}));
         throw new Error(b?.error || `HTTP ${res.status}`);
       }
+      setRecord(null);
       const setStatus = (nodeId: string, status: string) =>
         setRunSteps((prev) => (prev || []).map((s) => s.nodeId === nodeId ? { ...s, status } : s));
       const reader = res.body.getReader();
@@ -117,25 +125,29 @@ export default function WorkflowStudioPage() {
           else if (ev.event === 'step-done') setStatus(ev.data.nodeId, 'done');
           else if (ev.event === 'step-error') setStatus(ev.data.nodeId, 'failed');
           else if (ev.event === 'done') {
+            const checkpoint = ev.data?.checkpoint;
+            if (checkpoint) setRecord({ ...checkpoint, graph, idea: ideaInput, mode });
             if (Array.isArray(ev.data?.result?.steps)) setRunSteps(ev.data.result.steps);
             setMsg(ev.data?.result?.ok ? `${tag} 执行完成 ✓` : `${tag} 完成 (有失败步骤)`);
+            if (!checkpoint) setMsg(prev => prev + ' · 当前流程或结果不支持局部复用');
             finished = true;
           } else if (ev.event === 'error') {
             throw new Error(ev.data?.error || '执行失败');
           }
         }
       }
+      if (!finished) throw new Error('连接中断，执行结果待核对，请勿重复提交');
     } catch (e) { setMsg('执行失败: ' + (e instanceof Error ? e.message : '')); }
     finally { setRunning(false); }
   };
 
   return (
-    <div className="cinema-page min-h-screen bg-[var(--cinema-bg,#0a0a0f)] text-white p-6 max-w-6xl mx-auto">
-      <div className="flex items-center justify-between mb-5">
+    <div className="cinema-page min-h-screen bg-[var(--cinema-bg,#0a0a0f)] text-white p-3 sm:p-6 max-w-6xl mx-auto">
+      <div className="flex flex-wrap gap-3 items-center justify-between mb-5">
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-sm"><ArrowLeft className="w-4 h-4" /> 返回</Link>
         <h1 className="inline-flex items-center gap-2 text-lg font-semibold"><Workflow className="w-5 h-5 text-indigo-400" /> Agent 编排工作室</h1>
         <div className="flex gap-2">
-          <button onClick={save} disabled={saving || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={save} disabled={saving || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} 保存
           </button>
           <button onClick={() => run('dry-run')} disabled={running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
@@ -149,13 +161,14 @@ export default function WorkflowStudioPage() {
 
       {msg && <div className="mb-3 text-sm text-amber-300">{msg}</div>}
 
+      {record && !running && <ReplayPanel key={record.id} record={record} graph={graph} idea={ideaInput} run={run} />}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 左: 编辑 */}
-        <div className="lg:col-span-2 space-y-3">
+        <fieldset disabled={running} className="min-w-0 lg:col-span-2 space-y-3">
           <div className="flex items-center gap-2">
-            <input value={graph.name} onChange={(e) => setName(e.target.value)} className="cinema-input flex-1 !text-sm" placeholder="工作流名称" />
+            <input value={graph.name} onChange={(e) => setName(e.target.value)} className="cinema-input min-w-0 flex-1 !text-sm" placeholder="工作流名称" />
             {savedList.length > 0 && (
-              <select onChange={(e) => e.target.value && loadWorkflow(e.target.value)} className="cinema-input !text-xs" defaultValue="">
+              <select onChange={(e) => e.target.value && loadWorkflow(e.target.value)} className="cinema-input max-w-[45%] !text-xs" defaultValue="">
                 <option value="">载入已存…</option>
                 {savedList.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
@@ -201,7 +214,7 @@ export default function WorkflowStudioPage() {
             ))}
             {graph.nodes.length === 0 && <div className="text-center text-white/40 text-sm py-8">点上方调色板添加步骤</div>}
           </div>
-        </div>
+        </fieldset>
 
         {/* 右: 校验 + 执行计划 + 结果 */}
         <div className="space-y-3">
@@ -242,7 +255,7 @@ export default function WorkflowStudioPage() {
                         : <span className="w-3 h-3 inline-block rounded-full border border-white/20" />}
                       {graph.nodes.find((n) => n.id === s.nodeId)?.label || s.nodeId}
                     </span>
-                    <span className="text-white/40 tabular-nums">{s.ms ? `${s.ms}ms` : ''}</span>
+                    <span className="text-white/40 tabular-nums">{s.reused ? '复用' : s.ms ? `${s.ms}ms` : ''}</span>
                   </div>
                 ))}
               </div>

@@ -96,3 +96,17 @@ describe('v12.448 · 执行器把项目号交给编排器', () => {
 });
 
 void runWorkflowReal;
+
+it('refuses to start a changed graph after confirmation even without replay support',async()=>{
+  const {POST}=await import('@/app/api/workflows/[id]/execute/stream/route');
+  const body={mode:'real',input:{idea:'海边的车站'}};
+  const seen={id:'wf1',name:'W',nodes:[{id:'custom',kind:'custom',label:'定制步骤',dependsOn:[]}]};
+  const stale=await POST(post({...body,expectedGraph:seen}),params);
+  await drain(stale);
+  expect(stale.status).toBe(409);
+  expect(m.ran).toEqual([]);
+  const same=await POST(post({...body,expectedGraph:{id:'wf1',name:'W',nodes:[]}}),params);
+  await drain(same);
+  expect(same.status).toBe(200);
+  expect(m.ran).toHaveLength(1);
+});

@@ -13,6 +13,7 @@ import { getWorkflow } from '@/lib/agent-workflow';
 import { executeWorkflow } from '@/lib/workflow-engine';
 import { runWorkflowReal, checkRealRunCapability } from '@/lib/workflow-real-runner';
 import { createSSEResponse, type SSESend } from '@/lib/sse';
+import { beginStudioRun } from '@/lib/workflow-checkpoints';
 import '@/lib/workflow-builtins';
 
 export const runtime = 'nodejs';
@@ -40,31 +41,43 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (!g.ok) return new Response(JSON.stringify({ error: '无权在该项目上运行工作流' }), { status: 403 });
   }
 
+  // A custom graph may not support checkpoints. It must still match the graph
+  // that was confirmed in the editor before the save and execute requests.
+  if (body?.expectedGraph !== undefined && JSON.stringify(body.expectedGraph) !== JSON.stringify(wf.graph)) {
+    return Response.json({error:'工作流已更改，请重新核对后再执行。本次没有运行任何步骤。'},{status:409});
+  }
+
   if (mode === 'real') {
     const cap = checkRealRunCapability();
     if (!cap.llm) return new Response(JSON.stringify({ error: cap.reason }), { status: 400 });
   }
 
-  return createSSEResponse(async (send: SSESend) => {
+  const studio = body?.studio === undefined ? undefined
+    : beginStudioRun({ owner: payload.sub, graph: wf.graph, mode, input }, body.studio);
+  if (studio === null) return Response.json({ error: '运行记录失效或计划已变化，请核对输入与工作流。本次没有执行。' }, { status: 409 });
+  const graph = studio?.graph ?? wf.graph;
+  return createSSEResponse(async (send: SSESend, signal) => {
     const hooks = {
+      signal, replay: studio?.replay, states: studio?.states,
       onStepStart: (nodeId: string, kind: string) => send({ event: 'step-start', data: { nodeId, kind } }),
       onStepDone: (nodeId: string) => send({ event: 'step-done', data: { nodeId } }),
       onStepError: (nodeId: string, error: string) => send({ event: 'step-error', data: { nodeId, error } }),
     };
-    send({ event: 'start', data: { workflowId: id, mode } });
+    send({ event: 'start', data: { workflowId: id, mode, checkpointId: studio?.id } });
 
     if (mode === 'real') {
-      const result = await runWorkflowReal(wf.graph, { idea: String(input.idea ?? ''), projectId: input.projectId }, undefined, hooks);
-      send({ event: 'done', data: { dryRun: false, result } });
+      const result = await runWorkflowReal(graph, { idea: String(input.idea ?? ''), projectId: input.projectId }, undefined, hooks);
+      send({ event: 'done', data: { dryRun: false, result, checkpoint: studio?.finish(result) } });
       return;
     }
-    const result = await executeWorkflow(wf.graph, {
+    const result = await executeWorkflow(graph, {
+      signal, replay: studio?.replay,
       input,
       onFailure,
       onStepStart: hooks.onStepStart,
       onStepDone: hooks.onStepDone,
       onStepError: hooks.onStepError,
     });
-    send({ event: 'done', data: { dryRun: true, result } });
-  });
+    send({ event: 'done', data: { dryRun: true, result, checkpoint: studio?.finish(result) } });
+  }, { upstreamSignal: request.signal });
 }

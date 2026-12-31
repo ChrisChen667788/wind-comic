@@ -17,6 +17,8 @@ import type { TargetLanguage } from './language-detect';
 
 /** 适配器只需要这些方法; 真 HybridOrchestrator 是其超集. */
 export interface OrchestratorLike {
+  workflowState?(step: string): string;
+  restoreWorkflowState?(step: string, snapshot: string): void;
   runDirector(idea: string): Promise<any>;
   runWriter(plan: any): Promise<any>;
   runStyleBibleArtist?(plan: any): Promise<any>;

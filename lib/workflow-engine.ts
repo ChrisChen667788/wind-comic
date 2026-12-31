@@ -62,11 +62,19 @@ export interface StepResult {
   kind: StepKind;
   status: StepStatus;
   output?: unknown;
+  reused?: boolean;
   error?: string;
   ms: number;
 }
 
+export interface ReplaySteps {
+  run: Set<string>;
+  reuse: Map<string, unknown>;
+  restore?: (node: WorkflowNode) => void;
+}
+
 export interface ExecuteOptions {
+  replay?: ReplaySteps;
   input?: Record<string, unknown>;
   /** 某步失败时: 'abort' 停整条 (默认) | 'continue' 跳过下游其余照跑. */
   onFailure?: 'abort' | 'continue';
@@ -107,7 +115,7 @@ export async function executeWorkflow(
   }
 
   const nodeById = new Map(graph.nodes.map((n) => [n.id, n]));
-  const outputs: Record<string, unknown> = {};
+  const outputs: Record<string, unknown> = Object.create(null);
   const steps: StepResult[] = [];
   const badSet = new Set<string>(); // failed 或 skipped 的节点 id
   const input = opts.input ?? {};
@@ -134,6 +142,18 @@ export async function executeWorkflow(
         return;
       }
 
+      if (opts.replay && !opts.replay.run.has(id)) {
+        if (!opts.replay.reuse.has(id)) {
+          badSet.add(id);
+          steps.push({ nodeId: id, kind: node.kind, status: 'skipped', ms: 0 });
+          return;
+        }
+        opts.replay.restore?.(node);
+        const output = opts.replay.reuse.get(id);
+        outputs[id] = output;
+        steps.push({ nodeId: id, kind: node.kind, status: 'done', output, ms: 0, reused: true });
+        return;
+      }
       const runner = opts.runners?.[node.kind] ?? getStepRunner(node.kind);
       const t0 = Date.now();
       opts.onStepStart?.(id, node.kind);

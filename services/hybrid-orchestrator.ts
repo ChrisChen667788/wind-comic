@@ -428,6 +428,47 @@ export class HybridOrchestrator {
   // 永远不触发, 所有角色都走通用兜底描述, 出图当然全部一样。
   private writerScript: Script | null = null;
 
+  // Studio checkpoints carry only the fields actually read by later steps.
+  // Never copy service clients, events, account IDs or budget counters.
+  workflowState(step: string): string {
+    switch (step) {
+      case 'director': return JSON.stringify({
+        idea: this.originalIdea, parsed: this.parsedScript, genre: this.genre,
+        keywords: this.styleKeywords, appearance: this.characterAppearanceMap, bible: this.characterBible,
+      });
+      case 'style': return JSON.stringify({ anchor: this.styleAnchorImageUrl, aspect: this.aspect });
+      case 'chars': return JSON.stringify({
+        images: this.characterImageUrls, anchors: this.characterAnchors, primary: this.primaryCharacterRef,
+        dna: [...this.characterDnaMap],
+      });
+      default: return '{}';
+    }
+  }
+
+  restoreWorkflowState(step: string, snapshot: string) {
+    const state = JSON.parse(snapshot);
+    switch (step) {
+      case 'director':
+        this.originalIdea = state.idea;
+        this.parsedScript = state.parsed;
+        this.genre = state.genre;
+        this.styleKeywords = state.keywords;
+        this.characterAppearanceMap = state.appearance;
+        this.characterBible = state.bible;
+        break;
+      case 'style':
+        this.styleAnchorImageUrl = state.anchor;
+        this.aspect = state.aspect;
+        break;
+      case 'chars':
+        this.characterImageUrls = state.images;
+        this.characterAnchors = state.anchors;
+        this.primaryCharacterRef = state.primary;
+        this.characterDnaMap = new Map(state.dna);
+        break;
+    }
+  }
+
   // Character appearance map for consistency enforcement
   private characterAppearanceMap: Record<string, string> = {};
 

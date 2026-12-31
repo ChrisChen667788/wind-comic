@@ -13,7 +13,7 @@
  */
 
 import { API_CONFIG } from './config';
-import { executeWorkflow, type ExecuteResult } from './workflow-engine';
+import { executeWorkflow, type ExecuteResult, type ReplaySteps } from './workflow-engine';
 import { buildOrchestratorRunners, type OrchestratorLike } from './workflow-orchestrator-runners';
 import type { WorkflowGraph } from './agent-workflow-core';
 
@@ -35,6 +35,10 @@ export function checkRealRunCapability(): RealRunCapability {
 
 /** v4.1.5: 执行期回调 (推 SSE 进度用), 透传给引擎. */
 export interface RealRunHooks {
+  signal?: AbortSignal;
+  replay?: ReplaySteps;
+  states?: Map<string, string>;
+  onFailure?: 'abort' | 'continue';
   onStepStart?: (nodeId: string, kind: string) => void;
   onStepDone?: (nodeId: string, output: unknown) => void;
   onStepError?: (nodeId: string, error: string) => void;
@@ -98,10 +102,22 @@ export async function runWorkflowReal(
   const runners = buildOrchestratorRunners(orch);
   const result = await executeWorkflow(graph, {
     input: { idea: input.idea, projectId: input.projectId },
-    onFailure: 'abort',
+    onFailure: hooks?.onFailure ?? 'abort',
+    signal: hooks?.signal,
+    replay: hooks?.replay && {
+      ...hooks.replay,
+      restore(node) {
+        const state = hooks.states?.get(node.id);
+        if (!state || !orch.restoreWorkflowState) throw new Error('复用上下文已失效，请重新检查工作流');
+        orch.restoreWorkflowState(node.id, state);
+      },
+    },
     runners,
     onStepStart: hooks?.onStepStart,
-    onStepDone: hooks?.onStepDone,
+    onStepDone(id, output) {
+      if (hooks?.states && orch.workflowState) hooks.states.set(id, orch.workflowState(id));
+      hooks?.onStepDone?.(id, output);
+    },
     onStepError: hooks?.onStepError,
   });
 
