@@ -323,11 +323,10 @@ button.cinema-card:hover {
 /* ──────────────────────────────────────── */
 
 .cinema-statusbar {
-  position: sticky;
-  bottom: 0;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 4px 14px;
   padding: 6px 14px;
   background: var(--cinema-surface);
   border-top: 1px solid var(--cinema-border);
@@ -338,6 +337,8 @@ button.cinema-card:hover {
 }
 .cinema-statusbar-item {
   display: inline-flex;
+  max-width: 100%;
+  overflow-wrap: anywhere;
   align-items: center;
   gap: 4px;
 }

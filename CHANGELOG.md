@@ -103,6 +103,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Selective workflow replay · 工作流局部重跑 | [v14.65.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.65.0) | [Preview the affected steps, reuse valid results and rerun only what the target needs](app/workflow-studio/replay-panel.tsx) |
 | Workflow recovery · 断线后找回工作流结果 | [v14.66.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.66.0) | [Check a disconnected run before retrying missing steps](docs/workflow-replay.md) |
 | Search project assets · 从搜索结果回到原镜 | [v14.67.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.67.0) | [Find dialogue, shots and failed clips, then jump to the matching card](components/project/workspace-search.tsx) |
+| Template inputs · 模板参数带入创作工坊 | [v14.68.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.68.0) | [Carry an idea, shot length and aspect ratio into an editable draft](lib/template-inputs.ts) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

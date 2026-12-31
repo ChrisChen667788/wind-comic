@@ -1,5 +1,8 @@
 'use client';
 
+import { useAuth } from '@/components/auth-provider';
+import { CreationStylePreview } from '@/components/create/creation-style-preview';
+import { receiveTemplate } from '@/lib/template-inputs';
 import { shotDurations, defaultShotDuration, shotChainPreview, hasShotSubject, shotSelection, type VideoReadiness } from '@/lib/shot-video-capabilities';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
@@ -151,6 +154,8 @@ export default function DashboardCreatePage() {
 
   // Vidu-style: pre-fill idea from URL query param (from cases page "用这个创作")
   useEffect(() => {
+    // A pending or expired template must never consume another page's draft.
+    if (searchParams.get('templateDraft') != null) return;
     const ideaParam = searchParams.get('idea');
     if (ideaParam) {
       setIdea(decodeURIComponent(ideaParam));
@@ -176,19 +181,6 @@ export default function DashboardCreatePage() {
         sessionStorage.removeItem('qfmj-create-style');
       }
     } catch { /* ignore */ }
-    // v9.6.8 (T2 模板市场): 「用此模板起片」经 sessionStorage 预填 画风 + 多参元素 + 锁定角色
-    try {
-      const tplRaw = sessionStorage.getItem('qfmj-create-template');
-      if (tplRaw) {
-        const tpl = JSON.parse(tplRaw) as { style?: string; styleEn?: string; references?: ReferenceAsset[]; lockedCharacters?: LockedCharacter[]; voiceOverrides?: Record<string, string> };
-        if (tpl.styleEn || tpl.style) setStyle(tpl.styleEn || tpl.style!);
-        if (Array.isArray(tpl.references) && tpl.references.length) setReferences(tpl.references);
-        if (Array.isArray(tpl.lockedCharacters) && tpl.lockedCharacters.length) setLockedCharacters(tpl.lockedCharacters);
-        // v9.7.9:音色覆盖暂存,待新项目生成后应用(项目此刻尚未创建)
-        if (tpl.voiceOverrides && Object.keys(tpl.voiceOverrides).length) sessionStorage.setItem('qfmj-pending-voice-overrides', JSON.stringify(tpl.voiceOverrides));
-        sessionStorage.removeItem('qfmj-create-template');
-      }
-    } catch { /* ignore */ }
   }, [searchParams]);
   const [duration, setDuration] = useState<string>(defaultShotDuration); // 默认5秒
   const [aspect, setAspect] = useState<string>(aspectOptions[0]);
@@ -208,7 +200,11 @@ export default function DashboardCreatePage() {
   const [sketchLock, setSketchLock] = useState(false);
 
   // v12.145: 创作偏好跨会话记忆(Miora Agent Memory 第一步)—— 挂载时恢复上次配置
+  // Strict Mode can replay mount effects after a single-use template was consumed.
+  const prefsRestored = useRef(false);
   useEffect(() => {
+    if (prefsRestored.current) return;
+    prefsRestored.current = true;
     const p = loadCreatePrefs();
     if (!p) { const sys = getSystemLanguage(); if (sys !== 'auto') setScriptLanguage(sys); return; } // v12.165
     if (p.style) setStyle(p.style);
@@ -225,7 +221,10 @@ export default function DashboardCreatePage() {
   // v10.5.3: 简易/专业开关 —— 默认 pro(与既有 UI 逐像素一致,验收条款);localStorage 记忆
   const [createMode, setCreateMode] = useState<'simple' | 'pro'>('pro');
   useEffect(() => { revision.current++; }, [createMode, duration, videoProvider, lockedCharacters, references, idea, creativeBrief, scriptIntent, style, aspect, cameraDefault, editStyle, scriptLanguage, sketchLock, selectedTemplate, draftCount]);
+  const modeRestored = useRef(false);
   useEffect(() => {
+    if (modeRestored.current) return;
+    modeRestored.current = true;
     try {
       const m = localStorage.getItem('qfmj-create-mode');
       if (m === 'simple' || m === 'pro') setCreateMode(m);
@@ -241,6 +240,24 @@ export default function DashboardCreatePage() {
   const [confirmedProjectId, setConfirmedProjectId] = useState<string | null>(null);
   const [workspaceProject, setWorkspaceProject] = useState<Project | null>(null);
   const { showToast } = useToast();
+
+  const { user: templateUser, loading: checkingUser } = useAuth();
+  const consumed = useRef<string | null>(null);
+  useEffect(() => {
+    const id = searchParams.get('templateDraft');
+    if (id == null || checkingUser || consumed.current === id) return;
+    consumed.current = id;
+    const fields = receiveTemplate(id, templateUser?.id || '');
+    if (!fields) {
+      showToast({ title: '模板参数已失效，请回到模板市场重新填写。', type: 'error' });
+      return;
+    }
+    setIdea(fields.idea);
+    setDuration(fields.duration);
+    if (fields.aspect) setAspect(fields.aspect);
+    if (fields.style) setStyle(fields.style);
+    setCreateMode('pro');
+  }, [searchParams, checkingUser, templateUser?.id, showToast]);
 
   const stylePreviews = useStylePreviews();
   const {
@@ -465,19 +482,6 @@ export default function DashboardCreatePage() {
         }
       }
 
-      // v9.7.9:一键起片携带的音色覆盖 → 新项目已建好,落到该项目(下次合成配音按此音色)
-      try {
-        const pendingVO = sessionStorage.getItem('qfmj-pending-voice-overrides');
-        if (pendingVO) {
-          sessionStorage.removeItem('qfmj-pending-voice-overrides');
-          const overrides = JSON.parse(pendingVO);
-          if (overrides && Object.keys(overrides).length) {
-            await fetch(`/api/projects/${encodeURIComponent(projectId)}/voice-overrides`, {
-              method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ overrides }),
-            }).catch(() => {});
-          }
-        }
-      } catch { /* 音色覆盖应用失败不影响成片 */ }
     } catch (error) {
       showToast({ title: error instanceof Error ? error.message : '创作失败', type: 'error' });
     } finally {
@@ -861,7 +865,7 @@ export default function DashboardCreatePage() {
   const isReady = ideaReady(idea); // v12.436:门槛收进 lib/idea-gate,案例库送来的创意与之同源
   const totalDurationSec = parseFloat(duration.replace(/[^\d.]/g, '')) * (breakdown?.ok ? breakdown.shots.length : 6); // 估 6 镜
   return (
-    <div className="cinema-page -mx-[5vw] -my-6 px-[5vw] py-6">
+    <div className="cinema-page -mx-5 lg:-mx-7 -my-5 lg:-my-7 px-5 lg:px-7 py-5 lg:py-7">
       {/* v2.15 G9: 草稿对比 modal — draftCount > 1 且用户点 ROLL 时弹出 */}
       {showDraftCompare && (
         <ScriptDraftsCompare
@@ -1123,17 +1127,8 @@ export default function DashboardCreatePage() {
                     style={{ borderRadius: 4 }}
                   >
                     <div className="aspect-[4/3] relative overflow-hidden">
-                      {stylePreviews[preset.id] ? (
-                        <img loading="lazy" decoding="async" src={stylePreviews[preset.id]} alt={preset.label} className="absolute inset-0 w-full h-full object-cover" />
-                      ) : (
-                        // v8.3 P6.3: AI 金色 emblem 兜底 (无动态预览图时), 再无图则露出 emoji
-                        <div className="absolute inset-0 grid place-items-center text-3xl bg-[var(--cinema-surface-2)]">
-                          <span aria-hidden>{preset.icon}</span>
-                          <img src={`/look-icons/${preset.id}.jpg`} alt="" aria-hidden loading="lazy"
-                            className="absolute inset-0 w-full h-full object-cover"
-                            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                        </div>
-                      )}
+                      <CreationStylePreview id={preset.id} preferred={stylePreviews[preset.id]}
+                        label={preset.label} icon={preset.icon} />
                       {/* 顶部胶片孔暗化 */}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
                       {/* 选中态:左上 LOOK NN */}
@@ -1402,7 +1397,7 @@ export default function DashboardCreatePage() {
       </div>
 
       {/* ── 底部 Logic Pro 风状态栏 ── */}
-      <div className="sticky bottom-0 mt-8 -mx-[5vw]">
+      <div className="lg:sticky bottom-0 mt-8 -mx-5 lg:-mx-7">
         <StatusBar
           items={[
             { label: 'STATUS', value: isReady ? 'READY' : 'AWAITING IDEA', status: isReady ? 'green' : 'amber' },

@@ -5,11 +5,12 @@ import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth-provider';
 // v8.3 P1: lucide → Phosphor (ultra-thin Light weight, Taste Skill 推荐, 摆脱 AI 默认观感)
 import {
-  SquaresFour, Kanban, Sparkle, BookOpen, User,
+  List, X, SquaresFour, Kanban, Sparkle, BookOpen, User,
   SignOut, CaretLeft, CaretRight, Package, PenNib, MagicWand, FilmReel, CreditCard, Scroll, Palette, UsersThree, Pulse, Lightning, ChartLineUp, Stack, Queue, FilmSlate,
   Storefront, FlowArrow, Brain, UserCircle, MusicNotes, GridFour, ChatText,
 } from '@phosphor-icons/react';
-import { useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 
 const navItems = [
   { href: '/dashboard', label: '创作总览', icon: SquaresFour },
@@ -53,7 +54,48 @@ const navItems = [
   { href: '/dashboard/billing', label: '订阅 / 计费', icon: CreditCard },
 ];
 
+// Match Tailwind's lg breakpoint. Keep just one navigation tree mounted,
+// so resizing a modal to desktop also releases the focus trap and scroll lock.
+const wideNavigation = '(min-width: 64rem)';
+function subscribeToWidth(notify: () => void) {
+  const query = window.matchMedia(wideNavigation);
+  query.addEventListener('change', notify);
+  return () => query.removeEventListener('change', notify);
+}
+
 export function Sidebar() {
+  const wide = useSyncExternalStore(subscribeToWidth,
+    () => window.matchMedia(wideNavigation).matches, () => true);
+  return wide ? <SidebarContent /> : <MobileNavigation />;
+}
+
+function MobileNavigation() {
+  const [open, setOpen] = useState(false);
+  const expand = '展开侧边栏';
+  const collapse = '收起侧边栏';
+  return (
+    <Dialog.Root open={open} onOpenChange={setOpen}>
+      <Dialog.Trigger className="absolute left-4 top-3 z-30 grid size-11 place-items-center rounded-lg border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface)]"
+        aria-label={expand}>
+        <List size={21} aria-hidden />
+      </Dialog.Trigger>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/60" />
+        <Dialog.Content className="fixed inset-y-0 left-0 z-[81] w-72 max-w-[calc(100vw-3rem)] overflow-y-auto overscroll-contain bg-[var(--background)] shadow-xl"
+          aria-describedby={undefined}>
+          <Dialog.Title className="sr-only">{expand}</Dialog.Title>
+          <Dialog.Close className="absolute top-2 right-2 z-10 grid size-11 place-items-center rounded-lg text-[var(--text)] hover:bg-[var(--surface)]"
+            aria-label={collapse}>
+            <X size={18} aria-hidden />
+          </Dialog.Close>
+          <SidebarContent close={() => setOpen(false)} />
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  );
+}
+
+function SidebarContent({ close }: { close?: () => void }) {
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
@@ -66,14 +108,15 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`relative flex flex-col min-h-screen shrink-0 border-r border-[var(--border)] transition-all duration-300 ${
-        collapsed ? 'w-[64px]' : 'w-[220px]'
+      className={`relative lg:z-20 flex flex-col min-h-screen shrink-0 border-r border-[var(--border)] transition-all duration-300 ${
+        close ? 'w-full' : collapsed ? 'w-[64px]' : 'w-[220px]'
       }`}
       style={{ background: 'rgba(10,10,11,0.95)', backdropFilter: 'blur(48px) saturate(1.2)' }}
     >
       {/* Brand — 金色墨水笔 icon (整块包 Link, 折叠时仍可点 icon 回首页) */}
       <Link
         href="/"
+        onClick={close}
         title="返回首页"
         className={`flex items-center gap-3 pt-5 pb-3 transition-opacity hover:opacity-80 ${collapsed ? 'justify-center px-3' : 'px-5'}`}
       >
@@ -90,14 +133,14 @@ export function Sidebar() {
       </Link>
 
       {/* Collapse toggle */}
-      <button
+      {!close && <button
         onClick={() => setCollapsed(!collapsed)}
         aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
         title={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        className="absolute -right-3 top-[60px] w-5 h-5 rounded-full bg-[var(--background-elevated)] border border-[var(--border)] grid place-items-center text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-hover)] transition-all z-10"
+        className="absolute -right-3.5 top-[56px] size-7 rounded-full bg-[var(--background-elevated)] border border-[var(--border)] grid place-items-center text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-hover)] transition-all z-10"
       >
         {collapsed ? <CaretRight size={10} weight="bold" /> : <CaretLeft size={10} weight="bold" />}
-      </button>
+      </button>}
 
       {/* Thin divider */}
       <div className="mx-4 h-px bg-[var(--border)] mb-1" />
@@ -111,6 +154,8 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
+              onClick={close}
+              aria-current={isActive ? 'page' : undefined}
               className={`sidebar-nav-item ${isActive ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
               title={collapsed ? item.label : undefined}
             >

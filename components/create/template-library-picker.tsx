@@ -29,6 +29,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlass as Search, X, Trash as Trash2, Copy, User, Sparkle as Sparkles, Funnel as Filter, CaretDown as ChevronDown, CaretUp as ChevronUp, ShareNetwork as Share2, Check, Download, Upload } from '@phosphor-icons/react';
+import { PROMO_TEMPLATES } from '@/lib/promo-template';
 import { storyTemplates, type StoryTemplate } from '@/lib/story-templates';
 import { useToast } from '@/components/ui/toast-provider';
 import {
@@ -500,17 +501,19 @@ export function TemplateLibraryPicker({
                       MY
                     </span>
                   )}
-                  {/* v8.3 P6: AI 生成的金色霓虹母题图标盖在 emoji 之上; 自定义模板无图 → onError 露出 emoji */}
+                  {/* 个人和宣传片模板使用自带图标，不拼接不存在的图片地址。 */}
                   <div className="relative h-[60px] flex items-center justify-center text-2xl border-b border-[var(--cinema-border)] overflow-hidden bg-[#0A0A0B]">
                     <span aria-hidden>{template.icon}</span>
-                    <img
-                      src={`/template-icons/${template.id}.jpg`}
-                      alt=""
-                      aria-hidden
-                      loading="lazy"
-                      className="absolute inset-0 w-full h-full object-contain"
-                      onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                    />
+                    {!personal && !PROMO_TEMPLATES.some(t => t.id === template.id) && (
+                      <img
+                        src={`/template-icons/${template.id}.jpg`}
+                        alt=""
+                        aria-hidden
+                        loading="lazy"
+                        className="absolute inset-0 w-full h-full object-contain"
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    )}
                   </div>
                   <div className="px-1.5 py-1 text-center">
                     <div className="cinema-headline text-[11px] truncate">{template.name}</div>

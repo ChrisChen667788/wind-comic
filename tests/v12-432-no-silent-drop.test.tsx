@@ -155,7 +155,6 @@ describe('v12.432 · 门禁:每一处藏图都得说清楚它露出的是什么'
   /** 站点 → 藏掉之后同一个盒子里露出来的东西。新增站点必须在这里表态。 */
   const ALLOWED: Record<string, string> = {
     'app/dashboard/styles/page.tsx': '预览未出',
-    'app/dashboard/create/page.tsx': 'aria-hidden>{preset.icon}',
     'components/creation/ModeCard.tsx': 'aria-hidden>{preset.icon}',
     'components/creation/CreationWizard.tsx': 'aria-hidden>{modePreset.icon}',
     'components/create/template-library-picker.tsx': 'aria-hidden>{template.icon}',
