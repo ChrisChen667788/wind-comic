@@ -238,6 +238,7 @@ export default function DashboardCreatePage() {
   const [showDraftCompare, setShowDraftCompare] = useState(false);
   // v2.18 P1.3: 试拍 1 镜端到端 modal
   const [showPreview, setShowPreview] = useState(false);
+  const [confirmedProjectId, setConfirmedProjectId] = useState<string | null>(null);
   const [workspaceProject, setWorkspaceProject] = useState<Project | null>(null);
   const { showToast } = useToast();
 
@@ -497,7 +498,10 @@ export default function DashboardCreatePage() {
 
     switch (type) {
       case 'agents':
+        break;
       case 'projectId':
+        // The server emits this event only after the project has been persisted.
+        if (data?.projectId === projectId) setConfirmedProjectId(projectId);
         break;
 
       // Agent 吐槽气泡
@@ -848,7 +852,7 @@ export default function DashboardCreatePage() {
 
   // ── 已进入创作模式 ──
   if (workspaceProject) {
-    return <CreationWorkspace project={workspaceProject} />;
+    return <CreationWorkspace project={workspaceProject} layoutReady={confirmedProjectId === workspaceProject.id} />;
   }
 
   // ── 创意输入入口 (v2.13 cinema redesign) ──

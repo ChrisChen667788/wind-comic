@@ -1,0 +1,45 @@
+/* Keep the desktop navigation intact outside the active canvas. */
+@media (max-width: 767px) {
+  div:has(> #main-content .canvas-workspace) {
+    flex-direction: column;
+  }
+  aside:has(+ #main-content .canvas-workspace) {
+    width: 100%;
+    min-height: 0;
+    flex-direction: row;
+    align-items: center;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  aside:has(+ #main-content .canvas-workspace) > a {
+    padding: .5rem;
+  }
+  aside:has(+ #main-content .canvas-workspace) > button,
+  aside:has(+ #main-content .canvas-workspace) > div:not(:has(button)),
+  aside:has(+ #main-content .canvas-workspace) > div > div,
+  aside:has(+ #main-content .canvas-workspace) > a > span {
+    display: none;
+  }
+  aside:has(+ #main-content .canvas-workspace) > nav {
+    min-width: 0;
+    overflow-x: auto;
+    flex-direction: row;
+    padding: .25rem;
+    white-space: nowrap;
+  }
+  aside:has(+ #main-content .canvas-workspace) > nav > a {
+    flex-shrink: 0;
+  }
+  aside:has(+ #main-content .canvas-workspace) > div:has(button) {
+    padding: 0;
+  }
+  aside:has(+ #main-content .canvas-workspace) .sidebar-nav-item.active {
+    order: -1;
+  }
+  #main-content:has(.canvas-workspace) > div:has(.canvas-workspace) {
+    padding: .5rem;
+  }
+  .canvas-workspace {
+    height: calc(100dvh - 78px);
+  }
+}

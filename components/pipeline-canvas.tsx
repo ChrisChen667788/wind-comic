@@ -1,21 +1,25 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
   Background,
   Controls,
   MiniMap,
+  getViewportForBounds,
   useNodesState,
   useEdgesState,
   type Node,
   type Edge,
   type NodeTypes,
+  type ReactFlowInstance,
   BackgroundVariant,
   ConnectionLineType,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 
+import { CanvasSelectionBar } from './canvas-selection-bar';
+import { alignSelection, moveUnlocked, snapshot, type Arrangement, type Snapshot } from '@/lib/canvas-selection';
 import { ScriptNode } from '@/components/nodes/script-node';
 import { CharacterNode } from '@/components/nodes/character-node';
 import { SceneNode } from '@/components/nodes/scene-node';
@@ -240,7 +244,7 @@ function buildEdges(nodes: Node<PipelineNodeData>[]): Edge[] {
   });
 }
 
-export function PipelineCanvas() {
+export function PipelineCanvas({ layoutReady = true }: { layoutReady?: boolean } = {}) {
   const storeNodes = useProjectWorkspaceStore(s => s.nodes);
   const assets = useProjectWorkspaceStore(s => s.assets);
   const setActiveAgent = useProjectWorkspaceStore(s => s.setActiveAgent);
@@ -248,7 +252,56 @@ export function PipelineCanvas() {
 
   // v12.454:拖过的位置存库、刷新还在。此前只写内存 store(纯 zustand 无持久化),刷新即回默认布局。
   const savedPositions = useRef<CanvasPositions>({});
-  const layoutLoadedFor = useRef<string | null>(null);
+  const [arrangement, arrange] = useState<Arrangement>({locked:[],groups:[]});
+  const [boxing, box] = useState(false);
+  const [undo, remember] = useState<Snapshot & {layout?:boolean}>();
+  const flow = useRef<ReactFlowInstance<Node<PipelineNodeData>> | null>(null);
+  const dragging = useRef<Snapshot | undefined>(undefined);
+  const touched = useRef(false);
+  const canvas = useRef<HTMLDivElement>(null);
+  const cancelFocus = useRef<(() => void) | null>(null);
+  const releaseFocus = useCallback(() => {
+    cancelFocus.current?.();
+    cancelFocus.current = null;
+  }, []);
+  useEffect(() => releaseFocus, [projectId, releaseFocus]);
+
+  function focusSelection() {
+    releaseFocus();
+    const target = canvas.current;
+    const selected = nodes.filter(n => n.selected);
+    if (!target || !selected.length) return;
+    // Streamed content can resize a card before the diagram store records its
+    // measurements. Frame the rendered cards in flow coordinates.
+    const fit = () => {
+      const instance = flow.current;
+      const frame = target.querySelector('.react-flow')?.getBoundingClientRect();
+      if (!instance || !frame?.width || !frame.height) return;
+      const boxes = Array.from(target.querySelectorAll('.react-flow__node.selected'),
+        el => el.getBoundingClientRect()).filter(r => r.width && r.height);
+      if (boxes.length !== selected.length) return;
+      const corner = (x: number, y: number) => instance.screenToFlowPosition({x,y}, {snapToGrid:false});
+      const start = corner(Math.min(...boxes.map(b => b.left)), Math.min(...boxes.map(b => b.top)));
+      const end = corner(Math.max(...boxes.map(b => b.right)), Math.max(...boxes.map(b => b.bottom)));
+      const bounds = {...start, width:end.x-start.x, height:end.y-start.y};
+      void instance.setViewport(getViewportForBounds(bounds, frame.width, frame.height, 0.05, 1.15, 0.2));
+    };
+    fit();
+    if (typeof ResizeObserver === 'undefined') return;
+
+    // Assets arrive while the stream is running. Refit the chosen cards when their
+    // sizes change, only until the user takes over the viewport.
+    let pending = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(fit);
+    });
+    target.querySelectorAll('.react-flow, .react-flow__node.selected').forEach(el => observer.observe(el));
+    cancelFocus.current = () => {
+      observer.disconnect();
+      cancelAnimationFrame(pending);
+    };
+  }
   const { showToast } = useToast();
   // 存不上要说出来:真机验证时拖太远被接口按范围拒(400),界面却毫无反馈 —— 刷新才发现没存
   const saver = useRef(createLayoutSaver(500, undefined, (reason) => {
@@ -260,12 +313,25 @@ export function PipelineCanvas() {
 
   // 换项目就把存下来的位置拉回来(只读接口,失败静默退回默认布局 —— 布局是增强项,不能挡住画布)
   useEffect(() => {
-    if (!projectId || layoutLoadedFor.current === projectId) return;
-    layoutLoadedFor.current = projectId;
+    arrange({locked:[],groups:[]});
+    box(false);
+    remember(undefined);
+    dragging.current = undefined;
+    touched.current = false;
     savedPositions.current = {};
     // 换项目必须连本地节点一起清:八个节点 id 在所有项目里都一样,不清的话下面那个 posMap
     // 会拿**上一个项目**的坐标喂给新项目,新项目永久顶着别人的布局(对抗复查挖出)
     setNodes([]);
+  }, [projectId, setNodes]);
+
+  useEffect(() => {
+    if (!projectId || !layoutReady) return;
+    // An early drag belongs to this project. Persist it once the project exists,
+    // without replacing it with the layout read back from the server.
+    if (touched.current) {
+      if (Object.keys(savedPositions.current).length) saver.current.schedule(projectId, savedPositions.current);
+      return;
+    }
     let alive = true;
     (async () => {
       try {
@@ -273,25 +339,27 @@ export function PipelineCanvas() {
         const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/canvas-layout`, tok ? { headers: { Authorization: `Bearer ${tok}` } } : undefined);
         if (!res.ok) return;
         const body = await res.json();
-        if (!alive || !body?.positions || typeof body.positions !== 'object') return;
+        if (!alive || touched.current || !body?.positions || typeof body.positions !== 'object') return;
         savedPositions.current = body.positions as CanvasPositions;
         setNodes(prev => applyCanvasPositions(prev, savedPositions.current));
       } catch { /* 拉不到就用默认布局 */ }
     })();
     return () => { alive = false; };
-  }, [projectId, setNodes]);
+  }, [projectId, layoutReady, setNodes]);
 
   useEffect(() => {
     if (storeNodes.length === 0) return;
     setNodes(prev => {
       const posMap = new Map(prev.map(n => [n.id, n.position]));
+      const selected = new Map(prev.map(n => [n.id, n.selected]));
       // 已经拖过的位置 > 本次渲染里的位置 > store 给的默认位置
       return storeNodes.map(sn => ({
         ...sn,
+        selected: selected.get(sn.id) ?? false,
         position: savedPositions.current[sn.id] ? { ...savedPositions.current[sn.id] } : (posMap.get(sn.id) || sn.position),
       }));
     });
-  }, [storeNodes, setNodes]);
+  }, [storeNodes, setNodes, projectId]);
 
   useEffect(() => {
     if (nodes.length === 0) return;
@@ -300,21 +368,48 @@ export function PipelineCanvas() {
   }, [nodes, setEdges]);
 
   const setStoreNodes = useProjectWorkspaceStore(s => s.setNodes);
-  // 位置以**回调带回来的被拖节点**为准:闭包里的 nodes 可能还是拖动开始前那一帧,
-  // 末次位置会存成旧值(对抗复查挖出)。多选拖动时第三个参数是这一批全部被拖的节点。
-  const onNodeDragStop = useCallback((_event: any, dragged?: Node<PipelineNodeData>, draggedNodes?: Node<PipelineNodeData>[]) => {
-    const moved = new Map((draggedNodes?.length ? draggedNodes : dragged ? [dragged] : []).map((n) => [n.id, n.position]));
-    const latest = nodes.map((n) => (moved.has(n.id) ? { ...n, position: moved.get(n.id)! } : n)) as Node<PipelineNodeData>[];
-    setStoreNodes(latest);
-    if (!projectId) return;
+  // Persist coordinates only. Edit history must never restore old asset data or pipeline edges.
+  const persist = useCallback((latest: Node<PipelineNodeData>[]) => {
+    touched.current = true;
     const positions = roundPositions(latest);
     savedPositions.current = positions;
-    saver.current.schedule(projectId, positions); // 防抖 + keepalive,见 lib/canvas-layout-client
-  }, [nodes, setStoreNodes, projectId]);
+    setNodes(latest);
+    setStoreNodes(latest.map(({selected, ...node}) => node));
+    if (projectId && layoutReady) saver.current.schedule(projectId, positions);
+  }, [projectId,layoutReady,setNodes,setStoreNodes]);
+
+  function startDrag() {
+    touched.current = true;
+    dragging.current = snapshot(nodes,arrangement);
+  }
+  function stopDrag(moved: Node<PipelineNodeData>[]) {
+    if (dragging.current) remember({...dragging.current,layout:true});
+    dragging.current = undefined;
+    persist(moveUnlocked(nodes,moved,arrangement.locked));
+  }
+  function align(axis:'row'|'column') {
+    const next = alignSelection(nodes,arrangement.locked,axis);
+    if (!next) {
+      showToast({title:'无法对齐',description:'请选取至少两个未锁定节点，并检查布局范围。',type:'warning'});
+      return;
+    }
+    remember({...snapshot(nodes,arrangement),layout:true});
+    persist(next);
+  }
+  function restore() {
+    if (!undo) return;
+    const {positions,groups,locked} = undo;
+    arrange({groups,locked});
+    remember(undefined);
+    if (undo.layout && nodes.some(n=>positions[n.id] && (positions[n.id].x!==n.position.x||positions[n.id].y!==n.position.y)))
+      persist(applyCanvasPositions(nodes,positions));
+  }
+  const shown = useMemo(()=>nodes.map(n=>arrangement.locked.includes(n.id)
+    ? {...n,draggable:false,className:((n.className??'')+' wc-pinned').trim()} : n), [nodes,arrangement.locked]);
 
   // 卸载(切页/切项目)时把还没发出去的那次**补发**而不是丢掉 —— 拖完立刻离开是常见操作,
   // keepalive 保证请求仍能送达(对抗复查挖出)
-  useEffect(() => { const s = saver.current; return () => s.flush(); }, []);
+  useEffect(() => { const s = saver.current; return () => s.flush(); }, [projectId]);
 
   const onNodeClick = useCallback((_event: any, node: Node<PipelineNodeData>) => {
     if (node.data.agentRole) {
@@ -323,19 +418,33 @@ export function PipelineCanvas() {
   }, [setActiveAgent]);
 
   return (
-    <div className="w-full h-full pipeline-canvas">
-      <ReactFlow
-        nodes={nodes}
+    <div ref={canvas} className="w-full h-full pipeline-canvas flex flex-col"
+      onPointerDownCapture={releaseFocus} onWheelCapture={releaseFocus} onKeyDownCapture={releaseFocus}>
+      <CanvasSelectionBar items={nodes} arrangement={arrangement} boxing={boxing} toggle={()=>box(v=>!v)}
+        focus={focusSelection}
+        undo={undo?restore:undefined} align={align}
+        update={next=>{remember(snapshot(nodes,arrangement));arrange(next);}}
+        select={ids=>setNodes(prev=>prev.map(n=>({...n,selected:ids.includes(n.id)})))}/>
+      <div className="min-h-0 flex-1">
+      <ReactFlow<Node<PipelineNodeData>>
+        onInit={instance=>{flow.current=instance;}}
+        nodes={shown}
         edges={edges}
-        onNodesChange={onNodesChange}
+        onNodesChange={changes=>onNodesChange(changes.filter(c=>c.type!=='position'||!arrangement.locked.includes(c.id)))}
+        selectionOnDrag={boxing}
+        panOnDrag={!boxing}
+        deleteKeyCode={null}
+        onNodeDragStart={startDrag}
+        onSelectionDragStart={startDrag}
+        onSelectionDragStop={(_,batch)=>stopDrag(batch)}
         onEdgesChange={onEdgesChange}
-        onNodeDragStop={onNodeDragStop}
+        onNodeDragStop={(_,dragged,batch)=>stopDrag(batch?.length?batch:dragged?[dragged]:[])}
         onNodeClick={onNodeClick}
         nodeTypes={nodeTypes}
         connectionLineType={ConnectionLineType.SmoothStep}
         fitView
         fitViewOptions={{ padding: 0.3 }}
-        minZoom={0.15}
+        minZoom={0.05}
         maxZoom={1.5}
         proOptions={{ hideAttribution: true }}
         className="bg-transparent"
@@ -351,7 +460,7 @@ export function PipelineCanvas() {
           showInteractive={false}
         />
         <MiniMap
-          className="!bg-[#141414]/90 !backdrop-blur-xl !border-white/[0.06] !rounded-lg !shadow-xl"
+          className="hidden lg:block !bg-[#141414]/90 !backdrop-blur-xl !border-white/[0.06] !rounded-lg !shadow-xl"
           nodeColor={(node) => {
             const data = node.data as PipelineNodeData;
             if (data?.status === 'running') return '#10B981';
@@ -362,8 +471,11 @@ export function PipelineCanvas() {
           maskColor="rgba(0,0,0,0.6)"
         />
       </ReactFlow>
+      </div>
 
       <style jsx global>{`
+        .pipeline-canvas .react-flow__node.wc-pinned {outline:3px dashed #ffc857;outline-offset:6px}
+        .pipeline-canvas .react-flow__node.selected {box-shadow:0 0 0 3px #75ceee;border-radius:10px}
         /* ═══ 数据流连线动画 ═══ */
         .pipeline-canvas .react-flow__edge.animated path {
           animation: flowDash 1.2s linear infinite;

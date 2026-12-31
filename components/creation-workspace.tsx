@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
+import './canvas-workspace.css';
 import { ReactFlowProvider } from '@xyflow/react';
 import { AgentChat } from '@/components/agent-chat';
 import { PipelineCanvas, buildInitialNodes, initialEdges } from '@/components/pipeline-canvas';
@@ -19,13 +20,14 @@ import { latestStoryboardByShot } from '@/lib/storyboard-latest';
 
 interface Props {
   project: Project;
+  layoutReady?: boolean;
 }
 
-export function CreationWorkspace({ project }: Props) {
+export function CreationWorkspace({ project, layoutReady = true }: Props) {
   // 移动端默认收起 chat 面板
   const [chatOpen, setChatOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
-    return window.matchMedia('(min-width: 768px)').matches;
+    return window.matchMedia('(min-width: 1024px)').matches;
   });
   const [timelineOpen, setTimelineOpen] = useState(true);
   const [selectedVideoSrc, setSelectedVideoSrc] = useState('');
@@ -69,11 +71,11 @@ export function CreationWorkspace({ project }: Props) {
   };
 
   return (
-    <div className="flex flex-col h-[calc(100vh-64px)]">
+    <div className="canvas-workspace flex min-w-0 flex-col h-[calc(100dvh-64px)]">
       <WorkspaceHotkeys />
       {/* 顶部工具栏 */}
-      <div className="shrink-0 flex items-center justify-between px-5 py-2.5 border-b border-white/[0.04] bg-[#0A0A0B]/80 backdrop-blur-2xl">
-        <div className="flex items-center gap-3">
+      <div className="shrink-0 flex min-w-0 items-center justify-between pl-2 pr-10 sm:pl-5 sm:pr-12 py-2.5 border-b border-white/[0.04] bg-[#0A0A0B]/80 backdrop-blur-2xl">
+        <div className="flex min-w-0 items-center gap-2">
           <button
             onClick={() => setChatOpen(!chatOpen)}
             className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors text-white/40 hover:text-white/70"
@@ -81,13 +83,13 @@ export function CreationWorkspace({ project }: Props) {
           >
             {chatOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
-          <div>
-            <h1 className="text-sm font-medium text-white/90 tracking-tight">{project.title || '未命名项目'}</h1>
+          <div className="min-w-0">
+            <h1 title={project.title} className="truncate text-sm font-medium text-white/90 tracking-tight">{project.title || '未命名项目'}</h1>
             <PipelineStatusBadge />
           </div>
         </div>
         <div className="flex items-center gap-1.5">
-          <Mascot mood={mascotMood} />
+          <Mascot className="max-lg:hidden" mood={mascotMood} />
           {/*
             v12.302:此前这里是一个**没有 onClick 的死按钮** —— 有 hover 高亮、点了毫无反应,
             用户会以为分享坏了或项目不可分享。而仓里**早就有**完整可用的
@@ -108,16 +110,16 @@ export function CreationWorkspace({ project }: Props) {
       <OverallProgressBar />
 
       {/* 主内容区 */}
-      <div className="flex-1 flex overflow-hidden">
+      <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">
         {chatOpen && (
-          <div className="w-full md:w-[340px] shrink-0 border-r border-white/[0.04] overflow-hidden bg-[#0C0C0C]/50 absolute md:relative inset-y-0 left-0 z-30 md:z-0">
+          <div className="w-full sm:max-w-[340px] lg:w-[340px] shrink-0 border-r border-white/[0.04] overflow-hidden bg-[#0C0C0C]/50 absolute lg:relative inset-y-0 left-0 z-30 lg:z-0">
             <AgentChat />
           </div>
         )}
-        <div className="flex-1 relative flex flex-col">
-          <div className="flex-1">
+        <div className="relative flex min-w-0 flex-1 flex-col">
+          <div className="min-h-0 min-w-0 flex-1">
             <ReactFlowProvider>
-              <PipelineCanvas />
+              <PipelineCanvas layoutReady={layoutReady} />
             </ReactFlowProvider>
           </div>
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { SiteHeader } from '@/components/site-header';
@@ -17,9 +17,9 @@ function fmtWait(sec: number): string {
 
 export default function AuthPage() {
   const [mode, setMode] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('demo@qfmanju.ai');
-  const [password, setPassword] = useState(''); // v12.171:不再预填演示密码(仓库零明文)
-  const [name, setName] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const nameRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   // v13.11:服务端配错(没配 JWT_SECRET / 数据库打不开)—— 错误框下面多一句「不是你的问题,转给管理员」
@@ -38,6 +38,10 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Autofill may change the DOM without firing a React input event.
+    const email = emailRef.current?.value ?? '';
+    const password = passwordRef.current?.value ?? '';
+    const name = nameRef.current?.value ?? '';
     setLoading(true);
     setError('');
     setServerMisconfigured(false);
@@ -104,7 +108,7 @@ export default function AuthPage() {
               <label className="flex flex-col gap-2 text-sm">
                 用户名
                 <input
-                  type="text" value={name} onChange={(e) => setName(e.target.value)} required
+                  ref={nameRef} type="text" autoComplete="name" required
                   className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-white focus:border-[#E8C547]/40 focus:outline-none focus:ring-1 focus:ring-[#E8C547]/20 transition-all placeholder:text-[var(--soft)]"
                   placeholder="输入用户名"
                 />
@@ -113,7 +117,7 @@ export default function AuthPage() {
             <label className="flex flex-col gap-2 text-sm">
               邮箱
               <input
-                type="email" value={email} onChange={(e) => setEmail(e.target.value)} required
+                ref={emailRef} type="email" autoComplete="username" defaultValue="demo@qfmanju.ai" required
                 className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-white focus:border-[#E8C547]/40 focus:outline-none focus:ring-1 focus:ring-[#E8C547]/20 transition-all placeholder:text-[var(--soft)]"
                 placeholder="输入邮箱地址"
               />
@@ -121,7 +125,7 @@ export default function AuthPage() {
             <label className="flex flex-col gap-2 text-sm">
               密码
               <input
-                type="password" value={password} onChange={(e) => setPassword(e.target.value)} required
+                ref={passwordRef} type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required
                 className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-white focus:border-[#E8C547]/40 focus:outline-none focus:ring-1 focus:ring-[#E8C547]/20 transition-all placeholder:text-[var(--soft)]"
                 placeholder="输入密码"
               />

@@ -23,6 +23,7 @@ vi.mock('@xyflow/react', async (orig) => {
   const actual = await orig() as any;
   return {
     ...actual,
+    Handle: ({type}: {type:string}) => <span data-handle={type} />,
     // 只替掉画布本体:不渲染 children(Background/Controls 需要流图上下文),其余 hook 用真的
     ReactFlow: (props: any) => { captured.props = props; return <div data-testid="flow" />; },
   };
@@ -47,6 +48,59 @@ describe('v12.454 · 画布拖完真的存(真渲染)', () => {
     });
   });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+  it('renders both the director input and the script output on the writer node', async () => {
+    const { PipelineCanvas, initialEdges } = await import('@/components/pipeline-canvas');
+    const { rerender, container } = render(<PipelineCanvas layoutReady={false} />);
+    const Writer = captured.props.nodeTypes.script;
+    expect(initialEdges).toContainEqual(expect.objectContaining({
+      source:'node-director', target:'node-writer',
+    }));
+    rerender(<Writer data={node('node-writer',0,0).data} />);
+    expect(container.querySelector('[data-handle=source]')).not.toBeNull();
+    expect(container.querySelector('[data-handle=target]')).not.toBeNull();
+  });
+
+  it('waits for project creation before loading the layout', async () => {
+    const { PipelineCanvas } = await import('@/components/pipeline-canvas');
+    const { rerender } = render(<PipelineCanvas layoutReady={false} />);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => { rerender(<PipelineCanvas layoutReady />); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/projects/p-canvas/canvas-layout');
+    expect(captured.props.nodes.find((n: any) => n.id === 'node-video').position.x).toBe(700);
+  });
+
+  it('holds an early drag locally until confirmation, then saves without restoring stale coordinates', async () => {
+    const { PipelineCanvas } = await import('@/components/pipeline-canvas');
+    vi.useFakeTimers();
+    const { rerender } = render(<PipelineCanvas layoutReady={false} />);
+    await act(async () => { captured.props.onNodeDragStop(null, node('node-video', 118, 22)); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await act(async () => { rerender(<PipelineCanvas layoutReady />); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [, request] = fetchMock.mock.calls[0];
+    expect(request.method).toBe('PATCH');
+    expect(JSON.parse(request.body).positions['node-video']).toEqual({x:118,y:22});
+    expect(captured.props.nodes.find((n: any) => n.id === 'node-video').position.x).toBe(118);
+  });
+
+  it('discards a pending drag if another project opens before confirmation', async () => {
+    const { PipelineCanvas } = await import('@/components/pipeline-canvas');
+    vi.useFakeTimers();
+    const { rerender } = render(<PipelineCanvas layoutReady={false} />);
+    await act(async () => { captured.props.onNodeDragStop(null, node('node-video', 118, 22)); });
+    await act(async () => {
+      useProjectWorkspaceStore.setState({ currentProject: {id:'other'} as any, nodes:[node('node-video',0,0)] as any });
+      rerender(<PipelineCanvas layoutReady />);
+    });
+    await act(async () => { await vi.advanceTimersByTimeAsync(600); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/projects/other/canvas-layout');
+    expect(fetchMock.mock.calls[0][1]?.method).not.toBe('PATCH');
+  });
 
   it('拖动结束 → PATCH 把位置送出去(坐标取整、带 keepalive)', async () => {
     const { PipelineCanvas } = await import('@/components/pipeline-canvas');
@@ -130,5 +184,37 @@ describe('v12.454 · 画布拖完真的存(真渲染)', () => {
     const got = captured.props.nodes.find((n: any) => n.id === 'node-video');
     expect(got.data.status, '状态没跟上').toBe('running');
     expect(got.position, '存过的位置被默认布局盖掉了').toEqual({ x: 700, y: 120 });
+  });
+});
+
+describe('canvas selection layout', () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+  it('protects locked positions in a mixed drag and restores them without rolling back live status', async () => {
+    const { fireEvent, screen } = await import('@testing-library/react');
+    const { PipelineCanvas } = await import('@/components/pipeline-canvas');
+    const load=vi.fn(async()=>new Response(JSON.stringify({positions:{}}),{status:200}));
+    vi.stubGlobal('fetch',load);
+    useProjectWorkspaceStore.setState({currentProject:{id:'locks'} as any,assets:[],
+      nodes:[node('node-writer',0,0),node('node-video',400,-15)] as any});
+    render(<PipelineCanvas/>);
+    await act(async()=>{});
+    fireEvent.click(screen.getByText(/选择与分组/));
+    fireEvent.click(screen.getByRole('checkbox',{name:'node-writer'}));
+    fireEvent.click(screen.getByText('锁定位置'));
+    const before=captured.props.edges.map((edge:any)=>[edge.source,edge.target]);
+    const writers=()=>captured.props.nodes.find((n:any)=>n.id==='node-writer');
+    expect(writers().draggable).toBe(false);
+    await act(async()=>{captured.props.onSelectionDragStart();});
+    const batch=[node('node-writer',220,220),node('node-video',620,205)];
+    await act(async()=>{captured.props.onNodesChange(batch.map(n=>({type:'position',id:n.id,position:n.position})));});
+    expect(writers().position.x).toBe(0);
+    await act(async()=>{captured.props.onSelectionDragStop({},batch);});
+    expect(captured.props.nodes[1].position.x).toBe(620);
+    await act(async()=>{useProjectWorkspaceStore.setState({nodes:useProjectWorkspaceStore.getState().nodes.map(n=>
+      ({...n,data:{...n.data,status:'running'}}))});});
+    fireEvent.click(screen.getByText('撤销一步'));
+    expect(captured.props.nodes[1].position.x).toBe(400);
+    expect(writers().data.status).toBe('running');
+    expect(captured.props.edges.map((edge:any)=>[edge.source,edge.target])).toEqual(before);
   });
 });

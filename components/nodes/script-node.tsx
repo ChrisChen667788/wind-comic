@@ -79,6 +79,7 @@ function ScriptNodeComponent({ data }: NodeProps) {
         </div>
       )}
 
+      <Handle type="target" position={Position.Left} className="!w-4 !h-4 !bg-[#E8C547] !border-2 !border-[#141414] !rounded-full hover:!scale-125 !transition-transform" />
       <Handle type="source" position={Position.Right} className="!w-4 !h-4 !bg-[#E8C547] !border-2 !border-[#141414] !rounded-full hover:!scale-125 !transition-transform" />
     </NodeShell>
   );
