@@ -904,6 +904,24 @@ async function main() {
     await share.deleteToken(link.token, u.id);
     assert.equal((await clone.POST(guest('POST', {}), arg)).status, 404);
     console.log('OK anonymous template and second account clone');
+    const revision = { parent: market.id, duration: '8s', aspect: '9:16', version: 50, previewUrl: 'hidden' };
+    const revised = await projectTemplate.POST(req('POST', { visibility: 'public', revision }), ctx);
+    assert.equal(revised.status, 200);
+    const second = (await revised.json()).template;
+    assert.notEqual(second.id, market.id);
+    assert.deepEqual(second.defaults, { version: 2, duration: '8s', aspect: '9:16' });
+    const repo = requireLocal('./lib/repos/template-repo.ts');
+    assert.deepEqual(await repo.getTemplate(market.id), stored);
+    const compare = requireLocal('./app/api/templates/[id]/route.ts');
+    const pair = await (await compare.GET(new Request('http://localhost/?compare=1'),
+      { params: Promise.resolve({ id: second.id }) })).json();
+    assert.equal(pair.old.id, market.id);
+    assert.equal(pair.current.version, 2);
+    const foreign = await repo.saveTemplate({ template: stored, ownerId: other.id, visibility: 'public' });
+    const denied = await projectTemplate.POST(req('POST', { visibility: 'public',
+      revision: { ...revision, parent: foreign.id } }), ctx);
+    assert.equal(denied.status, 404);
+    console.log('OK template revision keeps old row and rejects other owners');
   }
   assert.equal((await inv.GET(guest(), ctx)).status, 403);
   const { token: invite } = await (await inv.POST(req('POST', { role: 'viewer' }), ctx)).json();

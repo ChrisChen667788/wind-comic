@@ -1,18 +1,24 @@
 'use client';
 
+import { TemplateVersionPicker } from './template-version-picker';
+import type { VersionDefaults, VersionSummary } from '@/lib/template-revisions';
 import { TemplateSample } from './template-sample';
 import { useState } from 'react';
 import { PROJECT_ASPECTS } from '@/lib/video-aspect';
 import { defaultShotDuration, shotDurations } from '@/lib/shot-video-capabilities';
 import { resolveTemplateInputs, type TemplateInputs } from '@/lib/template-inputs';
 
-export function TemplateInputsForm({ style, apply }: {
+export function TemplateInputsForm({ style: preset, apply, revision, useVersion }: {
+  revision?: VersionDefaults & { id: string };
+  useVersion?: (id: string, fields: TemplateInputs) => Promise<void>;
   style?: string;
   apply: (fields: TemplateInputs) => Promise<void>;
 }) {
   const [idea, setIdea] = useState('');
-  const [aspect, setAspect] = useState('');
-  const [duration, setDuration] = useState<string>(defaultShotDuration);
+  const [choice, setChoice] = useState<VersionSummary>();
+  const style = choice?.style ?? preset;
+  const [aspect, setAspect] = useState<string>(revision?.aspect ?? '');
+  const [duration, setDuration] = useState<string>(revision?.duration ?? defaultShotDuration);
   const [busy, setBusy] = useState(false);
   const [message, warn] = useState('');
   const checked = resolveTemplateInputs({ idea, aspect: aspect || undefined, duration }, style);
@@ -21,15 +27,20 @@ export function TemplateInputsForm({ style, apply }: {
     if (!checked.ok || busy) return;
     warn('');
     setBusy(true);
-    try { await apply(checked.fields); }
+    try {
+      if (choice && useVersion) await useVersion(choice.id, checked.fields);
+      else await apply(checked.fields);
+    }
     catch (err) { warn(err instanceof Error ? err.message : '载入模板失败，请重试。'); }
     finally { setBusy(false); }
   }}>
+    {revision && useVersion && <TemplateVersionPicker id={revision.id} selected={choice?.id ?? revision.id} disabled={busy}
+      choose={v => { setChoice(v); setDuration(v.duration); setAspect(v.aspect ?? ''); warn(''); }}/>}
     <label className="block">创意或剧本 · 必填 · 文本
       <textarea className="cinema-textarea mt-1 w-full" rows={3} required value={idea} disabled={busy}
         onChange={e => setIdea(e.target.value)} placeholder="粘贴自己的创意或原稿"/>
     </label>
-    <label className="block">单镜时长 · 默认 {defaultShotDuration} · 秒
+    <label className="block">单镜时长 · 默认 {choice?.duration ?? revision?.duration ?? defaultShotDuration} · 秒
       <select className="cinema-input mt-1 w-full" value={duration} onChange={e => setDuration(e.target.value)} disabled={busy}>
         {shotDurations.map(s => <option key={s}>{s}</option>)}
       </select>

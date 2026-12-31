@@ -16,7 +16,8 @@ import { evaluateQualityGate } from '@/lib/quality-gate';
 import { dialogueLinesFromShots, buildLipSyncPlan } from '@/lib/lipsync-plan';
 import { extractTemplate, type TemplateElementSummary } from '@/lib/template-market';
 import { marketCard, marketFields } from '@/lib/template-public';
-import { saveTemplate } from '@/lib/repos/template-repo';
+import { revisionInput, revisionDefaults, type TemplateRevision } from '@/lib/template-revisions';
+import { getTemplate, saveTemplate } from '@/lib/repos/template-repo';
 import { persistAsset } from '@/lib/asset-storage';
 import type { ScriptShot } from '@/types/agents';
 
@@ -38,7 +39,20 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const _g = await requireProjectAccess(request, id, 'edit');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
-  const publish = (await request.json().catch(() => null))?.visibility === 'public';
+  const body = await request.json().catch(() => null);
+  const publish = body?.visibility === 'public';
+  let revision: TemplateRevision | undefined;
+  if (body?.revision !== undefined) {
+    const input = revisionInput(body.revision);
+    if (!publish || !input) return NextResponse.json({ error: '请检查原模板、时长与画幅。' }, { status: 400 });
+    const parent = await getTemplate(input.parent);
+    if (!parent || parent.ownerId !== userId || parent.visibility !== 'public') {
+      return NextResponse.json({ error: '请从自己已公开的模板中选择旧版。' }, { status: 404 });
+    }
+    const version = (revisionDefaults(parent.payload?.revision)?.version ?? 1) + 1;
+    if (!Number.isSafeInteger(version)) return NextResponse.json({ error: '旧版数据异常，请另存模板。' }, { status: 409 });
+    revision = { ...input, version };
+  }
 
   const proj = await d.get<any>('SELECT title, style_id, locked_characters FROM projects WHERE id = ?', [id]);
   if (!proj) return NextResponse.json({ error: '项目不存在' }, { status: 404 });
@@ -116,7 +130,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   if (publish) {
     const clean = marketFields(template);
-    const row = await saveTemplate({ ownerId: userId, visibility: 'public', template: clean, payload: { style: clean.style } });
+    const row = await saveTemplate({ ownerId: userId, visibility: 'public', template: clean, payload: { style: clean.style, ...(revision ? { revision } : {}) } });
     return NextResponse.json({ ok: true, template: marketCard(row) });
   }
   const saved = await saveTemplate({

@@ -1,3 +1,4 @@
+import { revisionDefaults } from './template-revisions';
 import { stylePresets } from './creation-styles';
 import type { FilmTemplate } from './template-market';
 import type { StoredTemplate } from './repos/template-repo';
@@ -21,7 +22,9 @@ export function marketFields(item: FilmTemplate) {
 }
 export function marketCard(row: StoredTemplate) {
   const fields = marketFields(row);
+  const defaults = revisionDefaults(row.payload?.revision);
   return {
+    ...(defaults ? { defaults } : {}),
     ...fields, payload: { style: fields.style }, visibility: 'public' as const,
     useCount: count(row.useCount), ratingCount: count(row.ratingCount),
     ratingAvg: Number.isFinite(row.ratingAvg) ? Math.max(0, Math.min(5, row.ratingAvg)) : 0,

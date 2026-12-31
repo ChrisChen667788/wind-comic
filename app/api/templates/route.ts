@@ -7,7 +7,7 @@
 import { NextResponse } from 'next/server';
 import { marketCard } from '@/lib/template-public';
 import { getUserFromRequest } from '../auth/lib';
-import { listMarketTemplates, listFavoriteTemplates } from '@/lib/repos/template-repo';
+import { listMarketTemplates, listFavoriteTemplates, listOwnerTemplates } from '@/lib/repos/template-repo';
 import { searchTemplates } from '@/lib/template-market';
 
 export const runtime = 'nodejs';
@@ -33,6 +33,14 @@ export async function GET(request: Request) {
   };
 
   const userId = await resolveUser(request);
+  if (url.searchParams.get('mine') === '1') {
+    if (userId === '__no_auth__') return NextResponse.json({ error: '请先登录。' }, { status: 401 });
+    const rows = await listOwnerTemplates(userId);
+    const favoriteIds = (await listFavoriteTemplates(userId)).filter(row => row.visibility === 'public').map(row => row.id);
+    const cards = rows.filter(row => row.visibility === 'public').map(marketCard);
+    return NextResponse.json({ templates: query.query ? searchTemplates(cards, query) : cards, favoriteIds },
+      { headers: { 'Cache-Control': 'private, no-store' } });
+  }
   const favorites = userId === '__no_auth__' ? [] : await listFavoriteTemplates(userId);
   const visible = favorites.filter(row => row.visibility === 'public');
   const source = url.searchParams.get('fav') === '1' ? visible : await listMarketTemplates({}, { limit: 60 });

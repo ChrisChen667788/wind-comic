@@ -12,6 +12,7 @@ import { searchTemplates, type FilmTemplate, type TemplateQuery } from '../templ
 
 /** 一键起片预填载荷(选模板 → 预填进 create)。 */
 export interface TemplatePayload {
+  revision?: import('../template-revisions').TemplateRevision;
   style?: string;
   styleEn?: string;
   genre?: string;
