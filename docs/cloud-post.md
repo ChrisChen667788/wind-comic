@@ -8,6 +8,12 @@
 
 ![阿岚在木廊举起纸飞机 · Lan waits for the wind](../assets/showcase/cloud-post/wind.jpg)
 
+**[看这段飞行在 82 秒有声短片中的位置 · The full story](letter.md)** · 从 51.75 秒开始，注意纸飞机与山脊的相对位置。Watch the plane cross the ridge from 00:51.75.
+
+| 放手 · Launch | 回信 · Delivery |
+|---|---|
+| ![阿岚放手](../assets/showcase/cloud-post/release.webp) | ![鲸跃出云海](../assets/showcase/cloud-post/reply.webp) |
+
 ## 四个节拍 · Four beats
 
 | 预排 / Plan | 动作 | Camera direction |

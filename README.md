@@ -71,20 +71,15 @@
 
 Break a script into shots, stage the cast, then edit voice, captions and footage on a timeline. To change one performance, retake just that segment.
 
-### Cloud Post Office
+### Cloud Post Office · The Thirteenth Letter
 
-How do you deliver a letter with no address? Lan folds it into a plane and waits for the wind.
+“Dad went missing twelve years ago. This morning, he knocked twice again.”
 
-<table>
-<tr>
-<td width="50%"><img src="assets/showcase/cloud-post/release.webp" width="100%" alt="The courier launches a paper plane" /></td>
-<td width="50%"><img src="assets/showcase/cloud-post/reply.webp" width="100%" alt="A whale rises through the clouds above the plane" /></td>
-</tr>
-</table>
+[![Lan holds a paper plane. Watch The Thirteenth Letter](assets/showcase/cloud-post/letter.jpg)](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/letter.mp4)
 
-The frame at six seconds starts the second shot. Two MiniMax H3 generations were edited into one silent short.
+**[Watch · 01:22 · Mandarin with English and Chinese subtitles](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/letter.mp4)** · [Screenplay and 20 cuts](docs/letter.md) · [How two shots connect](docs/cloud-post.md)
 
-**[Watch the short · 10.46 s · 1080p](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/cloud-post.mp4)** · [Script, reference frame and prompts](docs/cloud-post.md)
+One idea became 15 lines for two voices. Follow Lan’s red scarf from the porch to the cockpit. We reused a character reference, carried frames between shots and locked the dialogue. Five MiniMax clips and eight illustrations take the story beyond a single generation.
 
 ---
 

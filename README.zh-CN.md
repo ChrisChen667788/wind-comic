@@ -61,20 +61,15 @@
 
 把剧本拆成镜头，给每一镜配好角色、场景和机位，再接上配音、字幕与剪辑。想改一处表演，可以只重拍那一段。
 
-### 《云上邮局》
+### 《云上邮局 · 第十三封信》
 
-一封没写地址的信，该寄去哪里？阿岚把信折成纸飞机，等山口起风。
+“我爸失踪十二年了。今天早上，他又敲了两下门。”
 
-<table>
-<tr>
-<td width="50%"><img src="assets/showcase/cloud-post/release.webp" width="100%" alt="阿岚在木廊放飞纸飞机" /></td>
-<td width="50%"><img src="assets/showcase/cloud-post/reply.webp" width="100%" alt="巨鲸从云中跃出，飞机掠过尾鳍下方" /></td>
-</tr>
-</table>
+[![第十三封信，阿岚捧着一架纸飞机，点击看 82 秒有声短片](assets/showcase/cloud-post/letter.jpg)](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/letter.mp4)
 
-纸飞机飞到山脊时，取第 6 秒的画面作为下一镜的首帧。这条无声短片由两段 MiniMax H3 视频剪成。
+**[看完整版 · 01:22 · 普通话配音 · 中英字幕](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/letter.mp4)**　[读剧本和 20 格分镜](docs/letter.md)　[看两镜如何接上](docs/cloud-post.md)
 
-**[看完整短片 · 10.46 s · 1080p](https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/showcase/cloud-post/cloud-post.mp4)** · [剧本、接镜原帧与提示词](docs/cloud-post.md)
+从一句灵感到父女两人的 15 段对白。阿岚在木廊回头，到了夜航驾驶舱，还是那条红围巾。制作时用了同一张角色参考、上一镜的画面和锁定的台词。五段 MiniMax 视频与八张插画剪成 82 秒，故事可以跨过单次生成的时长限制。
 
 ---
 
