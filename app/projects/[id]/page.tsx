@@ -62,6 +62,7 @@ import { ParamLinkagePanel } from '@/components/project/param-linkage-panel';
 import { useToast } from '@/components/ui/toast-provider';
 import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
+import { CopyShotPanel } from '@/components/project/copy-shot-panel';
 import { ShotActionFields } from '@/components/project/shot-action-fields';
 import { changedShotFields, readShotFields } from '@/lib/shot-fields';
 import { pickScriptAsset } from '@/lib/script-asset';
@@ -270,6 +271,18 @@ export default function ProjectDetailPage() {
     setShotDraft(readShotFields());
   };
 
+  const acceptShot = (shotIndex:number, assetId:string, revision:string, saved:unknown, nextRevision:string) => {
+      setProject((prev: any) => {
+        if (prev?.id !== id) return prev;
+        const current = prev.assets.find((a:any) => a.id === assetId);
+        if (current?.scriptRevision !== revision) return prev;
+        const shots = current.data.shots.slice();
+        shots[shotIndex] = saved;
+        return { ...prev, assets: prev.assets.map((a: any) => a.id === assetId
+          ? { ...a, scriptRevision:nextRevision, data:{ ...a.data, shots } } : a) };
+      });
+  };
+
   const saveShot = async (shotIndex: number) => {
     if (!project || !shotBase || editingShot !== shotIndex || saving) return;
     const { assetId, revision, original } = shotBase;
@@ -287,15 +300,7 @@ export default function ProjectDetailPage() {
       const result = await res.json().catch(() => null);
       if (!res.ok || !result?.shot || !result.scriptRevision)
         throw new Error(result?.message || '保存失败，请保留改动后重试。');
-      setProject((prev: any) => {
-        if (prev?.id !== id) return prev;
-        const current = prev.assets.find((a:any) => a.id === assetId);
-        if (current?.scriptRevision !== revision) return prev;
-        const shots = current.data.shots.slice();
-        shots[shotIndex] = result.shot;
-        return { ...prev, assets: prev.assets.map((a: any) => a.id === assetId
-          ? { ...a, scriptRevision:result.scriptRevision, data:{ ...a.data, shots } } : a) };
-      });
+      acceptShot(shotIndex, assetId, revision, result.shot, result.scriptRevision);
       cancelEditShot();
     } catch (e) {
       showToast({ title: '保存失败', description: (e instanceof Error ? e.message : '请检查网络后重试').slice(0, 120), type: 'error', duration: 5000 });
@@ -752,6 +757,14 @@ export default function ProjectDetailPage() {
                       {typeof shot.action === 'string' && shot.action && <p className="mt-1.5 text-xs [overflow-wrap:anywhere]">动作 · {shot.action}</p>}
                       {shot.dialogue && <p className="text-xs text-[var(--cinema-blue)] mt-1.5 italic">「{shot.dialogue}」</p>}
                       {shot.beat && <p className="cinema-mono text-[10px] opacity-50 mt-1">节拍 · {shot.beat}</p>}
+                      {editingShot === null && project.canEdit !== false && script === scriptAsset?.data && scriptAsset?.scriptRevision && (
+                        <CopyShotPanel key={scriptAsset.scriptRevision} project={id} assetId={scriptAsset.id}
+                          revision={scriptAsset.scriptRevision} shots={script.shots} to={i}
+                          onSaved={(updated, revision)=>{
+                            acceptShot(i,scriptAsset.id,scriptAsset.scriptRevision,updated,revision);
+                            showToast({title:'已更新第 '+shot.shotNumber+' 镜',type:'success',duration:3000});
+                          }}/>
+                      )}
                     </>
                   )}
                 </div>

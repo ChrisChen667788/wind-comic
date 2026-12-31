@@ -518,6 +518,23 @@ async function main() {
     console.log('OK source locations survive reordering identical dialogue');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset,getAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {POST}=requireLocal('./app/api/projects/[id]/copy-shot/route.ts');
+    const {scriptAssetRevision}=requireLocal('./lib/polish-revision.ts');
+    const p=await createProject({userId:u.id,title:'copy selection'});
+    const data={shots:[{shotNumber:2,lightingIntent:'warm',dialogue:'old'},{shotNumber:3,dialogue:'keep'}]};
+    const asset=await createAsset({projectId:p.id,type:'script',name:'剧本',data});
+    const submit=(mode,receipt)=>POST(req('POST',{mode,receipt,assetId:asset.id,revision:scriptAssetRevision(JSON.stringify(data)),from:0,to:1,groups:['style'],purpose:'internal'}),{params:Promise.resolve({id:p.id})});
+    const {receipt,edits}=await (await submit('preview')).json();
+    assert.equal(edits.length,1);
+    const results=await Promise.all([submit('apply',receipt),submit('apply',receipt)]);
+    assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+    assert.deepEqual(JSON.parse((await getAsset(asset.id)).data).shots[1],{...data.shots[1],lightingIntent:'warm'});
+    assert(await deleteProjectCascade(p.id,u.id));
+    console.log('OK shot copy rechecks the preview and applies one concurrent save');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
     const {PATCH} = requireLocal('./app/api/projects/[id]/route.ts');

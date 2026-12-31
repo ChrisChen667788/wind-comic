@@ -159,3 +159,43 @@ it.each(['withdrawn', 'replaced', 'removed'] as const)(
     }
   },
 );
+
+it('previews cross-scene fields and rejects outdated receipts after rights or script changes',async()=>{
+  const {owner,viewer,stranger,id,save,report}=await project();
+  const {POST}=await import('@/app/api/projects/[id]/copy-shot/route');
+  const {scriptAssetRevision}=await import('@/lib/polish-revision');
+  const {getAsset}=await import('@/lib/repos/asset-repo');
+  const data={shots:[
+    {shotNumber:5,shotId:'one',sceneDescription:'门口',cameraAngle:'低机位',dialogue:'走吧',characters:['乙'],imageUrl:'private-ref'},
+    {shotNumber:7,shotId:'two',sceneDescription:'广场',cameraAngle:'俯拍',duration:3,characters:['甲']},
+  ]};
+  const script=await createAsset({projectId:id,type:'script',name:'剧本',data});
+  const read=async()=>JSON.parse((await getAsset(script.id))!.data!);
+  await createAsset({projectId:id,type:'storyboard',shotNumber:5,name:'门口分镜',mediaUrls:['https://example.invalid/source']});
+  await createAsset({projectId:id,type:'storyboard',shotNumber:8,name:'其他镜头',mediaUrls:['https://example.invalid/other']});
+  const input={assetId:script.id,from:0,to:1,groups:['camera'],purpose:'commercial',revision:scriptAssetRevision(JSON.stringify(data))};
+  const post=(options:Record<string,unknown>={})=>POST(new Request('http://localhost/',{method:'POST',
+    body:JSON.stringify({...input,mode:'preview',...options})}),{params:Promise.resolve({id})});
+  for (const user of [viewer,stranger]){actor.sub=user;expect((await post()).status).toBe(403);}
+  actor.sub=owner;
+  expect((await post({from:1})).status).toBe(400);
+  expect((await post({groups:['camera','imageUrl']})).status).toBe(400);
+  expect((await post({assetId:nanoid()})).status).toBe(404);
+  expect((await post({mode:'apply'})).status).toBe(409);
+  const a=await (await post()).json();
+  expect(a.issues).toEqual([expect.objectContaining({name:'门口分镜',state:'missing',shot:5})]);
+  expect(a.edits).toEqual([{label:'角度',before:'俯拍',after:'低机位'}]);
+  const [row]=(await report()).rows;
+  expect((await save({...row,scope:'internal',source:'internal record',expires:''})).status).toBe(200);
+  expect((await post({mode:'apply',receipt:a.receipt})).status).toBe(409);
+  const b=await (await post()).json();
+  expect(b.issues[0].state).toBe('limited');
+  expect(JSON.stringify(b)).not.toMatch(/example\.invalid|private-ref|internal record|其他镜头/);
+  expect((await post({mode:'apply',receipt:b.receipt,groups:['dialogue']})).status).toBe(409);
+  expect(await read()).toEqual(data);
+  const confirm={mode:'apply',receipt:b.receipt};
+  expect((await post(confirm)).status).toBe(200);
+  expect((await post(confirm)).status).toBe(409);
+  expect((await read()).shots).toEqual([data.shots[0],{...data.shots[1],cameraAngle:'低机位'}]);
+  expect((await report()).rows).toHaveLength(2);
+});
