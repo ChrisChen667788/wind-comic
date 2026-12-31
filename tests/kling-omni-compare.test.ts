@@ -157,3 +157,11 @@ it('stops polling when the provider rejects the credential', async () => {
   await expect(compareOmni(frame, idea, '16:9')).rejects.toThrow('核对');
   expect(http).toHaveBeenCalledTimes(2);
 });
+
+it('blocks unsupported element requests on the shared-frame endpoint before any paid generation', async () => {
+  for (const field of ['roles', 'elements', 'contents', 'element_list', 'plan', 'element_id']) {
+    expect((await submit({ [field]: ['fixture'] })).status).toBe(400);
+  }
+  expect(preview).not.toHaveBeenCalled();
+  expect(http).not.toHaveBeenCalled();
+});

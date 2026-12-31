@@ -1,4 +1,5 @@
 import sharp from 'sharp';
+import { trialInputs, type RolePlan, type ElementContent } from '@/lib/omni-cast';
 import { readBodyCapped } from '@/lib/asset-storage';
 import { requireLiveEngine } from '@/lib/engine-access';
 import { classifyPollStatus } from '@/lib/poll-policy';
@@ -17,6 +18,7 @@ export function omniConfigured(): boolean {
 }
 
 class OmniError extends Error {}
+export class InvalidTrialFrame extends OmniError {}
 const uncertain = '可灵任务状态未确认，请先在上游核对，避免重复扣费。';
 const invalidFrame = '首帧须为有效图片，宽高至少 300 像素，宽高比在 2:5 至 5:2 之间。';
 
@@ -71,19 +73,28 @@ function resultUrl(outputs: unknown): string {
   return url.href;
 }
 
-export async function compareOmni(frame: string, prompt: string, aspect: string) {
+export function compareOmni(frame: string, prompt: string, aspect: string) {
+  return createTrial(frame, prompt, aspect, []);
+}
+
+export async function trialWithCast(frame: string, plan: RolePlan, aspect: string) {
+  const { prompt, elements } = trialInputs(plan);
+  return createTrial(frame, prompt, aspect, elements);
+}
+
+async function createTrial(frame: string, prompt: string, aspect: string, elements: ElementContent[]) {
   requireLiveEngine();
   const key = process.env.KLING_OMNI_API_KEY?.trim();
   if (!key || !omniConfigured()) throw new OmniError('未配置可灵 4.0 专用凭据。');
   checkOmniInput(prompt, aspect);
   let image: string;
   try { image = await frameBytes(frame); }
-  catch (error) { throw error instanceof OmniError ? error : new OmniError(invalidFrame); }
+  catch (error) { throw new InvalidTrialFrame(error instanceof OmniError ? error.message : invalidFrame); }
   const until = Date.now() + 150_000;
   try {
     // One create call. A lost response is not permission to start a second task.
     const created = await call(key, '/omni-video/kling-4.0', {
-      contents: [{ type: 'prompt', text: prompt }, { type: 'first_frame', url: image }],
+      contents: [{ type: 'prompt', text: prompt }, { type: 'first_frame', url: image }, ...elements],
       settings: { duration: 5, resolution: '720p', aspect_ratio: aspect },
     });
     const id = created?.id;

@@ -1,6 +1,7 @@
 'use client';
 
 import { useRef, useState } from 'react';
+import { OmniCast } from './omni-cast';
 import { getToken } from '@/lib/auth';
 
 const sample = 'A small yellow paper boat floats down a quiet canal in the early morning light.';
@@ -9,6 +10,7 @@ const model = 'kling-4.0';
 
 export function OmniCheck({ zh }: { zh: boolean }) {
   const [status, setStatus] = useState<'idle' | 'ready' | 'missing' | 'unknown' | 'error' | 'done'>('idle');
+  const [custom, setCustom] = useState(false);
   const [busy, setBusy] = useState(false);
   const [clip, setClip] = useState('');
   const [aspect, setAspect] = useState('9:16');
@@ -66,13 +68,14 @@ export function OmniCheck({ zh }: { zh: boolean }) {
   return <section className="mt-5 rounded-2xl border border-white/10 p-4 text-sm" aria-label={t('可灵 4.0 试拍', 'Kling 4.0 test shot')}>
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h3 className="font-semibold">{t('可灵 4.0 单镜试拍', 'Kling 4.0 test shot')}</h3>
-      <button type="button" disabled={busy} className="cinema-btn" onClick={() => run(false)}>
+      {!custom && <button type="button" disabled={busy} className="cinema-btn" onClick={() => run(false)}>
         {t('检查本机配置（免费）', 'Check local setup (free)')}
-      </button>
+      </button>}
     </div>
-    <p className="mt-2 text-xs leading-5 opacity-80">{t('检查只读取配置。试拍使用固定示例，不提交项目素材，也不修改默认引擎。', 'Setup checks only read settings. Test shots use a fixed example and leave projects and engine defaults unchanged.')}</p>
+    {!custom && <p className="mt-2 text-xs leading-5 opacity-80">{t('检查只读取配置。可试拍固定示例，或自选首帧与角色。两种方式都不修改默认引擎。', 'Setup checks only read settings. Try the sample or choose a frame and characters. Your default engine is unchanged.')}</p>}
     <p role="status" className="mt-2 break-words">{busy ? t('处理中…', 'Working…') : notice[status]}</p>
-    {status === 'ready' && <div className="mt-3 space-y-3 rounded-xl bg-white/5 p-3">
+    {custom && <OmniCast zh={zh} onClose={() => setCustom(false)} onPending={setBusy} />}
+    {!custom && status === 'ready' && <div className="mt-3 space-y-3 rounded-xl bg-white/5 p-3">
       <p>{t('固定示例 · 晨光里，一只黄色纸船沿安静的运河漂流。', sample)}</p>
       <div className="flex flex-wrap items-center gap-3">
         <label>{t('画幅', 'Aspect ratio')} <select className="cinema-input" value={aspect} disabled={busy} onChange={e => setAspect(e.target.value)}>
@@ -83,6 +86,9 @@ export function OmniCheck({ zh }: { zh: boolean }) {
           {t('生成首帧和视频（可能收费）', 'Generate image and video (may incur charges)')}
         </button>
       </div>
+      <button type="button" className="cinema-btn" disabled={busy} onClick={() => setCustom(true)}>
+        {t('自选首帧与角色主体', 'Choose a frame and character elements')}
+      </button>
     </div>}
     {clip && <video className="mt-3 max-h-96 w-full" src={clip} controls playsInline preload="none" />}
   </section>;

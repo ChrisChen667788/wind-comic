@@ -31,6 +31,10 @@ export async function POST(request: NextRequest) {
   if (!payload) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
 
   const body = await request.json().catch(() => ({} as any));
+  // Do not silently drop a requested cast on the older, mixed-provider endpoint.
+  if (body && typeof body === 'object' && ['roles', 'elements', 'element_list', 'element_id', 'contents', 'plan'].some(k => Object.hasOwn(body, k))) {
+    return NextResponse.json({ message: '角色主体请使用可灵单镜试拍，不能混入多引擎对比。' }, { status: 400 });
+  }
   const idea: string = typeof body?.idea === 'string' ? body.idea.trim() : '';
   const style: string = (body?.style || 'cinematic commercial').toString().slice(0, 80);
   const aspect: string = ['9:16', '16:9', '1:1'].includes(body?.aspect) ? body.aspect : '9:16';
