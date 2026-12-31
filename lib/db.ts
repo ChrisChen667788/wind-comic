@@ -41,17 +41,19 @@ const isTestEnv = !!process.env.VITEST || process.env.NODE_ENV === 'test';
  * 运行时两个标记都没有,照旧用 `data/qfmj.db`。
  */
 const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build' || process.env.QFMJ_EPHEMERAL_DB === '1';
+// 测试进程可能继承构建标记。只清理本进程实际创建的临时目录，
+// 不从最终数据库路径推导清理目标，否则可能误删整个项目的 data 目录。
+const buildDir = isBuildPhase && !isTestEnv
+  ? fs.mkdtempSync(path.join(os.tmpdir(), 'qfmj-build-'))
+  : undefined;
 const dbPath = isTestEnv
   ? path.join(dataDir, `qfmj.test.${process.pid}.${nanoid(10)}.db`)
-  : isBuildPhase
-    ? path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'qfmj-build-')), 'qfmj.build.db')
+  : buildDir
+    ? path.join(buildDir, 'qfmj.build.db')
     : path.join(dataDir, 'qfmj.db');
 
-if (isBuildPhase) {
-  // 一次构建会起几十个 worker,每个都留一个临时库目录 —— 退出时顺手清掉,免得在长期存活的
-  // 构建机 /tmp 里堆积。清不掉也无所谓(系统会清),绝不能因此让构建失败。
-  const buildDir = path.dirname(dbPath);
-  process.on('exit', () => { try { fs.rmSync(buildDir, { recursive: true, force: true }); } catch { /* 清不掉就算了 */ } });
+if (buildDir) {
+  process.on('exit', () => { try { fs.rmSync(buildDir, { recursive: true, force: true }); } catch { /* 系统稍后回收 */ } });
 }
 
 /**
@@ -1017,6 +1019,15 @@ function initSchema(db: Database.Database): void {
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
   CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
+
+  CREATE TABLE IF NOT EXISTS project_board_locks (
+    project_id TEXT NOT NULL,
+    shot_number INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    approved TEXT NOT NULL DEFAULT '[]',
+    revision INTEGER NOT NULL,
+    PRIMARY KEY (project_id, shot_number)
+  );
 
   CREATE TABLE IF NOT EXISTS project_asset_rights (
     project_id TEXT NOT NULL,

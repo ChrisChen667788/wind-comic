@@ -564,7 +564,22 @@ async function main() {
     assert.match(html,/第 6 镜/);
     assert.doesNotMatch(html,/example.invalid|冬站|<img/);
     console.log('OK review sheet hides private URLs and review annotations');
+    const {decideBoard,readBoardChecks}=requireLocal('./lib/repos/board-lock.ts');
+    const {listProjectAssets}=requireLocal('./lib/repos/asset-repo.ts');
+    const v=await createAsset({projectId:p.id,type:'video',name:'v',shotNumber:6,mediaUrls:['https://example.invalid/a.mp4']});
+    const reread=async()=>(await readBoardChecks(p.id,await listProjectAssets(p.id)))[0];
+    const open=await reread();
+    const lock=()=>decideBoard(p.id,{...open,action:'lock'});
+    const decisions=await Promise.all([lock(),lock()]);
+    assert.equal(decisions.filter(Boolean).length,1);
+    const locked=await reread();
+    assert.equal(locked.state,'locked');
+    const approved=await decideBoard(p.id,{...locked,action:'approve',video:v.id});
+    assert(approved.videos[0].reviewed);
+    assert.equal((await decideBoard(p.id,{...approved,action:'unlock'})).videos[0].reviewed,false);
+    console.log('OK board lock rejects concurrent saves and resets only its own approvals');
     assert(await deleteProjectCascade(p.id,u.id));
+    assert.equal(await db.get('SELECT * FROM project_board_locks WHERE project_id=?',[p.id]),null);
     console.log('OK per-board text return persists and blocks a stale revision');
   }
   {

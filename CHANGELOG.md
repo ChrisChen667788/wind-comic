@@ -96,6 +96,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Review storyboard lettering · 文字校样 | [v14.58.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.58.0) | [Compare signs, speech bubbles and titles, then return a single shot](docs/creator-guide.md) |
 | Mark areas on a storyboard · 焦点区域标注 | [v14.59.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.59.0) | [Mark subjects and areas to keep or change, even after zooming or rotating](docs/creator-guide.md) |
 | Print storyboard review sheets · 连续故事板导出 | [v14.60.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.60.0) | [Review cleared local frames and dialogue by scene, including multi-page shots](docs/creator-guide.md) |
+| Lock storyboard revisions · 分镜锁定清单 | [v14.61.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.61.0) | [Review each clip against its locked board and reopen one shot at a time](docs/creator-guide.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

@@ -285,3 +285,61 @@ it.each(['withdraw','renew','replace','supersede','script','remove viewer'])(
     }
   },
 );
+
+it('ties film approvals to the current board, main shot and individual video revision', async () => {
+  const {PATCH: decide}=await import('@/app/api/projects/[id]/board-lock/route');
+  const {GET: load}=await import('@/app/api/projects/[id]/route');
+  const {id,owner,viewer,stranger}=await project();
+  const ctx={params:Promise.resolve({id})};
+  const read=async()=>((await (await load(new Request('http://localhost'),ctx)).json()).boardChecks)[0];
+  const save=(input:unknown)=>decide(new Request('http://localhost',{method:'PATCH',body:JSON.stringify(input)}),ctx);
+  try {
+    const script=await createAsset({projectId:id,type:'script',name:'剧本',data:{shots:[{shotNumber:2,dialogue:'开门'}]}});
+    const board=await createAsset({projectId:id,type:'storyboard',name:'current',shotNumber:2,mediaUrls:['https://example.invalid/a.png']});
+    const clip=async(name:string,data={})=>createAsset({projectId:id,type:'video',name,shotNumber:2,data,
+      mediaUrls:['https://example.invalid/'+name+'.mp4']});
+    const a=await clip('a'), b=await clip('b'), temp=await clip('draft',{isAnimatic:true});
+    const still=await createAsset({projectId:id,type:'video',name:'still',shotNumber:2,
+      mediaUrls:['https://video.example.invalid/thumb.png?filename=take.mp4']});
+    const row=await read();
+    expect(JSON.stringify(row)).not.toMatch(/example.invalid|开门/);
+    expect((await save(null)).status).toBe(400);
+    const action={...row,action:'lock'};
+    actor.sub=viewer;
+    expect((await save(action)).status).toBe(403);
+    actor.sub=stranger;
+    expect((await save(action)).status).toBe(403);
+    actor.sub=owner;
+    const results=await Promise.all([save(action),save(action)]);
+    expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+    const locked=await read();
+    expect(locked.state).toBe('locked');
+    expect(locked.videos.find((v:any)=>v.id===temp.id)).toMatchObject({reviewed:false,blocked:'placeholder'});
+    expect(locked.videos.find((v:any)=>v.id===still.id)).toMatchObject({reviewed:false,blocked:'missing'});
+    for(const video of [temp.id,still.id,'foreign']){
+      expect((await save({...locked,action:'approve',video})).status).toBe(409);
+    }
+    for(const video of [a.id,b.id]){
+      expect((await save({...await read(),action:'approve',video})).status).toBe(200);
+    }
+    const confirmed=await read();
+    expect(confirmed.videos.filter((v:any)=>v.reviewed)).toHaveLength(2);
+    await updateAsset(board.id,{data:{boardNotes:{focus:[]}}});
+    expect(await read()).toEqual(confirmed);
+    await updateAsset(a.id,{mediaUrls:['https://example.invalid/retake.mp4']});
+    const retake=await read();
+    expect(retake.videos.filter((v:any)=>v.reviewed)).toEqual([{id:b.id,reviewed:true}]);
+    expect((await save({...confirmed,action:'unlock'})).status).toBe(409);
+    expect((await save({...retake,action:'return',video:b.id})).status).toBe(200);
+    expect((await save({...await read(),action:'approve',video:b.id})).status).toBe(200);
+    await updateAsset(script.id,{data:{shots:[{shotNumber:2,dialogue:'关门'}]}});
+    expect((await read()).state).toBe('changed');
+    expect((await save({...await read(),action:'lock'})).status).toBe(200);
+    expect((await read()).videos.some((v:any)=>v.reviewed)).toBe(false);
+    await createAsset({projectId:id,type:'storyboard',name:'new',shotNumber:2,mediaUrls:['https://example.invalid/b.png']});
+    expect((await read()).state).toBe('changed');
+  } finally {
+    await deleteProjectCascade(id,owner);
+    expect(db.prepare('SELECT 1 FROM project_board_locks WHERE project_id=?').get(id)).toBeUndefined();
+  }
+});

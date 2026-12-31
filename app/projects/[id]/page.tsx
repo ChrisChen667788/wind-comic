@@ -64,6 +64,8 @@ import { projectStatusMeta } from '@/lib/project-status';
 import { ShotSource } from '@/components/project/shot-source';
 import { BoardFocus } from '@/components/project/board-focus';
 import type { BoardNote } from '@/lib/board-proof';
+import { BoardLocks, ClipDecision } from '@/components/project/board-lock';
+import { isVideoUrl, type BoardCheck } from '@/lib/board-lock';
 import { ReviewSheets } from '@/components/project/review-sheets';
 import { BoardProof } from '@/components/project/board-proof';
 import { CopyShotPanel } from '@/components/project/copy-shot-panel';
@@ -79,15 +81,6 @@ const CinemaTimeline = dynamic(
   { ssr: false, loading: () => <div className="p-8 text-center text-sm opacity-60">加载时间线…</div> },
 );
 
-function isVideoUrl(url: string): boolean {
-  if (!url) return false;
-  if (url.startsWith('data:image') || url.startsWith('data:')) return false;
-  if (/\.(mp4|webm|mov|avi|mkv|m3u8|ts)(\?|#|$)/i.test(url)) return true;
-  if (/oss.*aliyuncs\.com|cos\..+myqcloud\.com|vod\.|video\./i.test(url)) return true;
-  if (url.startsWith('http') && !/\.(jpg|jpeg|png|gif|svg|webp|bmp|ico|tiff)(\?|#|$)/i.test(url)) return true;
-  return false;
-}
-
 export default function ProjectDetailPage() {
   const params = useParams();
   const id = params.id as string;
@@ -101,7 +94,15 @@ export default function ProjectDetailPage() {
   const frameClass = isVertical ? 'aspect-[9/16]' : 'aspect-video';
   const mainFrameClass = isVertical ? 'aspect-[9/16] max-w-[320px] mx-auto' : 'aspect-video';
   const [loading, setLoading] = useState(true);
+  const [jumpClip,setJumpClip]=useState<string>();
   const [activeTab, setActiveTab] = useState<string>('script');
+  useEffect(()=>{
+    if(activeTab!=='videos'||!jumpClip)return;
+    const card=document.getElementById('review-clip-'+jumpClip);
+    card?.focus({preventScroll:true});
+    card?.scrollIntoView({block:'center'});
+    setJumpClip(undefined);
+  },[activeTab,jumpClip]);
   // The script is loaded after navigation. Native anchor scrolling may have already run.
   useEffect(() => {
     if (loading || activeTab !== 'script') return;
@@ -282,7 +283,13 @@ export default function ProjectDetailPage() {
         if (current?.scriptRevision !== revision) return prev;
         const shots = current.data.shots.slice();
         shots[shotIndex] = saved;
-        return { ...prev, assets: prev.assets.map((a: any) => a.id === assetId
+        // Avoid showing a previous approval against edited dialogue until the server re-reads this project.
+        const changed=shots[shotIndex]?.shotNumber??shotIndex+1;
+        const boardChecks=prev.boardChecks?.map((row:BoardCheck)=>row.number===changed?{
+          ...row,state:row.state==='locked'?'changed':row.state,revision:'',
+          videos:row.videos.map(v=>({...v,reviewed:false})),
+        }:row);
+        return { ...prev, boardChecks, assets: prev.assets.map((a: any) => a.id === assetId
           ? { ...a, scriptRevision:nextRevision, data:{ ...a.data, shots } } : a) };
       });
   };
@@ -383,6 +390,11 @@ export default function ProjectDetailPage() {
     shotNumber: s.shotNumber || 0,
     prompt: storyboardText(s.data),
   }));
+  const checks:BoardCheck[]=project.boardChecks??[];
+  const checkByShot=new Map(checks.map(row=>[row.number,row]));
+  const lockProps={project:id,editable:project.canEdit!==false,
+    onSaved:(before:BoardCheck,next:BoardCheck)=>setProject((prev:any)=>prev?.id===id?{...prev,
+      boardChecks:prev.boardChecks.map((row:BoardCheck)=>row.number===before.number&&row.revision===before.revision?next:row)}:prev)};
   const videos = assets.filter((a: any) => a.type === 'video').sort((a: any, b: any) => (a.shotNumber || 0) - (b.shotNumber || 0));
   // v12.466:安全区叠层 = 格式条的「安全框」。修前格式条那个开关存进库却没人读,叠层只认一个只在视频页能点的临时开关
   // (分镜页也按它显示,却看不到开关)。现在:没点过就按保存的格式(默认关);格式条与视频页按钮改的是同一个值,
@@ -883,6 +895,9 @@ export default function ProjectDetailPage() {
                 </div>
               ) : null}
 
+              <BoardLocks key={id+'-locks'} checks={checks} {...lockProps}
+                images={new Map(storyboards.map(sb=>[sb.id,sb.mediaUrls?.[0]]))}
+                openVideo={clip=>{setJumpClip(clip);setActiveTab('videos');}}/>
               <ReviewSheets key={'review-sheets-' + id} project={id}/>
               <BoardProof project={id} boards={storyboards} scripts={boardScripts} editable={project.canEdit !== false}
                 onSave={acceptBoardNote}/>
@@ -1048,7 +1063,7 @@ export default function ProjectDetailPage() {
                 const url = v.mediaUrls?.[0];
                 const isVid = url && isVideoUrl(url);
                 return (
-                  <div key={v.id} className="cinema-card overflow-hidden">
+                  <div key={v.id} id={'review-clip-'+v.id} tabIndex={-1} className="cinema-card overflow-hidden">
                     {url && (
                       isVid ? (
                         <ClipWithAudio
@@ -1073,6 +1088,7 @@ export default function ProjectDetailPage() {
                       <span className="cinema-mono text-[10px] tracking-widest text-[var(--cinema-amber)]">SHOT {String(v.shotNumber).padStart(2, '0')}</span>
                       <TimecodeChip seconds={v.data?.duration || 5} />
                     </div>
+                    <ClipDecision check={checkByShot.get(v.shotNumber)} video={v.id} playable={!!isVid&&!v.isPlaceholder} {...lockProps}/>
                   </div>
                 );
               })}

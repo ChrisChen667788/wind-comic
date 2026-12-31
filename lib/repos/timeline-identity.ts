@@ -214,6 +214,21 @@ export async function moveShotReferences(tx: DbExecutor, projectId: string, posi
       if (!updated.changes) throw new TimelineConflict();
     }
   }
+  // Two passes avoid swapping directly into another shot's unique slot.
+  const locks = await tx.query<{shot_number:number; revision:number}>(
+    'SELECT shot_number,revision FROM project_board_locks WHERE project_id=?', [projectId],
+  );
+  const moves = locks.map(({shot_number:from, revision}) => ({from, revision, to:destination(from)}))
+    .filter(({from,to})=>from!==to);
+  for (const stage of [1,2]) {
+    for (const {from, to, revision} of moves) {
+      const result = await tx.run(
+        'UPDATE project_board_locks SET shot_number=? WHERE project_id=? AND shot_number=? AND revision=?',
+        [stage===1 ? -from : to, projectId, stage===1 ? from : -from, revision],
+      );
+      if (result.changes!==1) throw new TimelineConflict();
+    }
+  }
   const notes = await tx.query<{ id: string; target_id: string }>(
     'SELECT id,target_id FROM comments WHERE project_id=? AND target_type IN (?,?)',
     [projectId, 'shot', 'storyboard'],

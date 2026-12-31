@@ -64,6 +64,24 @@ describe('v12.442 · 构建期各进程一个独占库', () => {
     expect(fs.existsSync(path.dirname(p)), '子进程已退出,目录该没了').toBe(false);
   }, 180000);
 
+  it.each([
+    { NODE_ENV: 'test', QFMJ_EPHEMERAL_DB: '1' },
+    { VITEST: 'true', NEXT_PHASE: 'phase-production-build' },
+  ])('测试和构建标记同时存在时只使用测试库，保留项目数据 %j', (flags) => {
+    const root = fs.mkdtempSync(path.join(tmp, 'mixed-'));
+    const data = path.join(root, 'data');
+    const media = path.join(data, 'storage', 'clip.mp4');
+    const original = path.join(data, 'qfmj.db');
+    fs.mkdirSync(path.dirname(media), { recursive: true });
+    fs.writeFileSync(media, 'fixture-media');
+    fs.writeFileSync(original, 'fixture-database');
+    const selected = dbPathIn(root, { ...flags });
+    expect(path.dirname(selected)).toBe(data);
+    expect(path.basename(selected)).toMatch(/^qfmj\.test\./);
+    expect(fs.readFileSync(original, 'utf8')).toBe('fixture-database');
+    expect(fs.readFileSync(media, 'utf8')).toBe('fixture-media');
+  }, 180000);
+
   it('Dockerfile:builder 阶段置位,runner 阶段不带(运行时必须用真库)', () => {
     const df = fs.readFileSync(path.join(REPO, 'Dockerfile'), 'utf-8');
     const builder = df.slice(df.indexOf('AS builder'), df.indexOf('AS runner'));

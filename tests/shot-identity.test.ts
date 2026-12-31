@@ -238,3 +238,25 @@ it('protects a queued voice retake without blocking duration-only edits', async 
     200,
   );
 });
+
+it('keeps two independent video approvals with their shots through a swap and a single unlock', async () => {
+  const {decideBoard,readBoardChecks}=await import('@/lib/repos/board-lock');
+  const {listProjectAssets}=await import('@/lib/repos/asset-repo');
+  const current=async()=>readBoardChecks(projectId,await listProjectAssets(projectId));
+  const original=await current();
+  for(const row of original.slice(0,2)){
+    const locked=await decideBoard(projectId,{...row,action:'lock'});
+    if(!locked)throw new Error('lock failed');
+    const ok=await decideBoard(projectId,{...locked,action:'approve',video:row.videos[0].id});
+    expect(ok?.videos[0].reviewed).toBe(true);
+  }
+  expect((await write({shotOrder:[2,1,3],revision:(await read()).revision})).status).toBe(200);
+  const [a,b,c]=await current();
+  expect([a.board,b.board]).toEqual([original[1].board,original[0].board]);
+  expect([a.state,b.state,c.state]).toEqual(['locked','locked','open']);
+  expect([a.videos[0].reviewed,b.videos[0].reviewed]).toEqual([true,true]);
+  expect((await decideBoard(projectId,{...a,action:'unlock'}))?.state).toBe('unlocked');
+  const after=await current();
+  expect(after[0].videos[0].reviewed).toBe(false);
+  expect(after.slice(1)).toEqual([b,c]);
+});

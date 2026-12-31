@@ -107,6 +107,7 @@ export async function deleteProject(id: string, userId: string): Promise<boolean
     if (!owner) return false;
     const r = await tx.run('DELETE FROM projects WHERE id = ? AND user_id = ?', [id, userId]);
     if (r.changes) {
+      await tx.run('DELETE FROM project_board_locks WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_asset_rights WHERE project_id=?', [id]);
       await clearSeriesFacts(tx,owner);
     }
@@ -125,7 +126,7 @@ async function clearSeriesFacts(tx:DbExecutor, owner:SeriesOwner) {
 
 /** v11.2.0: 项目级联表(删项目时一并清空,事务内执行)。 */
 const PROJECT_CHILD_TABLES = [
-  'project_asset_rights', 'project_media_index',
+  'project_board_locks', 'project_asset_rights', 'project_media_index',
   'project_assets', 'project_quality_scores', 'shot_vision_audits', 'cost_log',
   'api_usage_events', 'generations', 'chat_messages', 'comments', 'notifications',
   'project_review_status', 'project_track_edits', 'project_share_tokens',
