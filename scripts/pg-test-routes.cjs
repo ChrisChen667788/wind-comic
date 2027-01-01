@@ -753,6 +753,13 @@ async function main() {
           assert.equal((await listAssetsByType(isolated,'sfx')).length,1);
         } finally {await deleteProjectCascade(isolated,u.id);}
         console.log('OK mix concurrent saves and undo preserve authorized sources');
+        const meter=requireLocal('./app/api/projects/[id]/audio-measure/route.ts');
+        const audioItems=(await (await meter.GET(req(),context)).json()).tracks;
+        assert(audioItems.some(t=>t.kind==='shot-audio' && t.shot===2 && t.issue.includes('本机')));
+        const selected=audioItems.find(t=>t.kind==='shot-audio');
+        assert.equal((await meter.POST(req('POST',selected),context)).status,422);
+        assert.equal((await meter.POST(req('POST',{...selected,revision:'old'}),context)).status,409);
+        console.log('OK audio measure tracks reject external files and stale snapshots');
       } finally {
         if(previousMock===undefined) delete process.env.MOCK_ENGINES;
         else process.env.MOCK_ENGINES=previousMock;
