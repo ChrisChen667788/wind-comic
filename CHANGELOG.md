@@ -116,6 +116,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Submission receipts · 先核对视频任务回执再决定是否重试 | [v14.78.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.78.0) | [Review uncertain video submissions before authorizing another attempt](lib/video-submission.ts) |
 | Cost sources · 把实际回执和估算金额分开 | [v14.79.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.79.0) | [Separate provider charges from estimates and unknown amounts](lib/video-cost-evidence.ts) |
 | Engine migration · 停服前预览受影响的项目 | [v14.80.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.80.0) | [Preview affected projects and undo a selected engine replacement](lib/video-migration.ts) |
+| Trial reports · 用已有样本比较视频服务 | [v14.81.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.81.0) | [Compare usable outputs and elapsed time from existing trial reports](lib/video-trials.ts) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

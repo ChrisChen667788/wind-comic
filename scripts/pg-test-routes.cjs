@@ -284,6 +284,22 @@ async function main() {
     assert.deepEqual(await repo.videoReceipts(id),original);
     await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
     console.log('OK project video migration keeps receipts after a concurrent change and rollback');
+    const { trialReceipts } = requireLocal('./lib/repos/video-trials-repo.ts');
+    for (const shot of [1,2]) {
+      await repo.submitVideoOnce({projectId:id,shot,run:randomUUID()},'veo',0,async () => ({
+        provider:'veo',videoUrl:'https://example.invalid/shot',upstreamId:'private-fixture',estCostCny:3.75,
+      }));
+    }
+    await db.run("UPDATE project_video_submissions SET submitted_at='2026-01-01T00:00:00Z', updated_at='2026-01-01T00:00:07Z' WHERE project_id=?",[id]);
+    const trials = await trialReceipts(u.id);
+    assert.equal(trials.length,1);
+    assert.equal(trials[0].elapsedMs,7000);
+    assert.equal(trials[0].cost.source,'estimate');
+    assert(!JSON.stringify(trials).includes('private-'));
+    assert.deepEqual(await trialReceipts(randomUUID()),[]);
+    await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
+    console.log('OK video trials isolate project owners and deduplicate matching task digests');
+
 
 
   }

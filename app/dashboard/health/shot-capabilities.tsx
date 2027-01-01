@@ -3,6 +3,8 @@
 import { useState, useEffect } from 'react';
 import { defaultShotDuration, shotDurations, type VideoReadiness } from '@/lib/shot-video-capabilities';
 
+import { VideoTrialsPanel } from './video-trials-panel';
+
 const words = {
   'zh-CN': [
     '视频镜头候选引擎',
@@ -146,6 +148,9 @@ export function ShotCapabilitiesPanel({ locale, refresh }: { locale: string; ref
             </section>
           ))}
         </div>
+      )}
+      {result?.shotCapabilities && result.videoPriority !== 'demo' && result.videoPriority !== 'legacy' && (
+        <VideoTrialsPanel data={result} locale={locale} />
       )}
     </details>
   );
