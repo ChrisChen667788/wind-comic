@@ -4,7 +4,13 @@ import { db, now } from '@/lib/db';
 import { signToken } from '@/app/api/auth/lib';
 import { createAsset, listAssetsByType, updateAssetBySelector } from '@/lib/repos/asset-repo';
 import { GET, PATCH, POST } from '@/app/api/projects/[id]/localize/route';
-import { applyLines, compareLines, snapshot, type History } from '@/lib/language-editions';
+import {
+  applyLines,
+  compareLines,
+  snapshot,
+  translationNeighbor,
+  type History,
+} from '@/lib/language-editions';
 import { saveEdition } from '@/lib/repos/editions';
 const llm = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/llm-client', () => ({ callLLMWithFallback: llm }));
@@ -84,6 +90,61 @@ async function project() {
     );
   return { ...s, read, save, finalize };
 }
+it('译句编辑按当前主稿顺序取前后镜，跳过被删原句并保留旧版镜号', () => {
+  const shots = ['a', 'b', 'c', 'd'].map((shotId, i) => ({ shotId, shotNumber: i + 1, dialogue: shotId }));
+  const saved = snapshot({ shots }, { shots: shots.map((s) => ({ ...s, dialogue: s.shotId + '译' })) });
+  const now = snapshot({
+    shots: [
+      { ...shots[3], shotNumber: 20 },
+      { ...shots[1], shotNumber: 10 },
+      { shotId: 'e', shotNumber: 3, narration: '新旁白' },
+      { ...shots[0], shotNumber: 4 },
+    ],
+  });
+  const lines = compareLines(saved, now);
+  const b = lines.find((l) => l.key === 's:b/dialogue')!;
+  expect(translationNeighbor(b, lines, -1)).toEqual({
+    shot: 20,
+    field: 'dialogue',
+    source: 'd',
+    target: 'd译',
+    issue: '',
+  });
+  expect(translationNeighbor(b, lines, 1)).toEqual({
+    shot: 3,
+    field: 'narration',
+    source: '新旁白',
+    target: '',
+    issue: '新增原句',
+  });
+  expect(translationNeighbor(lines[2], lines, 1)).toBeUndefined();
+  expect(translationNeighbor(lines[3], lines, -1)).toBeUndefined();
+  expect(b.shot).toBe(2);
+  expect(saved.pairs.map((line) => line.source)).toEqual(['a', 'b', 'c', 'd']);
+});
+
+it('相邻镜只展示当前原文，保留同字段优先级，不复用过期译句或跨过无台词镜头', () => {
+  const saved = snapshot(story, story);
+  const changed = { ...story.shots[0], dialogue: '换一条路。' };
+  const lines = compareLines(saved, snapshot({ shots: [changed, story.shots[1]] }));
+  const b = lines.find((l) => l.key === 's:b/dialogue')!;
+  expect(translationNeighbor(b, lines, -1)).toEqual({
+    shot: 1,
+    field: 'dialogue',
+    source: '换一条路。',
+    target: '',
+    issue: '原句有改动',
+  });
+  expect(translationNeighbor(lines[0], lines, 1)).toBeUndefined();
+  const quiet = compareLines(
+    saved,
+    snapshot({ shots: [changed, { shotNumber: 99, shotId: 'quiet' }, story.shots[1]] }),
+  );
+  expect(translationNeighbor(quiet[quiet.length - 1], quiet, -1)).toBeUndefined();
+  const legacy = compareLines(saved, snapshot(story), true);
+  expect(translationNeighbor(legacy[legacy.length - 1], legacy, -1)).toBeUndefined();
+});
+
 it('matches stable ids after a reorder and identifies only changed, deleted or new lines', () => {
   const saved = snapshot(story, english);
   const current = {
@@ -271,4 +332,126 @@ it('selects the latest draft when two generations complete in the same milliseco
   } finally {
     vi.useRealTimers();
   }
+});
+
+const lineChange = { key: 's:a/dialogue', source: '先别走。', segments: ['Wait.', 'Please stay.'] };
+async function revise(
+  s: Awaited<ReturnType<typeof project>>,
+  h: History,
+  edition: string,
+  change: unknown = lineChange,
+  user = s.owner,
+  language = 'en',
+) {
+  return PATCH(s.request(user, { action: 'revise', language, edition, revision: h.revision, change }), s.ctx);
+}
+it('preserves the parent, shared working text and original shot id when splitting or merging one translated line', async () => {
+  const s = await project();
+  const first = await s.save();
+  expect((await s.finalize(await s.read(), 'en', first.edition)).status).toBe(200);
+  const before = await s.read();
+  const changed = await revise(s, before, first.edition);
+  expect(changed.status).toBe(200);
+  const child = await changed.json();
+  const next = await s.read();
+  expect(next.editions).toHaveLength(2);
+  const [newer, older] = next.editions;
+  expect(older).toEqual(before.editions[0]);
+  expect(newer).toMatchObject({ active: false, finalized: null, parent: first.edition, id: child.edition });
+  expect(newer.lines.map((l) => l.key)).toEqual(older.lines.map((l) => l.key));
+  expect(newer.lines.find((l) => l.key === lineChange.key)?.target).toBe('Wait.\nPlease stay.');
+  expect(newer.lines.filter((l) => l.key !== lineChange.key)).toEqual(
+    older.lines.filter((l) => l.key !== lineChange.key),
+  );
+  const work = async () =>
+    JSON.parse((await listAssetsByType(s.id, 'script')).find((a) => a.name === 'script-en')!.data);
+  expect((await work()).shots[0].dialogue).toBe(english.shots[0].dialogue);
+  expect((await s.finalize(next, 'en', child.edition)).status).toBe(200);
+  expect((await work()).shots[0]).toMatchObject({ shotId: 'a', dialogue: 'Wait.\nPlease stay.' });
+  const merged = await revise(s, await s.read(), child.edition, { ...lineChange, segments: ['Just wait.'] });
+  expect(merged.status).toBe(200);
+  expect((await s.read()).editions[0].lines.find((l) => l.key === lineChange.key)?.target).toBe('Just wait.');
+  expect((await work()).shots[0].dialogue).toBe('Wait.\nPlease stay.');
+  expect(llm).not.toHaveBeenCalled();
+});
+it('rejects a stale, cross-language or unowned revision, and avoids duplicate saves', async () => {
+  const s = await project();
+  const first = await s.save(),
+    h = await s.read();
+  for (const user of [s.editor, s.reader, s.stranger])
+    expect((await revise(s, h, first.edition, lineChange, user)).status).toBe(403);
+  expect((await revise(s, h, first.edition, lineChange, s.owner, 'ja')).status).toBe(409);
+  const responses = await Promise.all([revise(s, h, first.edition), revise(s, h, first.edition)]);
+  expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect((await s.read()).editions).toHaveLength(2);
+});
+it('rejects missing lines, malformed segments and unchanged edits without adding versions', async () => {
+  const s = await project();
+  const first = await s.save(),
+    h = await s.read();
+  for (const segments of [
+    [],
+    [''],
+    ['x', 4],
+    ['x\nfoo'],
+    ['x\u0000'],
+    ['y'.repeat(4097)],
+    Array(13).fill('x'),
+    [english.shots[0].dialogue],
+  ])
+    expect((await revise(s, h, first.edition, { ...lineChange, segments })).status).toBe(400);
+  expect((await revise(s, h, first.edition, { ...lineChange, key: 's:a/visualPrompt' })).status).toBe(409);
+  expect((await revise(s, h, first.edition, null)).status).toBe(400);
+  expect((await s.read()).editions).toHaveLength(1);
+});
+it('rebinds only the acknowledged source line and keeps other changed lines pending', async () => {
+  const s = await project();
+  const first = await s.save(),
+    before = await s.read();
+  await updateAssetBySelector(
+    s.id,
+    { type: 'script', name: 'script' },
+    {
+      data: {
+        ...story,
+        shots: [{ ...story.shots[0], dialogue: '等一下。', narration: '下雨。' }, story.shots[1]],
+      },
+    },
+  );
+  const current = await s.read();
+  expect((await revise(s, before, first.edition)).status).toBe(409);
+  expect((await revise(s, current, first.edition)).status).toBe(409);
+  expect((await revise(s, current, first.edition, { ...lineChange, source: '等一下。' })).status).toBe(200);
+  const updated = await s.read();
+  expect(updated.editions[0].lines.filter((l) => l.issue).map((l) => l.key)).toEqual(['s:a/narration']);
+  expect((await s.finalize(updated, 'en', updated.editions[0].id)).status).toBe(409);
+});
+it('maps a revised line by shot identity after reordering and refuses an uncertain numbered-only shot', async () => {
+  const s = await project();
+  const first = await s.save();
+  const reverse = {
+    ...story,
+    shots: [
+      { ...story.shots[1], shotNumber: 1 },
+      { ...story.shots[0], shotNumber: 2 },
+    ],
+  };
+  await updateAssetBySelector(s.id, { type: 'script', name: 'script' }, { data: reverse });
+  const edited = await revise(s, await s.read(), first.edition);
+  expect(edited.status).toBe(200);
+  const { edition } = await edited.json();
+  expect((await s.finalize(await s.read(), 'en', edition)).status).toBe(200);
+  const work = JSON.parse((await listAssetsByType(s.id, 'script')).find((a) => a.name === 'script-en')!.data);
+  expect(work.shots[1]).toMatchObject({ shotId: 'a', dialogue: 'Wait.\nPlease stay.' });
+  const { reviseTranslation } = await import('@/lib/language-editions');
+  const legacy = snapshot({ shots: [{ shotNumber: 1, dialogue: '先别走。' }] });
+  const newOrder = snapshot({
+    shots: [
+      { shotNumber: 2, dialogue: '请问' },
+      { shotNumber: 1, dialogue: '先别走。' },
+    ],
+  });
+  expect(() => reviseTranslation(legacy, newOrder, { ...lineChange, key: 'n:1/dialogue' })).toThrow(
+    /对应关系/,
+  );
 });

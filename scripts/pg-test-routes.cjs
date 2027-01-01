@@ -858,6 +858,22 @@ async function main() {
       assert.equal(updated.editions.filter(e=>e.active).length,2);
       assert(updated.editions.every(e=>e.lines.filter(l=>l.issue).length===1));
       console.log('OK language editions isolate approvals and revision conflicts across two languages');
+      const revise=()=>PATCH(req('PATCH',{action:'revise',edition:en.edition,language:'en',revision:updated.revision,
+        change:{key:'s:start/dialogue',source:'快走。',segments:['Go.','Hurry.']}}),ctx);
+      const edits=await Promise.all([revise(),revise()]);
+      assert.deepEqual(edits.map(r=>r.status).sort(),[200,409]);
+      const response=await edits.find(r=>r.status===200).json();
+      const revised=await read();
+      const newer=revised.editions.find(e=>e.id===response.edition);
+      assert.equal(newer.parent,en.edition);
+      assert.equal(newer.active,false);
+      assert.equal(newer.lines[0].target,'Go.\nHurry.');
+      assert.equal(newer.lines[0].key,'s:start/dialogue');
+      const working=async()=>JSON.parse((await listAssetsByType(id,'script')).find(r=>r.name==='script-en').data);
+      assert.equal((await working()).shots[0].dialogue,'Stop.');
+      assert.equal((await approve('en',newer.id,revised.revision)).status,200);
+      assert.equal((await working()).shots[0].dialogue,'Go.\nHurry.');
+      console.log('OK bilingual manual revision retains source keys and waits for explicit approval');
       const terms = requireLocal('./app/api/projects/[id]/address-terms/route.ts');
       const { readAddressBook, writeAddressBook } = requireLocal('./lib/repos/address-terms.ts');
       const spoken={...original.shots[0],dialogue:'高老师，等一下。',speaker:'遥',scriptSource:{scene:2}};

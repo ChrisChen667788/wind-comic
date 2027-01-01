@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { AddressTermsPanel } from './address-terms-panel';
 import { listSupportedLanguages } from '@/lib/language-detect';
-import { lineNames, type History } from '@/lib/language-editions';
+import { TranslationEditor } from './translation-editor';
+import { lineNames, type History, type TranslationRevision } from '@/lib/language-editions';
 const LANGS = listSupportedLanguages().filter((l) => l.code !== 'zh');
 export function LocalizePanel({ projectId }: { projectId: string }) {
   return <Workspace key={projectId} projectId={projectId} />;
@@ -12,6 +13,7 @@ function Workspace({ projectId }: { projectId: string }) {
   const [termPending, setTermPending] = useState(false);
   const [lang, setLang] = useState('en');
   const [history, setHistory] = useState<History | null>(null);
+  const [editing, edit] = useState('');
   const [selected, select] = useState('');
   const [task, setTask] = useState('');
   const [message, setMessage] = useState('');
@@ -24,7 +26,7 @@ function Workspace({ projectId }: { projectId: string }) {
   const entry = rows.find((e) => e.id === selected) ?? rows[0];
   const changes = entry?.lines.filter((l) => l.issue) ?? [];
   const picked = LANGS.find((l) => l.code === lang);
-  async function update(action: 'read' | 'generate' | 'finalize') {
+  async function update(action: 'read' | 'generate' | 'finalize' | 'revise', change?: TranslationRevision) {
     const ticket = ++serial.current;
     setTask(action);
     fail('');
@@ -39,13 +41,14 @@ function Workspace({ projectId }: { projectId: string }) {
           body: JSON.stringify(
             action === 'generate'
               ? { language: lang, apply: false }
-              : { action, language: lang, revision: history?.revision, edition: entry?.id },
+              : { action, language: lang, revision: history?.revision, edition: entry?.id, change },
           ),
         });
         const info = await res.json();
         if (!res.ok) throw new Error(info?.message || '译稿处理失败，请刷新核对。');
         saved = true;
         if (ticket !== serial.current) return;
+        edit('');
         select(info.edition);
         filter(false);
         setMessage(action === 'finalize' ? '已定稿。后续选择该语种时使用此稿，尚未重配音。' : info.message);
@@ -90,7 +93,7 @@ function Workspace({ projectId }: { projectId: string }) {
           aria-label="目标语言"
           className="cinema-input min-h-10 w-full rounded-lg border border-white/15 bg-zinc-900 px-2 text-xs sm:w-auto"
           value={lang}
-          disabled={!!task || termPending}
+          disabled={!!task || termPending || !!editing}
           onChange={(e) => {
             if (termDraft && !window.confirm('切换语种会放弃尚未保存的称谓，继续吗？')) return;
             setTermDraft(false);
@@ -103,16 +106,17 @@ function Workspace({ projectId }: { projectId: string }) {
         >
           {LANGS.map((l) => (
             <option value={l.code} key={l.code}>
-              {l.nativeName} · {l.enName} ({history?.editions.filter((e) => e.lang === l.code).length ?? 0})
+              {l.nativeName === l.enName ? l.nativeName : l.nativeName + ' · ' + l.enName} (
+              {history?.editions.filter((e) => e.lang === l.code).length ?? 0})
             </option>
           ))}
         </select>
-        <button className={button} disabled={!!task} onClick={() => update('read')}>
+        <button className={button} disabled={!!task || !!editing} onClick={() => update('read')}>
           {task === 'read' ? '核对中…' : '刷新记录'}
         </button>
         <button
           className={button}
-          disabled={!!task || !history?.masterAvailable}
+          disabled={!!task || !!editing || !history?.masterAvailable}
           onClick={() => setConfirm('generate')}
         >
           {task === 'generate' ? '翻译中…' : '生成新译稿'}
@@ -139,7 +143,7 @@ function Workspace({ projectId }: { projectId: string }) {
             <select
               className="cinema-input mt-1 block min-h-10 w-full min-w-0 max-w-full rounded-lg border border-white/15 bg-zinc-900 px-2 text-xs"
               aria-label="版本记录"
-              disabled={!!task}
+              disabled={!!task || !!editing}
               value={entry.id}
               onChange={(e) => {
                 select(e.target.value);
@@ -170,40 +174,84 @@ function Workspace({ projectId }: { projectId: string }) {
               · {changes.length} 条待复审
             </span>
             {!!changes.length && (
-              <button aria-pressed={onlyChanges} className={button} onClick={() => filter(!onlyChanges)}>
+              <button
+                disabled={!!editing}
+                aria-pressed={onlyChanges}
+                className={button}
+                onClick={() => filter(!onlyChanges)}
+              >
                 {onlyChanges ? '显示全部' : '只看待复审'}
               </button>
             )}
             {canApprove && (
-              <button className={primary} disabled={!!task} onClick={() => setConfirm(entry.id)}>
+              <button className={primary} disabled={!!task || !!editing} onClick={() => setConfirm(entry.id)}>
                 选为定稿
               </button>
             )}
           </div>
-          <ol className="max-h-[28rem] space-y-2 overflow-auto" aria-label="原文与译文">
-            {shown?.map((l) => (
-              <li
-                key={l.key}
-                className="rounded-lg border border-white/10 bg-black/20 p-3 [overflow-wrap:anywhere]"
-              >
-                <p className="mb-1 text-white/65">
-                  {l.shot !== null &&
-                    (l.movedTo != null
-                      ? '原镜 ' + l.shot + ' → 现镜 ' + l.movedTo + ' · '
-                      : '镜 ' + l.shot + ' · ')}
-                  {lineNames[l.field]} {l.issue && <strong className="text-amber-300">{l.issue}</strong>}
-                </p>
-                <div className="grid gap-2 whitespace-pre-wrap sm:grid-cols-2">
-                  <p>{l.source || '无原句记录'}</p>
-                  <p lang={lang} className="text-white">
-                    {l.target || '尚无译文'}
+          <ol
+            className={editing ? 'space-y-2' : 'max-h-[28rem] space-y-2 overflow-auto'}
+            aria-label="原文与译文"
+          >
+            {shown
+              ?.filter((l) => !editing || editing === l.key)
+              .map((l) => (
+                <li
+                  key={l.key}
+                  className="rounded-lg border border-white/10 bg-black/20 p-3 [overflow-wrap:anywhere]"
+                >
+                  <p className="mb-1 text-white/65">
+                    {l.shot !== null &&
+                      (l.movedTo != null
+                        ? '原镜 ' + l.shot + ' → 现镜 ' + l.movedTo + ' · '
+                        : '镜 ' + l.shot + ' · ')}
+                    {lineNames[l.field]} {l.issue && <strong className="text-amber-300">{l.issue}</strong>}
                   </p>
-                </div>
-                {l.issue && l.current && !entry.legacy && (
-                  <p className="mt-2 text-amber-200">当前原句 · {l.current}</p>
-                )}
-              </li>
-            ))}
+                  {(!editing || l.issue) && (
+                    <div className="grid gap-2 whitespace-pre-wrap sm:grid-cols-2">
+                      <p>{l.source || '无原句记录'}</p>
+                      <p lang={lang} className="text-white">
+                        {l.target || '尚无译文'}
+                      </p>
+                    </div>
+                  )}
+                  {!editing && l.issue && l.current && !entry.legacy && (
+                    <p className="mt-2 text-amber-200">当前原句 · {l.current}</p>
+                  )}
+                  {editing === l.key ? (
+                    <TranslationEditor
+                      line={l}
+                      lines={entry.lines}
+                      lang={lang}
+                      busy={!!task}
+                      onCancel={() => {
+                        edit('');
+                        fail('');
+                      }}
+                      onSave={(change) => update('revise', change)}
+                    />
+                  ) : (
+                    !entry.legacy &&
+                    l.source &&
+                    l.current &&
+                    l.issue !== '旧镜号需确认' && (
+                      <button
+                        type="button"
+                        className={button + ' mt-2'}
+                        disabled={!!task}
+                        onClick={() => {
+                          edit(l.key);
+                          setConfirm('');
+                          fail('');
+                          setMessage('');
+                        }}
+                      >
+                        编辑译句
+                      </button>
+                    )
+                  )}
+                </li>
+              ))}
           </ol>
         </div>
       ) : history ? (
@@ -218,7 +266,7 @@ function Workspace({ projectId }: { projectId: string }) {
           </p>
           <button
             className={primary}
-            disabled={!!task}
+            disabled={!!task || !!editing}
             onClick={() => update(confirm === 'generate' ? 'generate' : 'finalize')}
           >
             {confirm === 'generate' ? '确认生成' : '确认定稿'}

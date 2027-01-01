@@ -169,16 +169,24 @@ export async function PATCH(request: Request, { params }: Context) {
     b.language === 'zh' ||
     typeof b.edition !== 'string' ||
     typeof b.revision !== 'string' ||
-    b.action !== 'finalize'
+    (b.action !== 'finalize' && b.action !== 'revise')
   )
-    return NextResponse.json({ message: '请选择要定稿的语种和版本。' }, { status: 400 });
+    return NextResponse.json({ message: '请选择要处理的语种和版本。' }, { status: 400 });
   try {
-    const result = await saveEdition(id, user.sub, b.language, {
-      kind: 'finalize',
-      edition: b.edition,
-      revision: b.revision,
+    const selected = { revision: b.revision, edition: b.edition };
+    const result = await saveEdition(
+      id,
+      user.sub,
+      b.language,
+      b.action === 'revise'
+        ? { kind: 'revise', ...selected, change: b.change }
+        : { kind: 'finalize', ...selected },
+    );
+    return NextResponse.json({
+      ok: true,
+      ...result,
+      ...(b.action === 'revise' ? { message: '已另存为新译稿。定稿和成片保持原样。' } : {}),
     });
-    return NextResponse.json({ ok: true, ...result });
   } catch (e) {
     return problem(e);
   }

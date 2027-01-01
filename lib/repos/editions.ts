@@ -6,6 +6,8 @@ import { createAsset, listAssetsByType, updateAssetBySelector, type AssetRow } f
 import { pickScriptAsset, localizedLangOf } from '@/lib/script-asset';
 import {
   snapshot,
+  reviseTranslation,
+  type TranslationRevision,
   compareLines,
   applyLines,
   EditionError,
@@ -93,6 +95,7 @@ export async function readEditions(id: string, user: string): Promise<History> {
 
 type Action =
   | { kind: 'generate'; original: ScriptText; translated: ScriptText; apply: boolean }
+  | { kind: 'revise'; revision: string; edition: string; change: TranslationRevision }
   | { kind: 'finalize'; revision: string; edition: string };
 export async function saveEdition(id: string, user: string, lang: string, action: Action) {
   const driver = getDbDriver();
@@ -160,10 +163,26 @@ export async function saveEdition(id: string, user: string, lang: string, action
       if (revision !== action.revision) throw new EditionError('项目或定稿状态已变化，请刷新核对。');
       const found = branch.items.find((v) => v.id === action.edition);
       if (!found || found.legacy) throw new EditionError('此版本没有可核对的源稿。');
-      entry = found;
-      entry.finalized ??= now;
-      branch.active = entry.id;
-      publish = true;
+      if (action.kind === 'revise') {
+        const saved = reviseTranslation(found.saved, current, action.change);
+        const source = hash({ ...saved, pairs: saved.pairs.map((l) => ({ ...l, target: '' })) });
+        entry = {
+          id: nanoid(),
+          parent: found.id,
+          created: now,
+          source,
+          saved,
+          legacy: false,
+          finalized: null,
+        };
+        branch.items.push(entry);
+        // A reviewer's working revision must not change the shared script until approved.
+      } else {
+        entry = found;
+        entry.finalized ??= now;
+        branch.active = entry.id;
+        publish = true;
+      }
     }
     if (Buffer.byteLength(JSON.stringify(branch)) > 4 * 1024 * 1024)
       throw new EditionError('此语言的版本记录太大，已保留旧稿。', 413);
