@@ -24,11 +24,12 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ message: '任务不存在' }, { status: 404 }); // 用 404 不泄露"该 id 存在"
   }
 
-  const ok = await requeueJob(id, payload.sub);
+  const seen = request.headers.get('x-job-updated') ?? existing.updatedAt;
+  const ok = await requeueJob(id, payload.sub, seen);
   if (!ok) {
     const job = await getPipelineJob(id, payload.sub);
     return NextResponse.json(
-      { message: job ? `仅 failed 状态可重投(当前 ${job.state})` : '任务不存在' },
+      { message: job ? `任务状态已变化或需要先核对失败原因，请刷新任务列表(当前 ${job.state})` : '任务不存在' },
       { status: job ? 409 : 404 },
     );
   }

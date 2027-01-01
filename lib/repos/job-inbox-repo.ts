@@ -1,3 +1,4 @@
+import { jobRecovery, recoveryLabel } from '../job-recovery';
 import { getDbDriver } from '../db-driver';
 import type { InboxChange, InboxHandler, InboxItem } from '../job-inbox';
 
@@ -7,12 +8,12 @@ const source = `
  SELECT 'job/'||j.id AS item_id,p.id AS project_id,p.title,p.episode_number,
    j.type,j.step,j.updated_at,CAST(j.attempts AS TEXT)||'/'||j.updated_at AS event_version,
    CASE WHEN j.type='voice-retake' THEN j.payload ELSE '' END AS batch,
-   NULL AS shot_number
+   NULL AS shot_number,j.last_error AS error_text
  FROM projects p JOIN pipeline_jobs j ON j.project_id=p.id AND j.user_id=p.user_id
  WHERE p.user_id=? AND j.state='failed'
  UNION ALL
  SELECT 'video/'||v.id,p.id,p.title,p.episode_number,'receipt','video',v.updated_at,
-   v.status||'/'||v.updated_at,'',v.shot_number
+   v.status||'/'||v.updated_at,'',v.shot_number,''
  FROM projects p JOIN project_video_submissions v ON v.project_id=p.id
  WHERE p.user_id=? AND (v.status='uncertain' OR (v.status IN ('accepted','sending') AND v.updated_at<?))`;
 const params = (owner: string) => [owner, owner, new Date(Date.now() - 30 * 60_000).toISOString()];
@@ -41,6 +42,7 @@ type Row = {
   updated_at: string;
   batch: string;
   shot_number: number | null;
+  error_text: string | null;
   is_read: number | null;
   handler: string | null;
   revision: number | null;
@@ -106,6 +108,7 @@ export async function listInbox(owner: string, offset = 0) {
     const review = r.item_id.startsWith('video/');
     return {
       id: r.item_id,
+      ...(!review && { reason: recoveryLabel[jobRecovery(r.error_text ?? '', r.updated_at).kind] }),
       projectId: r.project_id,
       title: r.title,
       episode: r.episode_number,

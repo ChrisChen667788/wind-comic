@@ -6,6 +6,7 @@ export type InboxItem = {
   episode: number | null;
   shots: number[];
   kind: 'failed' | 'review';
+  reason?: string;
   stage: string;
   updated: string;
   version: string;

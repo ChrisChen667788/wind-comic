@@ -108,6 +108,15 @@ export default function ProjectDetailPage() {
     card?.scrollIntoView({block:'center'});
     setJumpAsset(undefined);
   },[activeTab,jumpAsset,id]);
+  useEffect(() => {
+    if (window.location.hash === '#video-receipts') setActiveTab('monitor');
+  }, [id]);
+  useEffect(() => {
+    if (loading || activeTab !== 'monitor' || window.location.hash !== '#video-receipts') return;
+    const node = document.getElementById('video-receipts');
+    node?.focus({ preventScroll: true });
+    node?.scrollIntoView({ block: 'start' });
+  }, [activeTab, loading, id]);
   // The script is loaded after navigation. Native anchor scrolling may have already run.
   useEffect(() => {
     if (loading || activeTab !== 'script') return;
@@ -1193,7 +1202,9 @@ export default function ProjectDetailPage() {
               <RoughCut key={'rough-'+id} projectId={id} />
               <MonitorTab projectId={id} storyboards={storyboards} />
               {/* v9.6.5 T3 性能成本:项目级成本归因 */}
-              <VideoReceiptsPanel key={'receipts-'+id} projectId={id} />
+              <div id="video-receipts" tabIndex={-1} className="scroll-mt-20">
+                <VideoReceiptsPanel key={'receipts-'+id} projectId={id} />
+              </div>
               <VideoProfilePanel key={id} assets={assets} />
               <CostAttributionPanel projectId={id} />
               {/* v12.199:逐镜决策日志(decision-log API 此前无前端入口) */}

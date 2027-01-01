@@ -4,13 +4,14 @@
  * /dashboard/jobs (v10.4.2) — 流水线任务队列(进度 / 死信可见,失败任务一键重投)。
  *
  * 队列模式(PIPELINE_QUEUE=1)下 create-stream 改投递执行;本页轮询任务表:
- *   queued/running 看进度阶段,failed 显示 last_error + 「重投」按钮 ——
+ *   queued/running 看进度阶段，failed 仅展示服务端审核过的提示及可用操作。
  *   重投保留 attempts → worker 走断点续跑(已有产物阶段跳过,不重复生成/计费)。
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { JobInbox } from './job-inbox';
 import { ArrowsClockwise as RefreshCw, Queue as QueueIcon, CircleNotch as Loader2 } from '@phosphor-icons/react';
+import type { Recovery } from '@/lib/job-recovery';
 import { getToken } from '@/lib/auth';
 
 interface JobItem {
@@ -21,6 +22,7 @@ interface JobItem {
   step: string;
   attempts: number;
   lastError: string;
+  recovery?: Recovery;
   createdAt: string;
   updatedAt: string;
   ideaPreview: string;
@@ -30,7 +32,7 @@ const STATE_META: Record<JobItem['state'], { label: string; cls: string }> = {
   queued: { label: '排队中', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
   running: { label: '执行中', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
   done: { label: '已完成', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-  failed: { label: '失败(死信)', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
+  failed: { label: '执行失败', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
 };
 
 const STEP_LABEL: Record<string, string> = {
@@ -48,6 +50,7 @@ export default function JobsPage() {
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [workerActive, setWorkerActive] = useState(true);
   const [loading, setLoading] = useState(true);
+  const [feedback, setFeedback] = useState('');
   const [retrying, setRetrying] = useState<string | null>(null);
 
   // The inbox and queue share project access. Discard reads started before revocation.
@@ -79,11 +82,18 @@ export default function JobsPage() {
     return () => clearInterval(t);
   }, [refresh]);
 
-  const retry = async (id: string) => {
-    setRetrying(id);
+  const retry = async (job: JobItem) => {
+    if (retrying || !job.recovery?.retry || !window.confirm('已核对上游尚未受理、限制已解除且预算充足？重新排队可能计费。')) return;
+    setRetrying(job.id);
+    setFeedback('');
     try {
-      await fetch(`/api/pipeline-jobs/${encodeURIComponent(id)}/retry`, { method: 'POST', headers: authHeaders() });
+      const response = await fetch(`/api/pipeline-jobs/${encodeURIComponent(job.id)}/retry`, {
+        method: 'POST', headers: { ...authHeaders(), 'x-job-updated': job.updatedAt },
+      });
+      setFeedback(response.ok ? '已重新排队。' : '未能重投，请核对最新任务状态和项目权限。');
       await refresh();
+    } catch {
+      setFeedback('暂时无法确认重投结果，请先刷新查看队列。');
     } finally {
       setRetrying(null);
     }
@@ -107,6 +117,7 @@ export default function JobsPage() {
       </p>
 
       <JobInbox onAccessChange={forgetJobs} />
+      {feedback && <p role="status" className="my-2 text-sm">{feedback}</p>}
 
       {!workerActive && (
         <div className="mb-4 px-4 py-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-sm">
@@ -149,17 +160,23 @@ export default function JobsPage() {
                   </Link>
                   {j.state === 'failed' && (
                     <>
-                      <span className="text-[11px] text-rose-300/90 truncate max-w-[50%]" title={j.lastError}>
-                        {j.lastError || '未知错误'}
+                      <span className="text-xs text-rose-200 [overflow-wrap:anywhere]">
+                        {j.recovery?.advice || '请先核对项目和回执。'}
+                        {j.recovery?.waitSeconds ? ` 约 ${j.recovery.waitSeconds} 秒后可重投。` : ''}
                       </span>
-                      <button
-                        onClick={() => retry(j.id)}
-                        disabled={retrying === j.id}
-                        className="ml-auto inline-flex items-center gap-1 px-3 py-1 rounded-lg text-[11px] font-semibold bg-[#E8C547] text-[#0C0C0C] hover:bg-[#D4A830] disabled:opacity-50 transition-colors"
-                      >
-                        {retrying === j.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                        重投(断点续跑)
-                      </button>
+                      {j.recovery?.retry ? (
+                        <button type="button" onClick={() => retry(j)} disabled={!!retrying}
+                          className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg bg-amber-200 px-3 text-xs font-semibold text-black disabled:opacity-50">
+                          {retrying === j.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
+                          重投(断点续跑)
+                        </button>
+                      ) : j.recovery?.kind === 'budget' || j.recovery?.kind === 'quota' ? (
+                        <Link className="ml-auto py-2 text-xs text-amber-200 underline" href="/dashboard/usage">查看用量与预算</Link>
+                      ) : ['retrieve', 'receipt', 'paused'].includes(j.recovery?.kind || '') ? (
+                        <Link className="ml-auto py-2 text-xs text-amber-200 underline" href={`/projects/${encodeURIComponent(j.projectId)}#video-receipts`}>
+                          {j.recovery?.kind === 'retrieve' ? '查看取回状态' : '前往监看台'}
+                        </Link>
+                      ) : null}
                     </>
                   )}
                 </div>

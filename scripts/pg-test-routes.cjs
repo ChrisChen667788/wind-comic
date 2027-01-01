@@ -393,6 +393,17 @@ async function main() {
       await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
       await db.run('DELETE FROM project_video_controls WHERE project_id=?',[id]);
       console.log('OK video pause blocks new submissions and retains late receipts after manual cancellation notes');
+      const recoveryJob=await jobsApi.enqueuePipelineJob({type:'create',projectId:id,userId:u.id,payload:{}});
+      const recoveryRead=()=>jobsApi.getPipelineJob(recoveryJob.id,u.id);
+      await db.run("UPDATE pipeline_jobs SET state='failed',attempts=1,last_error='取回失败' WHERE id=?",[recoveryJob.id]);
+      assert.equal((await jobsApi.recoveryForJobs([await recoveryRead()])).get(recoveryJob.id).kind,'retrieve');
+      assert.equal(await jobsApi.requeueJob(recoveryJob.id,u.id),false);
+      await db.run("UPDATE pipeline_jobs SET last_error='连接中断' WHERE id=?",[recoveryJob.id]);
+      assert.equal(await jobsApi.requeueJob(recoveryJob.id,u.id,'old'),false);
+      const tryRecovery=()=>jobsApi.requeueJob(recoveryJob.id,u.id,recoveryJob.updatedAt);
+      assert.deepEqual((await Promise.all([tryRecovery(),tryRecovery()])).sort(),[false,true]);
+      await db.run('DELETE FROM pipeline_jobs WHERE id=?',[recoveryJob.id]);
+      console.log('OK failed job recovery rejects transfers and stale updates before requeue');
 
     }
 

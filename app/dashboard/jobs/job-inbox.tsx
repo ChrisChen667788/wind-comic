@@ -184,6 +184,7 @@ export function JobInbox({ onAccessChange }: { onAccessChange?: () => void } = {
                     {item.read ? '已读' : '未读'}
                   </strong>
                   <span>{item.kind === 'review' ? '视频受理情况待核对' : '失败 · ' + item.stage}</span>
+                  {item.reason && <span className="text-rose-200">{item.reason}</span>}
                   <time className="text-white/70" dateTime={item.updated}>
                     {new Date(item.updated).toLocaleString()}
                   </time>

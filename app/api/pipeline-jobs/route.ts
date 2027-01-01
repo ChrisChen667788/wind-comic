@@ -6,7 +6,7 @@
  */
 import { NextRequest, NextResponse } from 'next/server';
 import { getUserFromRequest } from '../auth/lib';
-import { listPipelineJobs, type PipelineJobState } from '@/lib/repos/pipeline-job-repo';
+import { recoveryForJobs, listPipelineJobs, type PipelineJobState } from '@/lib/repos/pipeline-job-repo';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -21,9 +21,10 @@ export async function GET(request: NextRequest) {
   const state = (STATES as string[]).includes(raw) ? (raw as PipelineJobState) : undefined;
   const jobs = await listPipelineJobs({ state, limit: 50, userId: payload.sub, currentAccessOnly: true });
   // payload 体积大(完整创意输入)且对列表无用 → 只回标题摘要
+  const recovery = await recoveryForJobs(jobs);
   const slim = jobs.map((j) => ({
     id: j.id, type: j.type, projectId: j.projectId, state: j.state, step: j.step,
-    attempts: j.attempts, lastError: j.lastError, heartbeatAt: j.heartbeatAt,
+    attempts: j.attempts, lastError: recovery.get(j.id)?.advice || '', recovery: recovery.get(j.id), heartbeatAt: j.heartbeatAt,
     createdAt: j.createdAt, updatedAt: j.updatedAt,
     ideaPreview: typeof j.payload?.idea === 'string' ? j.payload.idea.slice(0, 60) : '',
   }));

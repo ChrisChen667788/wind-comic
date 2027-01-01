@@ -9,6 +9,8 @@
 import { nanoid } from 'nanoid';
 import { getDbDriver } from '../db-driver';
 
+import { jobRecovery } from '../job-recovery';
+
 export type PipelineJobState = 'queued' | 'running' | 'done' | 'failed';
 
 export interface PipelineJobRow {
@@ -204,6 +206,24 @@ export async function failJob(id: string, error: string, opts?: { terminal?: boo
   return state;
 }
 
+// Never offer a whole-job retry while a project's video may already be paid for.
+// Use one query for the visible jobs, and the same predicates on the write itself.
+const protectedVideo = `EXISTS (SELECT 1 FROM project_video_submissions s
+  WHERE s.project_id=pipeline_jobs.project_id AND s.status IN ('sending','accepted','uncertain'))`;
+const pausedProject = `EXISTS (SELECT 1 FROM project_video_controls c
+  WHERE c.project_id=pipeline_jobs.project_id AND c.paused=1)`;
+
+export async function recoveryForJobs(jobs: PipelineJobRow[]) {
+  const failed = jobs.filter(j => j.state === 'failed');
+  const ids = failed.filter(j => j.type === 'create').map(j => j.id);
+  const guards = ids.length ? await getDbDriver().query<{id: string; hold: string}>(
+    `SELECT id, CASE WHEN ${protectedVideo} THEN 'VIDEO_SUBMISSION_PENDING'
+      WHEN ${pausedProject} THEN 'VIDEO_SUBMISSION_PAUSED' ELSE '' END AS hold
+     FROM pipeline_jobs WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : [];
+  const labels = new Map(guards.map(r => [r.id, r.hold]));
+  return new Map(failed.map(j => [j.id, jobRecovery(labels.get(j.id) || j.lastError, j.updatedAt)]));
+}
+
 /** v10.4.2: 任务列表(死信 UI 消费;按创建时间倒序)。 */
 /**
  * 列任务。
@@ -237,11 +257,16 @@ export async function listPipelineJobs(
  * 保留 attempts(>1 → worker 走续跑断点装载,不重复生成);清 last_error。
  * 每次手动重投给一次新机会:下次失败 attempts 已超限 → 直接回死信。
  */
-export async function requeueJob(id: string, reader?: string): Promise<boolean> {
+export async function requeueJob(id: string, reader?: string, expectedUpdate?: string): Promise<boolean> {
+  const job = await getPipelineJob(id, reader);
+  if (!job || job.state !== 'failed' || (expectedUpdate !== undefined && job.updatedAt !== expectedUpdate)) return false;
+  if (!jobRecovery(job.lastError, job.updatedAt).retry) return false;
   const r = await getDbDriver().run(
-    `UPDATE pipeline_jobs SET state = 'queued', last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'`
+    `UPDATE pipeline_jobs SET state = 'queued', last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'
+      AND updated_at=? AND attempts=? AND COALESCE(last_error,'')=?
+      AND (type <> 'create' OR (NOT ${protectedVideo} AND NOT ${pausedProject}))`
       + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
-    reader === undefined ? [nowIso(), id] : [nowIso(), id, reader],
+    [nowIso(), id, job.updatedAt, job.attempts, job.lastError, ...(reader === undefined ? [] : [reader])],
   );
   return (r.changes ?? 0) > 0;
 }
