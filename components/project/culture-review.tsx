@@ -60,7 +60,7 @@ export function CultureReview({ projectId }: { projectId: string }) {
         </button>
       </div>
       <p className="my-2 text-white/65">
-        按语种检查制作定稿。逐项通过后，由制片人确认全稿。换稿或调整成员后请刷新，仅在项目内指派。
+        按语种检查制作定稿。逐项通过后，由制片人确认全稿。换稿、更新称谓表或调整成员后请刷新，仅在项目内指派。
       </p>
       {error && (
         <p role="alert" className="text-amber-200">

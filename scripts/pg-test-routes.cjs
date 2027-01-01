@@ -910,6 +910,17 @@ async function main() {
         assert.equal((await queue()).entries.find(x=>x.lang==='en').ready,true);
         assert.equal((await read()).editions.some(row=>row.review),false);
         console.log('OK culture review serializes assignments and approves only the current translated script');
+        const files=requireLocal('./app/api/projects/[id]/language-package/route.ts');
+        const delivery=await files.GET(req(),ctx);
+        assert.equal(delivery.status,200);
+        const sheet=await delivery.json();
+        assert.equal(sheet.editions.length,2);
+        assert.deepEqual(sheet.editions.find(x=>x.lang==='ja').dialogue,[]);
+        assert.equal(sheet.editions.find(x=>x.lang==='ja').review,'outdated');
+        assert.equal(sheet.editions.find(x=>x.lang==='en').review,'approved');
+        assert.deepEqual(sheet.editions.find(x=>x.lang==='en').dialogue,['Go.\nHurry.']);
+        assert(!JSON.stringify(sheet).includes('Reviewed.'));
+        console.log('OK language package separates stale languages and excludes reviewer notes');
       }
       const terms = requireLocal('./app/api/projects/[id]/address-terms/route.ts');
       const { readAddressBook, writeAddressBook } = requireLocal('./lib/repos/address-terms.ts');

@@ -1,10 +1,10 @@
 import { createHash } from 'node:crypto';
-import { LANGUAGE_EDITIONS_TYPE } from '../asset-visibility';
+import { ADDRESS_TERMS_TYPE, LANGUAGE_EDITIONS_TYPE } from '../asset-visibility';
 import { getDbDriver, type DbExecutor } from '../db-driver';
 import { compareLines, EditionError } from '../language-editions';
 import { cleanReview, applyReview, type ReviewPage } from '../culture-review';
 import { editionState, matchesWorkingEdition, readBranch } from './editions';
-import { updateAssetBySelector } from './asset-repo';
+import { listAssetsByType, updateAssetBySelector } from './asset-repo';
 
 const hash = (v: unknown) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const denied = () => new EditionError('仅制片人、编辑和审阅者能打开复审队列。', 403);
@@ -23,10 +23,14 @@ export async function reviewState(tx: DbExecutor, id: string, user: string, lock
   if (!self) throw denied();
   const people = [{ seat: 'owner', name: '制片人' }, ...members.map((m) => ({ seat: m.id, name: m.name }))];
   const { rows, current, revision, scripts } = await editionState(id, project.user_id, tx, lock);
+  // A glossary change needs producer signoff for that language only.
+  const terms = (await listAssetsByType(id, ADDRESS_TERMS_TYPE, tx))
+    .map((r) => [r.name, r.data] as const)
+    .sort(([a], [b]) => a.localeCompare(b));
   const page: ReviewPage = {
     owner,
     self,
-    revision: hash([revision, members]),
+    revision: hash([revision, members, terms]),
     people: owner ? people : [],
     entries: [],
   };
@@ -45,7 +49,8 @@ export async function reviewState(tx: DbExecutor, id: string, user: string, lock
       : lines;
     const moved = ordered.some((row, index) => row.key !== lines[index].key || row.shot !== lines[index].shot);
     const record = cleanReview(item.review);
-    const stamp = hash([id, branch.lang, item.id, item.saved, current, record.items]);
+    const related = terms.filter(([lang]) => lang === branch.lang);
+    const stamp = hash([id, branch.lang, item.id, item.saved, current, record.items, ...related]);
     // Old approvals made against a different display order need fresh confirmation.
     const reviewStamp = moved ? hash([stamp, 'production-order']) : stamp;
     const ready =

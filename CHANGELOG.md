@@ -156,6 +156,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Word timing · 逐词校对字幕时间 | [v14.118.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.118.0) | [Adjust word boundaries and preview the timing](docs/word-timing.md) |
 | Caption exchange · 往返校对 SRT 和 VTT | [v14.119.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.119.0) | [Review subtitle changes before import](docs/caption-files.md) |
 | Language review · 分派译稿复审并保留已审版本 | [v14.120.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.120.0) | [Review translations after shot order changes](docs/language-editions.md) |
+| Language packages · 打包已确认的多语字幕和术语 | [v14.121.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.121.0) | [Export approved captions and terminology](docs/language-package.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

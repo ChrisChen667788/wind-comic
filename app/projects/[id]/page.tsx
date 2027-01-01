@@ -17,6 +17,7 @@ import { ArrowLeft, FileText, Users, Mountains as Mountain, FilmStrip as Film, V
 import { CameoPanel } from '@/components/CameoPanel';
 import { CharacterCastPanel } from '@/components/project/character-cast-panel';
 import { DistributionPanel } from '@/components/project/distribution-panel';
+import { LanguagePackage } from '@/components/project/language-package';
 import { CultureReview } from '@/components/project/culture-review';
 import { LocalizePanel } from '@/components/project/localize-panel';
 import { FilmVersionsPanel } from '@/components/project/film-versions-panel';
@@ -1312,6 +1313,7 @@ export default function ProjectDetailPage() {
               <LocalizePanel projectId={id} />
               {project.projectSeat === 'owner' && project.canSpend && <FilmVersionsPanel projectId={id} />}
               <CultureReview key={id} projectId={id} />
+              <LanguagePackage key={'package-' + id} projectId={id} />
               <DistributionPanel projectId={id} />
               <CoverCandidatesPanel projectId={id} title={project.title} />
             </div>
