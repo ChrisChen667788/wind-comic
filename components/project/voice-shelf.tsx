@@ -11,6 +11,7 @@ import {
   FloppyDisk,
   UploadSimple,
 } from '@phosphor-icons/react';
+import { VoiceAuditions } from './VoiceAuditions';
 import { VOICE_CATALOG } from '@/lib/character-studio';
 import type { AssignmentSheet, VoiceChoices } from '@/lib/voice-assignment';
 import { SUPPORTED_LANGUAGES, ttsReliable } from '@/lib/language-detect';
@@ -32,6 +33,7 @@ function ProjectVoices({ projectId }: { projectId: string }) {
   const [overrides, setOverrides] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [compare, setCompare] = useState<string | null>(null);
   const [auditionId, setAuditionId] = useState<string | null>(null);
   // v12.208:音色克隆 —— 上传音样 → MiniMax 克隆 → voiceId 进音色列表可绑定角色
   const [cloned, setCloned] = useState<Array<{ id: string; label: string }>>([]);
@@ -228,7 +230,8 @@ function ProjectVoices({ projectId }: { projectId: string }) {
           {rows.map(({ speaker: c, automatic, fixed, uses }) => {
             const overridden = own(overrides, c);
             const cur = overridden ? overrides[c] : automatic;
-            const known = VOICE_CATALOG.some((v) => v.id === cur) || cloned.some((v) => v.id === cur);
+            const inCatalog = VOICE_CATALOG.some((v) => v.id === cur);
+            const known = inCatalog || cloned.some((v) => v.id === cur);
             const languages = [...new Set(uses.map((u) => u.language))];
             const label = c || '未标注说话人';
             return (
@@ -269,14 +272,17 @@ function ProjectVoices({ projectId }: { projectId: string }) {
                   {sheet?.spend && known && (
                     <button
                       type="button"
-                      onClick={() => audition(c, cur)}
+                      onClick={() => inCatalog ? setCompare(compare === c ? null : c) : audition(c, cur)}
                       disabled={locked || auditionId !== null}
                       className="inline-flex min-h-10 items-center gap-1 rounded border border-white/20 px-2"
                     >
-                      {auditionId === c ? <CircleNotch className="animate-spin" /> : <Play />}试听
+                      {auditionId === c ? <CircleNotch className="animate-spin" /> : <Play />}{inCatalog ? (compare === c ? '收起试音' : '对比试音') : '试听'}
                     </button>
                   )}
                 </div>
+                {sheet?.spend && compare === c && inCatalog && uses.length > 0 && (
+                  <VoiceAuditions key={JSON.stringify([c,cur,uses,refresh])} projectId={projectId} shots={uses.map(u=>u.shot)} initialVoice={cur}/>
+                )}
                 {!known && <p className="text-amber-200">目录中找不到原音色，请核对来源。不会自动替换。</p>}
                 <details className="text-white/70">
                   <summary className="cursor-pointer py-1">

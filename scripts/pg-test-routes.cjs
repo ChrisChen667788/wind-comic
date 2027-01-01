@@ -681,6 +681,28 @@ async function main() {
       assert.equal((await fetchDictionary()).entries.length,1);
       assert.equal((await listAssetsByType(projectId,'pronunciation')).length,1);
       console.log('OK project pronunciation, protected overlapping edits');
+      const previousMock = process.env.MOCK_ENGINES;
+      try {
+        process.env.MOCK_ENGINES='1';
+        const audition = requireLocal('./app/api/projects/[id]/voice-audition/route.ts');
+        const board = async () => (await audition.GET(new Request('http://localhost/?shot=1',{headers:req().headers}),context)).json();
+        const initial = await board();
+        assert.equal(initial.line.demo,true);
+        assert.equal(initial.current.length,0);
+        const generate = () => audition.POST(req('POST',{voice:'young_female_cn',shot:1,emotion:'中性',
+          authorized:true,revision:initial.line.revision}),context);
+        const concurrent = await Promise.all([generate(),generate()]);
+        assert.equal(concurrent.filter(x=>x.status===201).length,1);
+        assert(concurrent.every(x=>[200,201,409].includes(x.status)));
+        assert.equal((await generate()).status,200);
+        assert.equal((await board()).current[0].state,'ready');
+        assert.equal((await listAssetsByType(projectId,'voice-audition')).length,1);
+        assert.equal((await listAssetsByType(projectId,'shot-audio')).length,0);
+        console.log('OK voice audition lock, demo cache replay and active take isolation');
+      } finally {
+        if(previousMock===undefined) delete process.env.MOCK_ENGINES;
+        else process.env.MOCK_ENGINES=previousMock;
+      }
     } finally {
       await deleteProjectCascade(projectId,u.id);
     }
