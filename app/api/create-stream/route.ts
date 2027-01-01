@@ -39,6 +39,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // 「仅对已登录用户生效」这句注释本身就是漏洞说明书。现在:无 uid → 401,不再放行。
   // v12.234:uid 从块级作用域提到函数级 —— 下面入队时要用它填 user_id(见入队处注释)。
   let ownerUserId: string;
+  let reviewedVideo: CreatePipelineInput['reviewedVideo'];
   {
     const { getUserFromRequest } = await import('@/app/api/auth/lib');
     const uid = getUserFromRequest(request)?.sub;
@@ -53,7 +54,8 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
       let current: string | null;
       try {
         const subject = hasShotSubject(lockedCharacters, references, primaryCharacterRef);
-        current = shotSelection(await videoReadiness(), duration, subject);
+        const checked = await videoReadiness({ duration, subject, aspect, capture(profile) { reviewedVideo = profile; } });
+        current = shotSelection(checked, duration, subject);
       } catch {
         return Response.json({ error: '暂时无法核对视频引擎，请重试。', code: 'video_profile_unavailable' }, { status: 503 });
       }
@@ -154,6 +156,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const projectId = clientProjectId || nanoid();
   const input: CreatePipelineInput = {
     actorId: ownerUserId,
+    ...(reviewedVideo && { reviewedVideo }),
     requirements: { ...readCreationRequirements(rawIdea, duration), ...(brief.value && { creativeBrief: brief.value }) },
     ...((locked || scriptIntent==='adapt') && { scriptIntent }),
     idea, projectId, videoProvider, style, aspect, enableGates, templateId,

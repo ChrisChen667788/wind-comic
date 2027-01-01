@@ -53,7 +53,8 @@ const MODELS: Record<string, ModelSpec> = {
 };
 /** 不认识的型号(网关自定义名、以后的新版本)按 2.0 系的保守规格:只到 720p、15 秒、9 张 */
 const UNKNOWN: ModelSpec = { resolutions: LOW, maxDuration: 15, maxRefs: 9, priceYuanPerMTok: {} };
-export const arkModelSpec = (model: string): ModelSpec => MODELS[model] || UNKNOWN;
+export const isListedArkModel = (model: string) => Object.prototype.hasOwnProperty.call(MODELS, model);
+export const arkModelSpec = (model: string): ModelSpec => isListedArkModel(model) ? MODELS[model] : UNKNOWN;
 /** 2.5 系列(含 flash):提示词叫图带空格,参考图任务认 omni_reference_task_type */
 const is25 = (model: string) => /seedance-2-5/.test(model);
 /** 官方错误码:输入图片可能包含真人 */
@@ -66,7 +67,9 @@ const PRIVACY_RE = /PrivacyInformation/i;
  */
 const NO_INLINE_RE = /base64 image is not supported|provide a public image url/i;
 
-const RATIOS = new Set(['16:9', '4:3', '1:1', '3:4', '9:16', '21:9']);
+export const ARK_MIN_SECONDS = 4;
+export const ARK_RATIOS = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'] as const;
+const RATIOS = new Set<string>(ARK_RATIOS);
 /** 官方请求体上限 64MB;留 1MB 给 JSON 和文字 */
 const MAX_BODY_BYTES = 63 * 1024 * 1024;
 /** 官方收的图片格式(base64 时格式名必须小写) */
@@ -81,6 +84,8 @@ export function arkConnection(env: Record<string, string | undefined> = process.
   return override ? { ...override, managed: true } : { key: seedanceArkKey(env), base: seedanceArkBase(env), managed: false };
 }
 export const hasSeedanceArk = (env: Record<string, string | undefined> = process.env) => !!arkConnection(env).key;
+export const arkResolution = (env: Record<string, string | undefined> = process.env) =>
+  ((env.SEEDANCE_ARK_RESOLUTION || '').trim().toLowerCase() as ArkResolution) || '720p';
 export const seedanceArkModel = (env: Record<string, string | undefined> = process.env) => (env.SEEDANCE_ARK_MODEL || '').trim() || SEEDANCE_ARK_DEFAULT_MODEL;
 export const seedanceArkBase = (env: Record<string, string | undefined> = process.env) => ((env.SEEDANCE_ARK_BASE_URL || '').trim() || SEEDANCE_ARK_DEFAULT_BASE).replace(/\/+$/, '');
 
@@ -113,7 +118,7 @@ export interface SeedanceArkOptions {
 export function buildSeedanceArkRequest(prompt: string, o: SeedanceArkOptions = {}, env: Record<string, string | undefined> = process.env): Record<string, unknown> {
   const model = o.model || seedanceArkModel(env);
   const spec = arkModelSpec(model);
-  const resolution = o.resolution || ((env.SEEDANCE_ARK_RESOLUTION || '').trim().toLowerCase() as ArkResolution) || '720p';
+  const resolution = o.resolution || arkResolution(env);
   if (!spec.resolutions.includes(resolution)) {
     throw new Error(`Seedance 型号 ${model} 不出 ${resolution}(它只出 ${spec.resolutions.join(' / ')})`);
   }
@@ -159,7 +164,7 @@ export function buildSeedanceArkRequest(prompt: string, o: SeedanceArkOptions = 
   }
   content.unshift({ type: 'text', text });
 
-  const duration = Math.max(4, Math.min(spec.maxDuration, Math.round(Number(o.durationSec) || 5)));
+  const duration = Math.max(ARK_MIN_SECONDS, Math.min(spec.maxDuration, Math.round(Number(o.durationSec) || 5)));
   return { model, content, resolution, ...(ratio ? { ratio } : {}), duration, generate_audio: !!o.nativeAudio, watermark: false, ...(taskType ? { omni_reference_task_type: taskType } : {}) };
 }
 

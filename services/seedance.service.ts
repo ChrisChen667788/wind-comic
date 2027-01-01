@@ -517,8 +517,8 @@ export const SEEDANCE_RESOLUTION_SIZE = RESOLUTION_SIZE;
 // 阶段二十七 P0b — 统一 VideoProvider 契约 → Seedance 选项映射(纯函数,可单测)
 // ──────────────────────────────────────────────────────────
 
-const SEEDANCE_ALLOWED_DURATIONS: SeedanceDuration[] = [4, 5, 8, 10, 15];
-const SEEDANCE_ALLOWED_ASPECTS: SeedanceAspectRatio[] = ['16:9', '9:16', '1:1', '4:3', '3:4'];
+export const SEEDANCE_ALLOWED_DURATIONS: SeedanceDuration[] = [4, 5, 8, 10, 15];
+export const SEEDANCE_ALLOWED_ASPECTS: SeedanceAspectRatio[] = ['16:9', '9:16', '1:1', '4:3', '3:4'];
 
 /** durationSec → 最近的合法 Seedance 时长档(4/5/8/10/15)。 */
 export function nearestSeedanceDuration(sec?: number): SeedanceDuration {

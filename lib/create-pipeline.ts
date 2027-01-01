@@ -38,6 +38,7 @@ import { judgePipelineOutcome } from './pipeline-outcome';
 export const activeOrchestrators: Map<string, HybridOrchestrator> = new Map();
 
 export interface CreatePipelineInput {
+  reviewedVideo?: import('./video-profile').VideoProfile;
   /** Series-only, issued by the owner-scoped batch route. Stop at a silent local cut. */
   pilotAttempt?: string;
   /** Only issued for a specifically selected failed series episode. */
@@ -416,6 +417,11 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
         // 和上面的画风 / 锁脸一样是项目设置,写不进去不拦这次出片(编排器已经拿到语言了),只留一行日志。
         await recordProjectLanguage(projectId, productionLanguage.language);
         console.log(`[DB] Project exists: ${projectId}${style ? ` (style updated=${style})` : ''}${sanitizedLocked.length ? ` lockedChars=${sanitizedLocked.length}` : ''}`);
+      }
+
+      if (input.reviewedVideo) {
+        const { saveVideoProfile } = await import('./repos/video-profile-repo');
+        await saveVideoProfile(projectId, input.reviewedVideo);
       }
 
       // v2.12 Sprint A.3: 项目落库后,把每个 lockedCharacter upsert 到 global_assets(Character Bible)

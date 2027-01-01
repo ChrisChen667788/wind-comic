@@ -44,8 +44,8 @@ export const WAN_MODELS = ['wan3.0-video', 'wan3.0-video-prime'] as const;
 /** 官方 duration 枚举:整数 2–30,或 -1 让模型自己定。 */
 export const WAN_DURATION_MIN = 2;
 export const WAN_DURATION_MAX = 30;
-const WAN_RESOLUTIONS = ['480P', '720P', '1080P'] as const;
-const WAN_RATIOS = ['adaptive', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
+export const WAN_RESOLUTIONS = ['480P', '720P', '1080P'] as const;
+export const WAN_RATIOS = ['adaptive', '16:9', '4:3', '1:1', '3:4', '9:16'] as const;
 /** 官方首帧格式:JPEG、JPG、PNG(不支持透明通道)、BMP、WEBP,单张不超过 20MB */
 const WAN_FRAME_FORMATS = ['image/jpeg', 'image/jpg', 'image/png', 'image/bmp', 'image/webp'] as const;
 

@@ -42,6 +42,7 @@ export const VIDU_MODELS = [
 ] as const;
 
 /** 默认模型。Q3 Pro 才有短剧特效包与多主体锁定 —— 那正是我们要它的理由。 */
+export const VIDU_Q4_RESOLUTIONS: readonly string[] = ['540p', '720p', '1080p', '2K', '4K'];
 export const VIDU_DEFAULT_MODEL = 'viduq3-pro';
 
 export function viduModel(): string {
@@ -100,7 +101,7 @@ export class ViduService {
       body.audio = false;
       const duration = options?.duration ?? 5;
       if (!Number.isInteger(duration) || duration < 3 || duration > 16) throw new Error('Vidu Q4 时长必须为 3–16 秒的整数');
-      if (!['540p', '720p', '1080p', '2K', '4K'].includes(String(body.resolution))) throw new Error('Vidu Q4 分辨率不可用');
+      if (!VIDU_Q4_RESOLUTIONS.includes(String(body.resolution))) throw new Error('Vidu Q4 分辨率不可用');
       if (!imageUrl.trim() || (imageUrl.startsWith('data:') && !/^data:image\/(png|jpe?g|webp);base64,/i.test(imageUrl))) {
         throw new Error('Vidu Q4 需要一张 PNG、JPEG 或 WebP 首帧');
       }

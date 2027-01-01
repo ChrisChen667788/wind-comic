@@ -29,11 +29,11 @@
 import { requireLiveEngine } from '@/lib/engine-access';
 import { engineFrame } from '@/lib/engine-frame';
 
-const LTX_ALLOWED_ASPECTS = new Set(['16:9', '9:16']);
+export const LTX_ALLOWED_ASPECTS = new Set(['16:9', '9:16']);
 /** fal LTX-2.3 首帧收的格式(/fast 版 image_url 说明:PNG, JPEG, WebP, AVIF, HEIF) */
 const LTX_FRAME_FORMATS = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp', 'image/avif', 'image/heif'] as const;
-const LTX_DURATIONS_PRO = [6, 8, 10];
-const LTX_DURATIONS_FAST = [6, 8, 10, 12, 14, 16, 18, 20];
+export const LTX_DURATIONS_PRO = [6, 8, 10];
+export const LTX_DURATIONS_FAST = [6, 8, 10, 12, 14, 16, 18, 20];
 
 function ltxKey(): string {
   return process.env.LTX_API_KEY || process.env.FAL_KEY || '';

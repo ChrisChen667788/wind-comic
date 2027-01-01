@@ -220,6 +220,26 @@ async function main() {
   const items = await (await api.GET(req())).json();
   assert(items.some((x) => x.id === id));
   console.log('OK projects');
+  {
+    const { videoProfile, describeCandidate } = requireLocal('./lib/video-profile-server.ts');
+    const { saveVideoProfile } = requireLocal('./lib/repos/video-profile-repo.ts');
+    const project = requireLocal('./app/api/projects/[id]/route.ts');
+    const assetRoute = requireLocal('./app/api/projects/[id]/assets/route.ts');
+    const first = videoProfile([describeCandidate({ id:'hidden-provider', maxDurationSec:8 }, false).candidate], 5, false, '9:16');
+    await saveVideoProfile(id, first);
+    await saveVideoProfile(id, JSON.parse(JSON.stringify(first)));
+    await assert.rejects(() => saveVideoProfile(id, {...first,seconds:8}));
+    await saveVideoProfile(id, videoProfile([], 3, true, '16:9'));
+    const list = (await (await project.GET(req(),ctx)).json()).assets.filter(a => a.type === 'video-capabilities');
+    assert.equal(list.length,2);
+    const original = list.find(a => a.data.run === first.run);
+    assert.deepEqual(original.data, first);
+    assert.ok(!JSON.stringify(list).includes('hidden-provider'));
+    assert.equal((await project.PATCH(req('PATCH',{assetId:original.id,data:{}}),ctx)).status,400);
+    assert.equal((await assetRoute.POST(req('POST',{type:'video-capabilities',name:'test',data:first}),ctx)).status,400);
+    await db.run("DELETE FROM project_assets WHERE project_id=? AND type='video-capabilities'", [id]);
+    console.log('OK video capability profiles keep distinct runs and deduplicate queue retries');
+  }
   const assets = requireLocal('./app/api/projects/[id]/assets/route.ts');
   const library = requireLocal('./app/api/assets/route.ts');
   const record = await assets.POST(

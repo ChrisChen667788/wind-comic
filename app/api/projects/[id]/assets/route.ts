@@ -50,6 +50,9 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
   const body = await request.json();
+  if (String(body?.type) === 'video-capabilities') {
+    return NextResponse.json({ message: '开机参数由系统保存' }, { status: 400 });
+  }
 
   try {
     const id = nanoid();

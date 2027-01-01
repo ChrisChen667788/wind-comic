@@ -128,6 +128,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
 
   const asset = await getAsset(assetId);
   if (!asset || asset.project_id !== id) return NextResponse.json({ message: 'Asset not found' }, { status: 404 });
+  if (asset.type === 'video-capabilities') return NextResponse.json({ message: '开机参数只读' }, { status: 400 });
 
   if (body.shotEdit !== undefined) {
     const edit = body.shotEdit;

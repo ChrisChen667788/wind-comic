@@ -28,7 +28,7 @@
 import { requireLiveEngine } from '@/lib/engine-access';
 import { engineFrame } from '@/lib/engine-frame';
 
-const GROK_ASPECTS = new Set(['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3']);
+export const GROK_ASPECTS = new Set(['1:1', '16:9', '9:16', '4:3', '3:4', '3:2', '2:3']);
 /** 官方:image / reference_images 的 url「Public URL or base64-encoded data URL of the image (JPEG, PNG, or WebP)」 */
 const GROK_IMAGE_FORMATS = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'] as const;
 

@@ -69,3 +69,29 @@ it('distinguishes two private providers with the same display label without expo
   expect(JSON.stringify([a, b])).not.toMatch(/private-first|private-second/);
   expect(JSON.stringify([a, b])).not.toContain(secret);
 });
+
+it('binds the review to model and resolution without publishing the settings on public readiness', async () => {
+  vi.stubEnv('MOCK_ENGINES', '0');
+  vi.stubEnv('SEEDANCE_ARK_MODEL', 'doubao-seedance-2-5-260628');
+  vi.stubEnv('SEEDANCE_ARK_RESOLUTION', '720p');
+  plugins.select.mockReturnValue([{ id: 'seedance-ark', maxDurationSec: 30 }]);
+  const capture = vi.fn();
+  const a = await videoReadiness({ duration: '5s', subject: true, aspect: '9:16', capture });
+  expect(capture).toHaveBeenCalledTimes(1);
+  expect(capture.mock.calls[0][0]).toMatchObject({
+    seconds: 5,
+    subject: true,
+    aspect: '9:16',
+    candidates: [{ model: 'doubao-seedance-2-5-260628', selected: '720p' }],
+  });
+  expect(JSON.stringify(a)).not.toMatch(/260628|720p/);
+  vi.stubEnv('SEEDANCE_ARK_RESOLUTION', '1080p');
+  const b = await videoReadiness();
+  expect(shotSelection(a, '5s', true)).not.toBe(shotSelection(b, '5s', true));
+  vi.stubEnv('SEEDANCE_ARK_MODEL', 'private-alias-a');
+  const c = await videoReadiness();
+  vi.stubEnv('SEEDANCE_ARK_MODEL', 'private-alias-b');
+  const d = await videoReadiness();
+  expect(shotSelection(c, '5s', true)).not.toBe(shotSelection(d, '5s', true));
+  expect(JSON.stringify([c, d])).not.toContain('private-alias');
+});
