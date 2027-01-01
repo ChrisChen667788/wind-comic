@@ -22,6 +22,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleNotch as Loader2, DotsSixVertical as GripVertical, Clock, FloppyDisk as Save, FilmStrip as Film, Chat as MessageSquare, MusicNotes as Music, SpeakerHigh as Volume2, SpeakerSlash as VolumeX, Pencil, ArrowCounterClockwise as RotateCcw, ArrowUUpLeft as Undo2, ArrowUUpRight as Redo2, Magnet, Microphone, Play } from '@phosphor-icons/react';
+import { WordTimingPanel } from './word-timing-panel';
 import { SubtitleMaskPanel } from './subtitle-mask-panel';
 import { SubtitleSpeedPanel } from './subtitle-speed-panel';
 import { visibleRange, shouldVirtualize } from '@/lib/timeline-virtual';
@@ -882,6 +883,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       <SubtitleSpeedPanel key={projectId} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
       <SubtitleMaskPanel key={JSON.stringify([projectId, data.aspect, data.fps])} aspect={data.aspect}
         fps={data.fps} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
+      <WordTimingPanel key={"words-" + projectId} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
       {/* v3.1.2 P4: BGM + Subtitle 轨道 + 实时光标 overlay 包成一个 ref 容器 */}
       <div
         ref={tracksContainerRef}
