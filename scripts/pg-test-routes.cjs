@@ -820,6 +820,10 @@ async function main() {
           const changedSpeed=await speed.storeSpeed(projectId,u.id,shot.ref,clipInfo,savedSpeed.revision,{...plan,audio:'mute'});
           assert.notEqual(changedSpeed.revision,savedSpeed.revision);
           console.log('OK clip speed settings respect revisions and changed media');
+          const transitionInput={...input,stamp:'stale',action:'join',right:{...shot,stamp:'stale'},join:{left:{start:0,end:1},right:{start:0,end:1},frames:6,choice:'hold'}};
+          assert.equal((await trim.POST(req('POST',transitionInput),context)).status,400);
+          assert.equal((await trim.POST(req('POST',{...transitionInput,right:{...transitionInput.right,ref:'unknown'}}),context)).status,422);
+          console.log('OK transition checks prevent identical slots and non-local source reads');
           console.log('OK shot trim rejects remote media and stale permission scope without fetching');
         }
       } finally {

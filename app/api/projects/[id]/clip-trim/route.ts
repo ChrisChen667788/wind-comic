@@ -1,3 +1,4 @@
+import { joinShots } from '@/lib/transition-join';
 import { speedSnapshot, storeSpeed } from '@/lib/repos/clip-speed';
 import { renderSpeed } from '@/lib/clip-speed-media';
 import { makeLocalProxy } from '@/lib/clip-proxy';
@@ -38,10 +39,18 @@ export async function POST(req: Request, { params }: Ctx) {
     !validUse(body?.purpose) ||
     typeof body.ref !== 'string' ||
     typeof body.revision !== 'string' ||
-    !['preview', 'export', 'proxy', 'speed-save', 'speed-export'].includes(body.action) ||
+    !['preview', 'export', 'proxy', 'speed-save', 'speed-export', 'join'].includes(body.action) ||
     (['speed-save', 'speed-export'].includes(body.action) &&
       (typeof body.stamp !== 'string' ||
         typeof body.speedRevision !== 'string' ||
+        body.range !== undefined)) ||
+    (body.action === 'join' &&
+      (!body.join ||
+        typeof body.stamp !== 'string' ||
+        typeof body.right?.stamp !== 'string' ||
+        typeof body.right?.revision !== 'string' ||
+        typeof body.right?.ref !== 'string' ||
+        body.ref === body.right.ref ||
         body.range !== undefined)) ||
     (body.action === 'proxy' && (typeof body.stamp !== 'string' || body.range !== undefined)) ||
     (body.range !== undefined && typeof body.stamp !== 'string')
@@ -50,10 +59,10 @@ export async function POST(req: Request, { params }: Ctx) {
   if (active.has(access.userId) || active.size >= 2)
     return reply({ message: '有片段正在处理，请稍后再试。' }, 429);
   active.add(access.userId);
-  const current = async () => {
+  const current = async (target: { ref: string; revision: string } = body) => {
     const { items, local } = await trimSources(id, body.purpose);
-    const row = items.find((r) => r.ref === body.ref);
-    if (!row || row.revision !== body.revision) throw new TrimFailure('片段或授权已变，请刷新。', 409);
+    const row = items.find((r) => r.ref === target.ref);
+    if (!row || row.revision !== target.revision) throw new TrimFailure('片段或授权已变，请刷新。', 409);
     const url = local.get(row.ref);
     if (!url) throw new TrimFailure(row.issue || '本机素材不可用。');
     const source = await readLocalMedia(url, req.signal);
@@ -65,6 +74,7 @@ export async function POST(req: Request, { params }: Ctx) {
   };
   try {
     const { bytes, shot } = await current();
+    const joining = body.action === 'join';
     const saving = body.action === 'speed-save';
     const exporting = body.action === 'speed-export';
     const stamp = contentStamp(bytes);
@@ -78,11 +88,25 @@ export async function POST(req: Request, { params }: Ctx) {
         throw new TrimFailure('原片或速度设置已变，请重新读取。', 409);
       return renderSpeed(bytes, stamp, stored.plan, req.signal);
     }
-    const result = exporting
-      ? await speedOutput()
-      : proxy
-        ? proxy.data
-        : await trimLocal(bytes, saving ? { action: 'preview', stamp } : body, req.signal);
+    async function pairOutput() {
+      const right = await current(body.right);
+      if (shot === right.shot) throw new TrimFailure('请选择另一镜头。', 400);
+      return joinShots(
+        { bytes, stamp: body.stamp },
+        { bytes: right.bytes, stamp: body.right.stamp },
+        body.join,
+        req.signal,
+      );
+    }
+    const result = joining
+      ? await pairOutput()
+      : exporting
+        ? await speedOutput()
+        : proxy
+          ? proxy.data
+          : await trimLocal(bytes, saving ? { action: 'preview', stamp } : body, req.signal);
+    if (joining && contentStamp((await current(body.right)).bytes) !== body.right.stamp)
+      throw new TrimFailure('后一镜已变，请重新核对。', 409);
     const latest = await current();
     if (contentStamp(latest.bytes) !== contentStamp(bytes))
       throw new TrimFailure('视频内容已变，请重新读取。', 409);
@@ -106,7 +130,9 @@ export async function POST(req: Request, { params }: Ctx) {
           ? { 'Content-Disposition': 'inline', 'X-Proxy-Cache': proxy.cached ? 'hit' : 'miss' }
           : {
               'Content-Disposition':
-                'attachment; filename="shot-' + shot + (exporting ? '-speed.mp4"' : '-trim.mp4"'),
+                'attachment; filename="shot-' +
+                shot +
+                (joining ? '-transition.mp4"' : exporting ? '-speed.mp4"' : '-trim.mp4"'),
             }),
         'X-Content-Type-Options': 'nosniff',
       },

@@ -102,7 +102,14 @@ export async function probeTrimVideo(file: string, signal?: AbortSignal) {
     )
   )
     throw new TrimFailure('视频存在坏帧、变帧率或跳时，不能保证单帧修剪。');
-  return { rate, frames: pts.length, sound: !!a, audioSeconds: Number(a?.duration) || 0 };
+  return {
+    rate,
+    frames: pts.length,
+    width: Number(v.width),
+    height: Number(v.height),
+    sound: !!a,
+    audioSeconds: Number(a?.duration) || 0,
+  };
 }
 export async function trimLocal(
   bytes: Buffer,

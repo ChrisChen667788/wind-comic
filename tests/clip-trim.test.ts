@@ -417,3 +417,87 @@ it('restores speed settings by project and clip, rejects stale edits, and encode
     rmSync(dir, { recursive: true, force: true });
   }
 }, 40000);
+
+it('renders one-frame ends as true cuts or held frames, rechecking the second original', async () => {
+  const { id, editor, reader, ctx, request } = setup(),
+    dir = mkdtempSync(join(tmpdir(), 'wc-join-test-'));
+  try {
+    const stamps: string[] = [];
+    for (const [i, c] of ['red', 'blue'].entries()) {
+      const filename = join(dir, i + '.mp4');
+      execFileSync(resolveFFmpegPath(), [
+        '-nostdin',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=' + c + ':s=160x90:d=1:r=24',
+        '-c:v',
+        'libx264',
+        '-threads',
+        '1',
+        '-pix_fmt',
+        'yuv420p',
+        filename,
+      ]);
+      stamps.push(media.contentStamp(readFileSync(filename)));
+      await createAsset({
+        projectId: id,
+        type: 'video',
+        shotNumber: 1 + i,
+        mediaUrls: [serveFilePathUrl(filename)],
+        name: c,
+        data: {},
+      });
+    }
+    for (const row of (await projectRights(id, 'internal')).rows)
+      await setRights(id, { ...row, scope: 'internal', source: '原创', expires: '' });
+    const { items } = await (await GET(request(editor), ctx)).json();
+    const right = { ...items[1], stamp: stamps[1] };
+    const send = (choice: string, other = right, who = editor) =>
+      POST(
+        request(who, {
+          ...items[0],
+          action: 'join',
+          purpose: 'internal',
+          stamp: stamps[0],
+          right: other,
+          join: { left: { start: 2, end: 3 }, right: { start: 0, end: 1 }, frames: 6, choice },
+        }),
+        ctx,
+      );
+    expect((await send('cut', right, reader)).status).toBe(403);
+    expect((await send('cut', { ...right, ref: items[0].ref })).status).toBe(400);
+    expect((await send('hold', { ...right, revision: 'old' })).status).toBe(409);
+    expect((await send('shorten')).status).toBe(400);
+    for (const [choice, frames] of [
+      ['hold', 8],
+      ['cut', 2],
+    ] as const) {
+      const reply = await send(choice);
+      expect(reply.status).toBe(200);
+      const file = join(dir, choice + '.mp4');
+      writeFileSync(file, Buffer.from(await reply.arrayBuffer()));
+      const data = execFileSync(resolveFFmpegPath(), [
+        '-v',
+        'error',
+        '-i',
+        file,
+        '-vf',
+        'scale=1:1,format=rgb24',
+        '-f',
+        'rawvideo',
+        '-',
+      ]);
+      expect(data.length).toBe(frames * 3);
+      expect(data[0]).toBeGreaterThan(180);
+      expect(data.at(-1)).toBeGreaterThan(180);
+      for (let i = 0; i < data.length; i += 3) expect(data[i] + data[i + 2]).toBeGreaterThan(160);
+    }
+    writeFileSync(join(dir, '1.mp4'), readFileSync(join(dir, '0.mp4')));
+    expect((await send('cut')).status).toBe(409);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);

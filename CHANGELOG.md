@@ -162,6 +162,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Insert and overwrite · 对比插入和覆盖对各轨的影响 | [v14.124.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.124.0) | [Preview the track changes before applying an edit](docs/timeline-splice.md) |
 | Proxy playback · 用代理预览并从原片导出 | [v14.125.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.125.0) | [Check the original when exporting from a proxy preview](docs/clip-trim.md) |
 | Speed curves · 保存镜内变速曲线 | [v14.126.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.126.0) | [Review the output duration of a speed curve](docs/clip-trim.md) |
+| Transition handles · 短镜头转场前检查可用帧 | [v14.127.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.127.0) | [Resolve transitions with insufficient handles](docs/clip-trim.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

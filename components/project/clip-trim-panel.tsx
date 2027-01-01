@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { TransitionPanel, type JoinInput } from './transition-panel';
 import { ClipSpeedPanel } from './clip-speed-panel';
 import type { SpeedPlan, SpeedSnapshot } from '@/lib/clip-speed';
 import { rates } from '@/lib/edit-timebase';
@@ -61,8 +62,8 @@ export function ClipTrimPanel({
     say('');
   };
   async function act(
-    action: 'list' | 'preview' | 'proxy' | 'export' | 'speed-save' | 'speed-export',
-    settings?: { speedRevision: string; plan?: SpeedPlan },
+    action: 'list' | 'preview' | 'proxy' | 'export' | 'speed-save' | 'speed-export' | 'join',
+    settings?: { speedRevision: string; plan?: SpeedPlan } | JoinInput,
   ): Promise<SpeedSnapshot | void> {
     if (pending.current) return;
     const controller = new AbortController();
@@ -121,11 +122,17 @@ export function ClipTrimPanel({
         const a = document.createElement('a');
         a.href = url;
         a.download =
-          action === 'speed-export'
-            ? 'shot-' + item?.shot + '-speed.mp4'
-            : 'shot-' + item?.shot + '-' + range.start + '-' + (range.end - 1) + '.mp4';
+          action === 'join'
+            ? 'shot-' + item?.shot + '-transition.mp4'
+            : action === 'speed-export'
+              ? 'shot-' + item?.shot + '-speed.mp4'
+              : 'shot-' + item?.shot + '-' + range.start + '-' + (range.end - 1) + '.mp4';
         a.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        if (action === 'join') {
+          say('两镜片段已导出，原片与成片保持不变。');
+          return;
+        }
         if (action === 'speed-export') {
           say('已导出变速副本，原片与成片未修改。');
           return;
@@ -357,6 +364,19 @@ export function ClipTrimPanel({
                 下载修剪片段
               </button>
             </div>
+            {item && sources && (
+              <TransitionPanel
+                key={'boundary-' + selected + preview.stamp}
+                projectId={projectId}
+                purpose={purpose}
+                item={item}
+                sources={sources}
+                left={preview}
+                range={range}
+                ready={!!ready}
+                submit={(settings) => void act('join', settings)}
+              />
+            )}
             {preview.speed && (
               <ClipSpeedPanel
                 key={selected + preview.stamp}
