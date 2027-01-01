@@ -227,6 +227,42 @@ async function main() {
   assert(items.some((x) => x.id === id));
   console.log('OK projects');
   {
+    const path = require('node:path'), fs = require('node:fs');
+    const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'wc-screening-test-'));
+    const source = path.join(dir, 'local-only.mp4');
+    const parent = (await (await api.POST(req('POST',{title:'Screening'}))).json()).id;
+    const ep = {params:Promise.resolve({id:parent})};
+    try {
+      const route=requireLocal('./app/api/projects/[id]/screenings/route.ts');
+      const {POST:read}=requireLocal('./app/api/screening/route.ts');
+      require('node:child_process').execFileSync(requireLocal('./lib/ffmpeg-bin.ts').resolveFFmpegPath(),
+        ['-nostdin','-v','error','-f','lavfi','-i','color=blue:s=96x64:r=24:d=0.5','-c:v','libx264','-metadata','title=local-only',source]);
+      const signed=requireLocal('./lib/serve-file-sign.ts').serveFilePathUrl(source);
+      const assets=requireLocal('./lib/repos/asset-repo.ts'),rights=requireLocal('./lib/repos/asset-rights.ts');
+      await assets.createAsset({projectId:parent,type:'video',name:'private',shotNumber:7,version:2,mediaUrls:[signed]});
+      const [item]=(await rights.projectRights(parent,'public')).rows;
+      assert.equal(await rights.setRights(parent,{...item,source:'Studio',scope:'public',expires:''}),200);
+      const inventory=await (await route.GET(req(),ep)).json();
+      const expires=new Date(Date.now()+60000).toISOString();
+      const draft=await (await route.POST(req('POST',{refs:[inventory.choices[0].ref],expires}),ep)).json();
+      assert.equal(draft.preview.clips[0].shot,7);
+      const send=()=>route.PATCH(req('PATCH',{id:draft.draft}),ep);
+      const issued=await Promise.all([send(),send()]);
+      assert.deepEqual(issued.map(t=>t.status).sort(),[200,409]);
+      const key=(await issued.find(t=>t.ok).json()).url.split('#')[1];
+      const open=()=>read(new Request('http://localhost/',{method:'POST',body:JSON.stringify({key})}));
+      const result=await (await open()).json();
+      assert.deepEqual(result,draft.preview);
+      assert(!Buffer.from(result.clips[0].video,'base64').includes('local-only'));
+      assert.equal((await route.DELETE(req('DELETE',{id:draft.draft}),ep)).status,200);
+      assert.equal((await open()).status,404);
+      console.log('OK scoped screening proxy publish race and revocation');
+    } finally {
+      await requireLocal('./lib/repos/project-repo.ts').deleteProjectCascade(parent,u.id);
+      fs.rmSync(dir,{recursive:true,force:true});
+    }
+  }
+  {
     const repo = requireLocal('./lib/repos/video-submission-repo.ts');
     const route = requireLocal('./app/api/projects/[id]/video-receipts/route.ts');
     const op = {projectId:id,shot:1,run:randomUUID()};

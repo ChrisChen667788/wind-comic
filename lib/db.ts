@@ -1082,6 +1082,18 @@ function initSchema(db: Database.Database): void {
     PRIMARY KEY (project_id, ref)
   );
 
+  CREATE TABLE IF NOT EXISTS project_screenings (
+    id TEXT PRIMARY KEY,
+    project_id TEXT NOT NULL,
+    owner_user_id TEXT NOT NULL,
+    secret_digest TEXT UNIQUE,
+    scope TEXT NOT NULL,
+    previews TEXT NOT NULL,
+    expires_at TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_screenings_project ON project_screenings(project_id, expires_at);
+
   CREATE TABLE IF NOT EXISTS project_media_index (
     project_id TEXT PRIMARY KEY,
     fingerprints TEXT NOT NULL,

@@ -128,6 +128,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Task notifications · 按需接收长任务进展 | [v14.90.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.90.0) | [Opt into completion, failure and review notifications](components/collab/notification-bell.tsx) |
 | Recovery drill · 离线演练四个中断点 | [v14.91.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.91.0) | [Rehearse recovery with local receipts at four interruption points](scripts/queue-recovery-drill.cjs) |
 | Project permissions · 把编辑权限和付费权限分开 | [v14.92.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.92.0) | [Check team roles before starting billable tasks](lib/project-permissions.ts) |
+| Screening links · 只邀请对方看指定片段 | [v14.93.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.93.0) | [Share selected cuts with expiring screening links](docs/screening.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

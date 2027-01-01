@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { UserPlus, Copy, Check, Trash as Trash2, CircleNotch as Loader2, X as XIcon } from '@phosphor-icons/react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
+import {ScreeningInvite} from './ScreeningInvite';
 import {getToken} from '@/lib/auth';
 import {projectActions, teamLabels, allowsProjectAction, type ProjectAction, type ProjectSeat} from '@/lib/project-permissions';
 function credentials():Record<string,string> {
@@ -176,6 +177,7 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
           PROJECT COLLABORATORS
         </div>
 
+        <ScreeningInvite key={projectId} projectId={projectId} />
         <details className="rounded-md border border-white/15 p-2 text-xs">
           <summary className="cursor-pointer font-medium">角色权限 · 谁能付费和导出？</summary>
           <table className="my-2 w-full text-center leading-7">

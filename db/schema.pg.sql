@@ -376,6 +376,17 @@ CREATE TABLE IF NOT EXISTS project_review_status (
   review_note TEXT,                              
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS project_screenings (
+  id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  owner_user_id TEXT NOT NULL,
+  secret_digest TEXT UNIQUE,
+  scope TEXT NOT NULL,
+  previews TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS project_share_tokens (
   token TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -911,6 +922,13 @@ ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "reviewed_by_user_i
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "reviewed_at" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "review_note" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "owner_user_id" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "secret_digest" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "scope" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "previews" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "expires_at" TEXT;
+ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "project_share_tokens" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "project_share_tokens" ADD COLUMN IF NOT EXISTS "owner_user_id" TEXT;
 ALTER TABLE "project_share_tokens" ADD COLUMN IF NOT EXISTS "role" TEXT DEFAULT 'viewer' NOT NULL;
@@ -1191,3 +1209,4 @@ CREATE INDEX IF NOT EXISTS idx_waitlist_email ON waitlist(email);
 CREATE INDEX IF NOT EXISTS idx_waitlist_status ON waitlist(status);
 CREATE INDEX IF NOT EXISTS idx_workflows_user ON agent_workflows(user_id, updated_at);
 CREATE INDEX IF NOT EXISTS idx_yjs_docs_updated ON yjs_docs(updated_at);
+CREATE INDEX IF NOT EXISTS idx_screenings_project ON project_screenings(project_id, expires_at);
