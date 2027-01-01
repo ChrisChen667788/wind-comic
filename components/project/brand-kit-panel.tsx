@@ -9,6 +9,7 @@ import {
 } from '@/components/ui/dialog';
 import { imageRoles } from '@/lib/product-protection';
 import { ProductProtection } from './product-protection';
+import { ProductViews } from './product-views';
 import { ProductFacts } from './product-facts';
 import { AssetRightsDialog } from './asset-rights-dialog';
 import {
@@ -269,6 +270,13 @@ export function BrandKitPanel({ projectId, choice, choose, disabled }: Props) {
                     projectId={projectId}
                     kit={current}
                     assets={items}
+                  />
+                )}
+                {editable && current && (
+                  <ProductViews
+                    key={'views-' + projectId + '-' + current.id + '-' + current.revision}
+                    projectId={projectId}
+                    kit={current}
                   />
                 )}
                 {current && (

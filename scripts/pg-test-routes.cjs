@@ -1133,8 +1133,34 @@ async function main() {
       assert.equal(attempts.filter(r=>r.status==='fulfilled').length,1);
       assert(attempts.find(r=>r.status==='rejected').reason instanceof ProductSourceChanged);
       assert.equal((await operate({...spec,revision:1,action:'render',color:'#111111'})).verified,20);
+      const {readViews,operateView}=requireLocal('./lib/repos/product-views.ts');
+      const file=path.join(temp,'photo.png');
+      await sharp({create:{width:7,height:12,channels:3,background:'#5099aa'}}).png().toFile(file);
+      await createAsset({projectId:id,type:'prop',name:'side',data:{productImage:'photo'},mediaUrls:[serveFilePathUrl(file)]});
+      const prop=(await rows()).find(r=>r.name==='side');
+      assert.equal(await setRights(id,{...prop,source:'Test',scope:'commercial',expires:''}),200);
+      await createAsset({projectId:id,type:'storyboard',name:'board',shotNumber:3});
+      const read=()=>readViews(id,kit.id,true);
+      const edit=(v,owner=true)=>operateView(id,kit.id,v,owner);
+      const {photos,boards}=await read();
+      assert.equal(photos.length,1);
+      const shot={kitId:kit.id,kitRevision:1,angle:'side',revision:0,board:boards[0],asset:photos[0]};
+      const proof=await edit({...shot,action:'preview'});
+      const approve=()=>edit({...shot,action:'approve',attest:true,digest:proof.digest});
+      const results=await Promise.allSettled([approve(),approve()]);
+      assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
+      assert(results.find(r=>r.status==='rejected').reason instanceof ProductSourceChanged);
+      await edit({...shot,action:'assign',revision:1},false);
+      assert.equal((await read()).boards[0].angle,'side');
+      assert((await edit({...shot,action:'download',revision:2},false)).png.equals(proof.png));
+      await edit({...shot,action:'remove',revision:2});
+      assert.equal((await read()).boards[0].angle,undefined);
+      assert.equal((await readProductLock(id,kit.id)).revision,1);
+
       assert(await deleteProjectCascade(id,u.id));
       assert.equal(await readProductLock(id,kit.id),null);
+      assert.equal(await db.get('SELECT kit_id FROM project_product_views WHERE project_id=?',[id]),null);
+      console.log('OK product views CAS, editor selection, approved PNG, independent slots and removal');
       console.log('OK product protection concurrent approval, PNG and cascade');
     }finally{await fs.rm(temp,{recursive:true,force:true})}
   }

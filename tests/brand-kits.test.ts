@@ -566,3 +566,155 @@ it('imports a device photo without forwarding it, strips metadata and requires a
   expect([meta.width, meta.height]).toEqual([31, 25]);
   expect(remote).not.toHaveBeenCalled();
 });
+
+import { GET as viewGet, POST as viewPost } from '@/app/api/projects/[id]/brand-kits/[kitId]/views/route';
+import type { ViewReport } from '@/lib/product-views';
+async function withPhotos(run: (h: Awaited<ReturnType<typeof photoSetup>>) => Promise<void>) {
+  const tmp = await mkdtemp(join(tmpdir(), 'photo-views-'));
+  try {
+    await run(await photoSetup(tmp));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+}
+async function photoSetup(tmp: string) {
+  const a = await setup(),
+    pick = await a.add();
+  const ctx = (kitId = pick.id) => ({ params: Promise.resolve({ id: a.id, kitId }) });
+  const read = async () =>
+    (await (await viewGet(new Request('http://localhost'), ctx())).json()) as ViewReport;
+  const send = (input: unknown, kit?: string) => viewPost(a.post(input), ctx(kit));
+  const board = await createAsset({
+    projectId: a.id,
+    type: 'storyboard',
+    name: 'A',
+    shotNumber: 1,
+    data: { scene: 's' },
+  });
+  await createAsset({ projectId: a.id, type: 'storyboard', name: 'B', shotNumber: 2 });
+  const write = async (n: number, color: string) => {
+    const file = join(tmp, n + '.png');
+    await sharp({ create: { width: 6, height: 7, channels: 3, background: color } })
+      .png()
+      .toFile(file);
+    return file;
+  };
+  for (const [n, color] of ['#307152', '#012345', '#DD5599', '#323232', '#112200', '#e6a699'].entries()) {
+    const url = serveFilePathUrl(await write(n, color));
+    await createAsset({
+      projectId: a.id,
+      type: 'prop',
+      name: 'photo' + n,
+      mediaUrls: [url],
+      data:
+        n === 4 ? { productImage: 'packaging' } : n === 5 ? { generated: true } : { productImage: 'photo' },
+    });
+  }
+  const rights = async () => (await a.load()).rights.rows.filter((r) => r.name.startsWith('photo'));
+  for (const row of await rights())
+    expect(await setRights(a.id, { ...row, source: '实物拍摄', scope: 'commercial', expires: '' })).toBe(200);
+  const base = { kitId: pick.id, kitRevision: 1, revision: 0, angle: 'front' };
+  const approve = async (angle: string, index: number) => {
+    const s = await read(),
+      asset = s.photos.find((p) => p.name === 'photo' + index)!;
+    const body = { ...base, revision: s.revision, asset, angle };
+    const res = await send({ ...body, action: 'preview' });
+    expect(res.status).toBe(200);
+    return { ...body, digest: res.headers.get('X-Source-Digest'), action: 'approve', attest: true };
+  };
+  return { a, pick, ctx, board, read, send, write, rights, base, approve };
+}
+it('requires an approved photo per angle, with one independent assignment per current shot', () =>
+  withPhotos(async ({ read, send, approve, base, a, ctx, board, rights }) => {
+    const start = await read();
+    expect(start.photos).toHaveLength(4);
+    expect(start.boards.map((b) => b.shot)).toEqual([1, 2]);
+    expect(JSON.stringify(start)).not.toMatch(/serve-file|http:|photo-views-/);
+    const first = { ...base, board: start.boards[0], action: 'assign' };
+    expect((await send({ ...first, angle: 'back' })).status).toBe(409);
+    expect((await send({ ...first, angle: 'constructor' })).status).toBe(400);
+    expect(
+      (
+        await send({
+          ...base,
+          action: 'preview',
+          asset: brandLink((await rights()).find((r) => r.name === 'photo5')!),
+        })
+      ).status,
+    ).toBe(409);
+    const front = await approve('front', 0);
+    expect((await send({ ...front, attest: false })).status).toBe(409);
+    expect((await send({ ...front, digest: 'changed' })).status).toBe(409);
+    expect((await Promise.all([send(front), send(front)])).map((v) => v.status).sort()).toEqual([200, 409]);
+    expect((await send({ ...front, revision: 1, angle: 'back' })).status).toBe(400);
+    for (const [index, angle] of ['side', 'back', 'detail'].entries())
+      expect((await send(await approve(angle, index + 1))).status).toBe(200);
+    const byAngle = await read();
+    expect(Object.keys(byAngle.views)).toHaveLength(4);
+    expect((await send({ ...first, revision: 4, board: { ...first.board, shot: 2 } })).status).toBe(409);
+    actor.sub = a.viewer;
+    expect((await viewGet(new Request('http://localhost'), ctx())).status).toBe(403);
+    expect((await send({ ...first, revision: 4 })).status).toBe(403);
+    db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(
+      a.id,
+      a.viewer,
+    );
+    expect((await send({ ...front, revision: 4 })).status).toBe(403);
+    expect((await send({ ...first, action: 'remove', revision: 4 })).status).toBe(403);
+    expect((await send({ ...first, revision: 4 })).status).toBe(200);
+    expect((await send({ ...first, angle: 'back', board: start.boards[1], revision: 5 })).status).toBe(200);
+    expect((await read()).boards.map((b) => b.angle)).toEqual(['front', 'back']);
+    actor.sub = a.owner;
+    expect(await (await send({ ...front, revision: 6 })).json()).toEqual({ revision: 6 });
+    actor.sub = a.viewer;
+    const dl = { ...first, action: 'download', revision: 6 };
+    expect((await send({ ...dl, angle: 'back' })).status).toBe(409);
+    const res = await send(dl);
+    expect(res.headers.get('X-Source-Digest')).toBe(front.digest);
+    expect(
+      (
+        await sharp(Buffer.from(await res.arrayBuffer()))
+          .raw()
+          .toBuffer()
+      ).subarray(0, 4),
+    ).toEqual(Buffer.from('307152ff', 'hex'));
+    await updateAsset(board.id, { data: { scene: 'new' } });
+    expect((await send(dl)).status).toBe(409);
+    expect((await read()).boards[0].expired).toBe(true);
+    expect((await send({ ...dl, angle: 'back', board: start.boards[1] })).status).toBe(200);
+    actor.sub = a.owner;
+    expect((await send({ ...dl, action: 'remove', angle: 'back' })).status).toBe(200);
+    expect((await read()).boards[1].angle).toBeUndefined();
+    expect((await read()).views.back).toBeUndefined();
+    expect(
+      (await send({ ...first, action: 'clear', board: (await read()).boards[0], revision: 7 })).status,
+    ).toBe(200);
+    expect((await read()).boards[0].expired).toBeUndefined();
+  }));
+it('cannot inherit another SKU or silently reuse a changed photo, license or product version', () =>
+  withPhotos(async ({ a, send, approve, base, write, read, rights }) => {
+    const second = await (await a.save({ ...a.spec, product: '新款' })).json();
+    const photo = await approve('front', 0);
+    expect((await send(photo, second.id)).status).toBe(409);
+    expect((await send(photo)).status).toBe(200);
+    const board = (await read()).boards[0];
+    const target = { ...base, board, revision: 1 };
+    expect((await send({ ...target, action: 'assign' })).status).toBe(200);
+    const dl = { ...target, revision: 2, action: 'download' };
+    await write(0, '#815432');
+    expect((await send(dl)).status).toBe(409);
+    expect((await read()).views.front?.current).toBe(false);
+    expect((await read()).boards[0].expired).toBe(true);
+    expect((await send(await approve('front', 0))).status).toBe(200);
+    expect((await read()).boards[0].angle).toBeUndefined();
+    const row = (await rights()).find((r) => r.name === 'photo0')!;
+    expect(await setRights(a.id, { ...row, source: '修订', scope: 'commercial', expires: '' })).toBe(200);
+    expect((await send({ ...target, revision: 3, action: 'assign' })).status).toBe(409);
+    expect((await a.save({ ...a.spec, id: base.kitId, revision: 1, color: '#BCC881' })).status).toBe(200);
+    expect((await read()).views).toEqual({});
+    expect((await send({ ...target, revision: 3, action: 'inspect' })).status).toBe(409);
+    expect(await deleteProjectCascade(a.id, a.owner)).toBe(true);
+    expect(
+      db.prepare('SELECT COUNT(*) AS n FROM project_product_views WHERE project_id=?').get(a.id),
+    ).toEqual({ n: 0 });
+  }));

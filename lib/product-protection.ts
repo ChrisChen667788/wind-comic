@@ -40,6 +40,7 @@ export function dragProductBox(
 }
 export const imageRoles = {
   packaging: '包装原件',
+  photo: '商品实拍',
   trademark: '商标原件',
   font: '字体授权凭据',
   evidence: '商品凭据',

@@ -77,7 +77,7 @@ export async function readProductLock(project: string, kit: string): Promise<Pro
   if (!saved) return null;
   return { ...JSON.parse(saved.spec), revision: saved.revision };
 }
-async function loadOriginal(
+export async function loadOriginal(
   project: string,
   kit: string,
   version: number,
