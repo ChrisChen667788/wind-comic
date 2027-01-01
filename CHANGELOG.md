@@ -109,6 +109,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Template versions · 先比较模板版本再起片 | [v14.71.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.71.0) | [Compare shot counts, timing and estimates while retaining the draft](lib/template-revisions.ts) |
 | Omni comparison · 管理员同帧试验 | [v14.72.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.72.0) | [Compare one frame with explicit consent and no automatic resubmission](docs/kling-omni.md) |
 | Role references · 角色与主体逐一绑定 | [v14.73.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.73.0) | [Bind one to three roles, check duplicates and explicitly choose a frame-only trial](lib/omni-cast.ts) |
+| Ordered references · 多图编辑保留参考顺序 | [v14.74.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.74.0) | [Check image counts, formats and reference order before a storyboard edit](lib/image-providers/edit-refs.ts) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

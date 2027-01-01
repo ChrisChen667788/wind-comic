@@ -136,10 +136,10 @@ const BUILTIN_IMAGE_PROVIDER_IDS = new Set([
  * plugin chain 才走得到,故隐含 primary」。这里同理,但**只作用于图像这一路**(不动 video/tts),
  * 且只在用户**主动配了新 key/开关**时才触发 —— 没配的用户行为零变化。
  */
-async function hasEnabledCustomImageProvider(selection: { refCount: number; inlineRefs: boolean }): Promise<boolean> {
+async function hasEnabledCustomImageProvider(selection: { refCount: number; inlineRefs: boolean }, input: ImageGenerateInput): Promise<boolean> {
   try {
     const { selectProviders } = await import('./image-providers/registry');
-    return selectProviders(selection).some((p) => !BUILTIN_IMAGE_PROVIDER_IDS.has(p.id));
+    return selectProviders(selection, input).some((p) => !BUILTIN_IMAGE_PROVIDER_IDS.has(p.id));
   } catch {
     return false;
   }
@@ -155,7 +155,7 @@ export async function imagePluginMode(input: ImageGenerateInput): Promise<Plugin
     const { countUsableRefs, hasInlineRefs } = await import('./image-providers/refs');   // 与 tryImagePlugin 同一口径(去重)
     // 全局链关着,但用户显式启用了自定义 provider → 只把图像这一路提为 primary,
     // 让它真的跑起来;失败仍自动 fallback 回内置链(runWithPlugin 的既有语义)。
-    if (await hasEnabledCustomImageProvider({ refCount: countUsableRefs(input), inlineRefs: hasInlineRefs(input) })) modeOverride = 'primary';
+    if (await hasEnabledCustomImageProvider({ refCount: countUsableRefs(input), inlineRefs: hasInlineRefs(input) }, input)) modeOverride = 'primary';
   }
   return modeOverride ?? getPluginChainMode();
 }

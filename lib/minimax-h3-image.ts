@@ -8,7 +8,7 @@ export function h3ImageSettings() {
   // The existing default base belongs to the China region.
   const base = baseURL === 'https://api.minimaxi.com' ? 'https://api.minimax.cn' : baseURL;
   if (base !== 'https://api.minimax.cn' && base !== 'https://api.minimax.io') return null;
-  return { endpoint: `${base}/v1/images/generations`, model, apiKey };
+  return { endpoint: `${base}/v1/images/generations`, editEndpoint: `${base}/v1/images/edits`, model, apiKey };
 }
 
 /**
@@ -17,7 +17,7 @@ export function h3ImageSettings() {
  * 为什么要加:官方文档写明服务端最多等 600 秒、客户端超时至少设 600 秒,而且**客户端断开后照样生成、
  * 照样按成功的图计费**。阶段计时器要是先到点,这张图就白付了钱还用不上。
  *
- * 为什么带参考图的阶段也加(H3 不收参考图,`maxRefImages: 0`):插件链主轮全失败后有一轮
+ * 编辑插件和文生图插件使用同一等待上限。未开编辑时，插件链主轮全失败后有一轮
  * 「丢掉参考图再试」(`dispatchImageGenerate`,v12.397),H3 会在那一轮出场。
  *
  * 为什么没设 PLUGIN_CHAIN_MODE 也加:H3 不在内置 provider 名单里,`withImagePlugin` 见到它可用

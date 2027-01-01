@@ -144,6 +144,7 @@ interface ImageGenerateResult {
 | `gemini-image` | Nano Banana (Gemini Image) | yes (3) | 55 | `GEMINI_API_KEY`(`GEMINI_IMAGE_ENABLED=0` 可关) |
 | `openai-gpt-image` | GPT Image | no | 60 | `OPENAI_IMAGE_ENABLED=1` + key |
 | `minimax-h3` | MiniMax H3 text to image | no | 61 | `MINIMAX_IMAGE_MODEL=MiniMax-H3-Image`(或 `-Highspeed`)+ `MINIMAX_API_KEY`,且 `MINIMAX_BASE_URL` 是官方地址(`api.minimax.cn` / `api.minimax.io`;默认的 `api.minimaxi.com` 会自动换成 `.cn`,填网关地址则不启用);按量计费,见 `.env.example` 的说明 |
+| `minimax-h3-edit` | MiniMax H3 image edit | 1–8 | 62 | 与 H3 文生图共用型号与地域，另需 `MINIMAX_H3_IMAGE_EDIT=1` |
 
 这三个不在内置名单里:某个请求只要有其中一个接得下(按参考图张数算),出图这一路就会先走 plugin 链(不必设 `PLUGIN_CHAIN_MODE`;显式设成 `off` 则不走),全失败再回内置链。
 
@@ -209,3 +210,13 @@ await autoDiscoverProviders('./custom-providers/');
 - TTS provider plugin — 跟 LLM 一样的 BYO 力度
 
 PR 欢迎.
+
+## 多图编辑
+
+在「重生分镜」的生成前核对中，先看已读取的图片数量和可用的编辑方式。按手动上传、画风、角色的顺序描述图 1、图 2。同一张图片只保留首次出现的位置。草图锁另计。外链会在请求时尝试读取。
+
+- [MiniMax 图片编辑](https://platform.minimax.cn/docs/api-reference/image-generation-h3-edits) 支持 1 至 16 张。Wind Comic 当前每次最多传 8 张，使用 `images[].image_url`，可混合公网地址和内嵌图片。请求体最多 64 MiB。开关默认关闭，开启前确认素材可外发和账号额度。请求超时后请先查上游账单。
+- 本项目的 [Gemini 图片适配器](https://ai.google.dev/gemini-api/docs/image-understanding) 最多传 3 张，依次转为内嵌图片。此适配器限制单图原始内容 12 MiB、编码后完整请求 20 MiB。任一图片转换失败时，该适配器会在调用生成接口前停止。可重新上传 PNG、JPEG 或 WebP 后再试。
+- 旧版 [image-01](https://platform.minimax.cn/docs/api-reference/image-generation-i2i) 适配器仍只发送一张主体图。没有合适的多图插件时，请先查看内置引擎的回退提示，或只保留最重要的一张角色图。
+
+核对结果表示当前应用配置和输入格式匹配。实际接收与费用以服务商回执为准。

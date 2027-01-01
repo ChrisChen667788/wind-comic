@@ -91,6 +91,12 @@ export function StoryboardReferenceCheck({ report: r, retry }: ReturnType<typeof
       <p className="opacity-80">
         角色 {r.characters} · 风格 {r.style} · 手动上传 {r.upload}。同图可兼用。外链未试取。
       </p>
+      {r.orderedEdits && (r.orderedEdits.length > 0 ? (
+        <p>多图编辑可用方式 · {r.orderedEdits.map(kind => kind === 'h3' ? 'H3 图片列表' : 'Gemini 内嵌图片').join('、')}。
+          按上传图、画风、角色顺序去重。可在提示词中指定图 1、图 2。外链能否读取以提交时为准。</p>
+      ) : (
+        <p className="text-amber-300">暂无匹配的 H3 或 Gemini 多图编辑方式。可只保留一张角色图，或换用支持当前数量的图片编辑插件。</p>
+      ))}
       {r.missing > 0 && (
         <p className="text-amber-300">有 {r.missing} 张无法读取，已排除。请重新上传或换图。</p>
       )}

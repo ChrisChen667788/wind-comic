@@ -18,6 +18,7 @@
  * 所以这里 `supportsRefs:true`,能接进项目既有的角色一致性契约(cref/sref/referenceImages)。
  * 这也是 issue 里点名的价值之一 —— 它对 CJK 文字渲染和多语言 prompt 也更稳。
  */
+import { orderedEditRefs } from './edit-refs';
 import { registerImageProvider } from './registry';
 import type { ImageGenerateInput, AspectRatio } from './types';
 
@@ -35,13 +36,20 @@ export function geminiAspectHint(aspect?: AspectRatio): string {
   }
 }
 
+// Local safety limits apply to both remote and embedded references.
+const maxReferenceBytes = 12 * 1024 * 1024;
+const maxRequestBytes = 20 * 1024 * 1024;
+
 /** 参考图 URL/data-URI → Gemini 的 inlineData part;非法返 null。 */
 export async function toInlineDataPart(
   url: string,
 ): Promise<{ inlineData: { mimeType: string; data: string } } | null> {
   try {
     const m = url.match(/^data:([^;,]+);base64,(.+)$/);
-    if (m) return { inlineData: { mimeType: m[1], data: m[2] } };
+    if (m) {
+      if (m[2].length > maxReferenceBytes / 3 * 4) return null;
+      return { inlineData: { mimeType: m[1], data: m[2] } };
+    }
     if (!/^https?:\/\//.test(url)) return null;
     // 外链参考图要真拉下来 —— 走 safeFetch:这是服务端按「可能由用户提供的 URL」主动出站,
     // 不过 SSRF 守卫就等于给自己开了一个新的出站口子(v12.235/236/237 的教训)。
@@ -51,8 +59,9 @@ export async function toInlineDataPart(
     const r = await safeFetch(url, { signal: AbortSignal.timeout(20_000) });
     if (!r.ok) return null;
     const ct = r.headers.get('content-type') || 'image/png';
-    const buf = Buffer.from(await r.arrayBuffer());
-    if (buf.length > 12 * 1024 * 1024) return null; // 参考图过大直接放弃(留余量给 payload 上限)
+    const { readBodyCapped } = await import('../asset-storage');
+    const buf = await readBodyCapped(r, maxReferenceBytes);
+    if (!buf?.length) return null;
     return { inlineData: { mimeType: ct.split(';')[0].trim(), data: buf.toString('base64') } };
   } catch {
     return null;
@@ -99,6 +108,9 @@ registerImageProvider({
   name: 'Nano Banana (Gemini Image)',
   supportsRefs: true,   // 原生 i2i:参考图作为 inlineData part 与 prompt 同送
   maxRefImages: 3,
+  acceptsReferenceSet: input => {
+    try { orderedEditRefs(input, 3); return true; } catch { return false; }
+  },
   acceptsInlineRefs: true,
   priority: 55,         // 略优于 gpt-image(它能吃参考图,对角色一致性更有用)
   available: () => hasGeminiImage(),
@@ -108,27 +120,29 @@ registerImageProvider({
     const model = env.GEMINI_IMAGE_MODEL || 'gemini-3-pro-image';
     const key = env.GEMINI_API_KEY || '';
 
-    // 参考图:cref/sref 合进 referenceImages(Gemini 不区分语义,按顺序给)
-    // 同一张常常既是 cref 又在 referenceImages 里 —— 先去重,别让重复的占掉名额
-    const refUrls = [...new Set([input.cref, input.sref, ...(input.referenceImages || [])].filter((u): u is string => !!u))].slice(0, 3);
-    const refParts = (await Promise.all(refUrls.map((u) => toInlineDataPart(u)))).filter(
-      (p): p is { inlineData: { mimeType: string; data: string } } => !!p,
-    );
+    const refUrls = orderedEditRefs(input, 3);
+    const refParts = await Promise.all(refUrls.map(async (url, index) => {
+      const part = await toInlineDataPart(url);
+      if (!part?.inlineData.data || !/^image\/(?:jpe?g|png|webp|heic|heif)$/i.test(part.inlineData.mimeType)) {
+        throw Error('第 ' + (index + 1) + ' 张参考图无法转换。请重新上传，或换用支持外链的引擎。');
+      }
+      return part;
+    }));
 
+    const body = JSON.stringify(buildGeminiImageRequest(input, refParts));
+    if (Buffer.byteLength(body) > maxRequestBytes) throw Error('图片请求超过本机 20 MiB 上限，请压缩参考图后再提交。');
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 120_000);
     try {
       const r = await fetch(`${base}/models/${model}:generateContent`, {
-        method: 'POST',
+        method: 'POST', redirect: 'error',
         signal: controller.signal,
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(buildGeminiImageRequest(input, refParts)),
-      });
-      if (!r.ok) {
-        const txt = await r.text().catch(() => '');
-        throw new Error(`gemini-image ${r.status}: ${txt.slice(0, 160)}`);
-      }
-      const imageUrl = extractGeminiImage(await r.json());
+        body,
+      }).catch(() => { throw Error('gemini-image 请求未确认，请先核对上游记录。'); });
+      // The provider may echo signed URLs or image bytes in its diagnostics.
+      if (!r.ok) throw Error('gemini-image ' + r.status);
+      const imageUrl = extractGeminiImage(await r.json().catch(() => null));
       if (!imageUrl) throw new Error('gemini-image 响应里没有 inlineData 图像');
       return { imageUrl, provider: 'gemini-image' };
     } finally {

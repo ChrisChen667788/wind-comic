@@ -53,12 +53,14 @@ export function listImageProviders(): ImageProvider[] {
  *   4. prefer 命中 → 提到第一位
  *   5. 其余按 priority 升序
  */
-export function selectProviders(input: SelectInput): ImageProvider[] {
+export function selectProviders(input: SelectInput,
+  refs?: Pick<ImageGenerateInput, 'referenceImages' | 'cref' | 'sref'>): ImageProvider[] {
   const all = Array.from(providers.values());
   const filtered = all.filter((p) => {
     if (input.exclude?.has(p.id)) return false;
     if (!p.available()) return false;
     if (!isProviderHealthy(p.id)) return false; // v12.8.0: 软熔断 —— 冷却中的 provider 跳过
+    if (refs && p.acceptsReferenceSet && !p.acceptsReferenceSet(refs)) return false;
     if (input.refCount > p.maxRefImages) return false;
     // v12.371:下界。少了它,0 参考图的场景生成会先白试一次 multi-ref 再必然失败。
     if (input.refCount < (p.minRefImages ?? 0)) return false;
@@ -96,7 +98,7 @@ export async function dispatchImageGenerate(
     const { demoImage } = await import('../mock-providers');
     return { result: await demoImage.generate(input), tried: [] };
   }
-  const chain = selectProviders(selection);
+  const chain = selectProviders(selection, input);
   const tried: Array<{ id: string; error: string }> = [];
   // v12.471:MJ 参数语法只发给声明认它的 provider;其余转纯文本(画幅以 aspectRatio 字段为准)。
   // 放在派发这一处,而不是每个 provider 各自记得剥 —— 新接的 provider 天然不会漏。

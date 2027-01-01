@@ -9,6 +9,7 @@ export interface StoryboardReceipt {
   mode: 'demo' | 'plugin' | 'fallback' | 'legacy';
   revision: string;
   textFallback: boolean;
+  orderedEdits?: ('h3' | 'gemini')[];
   unique: number;
   inline: number;
   remote: number;
@@ -73,7 +74,7 @@ export async function inspectStoryboardRefs(
         inlineRefs: hasInlineRefs(refs),
         refsRequired: !!refs.cref,
       };
-      const chain = selectProviders(selection);
+      const chain = selectProviders(selection, refs);
       primary = chain.map((p) => p.id);
       textOnly = selectTextFallbacks(selection, chain).map((p) => p.id);
       mode = chain.length ? 'plugin' : 'fallback';
@@ -100,6 +101,10 @@ export async function inspectStoryboardRefs(
   const receipt: StoryboardReceipt = {
     revision: revision.digest('base64url'),
     textFallback: textOnly.length > 0,
+    ...(unique.length > 1 && mode !== 'demo' ? {
+      orderedEdits: primary.flatMap<'h3' | 'gemini'>(id =>
+        id === 'minimax-h3-edit' ? ['h3'] : id === 'gemini-image' ? ['gemini'] : []),
+    } : {}),
     mode,
     unique: unique.length,
     inline,

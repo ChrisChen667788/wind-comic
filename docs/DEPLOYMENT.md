@@ -571,7 +571,8 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | `MINIMAX_GROUP_ID` | 可选 | — | MiniMax 账户 Group ID（TTS v2a_v2 接口必需） |
 | `MINIMAX_VIDEO_MODEL` | 可选 | `MiniMax-H3` | MiniMax 视频模型 ID(v12.402 起默认 H3;账户用不了 H3 时自动回落 `MiniMax-Hailuo-2.3`) |
 | `MINIMAX_FAST_VIDEO_MODEL` | 可选 | `MiniMax-Hailuo-2.3-Fast` | MiniMax 快速/低成本视频兜底模型 ID |
-| `MINIMAX_IMAGE_MODEL` | 可选 | — | 设为 `MiniMax-H3-Image` 或 `MiniMax-H3-Image-Highspeed` 即启用 H3 文生图(只接不带参考图的请求;按量计费;详见 `.env.example`) |
+| `MINIMAX_IMAGE_MODEL` | 可选 | — | 设为 `MiniMax-H3-Image` 或 `MiniMax-H3-Image-Highspeed` 即启用 H3 文生图，按量计费，详见 `.env.example` |
+| `MINIMAX_H3_IMAGE_EDIT` | 可选 | `0` | 仅在明确允许向同地域的官方服务提交参考图时设为 `1`。使用上一项型号，按量计费。[参考图顺序和限制](image-providers.md#多图编辑) |
 | `VIDU_API_KEY` | 可选 | — | Vidu 视频生成密钥 |
 | `VIDU_BASE_URL` | 可选 | `https://api.vidu.com` | Vidu API 端点 |
 | `KELING_API_KEY` | 可选 | — | 可灵（快手）视频生成密钥；也被 vectorengine-tts 引用 |

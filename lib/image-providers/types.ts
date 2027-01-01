@@ -110,6 +110,8 @@ export interface ImageProvider {
   acceptsMjParams?: boolean;
   /** 参考图收不收内嵌图(`data:image/…;base64,…`)。不收的,参考图存在本机时不选它。默认 false。 */
   acceptsInlineRefs?: boolean;
+  /** Pure format check for ordered edits. Must never fetch files or initiate generation. */
+  acceptsReferenceSet?: (refs: Pick<ImageGenerateInput, 'referenceImages' | 'cref' | 'sref'>) => boolean;
   /**
    * 优先级 — 数字越小越优先. 内置默认 100. 自定义 provider 想抢首位就设 50.
    * 在 ref 数量适配的前提下, 注册表按 priority 排序.
