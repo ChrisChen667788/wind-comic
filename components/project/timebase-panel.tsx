@@ -1,4 +1,5 @@
 'use client';
+import { SplicePanel } from './splice-panel';
 import { useState, useMemo } from 'react';
 import {
   checkReturn,
@@ -17,7 +18,15 @@ const lanes = Object.keys(names) as Lane[];
 const button =
   'min-h-10 rounded-lg border border-white/20 px-3 text-xs hover:bg-white/10 disabled:text-white/50';
 const seconds = (t: number) => (t / ticksPerSecond).toFixed(6).replace(/\.?0+$/, '') || '0';
-export function TimebasePanel({ cut, dirty }: { cut: LegacyCut & { fps?: number }; dirty: boolean }) {
+export function TimebasePanel({
+  cut,
+  dirty,
+  locked = false,
+}: {
+  locked?: boolean;
+  cut: LegacyCut & { fps?: number };
+  dirty: boolean;
+}) {
   const [open, toggle] = useState(false);
   const base = (cut.fps === 25 ? '25/1' : cut.fps === 30 ? '30/1' : '24/1') as EditRate;
   return (
@@ -31,11 +40,21 @@ export function TimebasePanel({ cut, dirty }: { cut: LegacyCut & { fps?: number 
           {open ? '收起转换预览' : '预览时基转换'}
         </button>
       </div>
-      {open && <Preview cut={cut} dirty={dirty} base={base} />}
+      {open && <Preview cut={cut} dirty={dirty} base={base} locked={locked} />}
     </section>
   );
 }
-function Preview({ cut, dirty, base }: { cut: LegacyCut; dirty: boolean; base: EditRate }) {
+function Preview({
+  cut,
+  dirty,
+  base,
+  locked,
+}: {
+  locked: boolean;
+  cut: LegacyCut;
+  dirty: boolean;
+  base: EditRate;
+}) {
   const [rate, pick] = useState<EditRate>(base);
   const [lane, focus] = useState<Lane>('picture');
   const [problems, filter] = useState(false);
@@ -136,6 +155,7 @@ function Preview({ cut, dirty, base }: { cut: LegacyCut; dirty: boolean; base: E
           {problems ? '返回轨道' : '查看 ' + flags.length + ' 处边界问题'}
         </button>
       ) : null}
+      <SplicePanel sheet={sheet} blocked={dirty || locked} />
       {rows.slice(current * 10, current * 10 + 10).map((p) => (
         <article
           key={p.lane + p.number}
