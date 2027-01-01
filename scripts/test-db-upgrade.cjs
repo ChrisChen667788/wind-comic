@@ -79,6 +79,7 @@ function sqlite() {
           else assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + name).get().n, 0);
         }
         assert.equal(db.prepare("SELECT recap_review FROM projects WHERE id='upgrade-project'").get().recap_review, null);
+        assert.equal(db.prepare("SELECT video_migration FROM projects WHERE id='upgrade-project'").get().video_migration, null);
       });
       console.log('OK SQLite ' + step);
     }
@@ -107,6 +108,7 @@ async function pgUpgrade(db, migrate) {
       else assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM ' + name)).n), 0);
     }
     assert.equal((await db.get("SELECT recap_review FROM projects WHERE id='upgrade-project'")).recap_review, null);
+    assert.equal((await db.get("SELECT video_migration FROM projects WHERE id='upgrade-project'")).video_migration, null);
   }
   await db.run("DELETE FROM project_video_submissions WHERE id='prior'");
   // An upgrade with existing accounts must not provision a new demo login.

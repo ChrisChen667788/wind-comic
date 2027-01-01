@@ -1,3 +1,5 @@
+import { migrateAttempts } from '@/lib/video-migration';
+import { projectVideoMigration } from '@/lib/repos/video-migration-repo';
 import { SubmissionPending, lostVideoResponse } from '@/lib/video-submission';
 import { loadReviewExclusions } from '@/lib/repos/cast-review';
 import { visualCast, screenDirection, pairFor } from '@/lib/screen-pair';
@@ -2965,9 +2967,11 @@ ${shots.map((s, i) => {
     // Under a finite task limit, finish booking one shot before authorizing the next.
     const budgeted = process.env.MOCK_ENGINES !== '1' && this.taskBudget.snapshot().limitCny > 0;
     const CONCURRENCY = budgeted ? 1 : resolveConcurrency('video'); // v12.32.0 可调:GEN_CONCURRENCY_VIDEO(默认 2)
+    const migration = await projectVideoMigration(this.projectId);
+    const run = submissionRun || (migration ? crypto.randomUUID() : undefined);
     const scopeFor = (shot: number) =>
-      submissionRun && this.projectId && process.env.MOCK_ENGINES !== '1'
-        ? { projectId: this.projectId, run: submissionRun, shot }
+      run && this.projectId && process.env.MOCK_ENGINES !== '1'
+        ? { projectId: this.projectId, run, shot, migration }
         : undefined;
     const submitLegacy = async (shot: number, provider: string, phase: 'legacy' | 'retry-a' | 'retry-b', generate: () => Promise<string>) => {
       const scope = scopeFor(shot);
@@ -3417,7 +3421,7 @@ ${shots.map((s, i) => {
                       return parts.get(msInfo.headShot)!;
                     }
                   } catch (e) {
-                    if (submissionRun && lostVideoResponse(e)) throw e;
+                    if (run && lostVideoResponse(e)) throw e;
                     stopOnHardBudget(e);
                     console.warn('[Kling-MultiShot] 合并失败,退单镜');
                   }
@@ -3442,7 +3446,7 @@ ${shots.map((s, i) => {
                       onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
                     });
                   } catch (e) {
-                    if (submissionRun && lostVideoResponse(e)) throw e;
+                    if (run && lostVideoResponse(e)) throw e;
                     stopOnHardBudget(e);
                     console.warn('[Kling-FLF] 尾帧融合失败,退回单图 i2v:', e instanceof Error ? e.message.slice(0, 80) : e);
                   }
@@ -3465,7 +3469,7 @@ ${shots.map((s, i) => {
                       onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
                     });
                   } catch (e) {
-                    if (submissionRun && lostVideoResponse(e)) throw e;
+                    if (run && lostVideoResponse(e)) throw e;
                     stopOnHardBudget(e);
                     console.warn('[Kling-Camera] 运镜生成失败,退回默认 i2v:', e instanceof Error ? e.message.slice(0, 80) : e);
                   }
@@ -3486,7 +3490,7 @@ ${shots.map((s, i) => {
             });
         };
         const _chain = await runVideoEngineChain(
-          engineOrder,
+          migrateAttempts(engineOrder, name => name, migration),
           async (engine) => {
             if (budgeted) checkVideoBudget(this.taskBudget, engine, wantDurationSec);
             return submitLegacy(board.shotNumber ?? i + 1, engine, 'legacy', () => generateLegacy(engine));
@@ -3819,7 +3823,7 @@ ${shots.map((s, i) => {
               gen: () => this.klingService!.generateVideo(retryFirstFrame, simplePrompt, { duration: 5, aspectRatio: this.videoAspect() }),
             });
 
-            for (const engine of passAEngines) {
+            for (const engine of migrateAttempts(passAEngines, e => e.name, migration)) {
               try {
                 const retryDuration = engine.name === 'Minimax' ? 6 : 5;
                 if (budgeted) checkVideoBudget(this.taskBudget, engine.name, retryDuration);
@@ -3894,7 +3898,7 @@ ${shots.map((s, i) => {
               gen: () => this.klingService!.generateVideo('', t2vPrompt, { duration: 5, aspectRatio: this.videoAspect() }),
             });
 
-            for (const engine of passBEngines) {
+            for (const engine of migrateAttempts(passBEngines, e => e.name, migration)) {
               try {
                 const retryDuration = engine.name === 'Minimax' ? 6 : 5;
                 if (budgeted) checkVideoBudget(this.taskBudget, engine.name, retryDuration);
@@ -4231,7 +4235,9 @@ ${shots.map((s, i) => {
         return (await klingWithCharacters(this.klingService!, engineFrame, subjectRefs, videoPrompt, o)) || this.klingService!.generateVideo(engineFrame, videoPrompt, o);
       },
     };
-    const attempts = (await import('@/lib/regen-hermetic')).hermeticRegenAttempts(await (await import('@/lib/regen-registry')).withRegistryRegen(regenOrder.map((e) => ({ name: e, gen: genByEngine[e] })), { billing: { userId: this.userId, projectId: options?.projectId || this.projectId || undefined }, prompt: videoPrompt, frame: engineFrame, subjects: subjectRefs, aspectRatio: this.videoAspect(), durationSec: duration, shotNumber, tailFrame: !!options?.tailFrameUrl, notice: (t: string) => this.refNotice(t) }), { prompt: videoPrompt, durationS: duration, aspect: this.videoAspect() }); // v12.459:MOCK_ENGINES=1 时全封闭;v13.31:配了方舟 Seedance 也进这条链
+    const candidates = (await import('@/lib/regen-hermetic')).hermeticRegenAttempts(await (await import('@/lib/regen-registry')).withRegistryRegen(regenOrder.map((e) => ({ name: e, gen: genByEngine[e] })), { billing: { userId: this.userId, projectId: options?.projectId || this.projectId || undefined }, prompt: videoPrompt, frame: engineFrame, subjects: subjectRefs, aspectRatio: this.videoAspect(), durationSec: duration, shotNumber, tailFrame: !!options?.tailFrameUrl, notice: (t: string) => this.refNotice(t) }), { prompt: videoPrompt, durationS: duration, aspect: this.videoAspect() }); // v12.459:MOCK_ENGINES=1 时全封闭;v13.31:配了方舟 Seedance 也进这条链
+    const migration = await projectVideoMigration(options?.projectId || this.projectId);
+    const attempts = migrateAttempts(candidates, a => a.name, migration);
 
     let isAnimatic = false;
     videoUrl = '';

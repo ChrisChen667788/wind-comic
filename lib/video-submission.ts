@@ -5,7 +5,12 @@ export class SubmissionPending extends Error {
     super(proofMessage);
   }
 }
-export type SubmissionScope = { projectId: string; run: string; shot: number };
+export type SubmissionScope = {
+  projectId: string;
+  run: string;
+  shot: number;
+  migration?: import('./video-migration').VideoMigration | null;
+};
 export type SubmissionRecord = {
   id: string;
   shot_number: number;

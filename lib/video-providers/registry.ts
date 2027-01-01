@@ -1,3 +1,4 @@
+import { migrateAttempts } from '../video-migration';
 import { SubmissionPending, type SubmissionScope } from '@/lib/video-submission';
 import { stopOnHardBudget } from '@/lib/production-limit';
 /**
@@ -232,7 +233,7 @@ export async function dispatchVideoGenerate(
     durationSec: input.durationSec,
     inlineImages: hasInlineImages(input),
   };
-  const chain = selectProviders(sel);
+  const chain = migrateAttempts(selectProviders(sel), p => p.id, scope?.migration);
 
   const tried: VideoDispatchResult['tried'] = [];
 
@@ -256,8 +257,8 @@ export async function dispatchVideoGenerate(
   // 与图像注册表 v12.397 的「丢掉参考图再试一轮」同理:有一条没带上这些图的片,好过这一镜没有;但必须说出来。
   const bare = stripInline(input);
   // 这一轮本来就是降级:只按首帧挑(有公网首帧要 I2V,没有要 T2V),不再要求尾帧 / 多主体 —— 剩下的公网角色图收得下的用,收不下的忽略
-  const textOnly = selectProviders({ ...sel, hasFirstFrame: !!bare.firstFrameUrl, hasLastFrame: false, hasSubjectReference: false, inlineImages: false })
-    .filter((p) => !chain.some((c) => c.id === p.id));
+  const textOnly = migrateAttempts(selectProviders({ ...sel, hasFirstFrame: !!bare.firstFrameUrl, hasLastFrame: false, hasSubjectReference: false, inlineImages: false })
+    .filter((p) => !chain.some((c) => c.id === p.id)), p => p.id, scope?.migration);
   if (!textOnly.length) {
     if (!chain.length) tried.push({ id: '(chain-empty)', error: `首帧 / 角色图存在本机(内嵌图),能带着它们出片的引擎一个都没有(要声明 acceptsInlineImages);${diagnoseEmptyChain({ ...sel, inlineImages: false }).reason}` });
     return { result: null, tried };

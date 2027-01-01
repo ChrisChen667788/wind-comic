@@ -266,6 +266,25 @@ async function main() {
     assert.deepEqual(await repo.videoReceipts(randomUUID()),[]);
     await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
     console.log('OK video cost evidence separates receipts estimates and unknowns');
+    const migration = requireLocal('./lib/repos/video-migration-repo.ts');
+    const before = await repo.submitVideoOnce({projectId:id,shot:1,run:randomUUID()},'veo',0,async () => ({
+      provider:'veo',videoUrl:'https://example.invalid/clip',
+    }));
+    const original = await repo.videoReceipts(id);
+    assert.equal(original.length,1);
+    assert.equal(before.provider,'veo');
+    assert.equal((await migration.migrationImpact(u.id,'veo')).find(p=>p.id===id).receipts,1);
+    const change = (who) => migration.setVideoMigration(who,id,'','veo','minimax-video');
+    assert.equal(await change(randomUUID()),false);
+    assert.deepEqual((await Promise.all([change(u.id),change(u.id)])).sort(),[false,true]);
+    const active = (await migration.migrationImpact(u.id,'veo')).find(p=>p.id===id);
+    assert.deepEqual(active.active,{from:'veo',to:'minimax-video'});
+    assert.equal(await migration.setVideoMigration(u.id,id,active.revision,'veo',null),true);
+    assert.equal(await change(u.id),false);
+    assert.deepEqual(await repo.videoReceipts(id),original);
+    await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
+    console.log('OK project video migration keeps receipts after a concurrent change and rollback');
+
 
   }
   {

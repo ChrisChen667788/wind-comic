@@ -9,6 +9,7 @@ import {
   type SubmissionRecord,
   type SubmissionScope,
 } from '../video-submission';
+import { videoProviderFamily } from '../video-migration';
 import { publicVideoLabels } from '../shot-video-capabilities';
 import { isHardBudget } from '../production-limit';
 import type { VideoGenerateResult } from '../video-providers/types';
@@ -104,13 +105,14 @@ export async function submitVideoOnce(
   generate: () => Promise<VideoGenerateResult>,
 ) {
   const id = digest(JSON.stringify([scope.projectId, scope.run, scope.shot, provider, attempt]));
+  const labelId = typeof attempt === 'number' ? provider : videoProviderFamily(provider);
   const at = now();
   const ticket: Ticket = { id, sent: false, accepted: false, rejected: false };
   try {
     await getDbDriver().run(
       `INSERT INTO project_video_submissions(id,run_digest,project_id,shot_number,provider,status,submitted_at,updated_at)
       VALUES(?,?,?,?,?,'sending',?,?)`,
-      [id, digest(scope.run), scope.projectId, scope.shot, publicVideoLabels([{ id: provider }])[0], at, at],
+      [id, digest(scope.run), scope.projectId, scope.shot, publicVideoLabels([{ id: labelId }])[0], at, at],
     );
   } catch {
     // Includes both duplicate operation IDs and another run with an unresolved send.
