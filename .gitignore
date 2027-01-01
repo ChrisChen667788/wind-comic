@@ -124,3 +124,6 @@ videos/wind-comic-promo/compositions/frames/assets/
 /public/vendor/mediapipe/vision_wasm_internal.js
 
 /data/.provider-settings/
+
+# Local render cache and private offline deliverables
+.wind-comic-offline/

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { TransitionPanel, type JoinInput } from './transition-panel';
+import { OfflineTemplate } from './offline-template';
 import { ClipSpeedPanel } from './clip-speed-panel';
 import type { SpeedPlan, SpeedSnapshot } from '@/lib/clip-speed';
 import { describeClipColor } from '@/lib/clip-color';
@@ -399,6 +400,7 @@ export function ClipTrimPanel({
             )}
           </>
         )}
+        <OfflineTemplate shots={shots} />
       </fieldset>
       {(busy || notice) && (
         <p role="status" className="mt-2">
