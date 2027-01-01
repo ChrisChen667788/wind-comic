@@ -1177,12 +1177,34 @@ async function main() {
       assert.deepEqual((await choose(payload)).card.target,goal);
       await choose({...payload,action:'withdraw',note:'correction'});
       await assert.rejects(choose(payload),VersionChanged);
+      {
+        const {productionSources,editProduction}=requireLocal('./lib/repos/production-sources.ts');
+        const orig=()=>productionSources(id,kit.id,true);
+        const info=await orig();
+        assert.deepEqual(info.boards,[3]);
+        const declared={action:'save',kitId:kit.id,revision:0,stamp:info.stamp,entries:[{shot:3,method:'capture',code:info.sources.find(s=>s.name==='side').code}]};
+        const record=v=>editProduction(id,kit.id,true,v);
+        const both=await Promise.allSettled([record(declared),record(declared)]);
+        assert.equal(both.filter(r=>r.status==='fulfilled').length,1);
+        assert(both.find(r=>r.status==='rejected').reason instanceof VersionChanged);
+        const change={revision:1,kitId:kit.id,stamp:info.stamp,attest:true,action:'approve'};
+        await record(change);
+        const auth={...change,revision:2,action:'export'};
+        const proofCard=await record(auth);
+        assert.equal(proofCard.card.shots[0].sources[0].reference,declared.entries[0].code);
+        assert(!JSON.stringify(proofCard).includes('side'));
+        await record({...auth,action:'withdraw'});
+        await assert.rejects(record(auth),VersionChanged);
+      }
+
 
 
       assert(await deleteProjectCascade(id,u.id));
       assert.equal(await readProductLock(id,kit.id),null);
       assert.equal(await db.get('SELECT kit_id FROM project_product_views WHERE project_id=?',[id]),null);
       assert.equal(await db.get('SELECT kit_id FROM project_client_versions WHERE project_id=?',[id]),null);
+      assert.equal(await db.get('SELECT kit_id FROM project_production_sources WHERE project_id=?',[id]),null);
+      console.log('OK production sources concurrent save, attestation, reference, withdrawal and cascade');
       console.log('OK client versions concurrent submission, export, withdrawal and cascade');
       console.log('OK product views CAS, editor selection, approved PNG, independent slots and removal');
       console.log('OK product protection concurrent approval, PNG and cascade');

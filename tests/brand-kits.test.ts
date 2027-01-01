@@ -1049,3 +1049,142 @@ it('forbids mixed variants, duplicate output paths and unapproved or unchanged t
   sheet.rows[2].scope = '单人装';
   expect(proposeLayers(kit, sheet, plan)).toBeNull();
 });
+
+import {
+  GET as getSources,
+  POST as postSources,
+} from '@/app/api/projects/[id]/brand-kits/[kitId]/sources/route';
+import type { ProductionReport } from '@/lib/production-sources';
+import { editProduction } from '@/lib/repos/production-sources';
+it('requires per-shot attestation, excludes private references and invalidates an approved shot after a same-path rewrite', async () => {
+  const a = await setup(),
+    kit = await a.add();
+  const ctx = { params: Promise.resolve({ id: a.id, kitId: kit.id }) };
+  const get = () => getSources(new Request('http://localhost'), ctx);
+  const read = async () => (await (await get()).json()) as ProductionReport;
+  const send = (payload: unknown) => postSources(a.post(payload), ctx);
+  const temp = await mkdtemp(join(tmpdir(), 'sources-proof-'));
+  try {
+    expect((await get()).status).toBe(409);
+    const file = join(temp, 'internal-demo.mp4'),
+      photo = join(temp, 'internal-frame.png');
+    await runFfmpeg([
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=320x180:rate=24:duration=1',
+      '-c:v',
+      'libx264',
+      '-threads',
+      '2',
+      file,
+    ]);
+    const render = (background: string) =>
+      sharp({ create: { width: 9, height: 11, channels: 3, background } })
+        .png()
+        .toBuffer();
+    const original = await render('#556699');
+    await writeFile(photo, original);
+    await createAsset({
+      projectId: a.id,
+      type: 'final_video',
+      name: 'private',
+      data: { brandRun: { ...kit, run: 'internal' } },
+      mediaUrls: [serveFilePathUrl(file)],
+    });
+    await createAsset({
+      projectId: a.id,
+      type: 'prop',
+      name: '私人原件',
+      mediaUrls: [serveFilePathUrl(photo)],
+    });
+    for (const i of [1, 3])
+      await createAsset({
+        projectId: a.id,
+        type: 'storyboard',
+        name: 'board',
+        shotNumber: i,
+        data: { version: 1 },
+      });
+    for (const row of (await a.load()).rights.rows.filter((r) => r.state !== 'ok'))
+      expect(await setRights(a.id, { ...row, source: '委托证明', scope: 'commercial', expires: '' })).toBe(
+        200,
+      );
+    const req = vi.fn();
+    vi.stubGlobal('fetch', req);
+    const state = await read();
+    expect(state.boards).toEqual([1, 3]);
+    expect(state.sources).toHaveLength(1);
+    const code = state.sources[0].code;
+    expect(code).toMatch(/^[0-9a-f]{24}$/);
+    const first = { shot: 1, method: 'capture', code };
+    const body = { kitId: kit.id, stamp: state.stamp, revision: 0, action: 'save' };
+    const enter = { ...body, entries: [first] };
+    expect((await send({ ...body, entries: [first, first] })).status).toBe(400);
+    for (const bad of [{ method: 'unsupported' }, { code: 'x' }, { shot: 2 }])
+      expect((await send({ ...body, entries: [{ ...first, ...bad }] })).status).toBe(400);
+    expect((await send({ ...enter, kitId: 'other' })).status).toBe(409);
+    actor.sub = a.viewer;
+    expect((await get()).status).toBe(403);
+    db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(
+      a.id,
+      a.viewer,
+    );
+    expect((await send(enter)).status).toBe(403);
+    actor.sub = a.owner;
+    await expect(
+      editProduction(a.id, kit.id, true, enter, undefined, async () => false),
+    ).rejects.toBeInstanceOf(DecisionDenied);
+    expect((await send(enter)).status).toBe(200);
+    const approve = { ...body, action: 'approve', attest: true, revision: 1 };
+    expect((await send(approve)).status).toBe(409);
+    const all = [
+      first,
+      ...['generated', 'composite', 'retouch'].map((method) => ({
+        shot: 3,
+        method,
+        code,
+        name: 'private',
+        url: 'local',
+      })),
+    ];
+    expect((await send({ ...body, revision: 1, entries: all })).status).toBe(200);
+    expect((await send({ ...approve, revision: 2, attest: false })).status).toBe(400);
+    expect((await send({ ...approve, revision: 2 })).status).toBe(200);
+    const release = { ...body, revision: 3, action: 'export' };
+    expect((await send({ ...release, entries: all })).status).toBe(400);
+    const response = await send(release);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    const card = await response.json();
+    expect(card.shots).toEqual([
+      { shot: 1, sources: [{ method: '实拍', reference: code }] },
+      { shot: 3, sources: ['生成', '合成', '人工修订'].map((method) => ({ method, reference: code })) },
+    ]);
+    expect(JSON.stringify(card)).not.toMatch(
+      /private|internal|local|私人|源文件|委托|serve-file|http:|https:|[\\/](?:Users|tmp)/,
+    );
+    expect(JSON.stringify(card)).not.toContain(kit.id);
+    expect((await read()).sources.find((v) => v.code === code)?.name).toBe('私人原件');
+    await writeFile(photo, await render('#121213'));
+    expect((await read()).stale).toBe(true);
+    expect((await send(release)).status).toBe(409);
+    await writeFile(photo, original);
+    expect((await send({ ...release, action: 'withdraw' })).status).toBe(200);
+    expect((await send({ ...release, revision: 4 })).status).toBe(409);
+    await createAsset({ projectId: a.id, type: 'storyboard', name: 'reshoot', shotNumber: 3, version: 2 });
+    const changed = await read();
+    expect(changed.boards).toEqual([1, 3]);
+    expect(changed.stale).toBe(true);
+    expect(req).not.toHaveBeenCalled();
+    expect(await deleteProjectCascade(a.id, a.owner)).toBe(true);
+    expect(
+      db.prepare('SELECT * FROM project_production_sources WHERE project_id=?').get(a.id),
+    ).toBeUndefined();
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}, 60000);

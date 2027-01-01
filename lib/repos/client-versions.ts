@@ -144,7 +144,7 @@ export async function versions(id: string, kitId: string, owner: boolean, signal
     canDecide: owner,
     pending: rights.pending,
   };
-  return { kit, report };
+  return { kit, report, rights };
 }
 export async function decideVersion(
   id: string,
