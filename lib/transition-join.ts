@@ -35,17 +35,21 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
     const t = (f: number) => frameTime(f, rate).toFixed(9),
       samples = (f: number) => Math.round(frameTime(f, rate) * 48000);
     const filters: string[] = [];
+    const tracks: string[] = [];
+    const length = samples(output);
+    const fadeStart = samples(offset);
+    const fadeLength = samples(offset + overlap) - fadeStart;
     const sound = a.sound || b.sound;
     for (const [i, r] of [request.left, request.right].entries()) {
       const pad = i ? after : before;
-      const freeze = pad
-        ? i
-          ? ',tpad=start_mode=clone:start=' + pad
-          : ',tpad=stop_mode=clone:stop=' + pad
+      // FFmpeg 7.0 loses the declared frame rate after setpts, which xfade
+      // requires. Give fps one lookahead frame even on a single-frame trim,
+      // then discard that guard before mixing. A hard cut needs neither.
+      const freeze = overlap
+        ? ',tpad=start_mode=clone:start=' + (i ? pad : 0) + ':stop_mode=clone:stop=' + (i ? 1 : pad + 1)
         : '';
-      // Inputs already have identical verified constant frame rates. Use integer
-      // ticks, including at a one-frame join. Another fps pass can drop a tail.
       const normalize = ',setsar=1,format=yuv444p,settb=1/(' + rate + '),setpts=N';
+      const cfr = overlap ? ',fps=' + rate + ',trim=end_frame=' + (r.end - r.start + pad) : '';
       filters.push(
         '[' +
           i +
@@ -53,29 +57,37 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
           r.start +
           ':end_frame=' +
           r.end +
-          ',setpts=PTS-STARTPTS' +
           freeze +
           normalize +
+          cfr +
           '[v' +
           i +
           ']',
       );
-      if (sound) {
-        const len = samples(r.end - r.start + pad);
-        const original = (i ? b : a).sound;
-        const audio = original
-          ? '[' +
+      // With short or asymmetric inputs FFmpeg 7 can end acrossfade before
+      // draining both streams. Place actual audio on the output sample clock
+      // and fade each side independently. A missing track is simply silence.
+      if ((i ? b : a).sound) {
+        const delay = i ? samples(offset + pad) : 0;
+        const label = '[a' + i + ']';
+        tracks.push(label);
+        filters.push(
+          '[' +
             i +
-            ':a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,atrim=start_sample=' +
+            ':a:0]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo' +
+            ',atrim=start_sample=' +
             samples(r.start) +
             ':end_sample=' +
             samples(r.end) +
-            ',asetpts=PTS-STARTPTS' +
-            (i && pad ? ',adelay=' + samples(pad) + 'S:all=1' : '') +
+            ',asetpts=N/SR/TB' +
+            (delay ? ',adelay=' + delay + 'S:all=1' : '') +
             ',apad=whole_len=' +
-            len
-          : 'anullsrc=sample_rate=48000:channel_layout=stereo';
-        filters.push(audio + ',atrim=end_sample=' + len + ',asetpts=N/SR/TB[a' + i + ']');
+            length +
+            ',atrim=end_sample=' +
+            length +
+            (overlap ? ',afade=t=' + (i ? 'in' : 'out') + ':ss=' + fadeStart + ':ns=' + fadeLength : '') +
+            label,
+        );
       }
     }
     const mix = overlap
@@ -84,9 +96,9 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
     filters.push('[v0][v1]' + mix + ',trim=end_frame=' + output + ',settb=1/(' + rate + '),setpts=N[v]');
     if (sound)
       filters.push(
-        '[a0][a1]' +
-          (overlap ? 'acrossfade=nb_samples=' + samples(overlap) : 'concat=n=2:v=0:a=1') +
-          ',asetpts=N/SR/TB[a]',
+        tracks.join('') +
+          (tracks.length === 2 ? 'amix=inputs=2:normalize=0:duration=longest,' : '') +
+          'asetpts=N/SR/TB[a]',
       );
     await promisify(execFile)(
       resolveFFmpegPath(),
