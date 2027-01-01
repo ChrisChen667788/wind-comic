@@ -38,6 +38,7 @@ import { ReviewStatusBadge } from '@/components/project/review-status-badge';
 import dynamic from 'next/dynamic';
 import { VisionAuditTab } from '@/components/project/vision-audit-tab';
 import { OneClickFilmPanel } from '@/components/project/oneclick-film-panel';
+import { RoughCut } from '@/components/project/rough-cut';
 import { VideoReceiptsPanel } from '@/components/project/video-receipts-panel';
 import { VideoProfilePanel } from '@/components/project/video-profile-panel';
 import { CostAttributionPanel } from '@/components/project/cost-attribution-panel';
@@ -1187,6 +1188,7 @@ export default function ProjectDetailPage() {
           {/* v8.0 技术监看台 — 视频示波器 + EDL/XML 出片对接 */}
           {activeTab === 'monitor' && (
             <div className="space-y-4">
+              <RoughCut key={'rough-'+id} projectId={id} />
               <MonitorTab projectId={id} storyboards={storyboards} />
               {/* v9.6.5 T3 性能成本:项目级成本归因 */}
               <VideoReceiptsPanel key={'receipts-'+id} projectId={id} />

@@ -13,6 +13,7 @@ import { HardBudgetError, stopOnHardBudget } from '@/lib/production-limit';
  */
 import { HybridOrchestrator } from '@/services/hybrid-orchestrator';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
+import { arrivingVideos } from '@/lib/partial-rough-cut';
 import { getDbDriver } from '@/lib/db-driver';
 import { updateAssetBySelector, listAssetsByType, upsertAsset } from '@/lib/repos/asset-repo';
 import { getProject, getProjectLanguage, insertProjectFull, recordProjectLanguage, updateProjectById, upsertLockedCharacters } from '@/lib/repos/project-repo';
@@ -109,6 +110,21 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
   let scenes: any[] = [];
   let storyboards: any[] = [];
   let videos: any[] = [];
+  const arrivals = arrivingVideos(async (v) => {
+    const mediaUrls = [v.videoUrl];
+    if (v.coverImageUrl) mediaUrls.push(v.coverImageUrl);
+    return saveAsset(projectId, 'video', `视频 ${v.shotNumber}`, {
+      shotId: v.shotId ?? script?.shots?.find((s: { shotNumber?: number }) => s?.shotNumber === v.shotNumber)?.shotId,
+      duration: v.duration || 5,
+      status: v.status,
+      referenceTrace: v.referenceTrace,
+      sourceDurationSeconds: v.sourceDurationSeconds,
+      nativeAudio: v.nativeAudio === true,
+      coverImageUrl: v.coverImageUrl || null,
+      isAnimatic: !!(v as any).isAnimatic, // v12.150:降级标记落库,批量补渲据此识别
+    }, mediaUrls, v.shotNumber);
+  });
+  let receiveVideo = false;
   let editResult: any = null;
   let review: any = null;
   const requirements = input.requirements ?? readCreationRequirements(idea);
@@ -130,6 +146,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     const orchestrator = new HybridOrchestrator();
     orchestrator.creationRequirements = requirements;
     orchestrator.onProgress = (type, data) => {
+      if (receiveVideo && type === 'videoClip' && data?.status === 'completed') arrivals.add(data);
       send(type, data);
       // v12.143:草图锁的每镜草图落 storyboard-sketch 资产(面板展示/重生复用);fire-and-forget
       if (type === 'storyboardSketch' && data && typeof data === 'object') {
@@ -948,32 +965,21 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       } else {
         if (doneVideoShots.size > 0) send('status', { message: `[续跑] 已有 ${doneVideoShots.size} 镜视频,补生成 ${pendingBoards.length} 镜` });
         send('status', { message: `AI 视频制作正在逐条生成视频（${providerLabel}，共 ${pendingBoards.length} 个镜头）...` });
+        receiveVideo = true;
         const made = await orchestrator.runVideoProducer(pendingBoards, activeProvider, characters, scenes, script, input.videoRunId)
           .catch((error: unknown) => {
             if (!(error instanceof HardBudgetError || error instanceof SubmissionPending)) throw error;
             stopped = error instanceof SubmissionPending ? new SubmissionPending() : new HardBudgetError();
             return error.completed;
           });
+        // Reconcile only results from this run. A checkpoint is a lossy projection
+        // and writing it back would discard provenance and restart old transfers.
+        for (const v of made) arrivals.add(v);
         videos = [...cp.videos, ...made].sort((a: any, b: any) => (a.shotNumber ?? 0) - (b.shotNumber ?? 0));
       }
       send('agents', orchestrator.getAllAgents());
       send('videos', videos); // 发送完整视频列表（前端可能已通过 videoClip 逐条收到）
-      // 保存镜头视频和封面图到资产库
-      for (const v of videos as any[]) {
-        if (v.videoUrl && !v.videoUrl.startsWith('data:')) {
-          const mediaUrls = [v.videoUrl];
-          if (v.coverImageUrl) mediaUrls.push(v.coverImageUrl);
-          await saveAsset(projectId, 'video', `视频 ${v.shotNumber}`, {
-            duration: v.duration || 5,
-            status: v.status,
-            referenceTrace: v.referenceTrace,
-            sourceDurationSeconds: v.sourceDurationSeconds,
-            nativeAudio: v.nativeAudio === true,
-            coverImageUrl: v.coverImageUrl || null,
-            isAnimatic: !!(v as any).isAnimatic, // v12.150:降级标记落库,批量补渲据此识别
-          }, mediaUrls, v.shotNumber);
-        }
-      }
+      await arrivals.flush();
       if (stopped) throw stopped;
     } catch (e) {
       if (e instanceof SubmissionPending) throw e;
@@ -981,7 +987,9 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       console.error('[Stream] Video Producer failed:', e);
       send('status', { message: '视频生成出错，继续下一步...' });
     } finally {
+      receiveVideo = false;
       clearInterval(heartbeatInterval);
+      await arrivals.flush();
     }
 
     // Guard resumed and edited scripts at the last boundary before voice and subtitle work.
@@ -1279,13 +1287,13 @@ async function persistFirstValid(urls?: string[]): Promise<string | null> {
 // v9.0.1b: async + 走 asset-repo (双驱动). 调用方需 await (各 forEach 已改 for...of)。
 // INSERT 同步落库 (persistent_url 留空) 仍是毫秒级, 不拖 SSE; 慢的是后台 persistFirstValid 落盘,
 // 那一步保持 fire-and-forget (await 只覆盖 INSERT, 不覆盖 fetch)。
-async function saveAsset(projectId: string, type: string, name: string, data: any, mediaUrls?: string[], shotNumber?: number): Promise<void> {
+async function saveAsset(projectId: string, type: string, name: string, data: any, mediaUrls?: string[], shotNumber?: number): Promise<boolean> {
   try {
     // 先检查项目是否存在 (projects 表读 — v9.0.2 再迁, 此处保持 raw)
     const projectExists = await getDbDriver().get('SELECT id FROM projects WHERE id = ?', [projectId]);
     if (!projectExists) {
       console.error(`[DB] Cannot save asset: project ${projectId} does not exist`);
-      return;
+      return false;
     }
 
     // v10.4.2: 幂等写 —— 同 (type, shot|name) 不再重复 INSERT(续跑/重跑自然去重)
@@ -1305,7 +1313,7 @@ async function saveAsset(projectId: string, type: string, name: string, data: an
         void transferVideo(projectId, { initial: transfer }).catch(() => {
           console.warn('[DB] 视频转存中断，请从项目回执重新取回。');
         });
-        return;
+        return true;
       }
       // Secondary video URLs are covers, never substitutes for a failed clip.
       void persistFirstValid(type === 'video' ? mediaUrls.slice(0, 1) : mediaUrls).then(async (url) => {
@@ -1318,7 +1326,9 @@ async function saveAsset(projectId: string, type: string, name: string, data: an
         }
       }).catch(() => { /* swallow — persistFirstValid 已内部捕获 */ });
     }
+    return true;
   } catch (e) {
     console.error(`[DB] Asset save failed (${type}/${name}):`, e);
+    return false;
   }
 }

@@ -337,6 +337,30 @@ async function main() {
       assert.equal(await transfer.transferVideo(id,{initial}),'stale');
       await db.run('DELETE FROM project_assets WHERE id=?',[fresh.assetId]);
       console.log('OK video transfer state survives restarts and stale downloads are rejected');
+      const cutProject=randomUUID();
+      const cutRoute=requireLocal('./app/api/projects/[id]/rough-cut/route.ts');
+      const readCut=async()=> {
+        const out=await cutRoute.GET(req(),{params:Promise.resolve({id:cutProject})});
+        assert.equal(out.status,200);
+        return (await out.json()).slots;
+      };
+      const created=new Date().toISOString();
+      await db.run("INSERT INTO projects(id,user_id,title,status,created_at,updated_at) VALUES(?,?,'preview','active',?,?)",[cutProject,u.id,created,created]);
+      try {
+        const shots=[8,3,12].map(shotNumber=>({shotNumber,duration:4}));
+        await videoAssets.createAsset({projectId:cutProject,type:'script',name:'剧本',data:{shots}});
+        const clip='/api/serve-file?key='+'1'.repeat(32);
+        await videoAssets.upsertAsset({projectId:cutProject,type:'video',name:'clip',shotNumber:3,mediaUrls:[clip],data:{status:'completed'}});
+        assert.deepEqual((await readCut()).map(x=>[x.number,x.url]),[[8,null],[3,clip],[12,null]]);
+        await db.run("UPDATE project_assets SET stale=1 WHERE project_id=? AND type='video'",[cutProject]);
+        const staleSlot=(await readCut())[1];
+        assert.equal(staleSlot.url,null);
+        assert.equal(staleSlot.reason,'版本已变化');
+      } finally {
+        await db.run('DELETE FROM project_assets WHERE project_id=?',[cutProject]);
+        await db.run('DELETE FROM projects WHERE id=?',[cutProject]);
+      }
+      console.log('OK rough cut keeps script gaps and rejects stale clips');
 
     }
 
