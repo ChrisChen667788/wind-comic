@@ -1247,6 +1247,38 @@ async function main() {
     const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
     const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
     const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const {readLocations,saveLocation,locationImage,LocationConflict}=requireLocal('./lib/repos/location-cards.ts');
+    const {serveFilePathUrl}=requireLocal('./lib/serve-file-sign.ts');
+    const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+    const sharp=requireLocal('sharp');
+    const temp=await fs.mkdtemp(path.join(os.tmpdir(),'locations-'));
+    try {
+      const {id}=await createProject({userId:u.id,title:'Location catalog'});
+      const file=path.join(temp,'bridge.png');
+      await sharp({create:{width:32,height:16,channels:3,background:'#209080'}}).png().toFile(file);
+      await createAsset({projectId:id,type:'scene',name:'bridge',mediaUrls:[serveFilePathUrl(file)]});
+      const [r]=(await projectRights(id,'public')).rows;
+      assert.equal(await setRights(id,{...r,source:'Local collection',scope:'public',expires:''}),200);
+      const [photo]=(await readLocations(id,true)).photos;
+      const v={name:'Stone Bridge',area:'East',aliases:['Arch'],date:'2024-06-12',season:'夏',pronunciation:'Stone Bridge',photo,revision:0};
+      await assert.rejects(saveLocation(id,'stranger',v),LocationConflict);
+      const saved=await saveLocation(id,u.id,v);
+      await saveLocation(id,u.id,{...v,area:'West'});
+      assert.equal((await readLocations(id,false)).cards.length,2);
+      assert.equal((await sharp(await locationImage(id,saved.id,1)).metadata()).format,'webp');
+      const concurrent=await Promise.allSettled(['Spring','Summer'].map(word=>saveLocation(id,u.id,{...v,...saved,aliases:[word]})));
+      assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
+      assert(concurrent.some(x=>x.status==='rejected' && x.reason instanceof LocationConflict));
+      await assert.rejects(locationImage(id,saved.id,1),LocationConflict);
+      assert(await deleteProjectCascade(id,u.id));
+      assert.equal((await readLocations(id,false)).cards.length,0);
+      console.log('OK location namesakes, project scope, conflicting edits, source and cascade');
+    } finally { await fs.rm(temp,{recursive:true,force:true}); }
+  }
+  {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
     const {cardOptions,publicCharacterCard,StaleCard}=requireLocal('./lib/repos/character-card.ts');
     const p=await createProject({userId:u.id,title:'card test'});
     await createAsset({projectId:p.id,type:'character',name:'主角',mediaUrls:['https://example.invalid/not-local.png']});

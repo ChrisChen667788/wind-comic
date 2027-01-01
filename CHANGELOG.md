@@ -177,6 +177,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Approved layers · 成批更换已批准的价签 | [v14.139.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.139.0) | [Update approved price layers without regenerating video](docs/layer-batch.md) |
 | Production sources · 逐镜说明制作来源 | [v14.140.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.140.0) | [Trace the source of each shot](docs/production-sources.md) |
 | Channel package · 下载渠道发行包 | [v14.141.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.141.0) | [Package media and delivery details for a channel](docs/channel-package.md) |
+| Location cards · 景点资料卡 | [v14.142.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.142.0) | Find a site by district or alias and check its photo source before reuse. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
