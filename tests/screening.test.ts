@@ -171,3 +171,41 @@ it('caps concurrent invitations per episode, then reuses space after a revocatio
   expect((await publish(next.draft)).status).toBe(200);
   expect((await open(first.key)).status).toBe(404);
 });
+
+it('binds the visible project label and exact expiry to the output and the producer inventory', async () => {
+  const p = await draft();
+  const code = p.preview.watermark;
+  expect(code).toMatch(/^WC-[0-9]{8}\/[0-9]{4}$/);
+  expect(screeningClip).toHaveBeenCalledWith(
+    expect.stringContaining('serve-file'),
+    expect.any(AbortSignal),
+    code,
+    p.preview.expires,
+  );
+  const reply = await (await publish(p.draft)).json();
+  const active = (await list()).active[0];
+  expect(active.watermark).toBe(code);
+  expect(reply.active).toEqual(active);
+  const body = await (await open(reply.url.split('#')[1])).json();
+  expect(Object.keys(body).sort()).toEqual(['clips', 'episode', 'expires', 'watermark']);
+  expect(body.watermark).toBe(code);
+  expect(body.expires).toBe(active.expires);
+  expect(JSON.stringify(body)).not.toMatch(
+    /serve-file|not-public|fingerprint|budget|cost|@example|secret|owner|project_id/,
+  );
+});
+it('keeps published legacy previews recognizable and refuses to publish unmarked drafts', async () => {
+  const prev = await invite();
+  const p = await draft();
+  for (const link of [prev.link, p.draft]) {
+    const r = db.prepare('SELECT scope FROM project_screenings WHERE id=?').get(link) as { scope: string };
+    const scope = JSON.parse(r.scope);
+    delete scope.watermark;
+    db.prepare('UPDATE project_screenings SET scope=? WHERE id=?').run(JSON.stringify(scope), link);
+  }
+  expect((await publish(p.draft)).status).toBe(409);
+  const response = await open(prev.key);
+  expect(response.status).toBe(200);
+  expect((await response.json()).watermark).toBeUndefined();
+  expect((await list()).active[0].watermark).toBeUndefined();
+});

@@ -4,13 +4,14 @@ import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { resolveFFmpegPath, resolveFFprobePath } from './ffmpeg-bin';
+import { screeningMarkPng } from './screening-mark';
 import { readLocalMedia } from './handoff-media';
 
 const run = promisify(execFile);
 export class ScreeningError extends Error {}
 // The visitor never receives a storage URL, an original stream or arbitrary MP4 metadata.
 // Decode only a verified local MP4. Fail a long or oversized clip instead of silently cropping.
-export async function screeningClip(url: string, signal: AbortSignal) {
+export async function screeningClip(url: string, signal: AbortSignal, watermark: string, expires: string) {
   const file = await readLocalMedia(url, signal);
   if (file.state !== 'ready' || file.bytes.toString('ascii', 4, 8) !== 'ftyp')
     throw new ScreeningError('仅支持已保存到本机的 MP4 视频。');
@@ -45,6 +46,8 @@ export async function screeningClip(url: string, signal: AbortSignal) {
       data.streams.some((s: { width: number; height: number }) => s.width * s.height > 10000000)
     )
       throw new ScreeningError('单镜需有视频画面，时长不超过 30 秒，画面不超过 1000 万像素。');
+    const mark = join(dir, 'preview.png');
+    await writeFile(mark, await screeningMarkPng(watermark, expires), { mode: 0o600, flag: 'wx' });
     await run(
       resolveFFmpegPath(),
       [
@@ -59,8 +62,12 @@ export async function screeningClip(url: string, signal: AbortSignal) {
         '2',
         '-i',
         src,
+        '-i',
+        mark,
+        '-filter_complex',
+        "[0:V:0]scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1,pad='max(iw,188)':'max(ih,52)':(ow-iw)/2:(oh-ih)/2[base];[base][1:v]overlay=8:8:eof_action=repeat:repeatlast=1[preview]",
         '-map',
-        '0:V:0',
+        '[preview]',
         '-map',
         '0:a:0?',
         '-map_metadata',
@@ -71,8 +78,6 @@ export async function screeningClip(url: string, signal: AbortSignal) {
         '-1',
         '-sn',
         '-dn',
-        '-vf',
-        'scale=640:640:force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1',
         '-c:v',
         'libx264',
         '-threads',

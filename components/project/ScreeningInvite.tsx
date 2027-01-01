@@ -63,7 +63,7 @@ export function ScreeningInvite({ projectId }: { projectId: string }) {
       <summary className="cursor-pointer text-amber-200">邀请审片 · 只发选定镜头</summary>
       <p className="my-2 leading-5 text-white/70">
         接收人无需加入项目。每次选一集、最多 6 镜，每镜一版。仅可选择授权允许公开、已存本机且不超过 30 秒的
-        MP4。
+        MP4。预览左上角会写入项目代号、邀请编号及到期时间，原片不变。
       </p>
       {!inventory ? (
         <button type="button" className={button} disabled={busy} onClick={() => load(projectId)}>
@@ -198,7 +198,8 @@ export function ScreeningInvite({ projectId }: { projectId: string }) {
               {inventory.active.map((a, i) => (
                 <div key={a.id} className="flex items-center justify-between gap-1 py-1">
                   <span>
-                    #{i + 1} · 镜头 {a.shots.join('、')}
+                    {a.watermark || '旧版无水印'}
+                    <br />#{i + 1} · 镜头 {a.shots.join('、')}
                     <br />
                     {new Date(a.expires).toLocaleString('zh-CN')} 到期
                   </span>

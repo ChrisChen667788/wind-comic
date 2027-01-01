@@ -5,13 +5,14 @@ import { projectAttachment, projectRights } from './asset-rights';
 import { listAssetsByType } from './asset-repo';
 import { stateLabels } from '../asset-rights';
 import { ScreeningError, screeningClip } from '../screening-clip';
+import { screeningMark } from '../screening-mark';
 import type { Screening, ScreeningInventory } from '../screening';
 
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 const time = () => new Date().toISOString();
 const day = 86400000;
 type Bound = { ref: string; fingerprint: string; shot: number; version: number; revision: number };
-type Scope = { episode: number | null; items: Bound[] };
+type Scope = { watermark?: string; episode: number | null; items: Bound[] };
 type Row = {
   id: string;
   project_id: string;
@@ -95,6 +96,7 @@ export async function screeningInventory(id: string, user: string): Promise<Scre
     choices,
     active: rows.map((r) => ({
       id: r.id,
+      watermark: (JSON.parse(r.scope) as Scope).watermark,
       expires: r.expires_at,
       shots: (JSON.parse(r.scope) as Scope).items.map((i) => i.shot),
     })),
@@ -125,6 +127,7 @@ async function check(row: Row) {
 function visible(scope: Scope, expires: string, previews: string[]): Screening {
   if (!scope.items.length || previews.length !== scope.items.length) throw stale();
   return {
+    watermark: scope.watermark,
     episode: scope.episode,
     expires,
     clips: scope.items.map(({ shot, version }, i) => ({ shot, version, video: previews[i] })),
@@ -162,7 +165,10 @@ export async function prepareScreening(
     throw stale();
   if (choices.some((c) => c.expires && c.expires < expires.slice(0, 10)))
     throw new ScreeningError('邀请不能超过素材的授权日期。');
+  const draft = randomUUID();
+  const watermark = screeningMark(id, draft);
   const scope: Scope = {
+    watermark,
     episode,
     items: choices.map(({ ref, fingerprint, revision, shot, version }) => ({
       ref,
@@ -173,9 +179,8 @@ export async function prepareScreening(
     })),
   };
   const previews: string[] = [];
-  for (const c of choices) previews.push(await screeningClip(c.url, signal));
-  const draft = randomUUID(),
-    created = time();
+  for (const c of choices) previews.push(await screeningClip(c.url, signal, watermark, expires));
+  const created = time();
   const json = JSON.stringify(scope);
   await check({
     project_id: id,
@@ -204,6 +209,8 @@ export async function publishScreening(id: string, user: string, draft: string) 
   );
   if (!row) throw stale();
   const scope = await check(row);
+  if (scope.watermark !== screeningMark(id, draft))
+    throw new ScreeningError('预览需要更新，请重新生成带水印的副本。');
   const key = randomBytes(32).toString('hex');
   const active = await db.transaction(async (tx) => {
     await lockEpisode(tx, id, user, db.dialect === 'postgres');
@@ -220,7 +227,12 @@ export async function publishScreening(id: string, user: string, draft: string) 
   if (active.changes !== 1) throw stale();
   return {
     url: '/screening#' + key,
-    active: { id: draft, expires: row.expires_at, shots: scope.items.map((x) => x.shot) },
+    active: {
+      watermark: scope.watermark,
+      id: draft,
+      expires: row.expires_at,
+      shots: scope.items.map((x) => x.shot),
+    },
   };
 }
 export async function revokeScreening(id: string, user: string, link: string) {

@@ -254,6 +254,19 @@ async function main() {
       const result=await (await open()).json();
       assert.deepEqual(result,draft.preview);
       assert(!Buffer.from(result.clips[0].video,'base64').includes('local-only'));
+      assert.match(result.watermark,/^WC-[0-9]{8}\/[0-9]{4}$/);
+      assert.equal(result.expires,expires);
+      assert.deepEqual(Object.keys(result).sort(),['clips','episode','expires','watermark']);
+      const active=(await (await route.GET(req(),ep)).json()).active;
+      assert.equal(active[0].watermark,result.watermark);
+      const clientFile=path.join(dir,'proxy.mp4');
+      fs.writeFileSync(clientFile,Buffer.from(result.clips[0].video,'base64'));
+      const pixels=require('node:child_process').execFileSync(requireLocal('./lib/ffmpeg-bin.ts').resolveFFmpegPath(),
+        ['-v','error','-ss','0.25','-i',clientFile,'-vf','crop=172:36:8:8','-frames:v','1','-pix_fmt','rgb24','-f','rawvideo','pipe:1']);
+      const hasText=line=>line.filter((v,i)=>i%3===0&&v>140).length>100;
+      assert(hasText(pixels.subarray(0,172*18*3)));
+      assert(hasText(pixels.subarray(172*18*3)));
+      console.log('OK screening watermark and UTC expiry decoded from the client proxy');
       assert.equal((await route.DELETE(req('DELETE',{id:draft.draft}),ep)).status,200);
       assert.equal((await open()).status,404);
       console.log('OK scoped screening proxy publish race and revocation');
