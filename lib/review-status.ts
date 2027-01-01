@@ -146,7 +146,15 @@ export async function transitionReviewStatus(input: TransitionInput): Promise<Tr
   }
 
   // UPSERT
-  const result = await getDbDriver().run(`
+  const driver=getDbDriver();
+  const result = await driver.transaction(async tx=>{
+    if(input.toStatus==='approved'){
+      if(driver.dialect==='postgres')await tx.get('SELECT project_id FROM project_review_status WHERE project_id=? FOR UPDATE',[input.projectId]);
+      const pending=await tx.get<{shot_number:number}>(
+        "SELECT shot_number FROM project_frame_notes WHERE project_id=? AND review_state IN ('returned','submitted') ORDER BY shot_number LIMIT 1",[input.projectId]);
+      if(pending)return {blocked:pending.shot_number,changes:0};
+    }
+    return tx.run(`
     INSERT INTO project_review_status
       (project_id, status, submitted_by_user_id, submitted_at, reviewed_by_user_id, reviewed_at, review_note, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -163,6 +171,8 @@ export async function transitionReviewStatus(input: TransitionInput): Promise<Tr
     input.projectId, input.toStatus, submittedByUserId, submittedAt,
     reviewedByUserId, reviewedAt, reviewNote, ts, current.status, current.updatedAt,
   ]);
+  });
+  if('blocked' in result)return {ok:false,error:`镜头 ${result.blocked} 有退回或待复审的逐帧批注，请先处理。`};
   if (!result.changes) return { ok: false, error: '审核状态已变化，请刷新后再试' };
 
   return { ok: true, status: await getReviewStatus(input.projectId) };

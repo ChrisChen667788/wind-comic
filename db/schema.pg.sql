@@ -938,6 +938,9 @@ ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "author_user_id" TEXT
 ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "revision" TEXT;
 ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "snapshot" TEXT;
 ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "review_revision" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "review_state" TEXT DEFAULT 'open' NOT NULL;
+ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "review_data" TEXT;
 ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "owner_user_id" TEXT;
 ALTER TABLE "project_screenings" ADD COLUMN IF NOT EXISTS "secret_digest" TEXT;

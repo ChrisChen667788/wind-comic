@@ -34,7 +34,7 @@ export async function GET(req: Request, ctx: Context) {
     .filter((v) => v.url?.startsWith('/api/serve-file?'))
     .map(({ ref, version }) => ({ ref, version }));
   const rows = await getDbDriver().query<{ snapshot: string }>(
-    'SELECT snapshot FROM project_frame_notes WHERE project_id=? AND shot_number=? ORDER BY created_at DESC,id DESC LIMIT 40',
+    "SELECT snapshot FROM project_frame_notes WHERE project_id=? AND shot_number=? ORDER BY CASE WHEN review_state IN ('returned','submitted') THEN 0 ELSE 1 END,created_at DESC,id DESC LIMIT 40",
     [id, shot],
   );
   return reply({ choices, notes: rows.map((row) => JSON.parse(row.snapshot)) });

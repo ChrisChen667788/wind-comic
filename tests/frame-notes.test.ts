@@ -143,3 +143,94 @@ it('requires a specific instruction and refuses a reference copied from another 
   expect((await read('&ref=' + p.ref + '&frame=-1')).status).toBe(400);
   expect(decodedPicture).toHaveBeenCalledTimes(1);
 });
+
+import { GET as viewReview, PATCH as changeReview } from '@/app/api/projects/[id]/frame-reviews/route';
+import { transitionReviewStatus } from '@/lib/review-status';
+
+async function reviewFixture() {
+  const note = (await (await send(await prepare())).json()).id;
+  actor.sub = owner;
+  db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(
+    id,
+    member,
+  );
+  const view = async () => (await viewReview(new Request('http://localhost/?note=' + note), ctx())).json();
+  const first = await view();
+  const person = first.choices.find((x: { label: string }) => x.label.startsWith('编辑')).value;
+  const act = (action: string, revision: number, extra = {}) =>
+    changeReview(
+      new Request('http://localhost/', {
+        method: 'PATCH',
+        body: JSON.stringify({ note, action, revision, ...extra }),
+      }),
+      ctx(),
+    );
+  const assign = () => act('return', 0, { assignee: person, reason: '消除反光' });
+  return { view, person, act, assign };
+}
+it('keeps the original frame unresolved on rename, changes to other shots, self-approval or a stale decision', async () => {
+  const { view, person, act, assign } = await reviewFixture();
+  expect((await act('return', 0, { reason: '未指派' })).status).toBe(400);
+  expect((await act('return', 0, { assignee: person, reason: ' ' })).status).toBe(400);
+  actor.sub = member;
+  expect((await assign()).status).toBe(403);
+  actor.sub = owner;
+  const first = await Promise.all([assign(), assign()]);
+  expect(first.map((r) => r.status).sort()).toEqual([200, 409]);
+  expect((await act('submit', 1)).status).toBe(403);
+  actor.sub = member;
+  await createAsset({
+    projectId: id,
+    type: 'video',
+    name: 'different',
+    shotNumber: 5,
+    mediaUrls: ['/api/serve-file?key=next'],
+  });
+  expect((await act('submit', 1)).status).toBe(409);
+  await updateAsset(asset, { mediaUrls: ['/api/serve-file?key=renamed'], bumpVersion: true });
+  expect((await act('submit', 1)).status).toBe(409);
+  actor.digest = 'fresh';
+  expect((await act('submit', 1)).status).toBe(200);
+  expect((await view()).candidate.image).toContain('fresh');
+  expect((await act('approve', 2)).status).toBe(403);
+  actor.sub = owner;
+  actor.digest = 'later';
+  expect((await act('approve', 2)).status).toBe(409);
+  expect((await view()).state).toBe('submitted');
+  expect((await act('return', 2, { assignee: person, reason: '调整背景' })).status).toBe(200);
+  expect((await act('approve', 2)).status).toBe(409);
+});
+it('prevents whole project approval until another member verifies the submitted image', async () => {
+  const { view, act, assign } = await reviewFixture();
+  const approve = () => transitionReviewStatus({ projectId: id, actorUserId: owner, toStatus: 'approved' });
+  expect(
+    (await transitionReviewStatus({ projectId: id, actorUserId: member, toStatus: 'in_review' })).ok,
+  ).toBe(true);
+  expect((await assign()).status).toBe(200);
+  expect((await approve()).error).toContain('镜头 4');
+  actor.sub = member;
+  actor.digest = 'fixed';
+  expect((await act('submit', 1)).status).toBe(200);
+  expect((await approve()).ok).toBe(false);
+  actor.sub = owner;
+  expect((await act('approve', 2)).status).toBe(200);
+  expect((await view()).state).toBe('accepted');
+  expect((await approve()).ok).toBe(true);
+});
+it('denies removed members and does not bind a different asset that reuses the same shot number', async () => {
+  const { act, assign } = await reviewFixture();
+  expect((await assign()).status).toBe(200);
+  actor.sub = member;
+  actor.digest = 'different';
+  db.prepare('UPDATE project_assets SET shot_number=3 WHERE id=?').run(asset);
+  await createAsset({
+    projectId: id,
+    type: 'video',
+    name: 'substitute',
+    shotNumber: 4,
+    mediaUrls: ['/api/serve-file?key=other'],
+  });
+  expect((await act('submit', 1)).status).toBe(409);
+  db.prepare('DELETE FROM project_collaborators WHERE project_id=?').run(id);
+  expect((await act('submit', 1)).status).toBe(403);
+});

@@ -276,6 +276,30 @@ async function main() {
       assert.equal(history.length,1);
       assert.deepEqual(history[0].frame,original);
       console.log('OK frame annotation persists across in-place media replacement');
+      const reviewer=await requireLocal('./lib/repos/user-repo.ts').createUser({
+        email:randomUUID()+'@example.invalid',passwordHash:randomUUID(),name:'Editor'});
+      await db.run("INSERT INTO project_collaborators(id,project_id,user_id,role,joined_at) VALUES(?,?,?,'editor',?)",
+        [randomUUID(),parent,reviewer.id,new Date().toISOString()]);
+      const changes=requireLocal('./app/api/projects/[id]/frame-reviews/route.ts');
+      const note=history[0].id;
+      const details=async()=> (await changes.GET(new Request('http://localhost/?note='+note,{headers:req().headers}),ep)).json();
+      const assignee=(await details()).choices.find(c=>c.label.startsWith('编辑')).value;
+      const patch=(action,revision,user=u)=>changes.PATCH(new Request('http://localhost/',{
+        method:'PATCH',headers:{authorization:'Bearer '+requireLocal('./app/api/auth/lib.ts').signToken(user)},
+        body:JSON.stringify({note,revision,action,assignee,reason:'调整色调'})}),ep);
+      const race=await Promise.all([patch('return',0),patch('return',0)]);
+      assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+      const {transitionReviewStatus:move}=requireLocal('./lib/review-status.ts');
+      assert((await move({projectId:parent,actorUserId:reviewer.id,toStatus:'in_review'})).ok);
+      const approve=()=>move({projectId:parent,actorUserId:u.id,toStatus:'approved'});
+      assert.equal((await approve()).ok,false);
+      assert.equal((await patch('submit',1,reviewer)).status,200);
+      assert.equal((await patch('approve',2,reviewer)).status,403);
+      assert.equal((await patch('approve',2)).status,200);
+      assert.deepEqual((await details()).candidate,fresh);
+      assert((await approve()).ok);
+      await db.run('DELETE FROM users WHERE id=?',[reviewer.id]);
+      console.log('OK returned frame assignment and independent verification');
     } finally {
       await requireLocal('./lib/repos/project-repo.ts').deleteProjectCascade(parent,u.id);
       fs.rmSync(dir,{recursive:true,force:true});

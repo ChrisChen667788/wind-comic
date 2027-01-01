@@ -1,4 +1,5 @@
 'use client';
+import {FrameReviewPanel} from './FrameReviewPanel';
 import { useState } from 'react';
 import { getToken } from '@/lib/auth';
 import type { FrameNote, FrameRegion, PinnedFrame } from '@/lib/frame-note';
@@ -197,15 +198,15 @@ export function FrameNotes({ projectId, shot, at }: { projectId: string; shot: n
           ))}
         {list && (
           <section>
-            <h3 className="mb-2">镜头 {shot} · 最近 40 条批注</h3>
+            <h3 className="mb-2">镜头 {shot} · 最多 40 条批注，待处理优先</h3>
             {!list.notes.length && <p>暂无批注。</p>}
             {list.notes.map((n) => (
               <article key={n.id} className="mb-3 space-y-1 border-t border-white/15 pt-3">
                 <p>
                   {new Date(n.created).toLocaleString('zh-CN')} ·{' '}
-                  {frame?.revision === n.frame.revision ? '当前版本' : '创建时的画面'}
+                  {frame?.revision === n.frame.revision ? '批注与上方选帧来自同一份视频' : '批注创建时的画面'}
                 </p>
-                <Snapshot frame={n.frame} area={n.area} />
+                <FrameReviewPanel projectId={projectId} note={n} Snapshot={Snapshot} />
                 <p className="whitespace-pre-wrap break-words">{n.request}</p>
               </article>
             ))}
