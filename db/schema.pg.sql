@@ -380,6 +380,18 @@ CREATE TABLE IF NOT EXISTS project_track_edits (
   updated_at TEXT NOT NULL,
   UNIQUE(project_id, track_type, segment_key)
 );
+CREATE TABLE IF NOT EXISTS project_video_submissions (
+  id TEXT PRIMARY KEY,
+  run_digest TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  shot_number INTEGER NOT NULL,
+  provider TEXT NOT NULL,
+  status TEXT NOT NULL,
+  submitted_at TEXT NOT NULL,
+  accepted_at TEXT,
+  receipt_digest TEXT,
+  updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
   user_id TEXT NOT NULL,
@@ -883,6 +895,15 @@ ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "start_offset_sec" RE
 ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "duration_override_sec" REAL;
 ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "custom_text" TEXT;
 ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "run_digest" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "shot_number" INTEGER;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "provider" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "status" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "submitted_at" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "accepted_at" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "receipt_digest" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "description" TEXT;
@@ -1058,6 +1079,8 @@ ALTER TABLE "yjs_docs" ADD COLUMN IF NOT EXISTS "update_count" INTEGER DEFAULT 0
 ALTER TABLE "yjs_docs" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "yjs_docs" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 
+CREATE UNIQUE INDEX IF NOT EXISTS idx_video_pending_shot ON project_video_submissions(project_id, shot_number) WHERE status IN ('sending','accepted','uncertain');
+CREATE INDEX IF NOT EXISTS idx_video_submitted ON project_video_submissions(project_id,submitted_at);
 CREATE INDEX IF NOT EXISTS idx_api_quota_alerts_active ON api_quota_alerts(provider, acknowledged_at);
 CREATE INDEX IF NOT EXISTS idx_api_quota_alerts_recent ON api_quota_alerts(last_seen_at);
 CREATE INDEX IF NOT EXISTS idx_api_usage_provider_created ON api_usage_events(provider, created_at);

@@ -1,3 +1,4 @@
+import { SubmissionPending, type SubmissionScope } from '@/lib/video-submission';
 import { stopOnHardBudget } from '@/lib/production-limit';
 /**
  * v3.2 P3 / P4 — Plugin-chain orchestrator wrappers.
@@ -70,6 +71,7 @@ async function runWithPlugin<T>(
       void recordPluginEvent({ kind, mode: 'primary', outcome: 'primary_hit', provider, latencyMs: Date.now() - t0 });
       return value;
     } catch (e) {
+      if (e instanceof SubmissionPending) throw e;
       stopOnHardBudget(e);
       const msg = engineDiagnostic(e instanceof Error ? e.message : String(e));
       pluginChainStats.recordPrimaryFallback();
@@ -179,9 +181,9 @@ export async function withImagePlugin(
 
 // ─── Video ────────────────────────────────────────────────────────────────
 
-async function tryVideoPlugin(input: VideoGenerateInput, beforeAttempt?: (provider: string) => void): Promise<PluginAttempt<string>> {
+async function tryVideoPlugin(input: VideoGenerateInput, beforeAttempt?: (provider: string) => void, scope?: SubmissionScope): Promise<PluginAttempt<string>> {
   const { dispatchVideoGenerate } = await import('./video-providers/registry');
-  const r = beforeAttempt ? await dispatchVideoGenerate(input, undefined, beforeAttempt) : await dispatchVideoGenerate(input);
+  const r = beforeAttempt || scope ? await dispatchVideoGenerate(input, undefined, beforeAttempt, scope) : await dispatchVideoGenerate(input);
   if (!r.result) {
     const reasons = r.tried.map((t) => t.error).join(' | ').slice(0, 60);
     throw new Error(`video plugin chain empty / all-failed: ${reasons || 'no providers'}`);
@@ -214,11 +216,16 @@ export async function withVideoPlugin(
   fallback: () => Promise<string>,
   onProvider?: (provider?: string, usage?: ArkUsage) => void, // v12.29.0(P1):回传真出片 provider id(供原生音画判定)
   beforeAttempt?: (provider: string) => void,
+  scope?: SubmissionScope,
 ): Promise<string> {
   const mode = await videoModeOverride();
   // An extra paid shadow request cannot share the same task allowance.
-  const noShadow = beforeAttempt && (mode || getPluginChainMode()) === 'shadow';
-  return runWithPlugin('video', () => tryVideoPlugin(input, beforeAttempt), fallback, onProvider, noShadow ? 'off' : mode);
+  const noShadow = (beforeAttempt || scope) && (mode || getPluginChainMode()) === 'shadow';
+  if(scope && process.env.MOCK_ENGINES!=='1') {
+    const { assertNoPendingVideo } = await import('./repos/video-submission-repo');
+    await assertNoPendingVideo(scope);
+  }
+  return runWithPlugin('video', () => tryVideoPlugin(input, beforeAttempt, (mode || getPluginChainMode())==='primary'?scope:undefined), fallback, onProvider, noShadow ? 'off' : mode);
 }
 
 // ─── TTS ──────────────────────────────────────────────────────────────────

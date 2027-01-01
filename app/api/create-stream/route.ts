@@ -156,6 +156,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   const projectId = clientProjectId || nanoid();
   const input: CreatePipelineInput = {
     actorId: ownerUserId,
+    videoRunId: reviewedVideo?.run ?? nanoid(),
     ...(reviewedVideo && { reviewedVideo }),
     requirements: { ...readCreationRequirements(rawIdea, duration), ...(brief.value && { creativeBrief: brief.value }) },
     ...((locked || scriptIntent==='adapt') && { scriptIntent }),

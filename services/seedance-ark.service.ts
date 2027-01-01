@@ -1,3 +1,4 @@
+import { canRetryRejectedVideo, beganVideoRequest, acceptedVideoRequest, rejectedVideoRequest } from '@/lib/repos/video-submission-repo';
 /**
  * services/seedance-ark — Seedance 2.x 视频,走火山方舟的「视频生成任务」接口(官方方舟或同格式的网关都行)。
  *
@@ -216,7 +217,7 @@ export class SeedanceArkService {
       const msg = e instanceof Error ? e.message : String(e);
       const refs = [o.firstFrame, ...(o.subjects || []).map((x) => x.imageUrl), ...(o.referenceImages || [])];
       const hasRefs = !!(o.subjects?.length || o.referenceImages?.length);
-      const why: RefsDropReason | undefined = !hasRefs ? undefined
+      const why: RefsDropReason | undefined = !hasRefs || !canRetryRejectedVideo() ? undefined
         : PRIVACY_RE.test(msg) ? 'privacy'
         : NO_INLINE_RE.test(msg) && refs.some((u) => typeof u === 'string' && u.startsWith('data:')) ? 'inline'
         : undefined;
@@ -241,16 +242,19 @@ export class SeedanceArkService {
     if (payload.length > MAX_BODY_BYTES) {
       throw new Error(`Seedance 请求体 ${Math.round(payload.length / 1048576)}MB,超过方舟 64MB 上限(内嵌图太大或太多),这一条没发`);
     }
+    beganVideoRequest();
     const res = await this.request(`${this.base}/contents/generations/tasks`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${this.key}`, 'Content-Type': 'application/json' },
       body: payload,
     }, 60_000);
     const created = await res.json().catch(() => ({} as Record<string, unknown>)) as { id?: string; error?: { code?: string; message?: string }; message?: string };
-    if (!res.ok || !created.id) {
+    if (!res.ok || typeof created.id !== 'string' || !created.id.trim()) {
+      if (res.status>=400 && res.status<500 && ![408,409].includes(res.status)) rejectedVideoRequest();
       throw new Error(`Seedance 建任务失败(HTTP ${res.status}):${created.error?.code || ''} ${(created.error?.message || created.message || '').slice(0, 300)}`.trim());
     }
     const taskId = created.id;
+    await acceptedVideoRequest(taskId);
     o.onProgress?.(5, 'seedance: queued');
     const polls = o.maxPolls ?? 180;
     for (let i = 0; i < polls; i++) {
@@ -271,6 +275,7 @@ export class SeedanceArkService {
       }
       // 官方六种状态:queued / running / succeeded / failed / expired / cancelled(只有排队中的能被取消)
       if (d.status === 'failed' || d.status === 'expired' || d.status === 'cancelled') {
+        rejectedVideoRequest();
         const what = d.status === 'expired' ? '过期' : d.status === 'cancelled' ? '被取消' : '失败';
         throw new Error(`Seedance 任务${what}:${d.error?.code || ''} ${(d.error?.message || '').slice(0, 300)}`.trim());
       }

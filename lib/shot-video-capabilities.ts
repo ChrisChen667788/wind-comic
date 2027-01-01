@@ -22,6 +22,8 @@ const labels = new Map(
     'seedance-ark': 'Seedance（方舟）',
     seedance: 'Seedance',
     'minimax-video': 'MiniMax',
+    minimax: 'MiniMax',
+    happyhorse: 'HappyHorse',
     veo: 'Veo',
     kling: '可灵',
     selfhost: '自托管',

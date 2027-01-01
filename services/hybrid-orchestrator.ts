@@ -1,3 +1,4 @@
+import { SubmissionPending, lostVideoResponse } from '@/lib/video-submission';
 import { loadReviewExclusions } from '@/lib/repos/cast-review';
 import { visualCast, screenDirection, pairFor } from '@/lib/screen-pair';
 import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
@@ -2876,7 +2877,8 @@ ${shots.map((s, i) => {
     videoProvider: string,
     characters?: any[],
     scenes?: any[],
-    script?: Script
+    script?: Script,
+    submissionRun?: string,
   ): Promise<VideoClip[]> {
     // ★ 2026-04 priority flip: Veo primary, Minimax fallback (Veo vectorengine more stable)
     const providerLabel = videoProvider || '自动';
@@ -2963,6 +2965,19 @@ ${shots.map((s, i) => {
     // Under a finite task limit, finish booking one shot before authorizing the next.
     const budgeted = process.env.MOCK_ENGINES !== '1' && this.taskBudget.snapshot().limitCny > 0;
     const CONCURRENCY = budgeted ? 1 : resolveConcurrency('video'); // v12.32.0 可调:GEN_CONCURRENCY_VIDEO(默认 2)
+    const scopeFor = (shot: number) =>
+      submissionRun && this.projectId && process.env.MOCK_ENGINES !== '1'
+        ? { projectId: this.projectId, run: submissionRun, shot }
+        : undefined;
+    const submitLegacy = async (shot: number, provider: string, phase: 'legacy' | 'retry-a' | 'retry-b', generate: () => Promise<string>) => {
+      const scope = scopeFor(shot);
+      if (!scope) return generate();
+      const { submitVideoOnce } = await import('@/lib/repos/video-submission-repo');
+      const result = await submitVideoOnce(scope, provider.toLowerCase(), phase, async () => ({
+        provider, videoUrl: await generate(),
+      }));
+      return result.videoUrl;
+    };
     const generateSingleVideo = async (board: Storyboard, i: number): Promise<VideoClip> => {
       const shot = script?.shots?.find(s => s.shotNumber === board.shotNumber) || script?.shots?.[i];
       const planData = (board as any).planData || {};
@@ -3320,10 +3335,7 @@ ${shots.map((s, i) => {
         // v12.8.1: 引擎兜底链(含软熔断)走抽出来的纯控制流 runVideoEngineChain —— 可单测坐实「跳过冷却引擎」。
         //   每个引擎的具体调用(minimax/veo/kling 各自参数)留在 attempt 回调;控制流(跳过/试/校验/熔断/下一个)在 helper。
         const _engineLabel = (engine: string) => engine === 'veo' ? 'Veo 3.1' : engine === 'kling' ? '可灵 AI' : engine === 'happyhorse' ? 'HappyHorse 1.1(阿里)' : (hasCharRef ? 'Minimax(I2V+角色)' : hasFirstFrame ? 'Minimax I2V-01' : 'Minimax Hailuo-2.3');
-        const _chain = await runVideoEngineChain(
-          engineOrder,
-          async (engine) => {
-            if (budgeted) checkVideoBudget(this.taskBudget, engine, wantDurationSec);
+        const generateLegacy = async (engine: string) => {
             const only = textOnlyNotice(engine, firstFrameUrl, board.shotNumber, this.imageRefNotices); if (only) this.refNotice(only);
             if (engine === 'minimax' && this.minimaxService) {
               // ★ v2.8 (Seedance 2.0 同款): 多主体 + 场景/风格辅助参考图
@@ -3405,6 +3417,7 @@ ${shots.map((s, i) => {
                       return parts.get(msInfo.headShot)!;
                     }
                   } catch (e) {
+                    if (submissionRun && lostVideoResponse(e)) throw e;
                     stopOnHardBudget(e);
                     console.warn('[Kling-MultiShot] 合并失败,退单镜');
                   }
@@ -3428,7 +3441,11 @@ ${shots.map((s, i) => {
                       duration: Math.min(klingDur, 10), // FLF 上限 10s
                       onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
                     });
-                  } catch (e) { stopOnHardBudget(e); console.warn('[Kling-FLF] 尾帧融合失败,退回单图 i2v:', e instanceof Error ? e.message.slice(0, 80) : e); }
+                  } catch (e) {
+                    if (submissionRun && lostVideoResponse(e)) throw e;
+                    stopOnHardBudget(e);
+                    console.warn('[Kling-FLF] 尾帧融合失败,退回单图 i2v:', e instanceof Error ? e.message.slice(0, 80) : e);
+                  }
                 } else {
                   console.warn(`[Kling-FLF] S${board.shotNumber} tailFrameUrl 无法转引擎图,忽略尾帧`);
                 }
@@ -3447,7 +3464,11 @@ ${shots.map((s, i) => {
                       aspectRatio: this.videoAspect(),
                       onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
                     });
-                  } catch (e) { stopOnHardBudget(e); console.warn('[Kling-Camera] 运镜生成失败,退回默认 i2v:', e instanceof Error ? e.message.slice(0, 80) : e); }
+                  } catch (e) {
+                    if (submissionRun && lostVideoResponse(e)) throw e;
+                    stopOnHardBudget(e);
+                    console.warn('[Kling-Camera] 运镜生成失败,退回默认 i2v:', e instanceof Error ? e.message.slice(0, 80) : e);
+                  }
                 }
               }
               // v12.163/174:duration 跟随剧本(v3 支持 15s;声明已上移供 Elements 共用)。
@@ -3463,6 +3484,12 @@ ${shots.map((s, i) => {
             throw createError('ENGINE_UNAVAILABLE', `${engine} 引擎未配置`, {
               stage: 'video', retryable: false, details: { engine, shotNumber: board.shotNumber },
             });
+        };
+        const _chain = await runVideoEngineChain(
+          engineOrder,
+          async (engine) => {
+            if (budgeted) checkVideoBudget(this.taskBudget, engine, wantDurationSec);
+            return submitLegacy(board.shotNumber ?? i + 1, engine, 'legacy', () => generateLegacy(engine));
           },
           {
             isHealthy: isProviderHealthy,
@@ -3580,6 +3607,7 @@ ${shots.map((s, i) => {
         legacyVideoGen,
         (p, usage) => { if (!p) return; reportedUsage = usage; const r = splitNoFrame(p); ranVideoProvider = r.provider; if (r.noFrame) this.refNotice(noFrameNotice(r.provider, board.shotNumber)); if (r.noRefs) this.refNotice(noRefsNotice(r.provider, board.shotNumber, r.noRefsWhy)); }, // plugin 路径真出片 provider
         budgeted ? provider => checkVideoBudget(this.taskBudget, provider, wantDurationSec) : undefined,
+        scopeFor(board.shotNumber ?? i + 1),
       );
       // plugin 命中拿 dispatch provider;否则用 legacy 路径的 usedVideoEngine(veo/minimax/kling)。
       const fromGroup = !!msInfo && msProducedByHead.get(msInfo.headShot)?.get(board.shotNumber ?? -1) === videoUrl;
@@ -3684,6 +3712,7 @@ ${shots.map((s, i) => {
     // ═══ 并发调度器：最多同时 CONCURRENCY 路 ═══
     const videos: VideoClip[] = new Array(storyboards.length);
     let completedCount = 0;
+    let receiptBlocked = false;
     const queue = storyboards.map((board, i) => ({ board, i }));
     const workers: Promise<void>[] = [];
 
@@ -3696,6 +3725,11 @@ ${shots.map((s, i) => {
           try {
             videos[i] = await generateSingleVideo(board, i);
           } catch (e) {
+            if (e instanceof SubmissionPending) {
+              queue.length = 0;
+              receiptBlocked = true;
+              return;
+            }
             if (isHardBudget(e)) {
               queue.length = 0;
               throw new HardBudgetError([...videos.filter(v => v?.videoUrl), ...(e instanceof HardBudgetError ? e.completed : [])]);
@@ -3723,6 +3757,7 @@ ${shots.map((s, i) => {
       })());
     }
     await Promise.all(workers);
+    if (receiptBlocked) throw new SubmissionPending(videos.filter(v => v?.videoUrl));
 
     // ═══ 失败镜头二次重试（2026-04-20 重构：三级策略，显著降低 Ken Burns 兜底率）═══
     //
@@ -3788,7 +3823,7 @@ ${shots.map((s, i) => {
               try {
                 const retryDuration = engine.name === 'Minimax' ? 6 : 5;
                 if (budgeted) checkVideoBudget(this.taskBudget, engine.name, retryDuration);
-                const retryUrl = await engine.gen();
+                const retryUrl = await submitLegacy(failedVideo.shotNumber ?? videos.indexOf(failedVideo) + 1, engine.name, 'retry-b', engine.gen);
                 if (retryUrl && isValidVideoUrl(retryUrl)) {
                   if (budgeted) {
                     const cost = videoCharge(engine.name, retryDuration).costCny;
@@ -3805,6 +3840,11 @@ ${shots.map((s, i) => {
                   break;
                 }
               } catch (e) {
+                if (e instanceof SubmissionPending) {
+                  retryQueue.length = 0;
+                  receiptBlocked = true;
+                  return;
+                }
                 if (isHardBudget(e)) {
                   retryQueue.length = 0;
                   throw new HardBudgetError(videos.filter(v => v?.videoUrl));
@@ -3858,7 +3898,7 @@ ${shots.map((s, i) => {
               try {
                 const retryDuration = engine.name === 'Minimax' ? 6 : 5;
                 if (budgeted) checkVideoBudget(this.taskBudget, engine.name, retryDuration);
-                const retryUrl = await engine.gen();
+                const retryUrl = await submitLegacy(failedVideo.shotNumber ?? videos.indexOf(failedVideo) + 1, engine.name, 'retry-a', engine.gen);
                 if (retryUrl && isValidVideoUrl(retryUrl)) {
                   if (budgeted) {
                     const cost = videoCharge(engine.name, retryDuration).costCny;
@@ -3875,6 +3915,11 @@ ${shots.map((s, i) => {
                   break;
                 }
               } catch (e) {
+                if (e instanceof SubmissionPending) {
+                  retryQueue.length = 0;
+                  receiptBlocked = true;
+                  return;
+                }
                 if (isHardBudget(e)) {
                   retryQueue.length = 0;
                   throw new HardBudgetError(videos.filter(v => v?.videoUrl));
@@ -3888,6 +3933,7 @@ ${shots.map((s, i) => {
         })());
       }
       await Promise.all(retryWorkers);
+      if (receiptBlocked) throw new SubmissionPending(videos.filter(v => v?.videoUrl));
     }
 
     // ═══ 终极降级：animatic 滞帧式成片 ═══

@@ -1,3 +1,4 @@
+import { SubmissionPending, type SubmissionScope } from '@/lib/video-submission';
 import { stopOnHardBudget } from '@/lib/production-limit';
 /**
  * v3.2 P2 — VideoProvider registry + dispatcher.
@@ -217,6 +218,7 @@ export async function dispatchVideoGenerate(
   input: VideoGenerateInput,
   selection?: VideoSelectInput,
   beforeAttempt?: (provider: string) => void,
+  scope?: SubmissionScope,
 ): Promise<VideoDispatchResult> {
   // 演示模式不可因偏好、输入限制或自定义插件优先级转到真实引擎。
   if (process.env.MOCK_ENGINES === '1') {
@@ -247,7 +249,7 @@ export async function dispatchVideoGenerate(
   // 而视频引擎的画幅走 aspectRatio 字段 —— 竖屏项目发出去的正文却写着 16:9。
   // 与图像注册表同一处收口:只有声明认 MJ 语法的 provider 收原文,其余转纯文本。
   const plain = { ...input, prompt: toPlainPrompt(input.prompt) };
-  const r1 = await runChain(chain, input, plain, tried, '', beforeAttempt);
+  const r1 = await runChain(chain, input, plain, tried, '', beforeAttempt, scope);
   if (r1 || !sel.inlineImages) return { result: r1, tried };
 
   // 首帧 / 角色图是内嵌图、收得下的都没出成(或一个都没有)→ 拿掉内嵌图(公网的照给),让收不了内嵌图的引擎再出一次,并标出来。
@@ -260,7 +262,7 @@ export async function dispatchVideoGenerate(
     if (!chain.length) tried.push({ id: '(chain-empty)', error: `首帧 / 角色图存在本机(内嵌图),能带着它们出片的引擎一个都没有(要声明 acceptsInlineImages);${diagnoseEmptyChain({ ...sel, inlineImages: false }).reason}` });
     return { result: null, tried };
   }
-  const r2 = await runChain(textOnly, bare, { ...bare, prompt: plain.prompt }, tried, '(no-frame)', beforeAttempt);
+  const r2 = await runChain(textOnly, bare, { ...bare, prompt: plain.prompt }, tried, '(no-frame)', beforeAttempt, scope);
   if (r2) console.warn(`[VideoDispatch] 能收内嵌图的引擎都没出成,${r2.provider} 没带本机的分镜图 / 角色图出了这一条(它收不了内嵌图)`);
   return { result: r2 ? { ...r2, framesIgnored: true } : null, tried };
 }
@@ -269,6 +271,7 @@ export async function dispatchVideoGenerate(
 async function runChain(
   chain: VideoProvider[], input: VideoGenerateInput, plain: VideoGenerateInput, tried: VideoDispatchResult['tried'], suffix = '',
   beforeAttempt?: (provider: string) => void,
+  scope?: SubmissionScope,
 ): Promise<VideoGenerateResult | null> {
   for (const p of chain) {
     // v12.63.0:瞬时错误(引擎偶发生成失败/超时/网络/5xx)同 provider 重试 1 次(3s 后)——
@@ -278,7 +281,8 @@ async function runChain(
       try {
         beforeAttempt?.(p.id);
         const given = p.acceptsMjParams ? input : plain;
-        const r = await p.generate(p.acceptsInlineImages ? given : stripInline(given));
+        const generate = () => p.generate(p.acceptsInlineImages ? given : stripInline(given));
+        const r = scope ? await (await import('../repos/video-submission-repo')).submitVideoOnce(scope,p.id,attempt,generate) : await generate();
         if (!r || !r.videoUrl) {
           tried.push({ id: p.id + suffix, error: 'empty result' });
           break; // 空结果非瞬时语义,跳下家
@@ -290,6 +294,7 @@ async function runChain(
         }
         return r;
       } catch (e) {
+        if(e instanceof SubmissionPending) throw e;
         stopOnHardBudget(e);
         const _msg = e instanceof Error ? e.message : String(e);
         tried.push({ id: p.id + suffix, error: _msg });

@@ -38,6 +38,7 @@ import { ReviewStatusBadge } from '@/components/project/review-status-badge';
 import dynamic from 'next/dynamic';
 import { VisionAuditTab } from '@/components/project/vision-audit-tab';
 import { OneClickFilmPanel } from '@/components/project/oneclick-film-panel';
+import { VideoReceiptsPanel } from '@/components/project/video-receipts-panel';
 import { VideoProfilePanel } from '@/components/project/video-profile-panel';
 import { CostAttributionPanel } from '@/components/project/cost-attribution-panel';
 import { DecisionLogPanel } from '@/components/project/decision-log-panel';
@@ -1188,6 +1189,7 @@ export default function ProjectDetailPage() {
             <div className="space-y-4">
               <MonitorTab projectId={id} storyboards={storyboards} />
               {/* v9.6.5 T3 性能成本:项目级成本归因 */}
+              <VideoReceiptsPanel key={'receipts-'+id} projectId={id} />
               <VideoProfilePanel key={id} assets={assets} />
               <CostAttributionPanel projectId={id} />
               {/* v12.199:逐镜决策日志(decision-log API 此前无前端入口) */}

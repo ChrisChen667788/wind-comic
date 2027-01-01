@@ -221,6 +221,38 @@ async function main() {
   assert(items.some((x) => x.id === id));
   console.log('OK projects');
   {
+    const repo = requireLocal('./lib/repos/video-submission-repo.ts');
+    const route = requireLocal('./app/api/projects/[id]/video-receipts/route.ts');
+    const op = {projectId:id,shot:1,run:randomUUID()};
+    let posts = 0;
+    const submit = (scope) => repo.submitVideoOnce(scope,'private-provider',0,async () => {
+      posts++;
+      await repo.acceptedVideoRequest('private-task');
+      throw Error('lost connection');
+    });
+    await assert.rejects(() => submit(op), {code:'VIDEO_SUBMISSION_PENDING'});
+    const other = {...op,run:randomUUID()};
+    await assert.rejects(() => submit(other), {code:'VIDEO_SUBMISSION_PENDING'});
+    assert.equal(posts,1);
+    const page = await route.GET(req(),ctx);
+    assert.equal(page.status,200);
+    const {receipts} = await page.json();
+    assert.equal(receipts.length,1);
+    const [row] = receipts;
+    assert.ok(!JSON.stringify(receipts).includes('private-'));
+    assert.ok(row.reviewable && row.accepted_at && row.receipt_digest.length===64);
+    const confirm = {id:row.id,revision:row.updated_at,verified:true};
+    assert.equal((await route.PATCH(new Request('http://localhost/', {method:'PATCH',body:JSON.stringify(confirm)}),ctx)).status,401);
+    const verify = async (body) => (await route.PATCH(req('PATCH',body),ctx)).status;
+    assert.equal(await verify({...confirm,verified:false}),400);
+    assert.equal(await verify({...confirm,revision:'stale'}),409);
+    assert.deepEqual((await Promise.all([verify(confirm),verify(confirm)])).sort(),[200,409]);
+    await assert.rejects(() => repo.assertNoPendingVideo(op), {code:'VIDEO_SUBMISSION_PENDING'});
+    await repo.assertNoPendingVideo(other);
+    await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
+    console.log('OK video submission proof blocks duplicate requests and checks owner revision');
+  }
+  {
     const { videoProfile, describeCandidate } = requireLocal('./lib/video-profile-server.ts');
     const { saveVideoProfile } = requireLocal('./lib/repos/video-profile-repo.ts');
     const project = requireLocal('./app/api/projects/[id]/route.ts');

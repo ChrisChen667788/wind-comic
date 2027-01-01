@@ -1020,6 +1020,21 @@ function initSchema(db: Database.Database): void {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_models_user_file ON stage_models(user_id, file_key);
   CREATE INDEX IF NOT EXISTS idx_stage_models_user_cat ON stage_models(user_id, category, updated_at);
 
+  CREATE TABLE IF NOT EXISTS project_video_submissions (
+    id TEXT PRIMARY KEY,
+    run_digest TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    shot_number INTEGER NOT NULL,
+    provider TEXT NOT NULL,
+    status TEXT NOT NULL,
+    submitted_at TEXT NOT NULL,
+    accepted_at TEXT,
+    receipt_digest TEXT,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_video_pending_shot ON project_video_submissions(project_id, shot_number) WHERE status IN ('sending','accepted','uncertain');
+  CREATE INDEX IF NOT EXISTS idx_video_submitted ON project_video_submissions(project_id,submitted_at);
+
   CREATE TABLE IF NOT EXISTS project_board_locks (
     project_id TEXT NOT NULL,
     shot_number INTEGER NOT NULL,

@@ -1,3 +1,4 @@
+import { SubmissionPending } from './video-submission';
 import { HardBudgetError, stopOnHardBudget } from '@/lib/production-limit';
 /**
  * lib/create-pipeline (v10.4.1) — create-stream 主流水线本体(从 route 原样提取)。
@@ -40,6 +41,7 @@ export const activeOrchestrators: Map<string, HybridOrchestrator> = new Map();
 
 export interface CreatePipelineInput {
   reviewedVideo?: import('./video-profile').VideoProfile;
+  videoRunId?: string;
   /** Series-only, issued by the owner-scoped batch route. Stop at a silent local cut. */
   pilotAttempt?: string;
   /** Only issued for a specifically selected failed series episode. */
@@ -936,7 +938,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       const activeProvider = videoProvider || 'veo';
       const providerLabel = activeProvider === 'veo' || activeProvider === 'veo3.1' ? 'Veo 3.1' : 'Minimax';
       // v10.4.2 幂等:只补生成还没有视频的镜头
-      let budgetStopped = false;
+      let stopped: HardBudgetError | SubmissionPending | undefined;
       const doneVideoShots = new Set(cp.videos.map((v: any) => v.shotNumber));
       const pendingBoards = (storyboards as any[]).filter((sb: any) => !doneVideoShots.has(sb.shotNumber));
       if (pendingBoards.length === 0 && cp.videos.length > 0) {
@@ -945,10 +947,10 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       } else {
         if (doneVideoShots.size > 0) send('status', { message: `[续跑] 已有 ${doneVideoShots.size} 镜视频,补生成 ${pendingBoards.length} 镜` });
         send('status', { message: `AI 视频制作正在逐条生成视频（${providerLabel}，共 ${pendingBoards.length} 个镜头）...` });
-        const made = await orchestrator.runVideoProducer(pendingBoards, activeProvider, characters, scenes, script)
+        const made = await orchestrator.runVideoProducer(pendingBoards, activeProvider, characters, scenes, script, input.videoRunId)
           .catch((error: unknown) => {
-            if (!(error instanceof HardBudgetError)) throw error;
-            budgetStopped = true;
+            if (!(error instanceof HardBudgetError || error instanceof SubmissionPending)) throw error;
+            stopped = error instanceof SubmissionPending ? new SubmissionPending() : new HardBudgetError();
             return error.completed;
           });
         videos = [...cp.videos, ...made].sort((a: any, b: any) => (a.shotNumber ?? 0) - (b.shotNumber ?? 0));
@@ -971,8 +973,9 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           }, mediaUrls, v.shotNumber);
         }
       }
-      if (budgetStopped) throw new HardBudgetError();
+      if (stopped) throw stopped;
     } catch (e) {
+      if (e instanceof SubmissionPending) throw e;
       stopOnHardBudget(e);
       console.error('[Stream] Video Producer failed:', e);
       send('status', { message: '视频生成出错，继续下一步...' });

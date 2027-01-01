@@ -1,0 +1,134 @@
+import { createHash } from 'node:crypto';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { getDbDriver } from '../db-driver';
+import {
+  canReviewSubmission,
+  lostVideoResponse,
+  SubmissionPending,
+  type SubmissionRecord,
+  type SubmissionScope,
+} from '../video-submission';
+import { publicVideoLabels } from '../shot-video-capabilities';
+import { isHardBudget } from '../production-limit';
+import type { VideoGenerateResult } from '../video-providers/types';
+
+const digest = (text: string) => createHash('sha256').update(text).digest('hex');
+const now = () => new Date().toISOString();
+const columns = 'id,shot_number,provider,status,submitted_at,accepted_at,receipt_digest,updated_at';
+export async function assertNoPendingVideo(scope: SubmissionScope) {
+  try {
+    const active = await getDbDriver().get(
+      `SELECT id FROM project_video_submissions WHERE project_id=? AND shot_number=?
+       AND (status IN ('sending','accepted','uncertain') OR (run_digest=? AND status IN ('finished','reviewed'))) LIMIT 1`,
+      [scope.projectId, scope.shot, digest(scope.run)],
+    );
+    if (active) throw new SubmissionPending();
+  } catch {
+    throw new SubmissionPending();
+  }
+}
+
+export async function videoReceipts(project: string) {
+  return getDbDriver().query<SubmissionRecord>(
+    `SELECT ${columns} FROM project_video_submissions WHERE project_id=?
+     ORDER BY CASE WHEN status IN ('sending','accepted','uncertain') THEN 0 ELSE 1 END,submitted_at DESC,id LIMIT 200`,
+    [project],
+  );
+}
+export async function markVideoReviewed(project: string, id: string, revision: string) {
+  const db = getDbDriver();
+  const row = await db.get<SubmissionRecord>(
+    `SELECT ${columns} FROM project_video_submissions WHERE project_id=? AND id=?`,
+    [project, id],
+  );
+  if (!row || row.updated_at !== revision || !canReviewSubmission(row)) return false;
+  const res = await db.run(
+    "UPDATE project_video_submissions SET status='reviewed',updated_at=? WHERE project_id=? AND id=? AND status=? AND updated_at=?",
+    [now(), project, id, row.status, revision],
+  );
+  return res.changes === 1;
+}
+type Ticket = { id: string; sent: boolean; accepted: boolean; rejected: boolean };
+const context = new AsyncLocalStorage<Ticket>();
+// A custom plugin never receives a project, account, database handle or idempotency key.
+export function beganVideoRequest() {
+  const ticket = context.getStore();
+  if (ticket) {
+    ticket.sent = true;
+    ticket.rejected = false;
+  }
+}
+export function rejectedVideoRequest() {
+  const ticket = context.getStore();
+  if (ticket) ticket.rejected = true;
+}
+// The inline reference retry is safe only when the create request was refused.
+// A poll error must never trigger another POST inside the same submission.
+export function canRetryRejectedVideo() {
+  const t = context.getStore();
+  return !t || (t.rejected && !t.accepted);
+}
+export async function acceptedVideoRequest(taskId: string) {
+  const ticket = context.getStore();
+  if (!ticket) return;
+  ticket.accepted = true;
+  const at = now();
+  const result = await getDbDriver().run(
+    "UPDATE project_video_submissions SET status='accepted',accepted_at=?,receipt_digest=?,updated_at=? WHERE id=? AND status='sending'",
+    [at, digest(taskId), at, ticket.id],
+  );
+  if (result.changes !== 1) throw new SubmissionPending();
+}
+async function settle(ticket: Ticket, status: SubmissionRecord['status'], upstreamId?: string) {
+  const result = await getDbDriver().run(
+    `UPDATE project_video_submissions SET status=?,updated_at=?,receipt_digest=COALESCE(receipt_digest,?)
+    WHERE id=? AND status IN ('sending','accepted')`,
+    [status, now(), upstreamId ? digest(upstreamId) : null, ticket.id],
+  );
+  if (result.changes !== 1) throw new SubmissionPending();
+}
+export async function submitVideoOnce(
+  scope: SubmissionScope,
+  provider: string,
+  attempt: number | 'legacy' | 'retry-a' | 'retry-b',
+  generate: () => Promise<VideoGenerateResult>,
+) {
+  const id = digest(JSON.stringify([scope.projectId, scope.run, scope.shot, provider, attempt]));
+  const at = now();
+  const ticket: Ticket = { id, sent: false, accepted: false, rejected: false };
+  try {
+    await getDbDriver().run(
+      `INSERT INTO project_video_submissions(id,run_digest,project_id,shot_number,provider,status,submitted_at,updated_at)
+      VALUES(?,?,?,?,?,'sending',?,?)`,
+      [id, digest(scope.run), scope.projectId, scope.shot, publicVideoLabels([{ id: provider }])[0], at, at],
+    );
+  } catch {
+    // Includes both duplicate operation IDs and another run with an unresolved send.
+    throw new SubmissionPending();
+  }
+  let result: VideoGenerateResult;
+  try {
+    result = await context.run(ticket, generate);
+  } catch (error) {
+    const uncertain =
+      !ticket.rejected &&
+      (ticket.sent || ticket.accepted || (!isHardBudget(error) && lostVideoResponse(error)));
+    await settle(ticket, uncertain ? 'uncertain' : 'rejected').catch(() => {
+      throw new SubmissionPending();
+    });
+    if (uncertain) throw new SubmissionPending();
+    throw error;
+  }
+  // Plugins only support remote and inline video. A private local URL must not
+  // be marked finished here and then rejected by the registry, triggering a second order.
+  const complete =
+    typeof result?.videoUrl === 'string' &&
+    (/^https?:\/\//.test(result.videoUrl) ||
+      result.videoUrl.startsWith('data:video/') ||
+      (typeof attempt !== 'number' && /^\/api\/serve-file(?:\?|$)/.test(result.videoUrl)));
+  await settle(ticket, complete ? 'finished' : 'uncertain', result?.upstreamId).catch(() => {
+    throw new SubmissionPending();
+  });
+  if (!complete) throw new SubmissionPending();
+  return result;
+}
