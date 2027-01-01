@@ -290,3 +290,7 @@ npm run -s queue:drill -- --html > queue-drill.html
 ## 并行审片
 
 需要分别检查美术、声音和导演意见时，制片人可[启用三路审片](parallel-review.md)。
+
+## 导出修改清单
+
+在「评论」页按镜头、状态和责任岗位[筛选未完成的批注并导出 CSV](review-changes.md)。普通评论按需单列。

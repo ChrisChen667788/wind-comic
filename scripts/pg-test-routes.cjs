@@ -302,6 +302,14 @@ async function main() {
         body:JSON.stringify({note,revision,action,assignee,reason:'调整色调'})}),ep);
       const race=await Promise.all([patch('return',0),patch('return',0)]);
       assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+      const checklist=requireLocal('./app/api/projects/[id]/review-changes/route.ts');
+      const getChanges=async(params='')=>checklist.GET(new Request('http://localhost/?role=editor'+params,{headers:req().headers}),ep);
+      const openChanges=await (await getChanges()).json();
+      assert.equal(openChanges.matched,1);
+      assert.equal(openChanges.preview[0].time,'00:00:00.250');
+      assert.equal(openChanges.preview[0].role,'editor');
+      const csv=await (await getChanges('&csv='+openChanges.revision)).text();
+      assert(csv.includes('调整色调')&&csv.includes('check colour')&&!csv.includes(reviewer.id));
       const {transitionReviewStatus:move}=requireLocal('./lib/review-status.ts');
       assert((await move({projectId:parent,actorUserId:reviewer.id,toStatus:'in_review'})).ok);
       const approve=()=>move({projectId:parent,actorUserId:u.id,toStatus:'approved'});
@@ -312,6 +320,9 @@ async function main() {
       assert.deepEqual((await details()).candidate,fresh);
       assert((await approve()).ok);
       console.log('OK returned frame assignment and independent verification');
+      assert.equal((await getChanges('&csv='+openChanges.revision)).status,409);
+      assert.equal((await (await getChanges()).json()).total,0);
+      console.log('OK review changes CSV excludes accepted frames and rejects stale download');
       assert((await move({projectId:parent,actorUserId:u.id,toStatus:'draft'})).ok);
       assert((await move({projectId:parent,actorUserId:reviewer.id,toStatus:'in_review'})).ok);
       const parallel=requireLocal('./app/api/projects/[id]/parallel-review/route.ts');

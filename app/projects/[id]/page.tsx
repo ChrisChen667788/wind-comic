@@ -34,6 +34,7 @@ import { PresenceAvatars } from '@/components/collab/presence-avatars';
 import { buildTargetId } from '@/lib/comments-shared';
 import { useAuth } from '@/components/auth-provider';
 import { PacingChart } from '@/components/project/pacing-chart';
+import { ReviewChanges } from '@/components/project/ReviewChanges';
 import { ReviewStatusBadge } from '@/components/project/review-status-badge';
 import dynamic from 'next/dynamic';
 import { VisionAuditTab } from '@/components/project/vision-audit-tab';
@@ -1240,6 +1241,7 @@ export default function ProjectDetailPage() {
           {/* v3.0 P0.1: 评论协作 — 项目级讨论 + 每个镜头独立线程 */}
           {activeTab === 'comments' && (
             <div className="space-y-4">
+              {project.id===id && project.canExport && <ReviewChanges key={JSON.stringify([id,user?.id])} projectId={id} />}
               <CommentThread
                 projectId={id}
                 targetType="project"
