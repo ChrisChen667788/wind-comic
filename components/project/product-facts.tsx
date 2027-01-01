@@ -73,13 +73,19 @@ export function ProductFacts({
         say((await res.json()).message || '保存失败。');
         return;
       }
+      const approvedKind = report.rows.find((r) => r.id === id)?.kind;
+      const layer = approvedKind === 'price' || approvedKind === 'caption';
       reset(
         action === 'save'
           ? '已存为待核对条目。'
           : action === 'withdraw'
-            ? '已撤回，下次生成发布包时移除此条。'
+            ? layer
+              ? '已撤回，不能再生成此图层。'
+              : '已撤回，下次生成发布包时移除此条。'
             : action === 'approve'
-              ? '已批准进入本款发布包。'
+              ? layer
+                ? '已批准，可在「批量换价签与文案」中选用。'
+                : '已批准进入本款发布包。'
               : '已移除。',
       );
     } catch {
@@ -106,7 +112,7 @@ export function ProductFacts({
       <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 text-xs">
         <p className="text-[var(--cinema-text-2)]">
           第 {kit.revision} 版 ·
-          仅制片人批准的完整条目可进入发布包。请核实凭据支持当前说法。凭据不会放入发布包。
+          仅制片人批准的完整条目可进入发布包。请核实凭据支持当前说法。凭据不会放入发布包。价签和文案图层需在「批量换价签与文案」单独选用。
         </p>
         <button type="button" className={button} disabled={busy} onClick={() => reset()}>
           刷新条目
@@ -118,7 +124,7 @@ export function ProductFacts({
         )}
         {!report && !message && <span>正在核对…</span>}
         {report?.rows.length === 0 && (
-          <p>{report.editable ? '还没有记录。先登记参数、范围或卖点。' : '尚无已批准条目。'}</p>
+          <p>{report.editable ? '还没有记录。先登记参数、范围、卖点或图层。' : '尚无已批准条目。'}</p>
         )}
         {report?.rows.map((r) => (
           <article
@@ -160,7 +166,7 @@ export function ProductFacts({
                     disabled={busy}
                     onClick={() => send('approve', r.id)}
                   >
-                    批准进入发布包
+                    {r.kind === 'price' || r.kind === 'caption' ? '批准图层' : '批准进入发布包'}
                   </button>
                 )}
                 {report.canApprove && r.locked && (
@@ -233,11 +239,7 @@ export function ProductFacts({
             </label>
             <label>
               来源凭据
-              <select
-                className={field}
-                name="proof"
-                defaultValue={current ? source(current)?.ref || '' : ''}
-              >
+              <select className={field} name="proof" defaultValue={current ? source(current)?.ref || '' : ''}>
                 <option value="">待补充</option>
                 {assets.map((a) => (
                   <option key={a.ref} value={a.ref}>

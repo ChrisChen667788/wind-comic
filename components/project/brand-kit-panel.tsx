@@ -11,6 +11,7 @@ import { imageRoles } from '@/lib/product-protection';
 import { ProductProtection } from './product-protection';
 import { ClientVersions } from './client-versions';
 import { ProductViews } from './product-views';
+import { LayerBatch } from './layer-batch';
 import { ProductFacts } from './product-facts';
 import { AssetRightsDialog } from './asset-rights-dialog';
 import {
@@ -283,6 +284,13 @@ export function BrandKitPanel({ projectId, choice, choose, disabled }: Props) {
                 {editable && current && (
                   <ClientVersions
                     key={'versions-' + projectId + '-' + current.id + '-' + current.revision}
+                    projectId={projectId}
+                    kit={current}
+                  />
+                )}
+                {editable && current && (
+                  <LayerBatch
+                    key={'layers-' + projectId + '-' + current.id + '-' + current.revision}
                     projectId={projectId}
                     kit={current}
                   />

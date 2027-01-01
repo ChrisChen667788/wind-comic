@@ -171,6 +171,8 @@ export async function approvedDescription(project: string, pick: BrandSelection,
   let description = '';
   let excluded = 0;
   for (const fact of report.rows) {
+    // Layer alternatives only appear after an explicit selection. Never concatenate both prices into copy.
+    if (fact.kind === 'price' || fact.kind === 'caption') continue;
     const line = factLine(fact),
       next = description ? description + '\n' + line : line;
     if (next.length > limit) {

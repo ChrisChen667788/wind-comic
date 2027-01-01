@@ -1,5 +1,5 @@
 import type { BrandLink } from './brand-kits';
-export const factKinds = { parameter: '商品参数', claim: '卖点', usage: '适用范围' };
+export const factKinds = { parameter: '商品参数', claim: '卖点', usage: '适用范围', price: '价签图层', caption: '文案图层' };
 export const factStatus = {
   pending: '待核对',
   noProof: '缺少凭据',

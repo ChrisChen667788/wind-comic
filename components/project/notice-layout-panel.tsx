@@ -21,7 +21,7 @@ type Output = {
   canvas: HTMLCanvasElement;
   layout: Extract<ReturnType<typeof noticeLayout>, { ok: true }>;
 };
-function build(doc: Notice, preview: Preview, track: Layout, total: number) {
+export function paintTextLayer(doc: Notice, preview: Preview, track: Layout, total: number) {
   const canvas = document.createElement('canvas');
   const { w, h } = track;
   canvas.width = w;
@@ -95,7 +95,7 @@ export function NoticeLayoutPanel({ track, preview, total, canExport, locate }: 
     const timer = setTimeout(async () => {
       try {
         await document.fonts?.ready;
-        if (live) put(build(doc, preview, track, total));
+        if (live) put(paintTextLayer(doc, preview, track, total));
       } catch {
         if (live) put('无法核对文字，请检查浏览器的字体与画布支持。');
       }

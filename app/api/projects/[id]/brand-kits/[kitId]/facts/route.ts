@@ -24,7 +24,7 @@ export async function GET(req: Request, { params }: Context) {
       role === 'owner' || role === 'editor',
       role === 'owner',
     );
-    return report ? json(report) : stale();
+    return report ? json({ ...report, kitId, kitRevision: revision }) : stale();
   } catch {
     return fail();
   }

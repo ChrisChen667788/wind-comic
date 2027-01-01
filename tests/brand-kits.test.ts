@@ -971,3 +971,81 @@ it('keeps decisions isolated by client and market, probes the actual cut and exp
     await rm(dir, { recursive: true, force: true });
   }
 }, 60000);
+
+import { proposeLayers, type LayerSheet, type EditScope } from '@/lib/layer-batch';
+it('pins the chosen product and leaves both approved price versions out of public copy', async () => {
+  const a = await factFixture();
+  const sheet = async () => (await a.sheet()) as LayerSheet;
+  for (const [i, text] of ['¥29', '¥39'].entries()) {
+    expect(await a.patch({ ...a.draft, kind: 'price', text, revision: i * 2 })).toBe(200);
+    const row = (await sheet()).rows[i];
+    expect(await a.patch({ action: 'approve', id: row.id, revision: i * 2 + 1 })).toBe(200);
+  }
+  const facts = await sheet();
+  expect([facts.kitId, facts.kitRevision]).toEqual([a.pick.id, a.pick.revision]);
+  const [from, to] = facts.rows.map((row) => row.id);
+  const plan: EditScope = { formats: ['9:16', '1:1'], changes: [{ kind: 'price', from, to }] };
+  const before = JSON.stringify(facts);
+  const files = proposeLayers(a.pick, facts, plan)!;
+  expect(files.map((file) => file.file)).toEqual(['9x16-price.png', '1x1-price.png']);
+  expect(files[0]).toMatchObject({ before: '¥29（家庭装）', after: '¥39（家庭装）' });
+  expect(JSON.stringify(await sheet())).toBe(before);
+  expect((await a.page()).description).toBe('');
+  for (const patch of [{ editable: false }, { kitId: 'wrong' }, { kitRevision: 2 }])
+    expect(proposeLayers(a.pick, { ...facts, ...patch }, plan)).toBeNull();
+  expect(await a.patch({ action: 'withdraw', id: to, revision: 4 })).toBe(200);
+  const updated = await sheet();
+  expect(proposeLayers(a.pick, updated, plan)).toBeNull();
+  expect(updated.rows[0]).toEqual(facts.rows[0]);
+});
+it('forbids mixed variants, duplicate output paths and unapproved or unchanged text', () => {
+  const kit = { id: 'kit', revision: 2 };
+  const base = {
+    kind: 'price',
+    id: 'old',
+    kitRevision: 2,
+    text: '¥29',
+    scope: '家庭装',
+    status: 'approved',
+    approvedAt: '2026-01-01',
+    locked: true,
+  } as const;
+  const sheet: LayerSheet = {
+    kitId: 'kit',
+    kitRevision: 2,
+    editable: true,
+    canApprove: false,
+    revision: 1,
+    rows: [
+      base,
+      { ...base, id: 'new', text: '¥39' },
+      { ...base, id: 'copy', kind: 'caption', text: '夏日微风' },
+    ],
+  };
+  const price = { kind: 'price', from: 'old', to: 'new' } as const;
+  const copy = { kind: 'caption', from: '', to: 'copy' } as const;
+  const plan: EditScope = { formats: ['1:1'], changes: [price, copy] };
+  expect(proposeLayers(kit, sheet, plan)).toHaveLength(2);
+  for (const bad of [
+    { ...plan, formats: [] },
+    { ...plan, formats: ['1:1', '1:1'] },
+    { ...plan, changes: [price, price] },
+    { ...plan, changes: [{ ...price, to: 'old' }] },
+    { ...plan, changes: [{ ...price, to: 'copy' }] },
+  ] as EditScope[])
+    expect(proposeLayers(kit, sheet, bad)).toBeNull();
+  const next = sheet.rows[1];
+  for (const patch of [
+    { scope: '单人装' },
+    { approvedAt: undefined },
+    { text: '¥29' },
+    { kitRevision: 1 },
+    { status: 'pending' as const },
+  ]) {
+    expect(
+      proposeLayers(kit, { ...sheet, rows: [base, { ...next, ...patch }] }, { ...plan, changes: [price] }),
+    ).toBeNull();
+  }
+  sheet.rows[2].scope = '单人装';
+  expect(proposeLayers(kit, sheet, plan)).toBeNull();
+});
