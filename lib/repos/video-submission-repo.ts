@@ -1,3 +1,4 @@
+import { videoCostEvidence, readVideoCost } from '../video-cost-evidence';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { getDbDriver } from '../db-driver';
@@ -29,11 +30,12 @@ export async function assertNoPendingVideo(scope: SubmissionScope) {
 }
 
 export async function videoReceipts(project: string) {
-  return getDbDriver().query<SubmissionRecord>(
-    `SELECT ${columns} FROM project_video_submissions WHERE project_id=?
+  const rows = await getDbDriver().query<SubmissionRecord & { cost_evidence: string | null }>(
+    `SELECT ${columns},cost_evidence FROM project_video_submissions WHERE project_id=?
      ORDER BY CASE WHEN status IN ('sending','accepted','uncertain') THEN 0 ELSE 1 END,submitted_at DESC,id LIMIT 200`,
     [project],
   );
+  return rows.map(({ cost_evidence, ...row }) => ({ ...row, cost: readVideoCost(cost_evidence) }));
 }
 export async function markVideoReviewed(project: string, id: string, revision: string) {
   const db = getDbDriver();
@@ -48,7 +50,7 @@ export async function markVideoReviewed(project: string, id: string, revision: s
   );
   return res.changes === 1;
 }
-type Ticket = { id: string; sent: boolean; accepted: boolean; rejected: boolean };
+type Ticket = { id: string; sent: boolean; accepted: boolean; rejected: boolean; acceptedDigest?: string };
 const context = new AsyncLocalStorage<Ticket>();
 // A custom plugin never receives a project, account, database handle or idempotency key.
 export function beganVideoRequest() {
@@ -72,18 +74,26 @@ export async function acceptedVideoRequest(taskId: string) {
   const ticket = context.getStore();
   if (!ticket) return;
   ticket.accepted = true;
+  ticket.acceptedDigest = digest(taskId);
   const at = now();
   const result = await getDbDriver().run(
     "UPDATE project_video_submissions SET status='accepted',accepted_at=?,receipt_digest=?,updated_at=? WHERE id=? AND status='sending'",
-    [at, digest(taskId), at, ticket.id],
+    [at, ticket.acceptedDigest, at, ticket.id],
   );
   if (result.changes !== 1) throw new SubmissionPending();
 }
-async function settle(ticket: Ticket, status: SubmissionRecord['status'], upstreamId?: string) {
+async function settle(ticket: Ticket, status: SubmissionRecord['status'], submission?: VideoGenerateResult) {
+  const returned =
+    typeof submission?.upstreamId === 'string' && submission.upstreamId.trim()
+      ? digest(submission.upstreamId)
+      : null;
+  const evidence = videoCostEvidence(
+    ticket.acceptedDigest && ticket.acceptedDigest !== returned ? undefined : submission,
+  );
   const result = await getDbDriver().run(
-    `UPDATE project_video_submissions SET status=?,updated_at=?,receipt_digest=COALESCE(receipt_digest,?)
+    `UPDATE project_video_submissions SET status=?,updated_at=?,receipt_digest=COALESCE(receipt_digest,?),cost_evidence=?
     WHERE id=? AND status IN ('sending','accepted')`,
-    [status, now(), upstreamId ? digest(upstreamId) : null, ticket.id],
+    [status, now(), returned, JSON.stringify(evidence), ticket.id],
   );
   if (result.changes !== 1) throw new SubmissionPending();
 }
@@ -126,7 +136,7 @@ export async function submitVideoOnce(
     (/^https?:\/\//.test(result.videoUrl) ||
       result.videoUrl.startsWith('data:video/') ||
       (typeof attempt !== 'number' && /^\/api\/serve-file(?:\?|$)/.test(result.videoUrl)));
-  await settle(ticket, complete ? 'finished' : 'uncertain', result?.upstreamId).catch(() => {
+  await settle(ticket, complete ? 'finished' : 'uncertain', result).catch(() => {
     throw new SubmissionPending();
   });
   if (!complete) throw new SubmissionPending();

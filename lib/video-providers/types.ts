@@ -82,6 +82,8 @@ export interface VideoGenerateResult {
   upstreamId?: string;
   /** 估算花费, 人民币元. provider 可不填. */
   estCostCny?: number;
+  /** 上游明确结算的人民币金额。任务号与 upstreamId 相同。未结算、其他币种和估算请勿填入。 */
+  billingReceipt?: {currency:'CNY'; amount:number; taskId:string; final:true};
   arkUsage?: import('../ark-video-usage').ArkUsage;
   /** 首帧 / 角色图存在本机而这家收不了内嵌图,这一条是不带图、按文字出的(registry 标注) */
   framesIgnored?: boolean;

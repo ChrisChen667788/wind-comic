@@ -27,6 +27,13 @@ function verifyRows(rows) {
   assert.deepEqual(rows, [{ budget_cap_cny: 12, title: '夜市', cost_cny: 1.25, name: '灯笼', tags: '["节日"]', height_m: 1.75 }]);
 }
 const newTables = ['project_video_submissions', 'project_board_locks', 'project_asset_rights', 'series_pilots', 'series_looks', 'series_facts', 'budget_holds', 'stage_model_jobs', 'stage_model_credit_events', 'handoff_imports', 'project_media_index'];
+// Previous receipt-only schema: a pending task must survive the cost column upgrade.
+const oldReceipts = [
+  'CREATE TABLE project_video_submissions(id TEXT PRIMARY KEY, run_digest TEXT NOT NULL, project_id TEXT NOT NULL, shot_number INTEGER NOT NULL, provider TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL, accepted_at TEXT, receipt_digest TEXT, updated_at TEXT NOT NULL)',
+  "INSERT INTO project_video_submissions VALUES ('prior','run','upgrade-project',1,'fixture','uncertain','2026-01-01',NULL,'digest','2026-01-01')",
+];
+const priorReceipt = "SELECT status,receipt_digest,cost_evidence FROM project_video_submissions WHERE id='prior'";
+const expectedReceipt = {status:'uncertain',receipt_digest:'digest',cost_evidence:null};
 function sqlite() {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'wind-upgrade-'));
   const data = path.join(temp, 'data');
@@ -58,6 +65,7 @@ function sqlite() {
       verifyRows(db.prepare(join).all());
       for (const table of newTables) assert.equal(db.prepare('SELECT name FROM sqlite_master WHERE name=?').get(table), undefined);
       db.prepare('VACUUM INTO ?').run(backup);
+      for (const sql of oldReceipts) db.exec(sql);
     });
     for (const step of ['upgrade', 'repeat', 'restore']) {
       if (step === 'restore') fs.copyFileSync(backup, file);
@@ -66,7 +74,10 @@ function sqlite() {
         verifyRows(db.prepare(join).all());
         assert.equal(db.prepare("SELECT model_group FROM stage_models WHERE id='upgrade-prop'").get().model_group,'');
         assert.deepEqual(db.prepare("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'").get(), {appearance:'直发', editions:null, aliases:null});
-        for (const name of newTables) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + name).get().n, 0);
+        for (const name of newTables) {
+          if (name==='project_video_submissions' && step!=='restore') assert.deepEqual(db.prepare(priorReceipt).get(),expectedReceipt);
+          else assert.equal(db.prepare('SELECT COUNT(*) AS n FROM ' + name).get().n, 0);
+        }
         assert.equal(db.prepare("SELECT recap_review FROM projects WHERE id='upgrade-project'").get().recap_review, null);
       });
       console.log('OK SQLite ' + step);
@@ -85,14 +96,19 @@ async function pgUpgrade(db, migrate) {
   for (const name of newTables) assert.equal((await db.get('SELECT to_regclass(?) AS t', [name])).t, null);
   for (const sql of fixture) await db.run(sql);
   verifyRows(await db.query(join));
+  for (const sql of oldReceipts) await db.run(sql);
   for (let i = 0; i < 2; i++) {
     await migrate(require('../lib/db-schema-export.ts').buildPgMigrationDdl());
     verifyRows(await db.query(join));
     assert.equal((await db.get("SELECT model_group FROM stage_models WHERE id='upgrade-prop'")).model_group,'');
     assert.deepEqual(await db.get("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'"), {appearance:'直发', editions:null, aliases:null});
-    for (const name of newTables) assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM ' + name)).n), 0);
+    for (const name of newTables) {
+      if (name==='project_video_submissions') assert.deepEqual(await db.get(priorReceipt),expectedReceipt);
+      else assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM ' + name)).n), 0);
+    }
     assert.equal((await db.get("SELECT recap_review FROM projects WHERE id='upgrade-project'")).recap_review, null);
   }
+  await db.run("DELETE FROM project_video_submissions WHERE id='prior'");
   // An upgrade with existing accounts must not provision a new demo login.
   await require('../lib/pg-demo.ts').seedPgDemo();
   assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM users')).n), 1);

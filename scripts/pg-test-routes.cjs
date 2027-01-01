@@ -251,6 +251,22 @@ async function main() {
     await repo.assertNoPendingVideo(other);
     await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
     console.log('OK video submission proof blocks duplicate requests and checks owner revision');
+    const run = randomUUID();
+    for (const shot of [1,2,3]) {
+      const base = {provider:'private-fixture',videoUrl:'https://example.invalid/clip',upstreamId:'private-task-'+shot};
+      const billingReceipt = {taskId:base.upstreamId,final:true,amount:1.25,currency:'CNY'};
+      await repo.submitVideoOnce({projectId:id,shot,run},base.provider,0,async () =>
+        shot===1 ? {...base,billingReceipt} : shot===2 ? {...base,estCostCny:3.75} : base);
+    }
+    const costPage = (await (await route.GET(req(),ctx)).json()).receipts;
+    assert.deepEqual(costPage.sort((a,b)=>a.shot_number-b.shot_number).map(x=>x.cost),[
+      {source:'receipt',cny:1.25},{source:'estimate',basis:'provider',cny:3.75},{source:'unknown',cny:null},
+    ]);
+    assert(!JSON.stringify(costPage).includes('private-'));
+    assert.deepEqual(await repo.videoReceipts(randomUUID()),[]);
+    await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
+    console.log('OK video cost evidence separates receipts estimates and unknowns');
+
   }
   {
     const { videoProfile, describeCandidate } = requireLocal('./lib/video-profile-server.ts');

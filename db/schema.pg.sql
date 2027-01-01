@@ -390,7 +390,8 @@ CREATE TABLE IF NOT EXISTS project_video_submissions (
   submitted_at TEXT NOT NULL,
   accepted_at TEXT,
   receipt_digest TEXT,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  cost_evidence TEXT
 );
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
@@ -904,6 +905,7 @@ ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "submitted_at" 
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "accepted_at" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "receipt_digest" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "cost_evidence" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "description" TEXT;

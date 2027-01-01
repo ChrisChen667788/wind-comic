@@ -1,6 +1,7 @@
 'use client';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { SubmissionRecord } from '@/lib/video-submission';
+import { videoCostSummary, formatVideoAmount, type VideoCostEvidence } from '@/lib/video-cost-evidence';
 const statusNames = {
   sending: '已登记，正在提交',
   accepted: '已受理',
@@ -9,7 +10,7 @@ const statusNames = {
   finished: '已完成',
   reviewed: '已人工核对',
 };
-type Row = SubmissionRecord & { reviewable: boolean };
+type Row = SubmissionRecord & { reviewable: boolean; cost?: VideoCostEvidence };
 export function VideoReceiptsPanel({ projectId }: { projectId: string }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
@@ -55,6 +56,12 @@ export function VideoReceiptsPanel({ projectId }: { projectId: string }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ verified: true, id: row.id, revision: row.updated_at }),
       });
+      if ([401, 403, 404].includes(res.status)) {
+        // The account or its access to this project may have changed since the last read.
+        setRows([]);
+        setMessage('无法核对这条回执。请检查登录状态和项目权限后刷新。');
+        return;
+      }
       if (!res.ok) throw Error();
       pending.current = false;
       await load();
@@ -65,6 +72,7 @@ export function VideoReceiptsPanel({ projectId }: { projectId: string }) {
       pending.current = false;
     }
   }
+  const totals = videoCostSummary(rows);
   return (
     <section className="space-y-3 rounded-xl border p-4" aria-label="视频提交回执">
       <div className="flex items-center justify-between gap-2">
@@ -74,9 +82,31 @@ export function VideoReceiptsPanel({ projectId }: { projectId: string }) {
         </button>
       </div>
       <p className="text-xs text-muted-foreground">
-        显示主插件链最近 200
+        显示整片生成最近 200
         条记录，待核对的镜头排在前面。受理不代表已扣费。断网后先查服务商记录，避免重复生成。
       </p>
+      {rows.length > 0 && (
+        <section className="space-y-1 text-xs" aria-label="本页视频费用">
+          <h4 className="font-medium">本页视频费用</h4>
+          <dl className="grid gap-2 sm:grid-cols-3">
+            <div className="rounded-md border p-2">
+              <dt>上游回执 · {totals.receipt.count} 笔</dt>
+              <dd className="font-mono">{formatVideoAmount(totals.receipt.cny)}</dd>
+            </div>
+            <div className="rounded-md border p-2">
+              <dt>价目估算 · {totals.estimate.count} 笔</dt>
+              <dd className="font-mono">{formatVideoAmount(totals.estimate.cny)}</dd>
+            </div>
+            <div className="rounded-md border p-2">
+              <dt>费用未知 · {totals.unknown} 笔</dt>
+              <dd>不计入小计</dd>
+            </div>
+          </dl>
+          <p className="text-muted-foreground">
+            仅统计下方回执。估算和预算预留都不能作为扣款凭证，最终金额请查服务商账单。
+          </p>
+        </section>
+      )}
       {message && <p role="alert">{message}</p>}
       {!message && !busy && !rows.length && <p className="text-sm">尚无受理记录。</p>}
       <ol className="max-h-96 space-y-2 overflow-y-auto">
@@ -96,6 +126,15 @@ export function VideoReceiptsPanel({ projectId }: { projectId: string }) {
                 ? '受理于 ' + new Date(row.accepted_at).toLocaleString('zh-CN')
                 : '未取得受理时间'}
             </div>
+            <p className="text-xs">
+              {row.cost?.source === 'receipt'
+                ? '上游回执 ' + formatVideoAmount(row.cost.cny)
+                : row.cost?.source === 'estimate'
+                  ? '价目估算 ' +
+                    formatVideoAmount(row.cost.cny) +
+                    (row.cost.basis === 'tokens' ? '（按用量）' : '（插件提供）')
+                  : '费用未知'}
+            </p>
             <details className="text-xs">
               <summary className="cursor-pointer">幂等标识与回执摘要</summary>
               <p className="mt-1">本地标识 {row.id}</p>

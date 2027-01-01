@@ -1030,7 +1030,8 @@ function initSchema(db: Database.Database): void {
     submitted_at TEXT NOT NULL,
     accepted_at TEXT,
     receipt_digest TEXT,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    cost_evidence TEXT
   );
   CREATE UNIQUE INDEX IF NOT EXISTS idx_video_pending_shot ON project_video_submissions(project_id, shot_number) WHERE status IN ('sending','accepted','uncertain');
   CREATE INDEX IF NOT EXISTS idx_video_submitted ON project_video_submissions(project_id,submitted_at);
@@ -1107,6 +1108,7 @@ function initSchema(db: Database.Database): void {
   CREATE UNIQUE INDEX IF NOT EXISTS idx_stage_model_jobs_active ON stage_model_jobs(user_id, request_key) WHERE status IN ('submitting', 'running', 'saving');
   CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
   `);
+  addColumnIfMissing('project_video_submissions', 'cost_evidence', 'TEXT');
   addColumnIfMissing('stage_models', 'model_group', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'desktop_mode', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'credit_channel', "TEXT NOT NULL DEFAULT 'api'");

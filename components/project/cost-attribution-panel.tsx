@@ -85,7 +85,7 @@ export function CostAttributionPanel({ projectId }: { projectId: string }) {
     <div className="cinema-card !p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="cinema-eyebrow flex items-center gap-1.5">
-          <CurrencyCny size={13} className="text-[var(--cinema-amber)]" /> 成本归因 · 这一单花在哪
+          <CurrencyCny size={13} className="text-[var(--cinema-amber)]" /> 成本归因 · 含预算估算
         </div>
         {attr && attr.totalCny > 0 && (
           <span className="cinema-mono text-[13px] tabular-nums">¥{attr.totalCny.toFixed(2)}</span>
