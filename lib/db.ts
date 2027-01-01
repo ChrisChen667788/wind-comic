@@ -1164,6 +1164,10 @@ function initSchema(db: Database.Database): void {
   addColumnIfMissing('project_frame_notes', 'review_revision', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfMissing('project_frame_notes', 'review_state', "TEXT NOT NULL DEFAULT 'open'");
   addColumnIfMissing('project_frame_notes', 'review_data', 'TEXT');
+  addColumnIfMissing('project_review_status', 'tracks_round', 'TEXT');
+  addColumnIfMissing('project_review_status', 'track_art', 'TEXT');
+  addColumnIfMissing('project_review_status', 'track_sound', 'TEXT');
+  addColumnIfMissing('project_review_status', 'track_direction', 'TEXT');
   addColumnIfMissing('project_assets', 'video_transfer', 'TEXT');
   addColumnIfMissing('stage_models', 'model_group', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'desktop_mode', "TEXT NOT NULL DEFAULT ''");

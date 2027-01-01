@@ -7,6 +7,7 @@
  * 嵌在项目页 nav bar 右侧.
  */
 
+import {ParallelReview,reviewAuth} from './ParallelReview';
 import { useEffect, useState, useCallback } from 'react';
 import { CheckCircle as CheckCircle2, Warning as AlertTriangle, CircleNotch as Loader2, PaperPlaneTilt as Send, X as XIcon, Eye, ArrowCounterClockwise as RotateCcw } from '@phosphor-icons/react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -44,7 +45,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/review-status`);
+      const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/review-status`, {headers:reviewAuth(),cache:'no-store'});
       if (res.ok) setData(await res.json());
     } catch { /* ignore */ }
   }, [projectId]);
@@ -58,7 +59,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/review-status`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { ...reviewAuth(), 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, note: note.trim() || undefined }),
       });
       const body = await res.json();
@@ -93,7 +94,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
         <Icon className="w-3 h-3" />
         <span className="cinema-mono text-[10px]">{cfg.label}</span>
       </PopoverTrigger>
-      <PopoverContent className="w-72 p-3 space-y-2">
+      <PopoverContent collisionPadding={12} className="w-80 max-w-[calc(100vw-24px)] max-h-[80vh] overflow-y-auto p-3 space-y-2">
         <div className="cinema-eyebrow flex items-center gap-1">
           <Icon className="w-3 h-3" />
           REVIEW STATE
@@ -114,6 +115,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
           )}
         </div>
 
+        {data.status==='in_review'&&<ParallelReview onChange={()=>setError(null)} key={projectId+'-'+data.submittedAt} projectId={projectId}/>}
         {/* note 输入 (审阅或 request changes 用) */}
         {(canApprove || canRequestChanges || canWithdraw) && (
           <textarea
@@ -122,13 +124,14 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
             disabled={busy}
             rows={2}
             maxLength={500}
-            placeholder={canRequestChanges ? '请填改写意见 (必填)' : '留言 (可选)'}
+            aria-label="项目审批意见"
+            placeholder={canRequestChanges ? '项目退回原因（退回时必填）' : '留言（可选）'}
             className="w-full px-2 py-1 cinema-mono text-[11px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded resize-y focus:outline-none focus:border-[var(--cinema-amber)] disabled:opacity-50"
           />
         )}
 
         {error && (
-          <div className="cinema-mono text-[10px] text-[var(--cinema-red)]">{error}</div>
+          <div className="cinema-mono text-xs text-red-300">{error}</div>
         )}
 
         <div className="flex flex-wrap gap-1">

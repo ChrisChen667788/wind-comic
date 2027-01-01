@@ -12,6 +12,9 @@
  *   - 只有项目所有者 + admin 能 review (即审批不能自己审自己)
  */
 
+import { randomUUID } from 'node:crypto';
+import {reviewTracks} from './repos/review-track-repo';
+import {missingTracks} from './review-tracks';
 import { getDbDriver } from './db-driver';
 
 export type ReviewStatus = 'draft' | 'in_review' | 'approved' | 'changes_requested';
@@ -150,6 +153,9 @@ export async function transitionReviewStatus(input: TransitionInput): Promise<Tr
   const result = await driver.transaction(async tx=>{
     if(input.toStatus==='approved'){
       if(driver.dialect==='postgres')await tx.get('SELECT project_id FROM project_review_status WHERE project_id=? FOR UPDATE',[input.projectId]);
+      const currentTracks=await reviewTracks(tx,input.projectId,'',false);
+      const remaining=currentTracks?missingTracks(currentTracks):[];
+      if(remaining.length)return {waiting:remaining,changes:0};
       const pending=await tx.get<{shot_number:number}>(
         "SELECT shot_number FROM project_frame_notes WHERE project_id=? AND review_state IN ('returned','submitted') ORDER BY shot_number LIMIT 1",[input.projectId]);
       if(pending)return {blocked:pending.shot_number,changes:0};
@@ -159,6 +165,10 @@ export async function transitionReviewStatus(input: TransitionInput): Promise<Tr
       (project_id, status, submitted_by_user_id, submitted_at, reviewed_by_user_id, reviewed_at, review_note, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(project_id) DO UPDATE SET
+      tracks_round = CASE WHEN excluded.status='in_review' AND project_review_status.tracks_round IS NOT NULL THEN ? ELSE project_review_status.tracks_round END,
+      track_art = CASE WHEN excluded.status='in_review' THEN NULL ELSE project_review_status.track_art END,
+      track_sound = CASE WHEN excluded.status='in_review' THEN NULL ELSE project_review_status.track_sound END,
+      track_direction = CASE WHEN excluded.status='in_review' THEN NULL ELSE project_review_status.track_direction END,
       status = excluded.status,
       submitted_by_user_id = excluded.submitted_by_user_id,
       submitted_at = excluded.submitted_at,
@@ -169,9 +179,10 @@ export async function transitionReviewStatus(input: TransitionInput): Promise<Tr
     WHERE project_review_status.status = ? AND project_review_status.updated_at = ?
   `, [
     input.projectId, input.toStatus, submittedByUserId, submittedAt,
-    reviewedByUserId, reviewedAt, reviewNote, ts, current.status, current.updatedAt,
+    reviewedByUserId, reviewedAt, reviewNote, ts, randomUUID(), current.status, current.updatedAt,
   ]);
   });
+  if('waiting' in result && result.waiting)return {ok:false,error:result.waiting.join('、')+'尚未通过，请先完成并行审片。'};
   if('blocked' in result)return {ok:false,error:`镜头 ${result.blocked} 有退回或待复审的逐帧批注，请先处理。`};
   if (!result.changes) return { ok: false, error: '审核状态已变化，请刷新后再试' };
 

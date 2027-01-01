@@ -284,3 +284,7 @@ npm run -s queue:drill -- --html > queue-drill.html
 ## 逐帧批注
 
 在[源帧画面上标出修改区域](frame-notes.md)，换片后回看原批注。
+
+## 并行审片
+
+需要分别检查美术、声音和导演意见时，制片人可[启用三路审片](parallel-review.md)。

@@ -298,8 +298,24 @@ async function main() {
       assert.equal((await patch('approve',2)).status,200);
       assert.deepEqual((await details()).candidate,fresh);
       assert((await approve()).ok);
-      await db.run('DELETE FROM users WHERE id=?',[reviewer.id]);
       console.log('OK returned frame assignment and independent verification');
+      assert((await move({projectId:parent,actorUserId:u.id,toStatus:'draft'})).ok);
+      assert((await move({projectId:parent,actorUserId:reviewer.id,toStatus:'in_review'})).ok);
+      const parallel=requireLocal('./app/api/projects/[id]/parallel-review/route.ts');
+      const readTracks=async()=> (await parallel.GET(req(),ep)).json();
+      const {submittedAt}=await readTracks();
+      const launch=await parallel.PATCH(req('PATCH',{action:'enable',submittedAt}),ep);
+      assert.equal(launch.status,200);
+      const {round}=await launch.json();
+      const mark=(track,status,revision=0)=>parallel.PATCH(req('PATCH',{action:'decide',submittedAt,round,track,status,revision,note:'review'}),ep);
+      const decisions=await Promise.all([mark('art','approved'),mark('sound','changes'),mark('direction','approved')]);
+      assert.deepEqual(decisions.map(r=>r.status),[200,200,200]);
+      assert.match((await approve()).error,/声音/);
+      assert.equal((await mark('sound','approved',1)).status,200);
+      assert.equal((await mark('sound','changes',1)).status,409);
+      assert((await approve()).ok);
+      console.log('OK parallel art sound and director decision isolation');
+      await db.run('DELETE FROM users WHERE id=?',[reviewer.id]);
     } finally {
       await requireLocal('./lib/repos/project-repo.ts').deleteProjectCascade(parent,u.id);
       fs.rmSync(dir,{recursive:true,force:true});
