@@ -43,7 +43,7 @@ describe('v12.448 · create-stream 校验 projectId 归属', () => {
     const { POST } = await import('@/app/api/create-stream/route');
     const res = await POST(post({ projectId: 'victim-proj' }) as any);
     expect(res.status).toBe(403);
-    expect(m.checked).toEqual([{ pid: 'victim-proj', level: 'edit' }]);
+    expect(m.checked).toEqual([{ pid: 'victim-proj', level: 'spend' }]);
     expect(m.normalized, '被拒之前就跑了创意扩写(LLM 计费)').toBe(0);
   });
 
@@ -51,7 +51,7 @@ describe('v12.448 · create-stream 校验 projectId 归属', () => {
     const { POST } = await import('@/app/api/create-stream/route');
     const res = await POST(post({ projectId: 'my-proj' }) as any);
     expect(res.status).not.toBe(403);
-    expect(m.checked).toEqual([{ pid: 'my-proj', level: 'edit' }]);
+    expect(m.checked).toEqual([{ pid: 'my-proj', level: 'spend' }]);
     expect(m.normalized).toBe(1);
   });
 

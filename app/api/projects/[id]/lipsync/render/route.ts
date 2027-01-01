@@ -57,7 +57,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // v12.233(对抗复检收尾):此前身份解析失败赋 '__no_auth__' **然后继续执行** ——
   // 即匿名请求照样调用外部 Lipsync 服务(wav2lip/SadTalker)并计费。
   // GET 要登录而 POST 裸奔,读写鉴权不对称。POST 是写操作 + 花钱 → edit 级守卫。
-  const _g = await requireProjectAccess(request, id, 'edit');
+  const _g = await requireProjectAccess(request, id, 'spend');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
 

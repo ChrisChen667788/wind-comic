@@ -69,7 +69,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
   // dryRun 仍免检(零成本),但归属校验对 dryRun 也要做 —— 否则可拿它探测他人项目是否存在。
   {
     const { requireProjectAccess } = await import('@/lib/auth-guard');
-    const g = await requireProjectAccess(request, projectId, 'edit');
+    const g = await requireProjectAccess(request, projectId, 'spend');
     if (!g.ok) {
       return new Response(JSON.stringify({ error: g.message, code: 'forbidden' }), { status: g.status, headers: { 'Content-Type': 'application/json' } });
     }

@@ -55,7 +55,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // v12.233(对抗复检收尾):此前身份解析失败会赋 '__no_auth__' **然后继续往下跑** ——
   // 即匿名请求照样为整个项目逐镜调 MiniMax TTS。GET 有守卫而 POST 裸奔,读写鉴权不对称。
   // 现在:POST 是写操作 + 会花钱,要 edit 级守卫,拦下才谈记账。
-  const _g = await requireProjectAccess(request, id, 'edit');
+  const _g = await requireProjectAccess(request, id, 'spend');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
 

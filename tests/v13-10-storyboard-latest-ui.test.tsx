@@ -45,12 +45,13 @@ const PROJECT = {
 };
 
 let posted: Array<{ url: string; body: any }> = [];
-function routeFetch() {
+function routeFetch(options?: {canExport: boolean; projectSeat: string; deniedAfterOpen?: boolean}) {
   return vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (init?.body) { try { posted.push({ url, body: JSON.parse(String(init.body)) }); } catch { posted.push({ url, body: init.body }); } }
     const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
-    if (/\/api\/projects\/p-v1310(\?|$)/.test(url)) return json(PROJECT);
+    if (/\/api\/projects\/p-v1310(\?|$)/.test(url)) return json(options ? {...PROJECT, id:'p-v1310', canExport:options.canExport, projectSeat:options.projectSeat} : PROJECT);
+    if (options?.deniedAfterOpen && url.endsWith('/review-sheets')) return json({}, 403);
     if (url.includes('/review-status')) return json({ status: 'draft' }); // 徽章拿到未知状态会崩整页
     // 一键成片:质检判镜 1、镜 3 低分要重拍;重拍请求记下就算完成
     if (url.includes('/vision-audit/run')) {
@@ -160,3 +161,21 @@ it('edits an action on a legacy script without resending its appearance, and reo
   expect((screen.getByLabelText('本镜动作') as HTMLTextAreaElement).value).toBe('挥手');
   expect(screen.getByText('圆眼镜')).toBeTruthy();
 },30000);
+
+
+it.each([
+  ['viewer', false], ['commenter', false], ['editor', true], ['owner', true],
+] as const)('shows the storyboard export only with export access (%s)', async (projectSeat, canExport) => {
+  vi.stubGlobal('fetch', routeFetch({projectSeat, canExport}));
+  fireEvent.click(await renderPage());
+  await screen.findByText('焦点区域 · 1');
+  const button = screen.queryByRole('button', {name:'导出连续故事板'});
+  expect(Boolean(button)).toBe(canExport);
+});
+
+it('describes revoked export permission without implying the project is no longer viewable', async () => {
+  vi.stubGlobal('fetch', routeFetch({projectSeat:'editor',canExport:true,deniedAfterOpen:true}));
+  fireEvent.click(await renderPage());
+  fireEvent.click(await screen.findByRole('button',{name:'导出连续故事板'}));
+  expect(await screen.findByText(/当前没有导出权限/)).toBeTruthy();
+});

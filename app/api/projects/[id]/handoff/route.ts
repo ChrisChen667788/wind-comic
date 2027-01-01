@@ -10,7 +10,7 @@ export const maxDuration = 180;
 let packing = false;
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const guard = await requireProjectAccess(request, id, 'view');
+  const guard = await requireProjectAccess(request, id, 'handoff');
   if (!guard.ok) return Response.json({ message: guard.message }, { status: guard.status });
   if (packing) return Response.json({ message: '有交接包正在生成，请稍后再试。' }, { status: 429 });
   packing = true;

@@ -79,7 +79,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 async function postWithBudget(request: NextRequest, { params }: { params: Promise<{ id: string }> }, hold: BudgetHold) {
   const { id } = await params;
   // 写操作 + 会花钱 → editor 级
-  const g = await requireProjectAccess(request, id, 'edit');
+  const g = await requireProjectAccess(request, id, 'spend');
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
 
   let body: any = {};

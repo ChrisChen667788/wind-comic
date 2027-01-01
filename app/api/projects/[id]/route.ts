@@ -15,7 +15,8 @@ import { NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { safeJsonParse } from '@/lib/safe-json';
 import { parseStoredLanguage } from '@/lib/project-language';
-import { canEditProject } from '@/lib/project-share';
+import { projectSeat } from '@/lib/project-share';
+import { allowsProjectAction } from '@/lib/project-permissions';
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -23,6 +24,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   // v12.218(安全止血):堵 IDOR —— 旧逻辑「先不带 user_id 查」使枚举 projectId 即读任意他人项目。
   // 现要求 view 权限(owner 或协作者),不存在/无权一律 404/403。
   const g = await requireProjectAccess(request, id, 'view');
+  const seat = g.ok ? await projectSeat(id, g.userId) : null;
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
 
   const row = await getDbDriver().get('SELECT * FROM projects WHERE id = ?', [id]) as any;
@@ -77,7 +79,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     language: parseStoredLanguage(row.script_language),
     // 当前用户能不能改这个项目(属主或 editor 协作者)。只读协作者的页面不显示改了必被拒绝的按钮
     boardChecks: await readBoardChecks(id,assets),
-    canEdit: await canEditProject(id, g.userId),
+    canEdit: allowsProjectAction(seat,'edit'),
+    canSpend: allowsProjectAction(seat,'spend'),
+    canExport: allowsProjectAction(seat,'export'),
+    projectSeat: seat,
     // v2.9: 把 style_id / primary_character_ref 吐给前端,UI 能按项目锁死风格与主角脸
     styleId: row.style_id || null,
     primaryCharacterRef: row.primary_character_ref || null,

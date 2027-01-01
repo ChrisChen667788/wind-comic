@@ -118,10 +118,10 @@ it('covers the current storyboard, individual slots and linked library assets of
   expect(new Set(actual.rows.map((r) => r.ref)).size).toBe(3);
 });
 
-it.each(['withdrawn', 'replaced', 'removed'] as const)(
-  'rechecks public use after transcoding when the source is %s',
+it.each(['withdrawn', 'replaced', 'removed', 'viewer', 'commenter'] as const)(
+  'rechecks public use and export permission after transcoding (%s)',
   async (change) => {
-    const { id, report, save, download } = await project();
+    const { id, viewer, report, save, download } = await project();
     const { mkdtemp, writeFile, rm } = await import('node:fs/promises');
     const os = await import('node:os');
     const path = await import('node:path');
@@ -141,7 +141,14 @@ it.each(['withdrawn', 'replaced', 'removed'] as const)(
       const [row] = (await report()).rows;
       const license = { ...row, source: '自制', scope: 'public', expires: '' };
       expect((await save(license)).status).toBe(200);
+      const downgrade = change === 'viewer' || change === 'commenter';
+      if (downgrade) {
+        db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(id,viewer);
+        actor.sub = viewer;
+      }
       transcode.mockImplementationOnce(async () => {
+        if (downgrade)
+          db.prepare('UPDATE project_collaborators SET role=? WHERE project_id=? AND user_id=?').run(change,id,viewer);
         if (change === 'withdrawn') await save({ ...license, revision: 1, scope: 'internal' });
         if (change === 'replaced')
           await updateAsset(video.id, { mediaUrls: ['https://example.invalid/replaced.mp4'] });
@@ -150,8 +157,10 @@ it.each(['withdrawn', 'replaced', 'removed'] as const)(
       });
       const result = await download('&purpose=public&resolution=720p');
       expect(transcode).toHaveBeenCalledOnce();
-      await result.arrayBuffer();
-      expect(result.status).toBe(409);
+      const bytes = Buffer.from(await result.arrayBuffer());
+      expect(result.status).toBe(downgrade ? 403 : 409);
+      expect(bytes.toString()).not.toContain('mock');
+      expect(result.headers.get('location')).toBeNull();
       expect(result.headers.get('content-disposition')).toBeNull();
     } finally {
       transcode.mockRestore();
@@ -159,6 +168,30 @@ it.each(['withdrawn', 'replaced', 'removed'] as const)(
     }
   },
 );
+
+
+it('withholds a remote MP4 redirect if export rights change during license checks', async () => {
+  const { id, viewer, download } = await project();
+  await createAsset({ projectId: id, type: 'final_video', name: '成片', mediaUrls: ['https://example.invalid/film.mp4'] });
+  db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(id, viewer);
+  actor.sub = viewer;
+  const assets = await import('@/lib/repos/asset-rights');
+  const readRights = assets.projectRights;
+  const spy = vi.spyOn(assets, 'projectRights').mockImplementationOnce(async (...args) => {
+    const report = await readRights(...args);
+    db.prepare("UPDATE project_collaborators SET role='viewer' WHERE project_id=? AND user_id=?").run(id, viewer);
+    return report;
+  });
+  try {
+    const response = await download('&purpose=internal');
+    expect(spy).toHaveBeenCalledOnce();
+    expect(response.status).toBe(403);
+    expect(response.headers.has('location')).toBe(false);
+    expect(await response.text()).not.toContain('example.invalid');
+  } finally {
+    spy.mockRestore();
+  }
+});
 
 it('previews cross-scene fields and rejects outdated receipts after rights or script changes',async()=>{
   const {owner,viewer,stranger,id,save,report}=await project();
@@ -227,7 +260,12 @@ it('exports only cleared local storyboards, strips metadata and rejects outsider
     actor.sub = stranger;
     expect((await read()).status).toBe(403);
     actor.sub = viewer;
+    expect((await read()).status).toBe(403);
+    db.prepare("UPDATE project_collaborators SET role='commenter' WHERE project_id=? AND user_id=?").run(id,viewer);
+    expect((await read()).status).toBe(403);
+    db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(id,viewer);
     const r = await read();
+    expect(r.status).toBe(200);
     expect(r.headers.get('Cache-Control')).toContain('no-store');
     expect(r.headers.get('Content-Disposition')).toContain('attachment');
     const body = await r.text();
@@ -248,7 +286,7 @@ it('exports only cleared local storyboards, strips metadata and rejects outsider
 });
 
 
-it.each(['withdraw','renew','replace','supersede','script','remove viewer'])(
+it.each(['withdraw','renew','replace','supersede','script','remove viewer','downgrade to commenter','downgrade to viewer'])(
   'checks access, current picture and rights again after rendering a thumbnail (%s)', async change => {
     const { GET: sheets } = await import('@/app/api/projects/[id]/review-sheets/route');
     const media = await import('@/lib/handoff-media');
@@ -261,6 +299,7 @@ it.each(['withdraw','renew','replace','supersede','script','remove viewer'])(
       const [row] = (await report()).rows;
       expect((await save({...row,source:'自制',scope:'internal',expires:''})).status).toBe(200);
       const bytes = await sharp({create:{width:10,height:10,channels:3,background:'red'}}).png().toBuffer();
+      db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(id,viewer);
       actor.sub = viewer;
       draw.mockImplementationOnce(async () => {
         if (change === 'withdraw') db.prepare('DELETE FROM project_asset_rights WHERE project_id=?').run(id);
@@ -271,12 +310,17 @@ it.each(['withdraw','renew','replace','supersede','script','remove viewer'])(
           db.prepare("UPDATE project_assets SET created_at='2020-01-01' WHERE id=?").run(board.id);
           await createAsset({...shot,mediaUrls:['/api/serve-file?key=new']});
         }
+        if (change === 'downgrade to commenter' || change === 'downgrade to viewer') {
+          const seat = change === 'downgrade to commenter' ? 'commenter' : 'viewer';
+          db.prepare('UPDATE project_collaborators SET role=? WHERE project_id=? AND user_id=?').run(seat,id,viewer);
+        }
         if (change === 'remove viewer') db.prepare('DELETE FROM project_collaborators WHERE project_id=? AND user_id=?').run(id,viewer);
         return {state:'ready',bytes};
       });
       const response = await sheets(new Request('http://localhost'),{params:Promise.resolve({id})});
       expect(draw).toHaveBeenCalledOnce();
-      expect(response.status).toBe(change==='remove viewer'?403:409);
+      const lostExport = change === 'remove viewer' || change.startsWith('downgrade to ');
+      expect(response.status).toBe(lostExport ? 403 : 409);
       expect(response.headers.get('Content-Disposition')).toBeNull();
       expect(await response.text()).not.toContain('base64');
     } finally {

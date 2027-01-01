@@ -46,7 +46,10 @@ vi.mock('@/lib/db', () => ({
   },
   now: () => new Date().toISOString(),
 }));
-vi.mock('@/lib/project-share', () => ({ canEditProject: vi.fn(async () => true) }));
+vi.mock('@/lib/project-share', () => ({
+  projectSeat: vi.fn(async () => 'owner'),
+  canEditProject: vi.fn(async () => true),
+}));
 vi.mock('@/lib/storage', () => ({
   storagePut: vi.fn(async (buf: Buffer) => { put.png = buf; return { url: 'http://local/sketch.png' }; }),
 }));
@@ -151,7 +154,15 @@ describe('v12.439 · 项目详情接口吐画幅(导演台与项目页竖屏 UI 
   };
 
   it('竖屏项目返回 9:16', async () => {
-    expect((await get()).aspect).toBe('9:16');
+    expect(await get()).toMatchObject({ aspect: '9:16', projectSeat: 'owner', canSpend: true });
+  });
+
+  it('编辑仍能读取竖屏画幅和编辑项目，但没有付费权限', async () => {
+    const { projectSeat } = await import('@/lib/project-share');
+    vi.mocked(projectSeat).mockResolvedValueOnce('editor');
+    expect(await get()).toMatchObject({
+      aspect: '9:16', projectSeat: 'editor', canEdit: true, canSpend: false, canExport: true,
+    });
   });
 
   it('横屏返回 16:9;列为空时按库默认 16:9', async () => {

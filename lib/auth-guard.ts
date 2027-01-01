@@ -11,9 +11,10 @@
  *   // g.userId 可用
  */
 import { getUserFromRequest } from '@/app/api/auth/lib';
-import { getUserProjectRole } from '@/lib/project-share';
+import { allowsProjectAction, type ProjectAction } from './project-permissions';
+import { projectSeat } from '@/lib/project-share';
 
-export type AccessLevel = 'view' | 'comment' | 'edit';
+export type AccessLevel = ProjectAction | 'handoff';
 
 export type GuardResult =
   | { ok: true; userId: string }
@@ -33,9 +34,13 @@ export function requireUser(request: Request): { ok: true; userId: string } | { 
 export async function requireProjectAccess(request: Request, projectId: string, level: AccessLevel = 'view'): Promise<GuardResult> {
   const payload = getUserFromRequest(request);
   if (!payload?.sub) return { ok: false, status: 401, message: 'Unauthorized' };
-  const role = await getUserProjectRole(projectId, payload.sub);
-  if (!role) return { ok: false, status: 403, message: 'Forbidden' };
-  if (level === 'comment' && role === 'viewer') return { ok: false, status: 403, message: '需要评论权限' };
-  if (level === 'edit' && role !== 'editor') return { ok: false, status: 403, message: 'Forbidden (editor required)' };
+  const role = await projectSeat(projectId,payload.sub);
+  if (level === 'handoff') {
+    if(role !== 'owner')return {ok:false,status:403,message:'仅项目制片人可导出交接包'};
+  } else if (!allowsProjectAction(role,level)) {
+    const message = !role ? 'Forbidden' : level === 'spend' ? '仅项目制片人可发起付费制作' :
+      level === 'export' ? '仅制片人或编辑可导出项目' : level === 'comment' ? '需要评论权限' : '需要编辑权限';
+    return { ok:false,status:403,message };
+  }
   return { ok: true, userId: payload.sub };
 }

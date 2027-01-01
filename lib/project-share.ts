@@ -5,6 +5,7 @@
  */
 
 import { getDbDriver } from '@/lib/db-driver';
+import type { ProjectSeat } from './project-permissions';
 import { nanoid } from 'nanoid';
 
 export type ProjectRole = 'viewer' | 'commenter' | 'editor';
@@ -98,9 +99,10 @@ export async function createProjectShareToken(input: CreateShareTokenInput): Pro
 /** 取 token, 校验未过期; 失败返 null. */
 export async function getProjectShareToken(token: string): Promise<ProjectShareToken | null> {
   if (!token) return null;
-  const row = await getDbDriver().get<TokenRow>('SELECT * FROM project_share_tokens WHERE token = ?', [token]);
+  const row = await getDbDriver().get<TokenRow>(`SELECT t.* FROM project_share_tokens t
+    JOIN projects p ON p.id=t.project_id AND p.user_id=t.owner_user_id WHERE t.token=?`,[token]);
   if (!row) return null;
-  if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) return null;
+  if (!isValidRole(row.role) || (row.expires_at && !(Date.parse(row.expires_at)>Date.now()))) return null;
   return rowToToken(row);
 }
 
@@ -119,9 +121,10 @@ export async function listShareTokensForProject(projectId: string): Promise<Proj
 }
 
 /** 吊销 token — 只允许 owner. */
-export async function revokeProjectShareToken(token: string, requesterUserId: string): Promise<boolean> {
+export async function revokeProjectShareToken(token: string, requesterUserId: string, projectId?: string): Promise<boolean> {
   const r = await getDbDriver().run(
-    `DELETE FROM project_share_tokens WHERE token = ? AND owner_user_id = ?`, [token, requesterUserId]);
+    `DELETE FROM project_share_tokens WHERE token = ? AND owner_user_id = ?` +
+      (projectId===undefined?'':' AND project_id=?'), [token,requesterUserId,...(projectId===undefined?[]:[projectId])]);
   return r.changes > 0;
 }
 
@@ -131,30 +134,30 @@ export interface AcceptInviteResult { ok: boolean; error?: string; collaborator?
 
 /** 用户接受邀请 — 校验 token, 写 project_collaborators (已存在则按需升级 role). */
 export async function acceptProjectInvite(input: AcceptInviteInput): Promise<AcceptInviteResult> {
-  const d = getDbDriver();
-  const token = await getProjectShareToken(input.token);
-  if (!token) return { ok: false, error: 'token 无效或已过期' };
-  if (token.ownerUserId === input.userId) return { ok: false, error: '这是你自己的项目, 不需要邀请' };
-
-  const existing = await d.get<CollabRow>(
-    `SELECT * FROM project_collaborators WHERE project_id = ? AND user_id = ?`, [token.projectId, input.userId]);
-  if (existing) {
-    const order: ProjectRole[] = ['viewer', 'commenter', 'editor'];
-    if (order.indexOf(token.role) > order.indexOf(existing.role as ProjectRole)) {
-      await d.run(`UPDATE project_collaborators SET role = ? WHERE id = ?`, [token.role, existing.id]);
+  const db = getDbDriver();
+  return db.transaction(async tx => {
+    // Serialize consumption with revocation and recheck who owns the project.
+    const row = await tx.get<TokenRow>(
+      `SELECT t.* FROM project_share_tokens t JOIN projects p
+       ON p.id=t.project_id AND p.user_id=t.owner_user_id WHERE t.token=?` +
+        (db.dialect==='postgres'?' FOR UPDATE OF t':''),
+      [input.token]);
+    if (!row || !isValidRole(row.role) || (row.expires_at && !(Date.parse(row.expires_at)>Date.now()))) {
+      return {ok:false,error:'邀请无效或已过期'};
     }
-    await incrementShareTokenAcceptCount(input.token);
-    const refreshed = await d.get<CollabRow>(`SELECT * FROM project_collaborators WHERE id = ?`, [existing.id]);
-    return { ok: true, collaborator: rowToCollab(refreshed!) };
-  }
-  const id = nanoid();
-  await d.run(
-    `INSERT INTO project_collaborators (id, project_id, user_id, role, invited_by_user_id, invited_via_token, joined_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [id, token.projectId, input.userId, token.role, token.ownerUserId, input.token, new Date().toISOString()]);
-  await incrementShareTokenAcceptCount(input.token);
-  const row = await d.get<CollabRow>(`SELECT * FROM project_collaborators WHERE id = ?`, [id]);
-  return { ok: true, collaborator: rowToCollab(row!) };
+    if(row.owner_user_id===input.userId) return {ok:false,error:'这是你自己的项目, 不需要邀请'};
+    const result=await tx.run(
+      `INSERT INTO project_collaborators (id, project_id, user_id, role, invited_by_user_id, invited_via_token, joined_at)
+       VALUES (?,?,?,?,?,?,?) ON CONFLICT(project_id,user_id) DO UPDATE SET
+         role=excluded.role, invited_by_user_id=excluded.invited_by_user_id, invited_via_token=excluded.invited_via_token
+       WHERE (project_collaborators.role='viewer' AND excluded.role IN ('commenter','editor'))
+          OR (project_collaborators.role='commenter' AND excluded.role='editor')`,
+      [nanoid(),row.project_id,input.userId,row.role,row.owner_user_id,input.token,new Date().toISOString()]);
+    if(result.changes>0)await tx.run('UPDATE project_share_tokens SET accept_count=accept_count+1 WHERE token=?',[input.token]);
+    const current=await tx.get<CollabRow>('SELECT * FROM project_collaborators WHERE project_id=? AND user_id=?',[row.project_id,input.userId]);
+    if(!current||!isValidRole(current.role))return {ok:false,error:'请联系项目所有者核对角色'};
+    return {ok:true,collaborator:rowToCollab(current)};
+  });
 }
 
 export async function listCollaborators(projectId: string): Promise<ProjectCollaborator[]> {
@@ -187,13 +190,18 @@ export async function updateCollaboratorRole(
 }
 
 // ─── 权限查询 ────────────────────────────────────────────────────────────────
+export async function projectSeat(projectId: string, userId: string): Promise<ProjectSeat | null> {
+  if (!userId || !projectId) return null;
+  const row = await getDbDriver().get<{ user_id: string; role: string | null }>(
+    `SELECT p.user_id,c.role FROM projects p LEFT JOIN project_collaborators c
+       ON p.id=c.project_id AND c.user_id=? WHERE p.id=?`, [userId,projectId]);
+  if (row?.user_id === userId) return 'owner';
+  return row?.role && isValidRole(row.role) ? row.role : null;
+}
+
 export async function getUserProjectRole(projectId: string, userId: string): Promise<ProjectRole | null> {
-  const d = getDbDriver();
-  const proj = await d.get<{ user_id: string }>(`SELECT user_id FROM projects WHERE id = ?`, [projectId]);
-  if (proj && proj.user_id === userId) return 'editor';
-  const collab = await d.get<{ role: string }>(`SELECT role FROM project_collaborators WHERE project_id = ? AND user_id = ?`, [projectId, userId]);
-  if (collab && isValidRole(collab.role)) return collab.role as ProjectRole;
-  return null;
+  const seat = await projectSeat(projectId, userId);
+  return seat === 'owner' ? 'editor' : seat;
 }
 
 export async function canEditProject(projectId: string, userId: string): Promise<boolean> {

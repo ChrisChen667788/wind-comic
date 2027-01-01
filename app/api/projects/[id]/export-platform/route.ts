@@ -62,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const payload = getUserFromRequest(request);
   if (!payload) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   // v12.312:只查登录态 ≠ 查归属 —— 任意登录用户知道 projectId 即可导出**他人**私有成片(IDOR)。
-  const _g = await requireProjectAccess(request, id, 'view');
+  const _g = await requireProjectAccess(request, id, 'export');
   if (!_g.ok) return NextResponse.json({ error: _g.message }, { status: _g.status });
 
   let body: any = {};

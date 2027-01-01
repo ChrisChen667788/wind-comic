@@ -72,11 +72,6 @@ describe('v12.230 projects/[id]/** 鉴权不变量', () => {
       method: 'POST',
       why: 'commenter 角色的语义就是「可评论不可编辑」;用 edit 级会让该角色无法评论。view 档覆盖 viewer/commenter/editor 三种项目成员,非成员仍 403 —— 这正是评论该有的边界',
     },
-    {
-      route: 'app/api/projects/[id]/export-platform/route.ts',
-      method: 'POST',
-      why: '形式是 POST、语义是读:把用户本就能观看的成片按指定画幅导出一份,不改任何项目数据。用 POST 只因要传画幅参数(16:9/9:16/1:1/4:5)。viewer 能看就该能导出,要 edit 级反而不合理',
-    },
   ];
 
   it('写 handler 若用 requireProjectAccess,必须是 edit 级(不能拿 view 放行写操作)', () => {

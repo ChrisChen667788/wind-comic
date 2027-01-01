@@ -191,6 +191,9 @@ it('stops the real orchestrator before legacy fallback, even for a stage rerun w
 
 it('parks a running worker without marking it done, picks another job and resumes with its original video run', async () => {
   const { id, user } = fixture();
+  // Exercise dispatch as a funded fixture owner. A free account stops at the
+  // budget check before the stubbed pipeline can emit its pause event.
+  db.prepare("UPDATE users SET subscription_tier='pro' WHERE id=?").run(user);
   const pipeline = await import('@/lib/create-pipeline');
   const worker = await import('@/lib/pipeline-worker');
   const runs: Array<[string, boolean, string | undefined]> = [];
@@ -210,6 +213,7 @@ it('parks a running worker without marking it done, picks another job and resume
     const enqueue = (projectId: string) =>
       enqueuePipelineJob({
         type: 'create',
+        userId: user,
         projectId,
         payload: { idea: '草稿', projectId, videoRunId: 'original' },
       });
@@ -221,6 +225,7 @@ it('parks a running worker without marking it done, picks another job and resume
           state: 'queued',
           attempts: 1,
           step: 'video-paused',
+          lastError: '',
         }),
       { timeout: 10000 },
     );

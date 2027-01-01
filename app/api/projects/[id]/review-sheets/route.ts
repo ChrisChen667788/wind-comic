@@ -34,7 +34,7 @@ async function jpeg(url:string,signal:AbortSignal){
 }
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
   const {id}=await params;
-  const g=await requireProjectAccess(request,id,'view');
+  const g=await requireProjectAccess(request,id,'export');
   if(!g.ok)return error(g.message,g.status);
   try{
     const initial=await sheetInputs(id);
@@ -79,7 +79,7 @@ export async function GET(request:Request,{params}:{params:Promise<{id:string}>}
     request.signal.throwIfAborted();
     const latest=await sheetInputs(id);
     const rightsNow=new Map(embedded.length?(await projectRights(id,'internal')).rows.map(r=>[r.ref,r] as const):[]);
-    const access=await requireProjectAccess(request,id,'view');
+    const access=await requireProjectAccess(request,id,'export');
     if(!access.ok)return error(access.message,access.status);
     const stale=embedded.some(previous=>{
       const current=rightsNow.get(previous.ref);

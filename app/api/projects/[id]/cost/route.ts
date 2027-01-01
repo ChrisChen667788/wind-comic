@@ -22,7 +22,7 @@ function csvCell(v: unknown): string {
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   // v12.218(安全止血):成本数据含商业敏感,从「免鉴权」改属主校验(与 decision-log 对齐)。
-  const g = await requireProjectAccess(request, id, 'view');
+  const g = await requireProjectAccess(request, id, new URL(request.url).searchParams.get('export') === 'csv' ? 'export' : 'view');
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
   const rows = await listCostLogByProject(id);
 

@@ -11,7 +11,6 @@ import { withBudgetHold, type BudgetHold } from '@/lib/budget-hold';
 import { NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { getUserFromRequest } from '../../../auth/lib';
-import { canEditProject } from '@/lib/project-share';
 import { upsertAsset } from '@/lib/repos/asset-repo';
 import { persistAsset } from '@/lib/asset-storage';
 import { getCharacterVisualPrompt, getSceneVisualPrompt } from '@/lib/mckee-skill';
@@ -34,7 +33,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   if (!payload?.sub) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   const proj = await getDbDriver().get('SELECT id, user_id, aspect FROM projects WHERE id = ?', [id]) as any;
   if (!proj) return NextResponse.json({ error: 'project not found' }, { status: 404 });
-  const owns = proj.user_id === payload.sub || (await canEditProject(id, payload.sub));
+  const owns = proj.user_id === payload.sub;
   if (!owns) return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
 
   let body: any = {}; try { body = await request.json(); } catch {}

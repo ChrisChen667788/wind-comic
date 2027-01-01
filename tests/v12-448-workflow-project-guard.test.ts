@@ -55,7 +55,7 @@ describe('v12.448 · 执行路由校验 input.projectId 归属', () => {
       const res = await POST(post({ mode: 'real', input: { idea: 'x', projectId: 'my-proj' } }), params);
       await drain(res);
       expect(m.checked).toEqual(['my-proj']);
-      expect(m.modes).toEqual(['edit']); // 真跑会写进项目 —— 只读权限不够
+      expect(m.modes).toEqual(['spend']); // 真实生成需要制片人权限
       expect(m.ran.map((i) => i.projectId)).toEqual(['my-proj']);
     });
     it(`${label}:没带项目号 → 不查归属,照常执行`, async () => {

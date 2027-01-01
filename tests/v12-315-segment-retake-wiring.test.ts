@@ -126,10 +126,10 @@ describe('v12.315 · take 历史与 voice-retake 同构', () => {
 });
 
 describe('v12.315 · API 路由', () => {
-  it('**写操作要 editor 级**(会花钱,不能像 regenerate-shot 那样裸奔)', () => {
+  it('付费重拍只允许项目制片人发起', () => {
     const i = ROUTE.indexOf('export async function POST');
     const block = ROUTE.slice(i, i + 500);
-    expect(block).toMatch(/requireProjectAccess\(request, id, 'edit'\)/);
+    expect(block).toMatch(/requireProjectAccess\(request, id, 'spend'\)/);
   });
 
   it('读历史用 view 级', () => {

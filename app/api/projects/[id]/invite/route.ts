@@ -112,7 +112,7 @@ export async function GET(
   return NextResponse.json({
     tokens: tokens.map((t) => ({ ...t, url: buildInviteUrl(request, t.token) })),
     collaborators: collabsWithUser,
-  });
+  }, { headers: {'Cache-Control':'private, no-store'} });
 }
 
 export async function DELETE(
@@ -133,7 +133,7 @@ export async function DELETE(
   const userIdToRemove = request.nextUrl.searchParams.get('userId');
 
   if (token) {
-    const ok = await revokeProjectShareToken(token, userId);
+    const ok = await revokeProjectShareToken(token, userId, projectId);
     if (!ok) return NextResponse.json({ error: 'token 不存在或非创建者' }, { status: 404 });
     return NextResponse.json({ revoked: true });
   }

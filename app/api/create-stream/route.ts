@@ -85,7 +85,7 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
     const { getProject } = await import('@/lib/repos/project-repo');
     if (await getProject(String(clientProjectId))) {
       const { requireProjectAccess } = await import('@/lib/auth-guard');
-      const g = await requireProjectAccess(request as any, String(clientProjectId), 'edit');
+      const g = await requireProjectAccess(request as any, String(clientProjectId), 'spend');
       if (!g.ok) return new Response(JSON.stringify({ error: '无权在该项目上创作', code: 'forbidden' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
       const { videoPaused } = await import('@/lib/repos/video-control-repo');
       if (await videoPaused(String(clientProjectId))) {

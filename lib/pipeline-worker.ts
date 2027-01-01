@@ -15,6 +15,7 @@ import { withBudgetHold, type BudgetHold } from './budget-hold';
 import { runCreatePipeline, type CreatePipelineInput } from './create-pipeline';
 import {
   claimNextJob,
+  mayRunJob,
   parkVideoJob,
   heartbeatJob,
   setJobStep,
@@ -111,6 +112,11 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
   };
 
   try {
+    if (!(await mayRunJob(job))) {
+      // A revoked or downgraded job must not change the project or consume credit.
+      await failJob(job.id,'JOB_OWNER_REQUIRED',{terminal:true,attempt:job.attempts});
+      return;
+    }
     if (job.type === 'voice-retake') {
       // v10.6.4: 重录队列 —— 按 type 派发;重试 = 重跑(单句 TTS 幂等成本低,失败句留面板可单录)
       const { runVoiceRetakeJob } = await import('./voice-retake');

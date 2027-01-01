@@ -43,6 +43,7 @@ interface ResOption {
 }
 
 export interface ExportResolutionDropdownProps {
+  canHandoff?: boolean;
   projectId: string;
   /** 当前用户 tier — 不传就显示所有锁标. 由父组件从 SWR / store 拿 */
   userTier?: 'free' | 'creator' | 'pro' | 'enterprise';
@@ -60,7 +61,7 @@ const OPTIONS: Array<Omit<ResOption, 'likelyLocked'>> = [
 ];
 
 export function ExportResolutionDropdown({
-  projectId, userTier, className = '',
+  projectId, canHandoff = false, userTier, className = '',
 }: ExportResolutionDropdownProps) {
   const [open, setOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
@@ -159,7 +160,7 @@ export function ExportResolutionDropdown({
           onClick={() => { setOpen(false); setComparing(true); }}>比较交接清单</button>
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
           onClick={() => { setOpen(false); setRelink(true); }}>找回本地媒体</button>
-        <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />
+        {canHandoff && <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />}
       </PopoverContent>
     </Popover>
     {rights !== null && <AssetRightsDialog key={projectId} projectId={projectId} close={() => setRights(null)}

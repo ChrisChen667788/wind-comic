@@ -235,6 +235,15 @@ export async function failJob(id: string, error: string, opts?: { terminal?: boo
   return write.changes === 1 ? state : 'superseded';
 }
 
+// New projects are created inside the pipeline. Existing projects require a
+// fresh owner check at dispatch, including jobs queued before the role split.
+export async function mayRunJob(job: Pick<PipelineJobRow,'projectId'|'userId'|'type'>) {
+  const project=await getDbDriver().get<{user_id:string|null}>('SELECT user_id FROM projects WHERE id=?',[job.projectId]);
+  if (!project) return job.type === 'create';
+  return !!job.userId && project.user_id===job.userId;
+}
+const jobOwner = `EXISTS (SELECT 1 FROM projects p WHERE p.id=pipeline_jobs.project_id AND p.user_id=pipeline_jobs.user_id)`;
+
 // Never offer a whole-job retry while a project's video may already be paid for.
 // Use one query for the visible jobs, and the same predicates on the write itself.
 const protectedVideo = `EXISTS (SELECT 1 FROM project_video_submissions s
@@ -244,10 +253,10 @@ const pausedProject = `EXISTS (SELECT 1 FROM project_video_controls c
 
 export async function recoveryForJobs(jobs: PipelineJobRow[], db: DbExecutor = getDbDriver()) {
   const failed = jobs.filter(j => j.state === 'failed');
-  const ids = failed.filter(j => j.type === 'create').map(j => j.id);
+  const ids = failed.map(j => j.id);
   const guards = ids.length ? await db.query<{id: string; hold: string}>(
-    `SELECT id, CASE WHEN ${protectedVideo} THEN 'VIDEO_SUBMISSION_PENDING'
-      WHEN ${pausedProject} THEN 'VIDEO_SUBMISSION_PAUSED' ELSE '' END AS hold
+    `SELECT id, CASE WHEN NOT ${jobOwner} THEN 'JOB_OWNER_REQUIRED' WHEN type='create' AND ${protectedVideo} THEN 'VIDEO_SUBMISSION_PENDING'
+      WHEN type='create' AND ${pausedProject} THEN 'VIDEO_SUBMISSION_PAUSED' ELSE '' END AS hold
      FROM pipeline_jobs WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : [];
   const labels = new Map(guards.map(r => [r.id, r.hold]));
   return new Map(failed.map(j => [j.id, jobRecovery(labels.get(j.id) || j.lastError, j.updatedAt)]));
@@ -295,7 +304,7 @@ export async function requeueJob(id: string, reader?: string, expectedUpdate?: s
     `UPDATE pipeline_jobs SET state = 'queued', notice_read_at=NULL, last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'
       AND updated_at=? AND attempts=? AND COALESCE(last_error,'')=?
       AND (type <> 'create' OR (NOT ${protectedVideo} AND NOT ${pausedProject}))`
-      + (reader === undefined ? '' : ' AND user_id=?' + currentJobAccess),
+      + (reader === undefined ? '' : ' AND user_id=? AND ' + jobOwner),
     [nowIso(), id, job.updatedAt, job.attempts, job.lastError, ...(reader === undefined ? [] : [reader])],
   );
   return (r.changes ?? 0) > 0;

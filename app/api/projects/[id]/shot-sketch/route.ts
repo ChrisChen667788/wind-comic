@@ -38,6 +38,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
   const mode: 'generate' | 'set' | 'stage' =
     body?.mode === 'set' ? 'set' : body?.mode === 'stage' ? 'stage' : 'generate';
+  if (mode === 'generate' && proj.user_id !== payload.sub) {
+    return NextResponse.json({error:'仅项目制片人可发起付费制作'}, {status:403});
+  }
   const sketchMeta = body?.sketchMeta && typeof body.sketchMeta === 'object' ? body.sketchMeta : undefined;
   // v12.467:没传画幅时用项目画幅(此前缺省 16:9 —— 9:16 项目的草图锁会锁出一张横构图)
   const aspectRatio = typeof body?.aspectRatio === 'string' ? body.aspectRatio : (parseProjectAspect(proj.aspect) || '16:9');

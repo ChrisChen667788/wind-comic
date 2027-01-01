@@ -46,7 +46,7 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   //
   // 而且本文件抬头自己写着「vision 调用**按镜烧钱**」,却连付费守卫都没有 ——
   // 两道闸一起补:先确认「这项目是不是你的」,再确认「你还有额度」。
-  const _g = await requireProjectAccess(request, id, 'edit');
+  const _g = await requireProjectAccess(request, id, 'spend');
   if (!_g.ok) return NextResponse.json({ error: _g.message }, { status: _g.status });
   const _paid = await guardPaidEndpoint(request, { pendingCostCny: 1, hold });
   if (!_paid.ok) return _paid.response;

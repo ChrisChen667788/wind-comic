@@ -2,8 +2,9 @@ import { productionLimit } from './production-limit';
 
 // Only a fixed message and a known action leave the server. Provider errors may
 // contain private file paths, prompts, identifiers or signed resource URLs.
-type Kind = 'rate' | 'budget' | 'input' | 'retrieve' | 'receipt' | 'quota' | 'provider' | 'paused' | 'retry';
+type Kind = 'owner' | 'rate' | 'budget' | 'input' | 'retrieve' | 'receipt' | 'quota' | 'provider' | 'paused' | 'retry';
 export const recoveryLabel: Record<Kind, string> = {
+  owner: '仅制片人可重投',
   rate: '请求限流',
   budget: '预算拦截',
   input: '原输入需调整',
@@ -17,6 +18,7 @@ export const recoveryLabel: Record<Kind, string> = {
 export type Recovery = { kind: Kind; advice: string; retry: boolean; waitSeconds?: number };
 export function jobRecovery(error: string, updatedAt: string, now = Date.now()): Recovery {
   const stop = (kind: Kind, advice: string): Recovery => ({ kind, advice, retry: false });
+  if (error==='JOB_OWNER_REQUIRED')return stop('owner','项目付费权限已收紧。请由制片人核对后重新发起制作。');
   const text = (error || '').slice(0, 2000);
   if (/VIDEO_SUBMISSION_PENDING|可能已受理|受理状态不明|核对回执|待核对视频/i.test(text))
     return stop('receipt', '上游可能已接受订单。请到监看台核对视频提交回执和账单。');

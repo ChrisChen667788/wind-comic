@@ -87,12 +87,13 @@ describe('v12.233 写操作鉴权不对称收口', () => {
     ['app/api/projects/[id]/lipsync/render/route.ts', 'POST'],
   ];
   for (const [rel, method] of CASES) {
-    it(`${rel} 的 ${method} 有 edit 级项目守卫`, () => {
+    const level = rel.includes('/assets/confirm/') ? 'edit' : 'spend';
+    it(`${rel} 的 ${method} 有 ${level} 级项目守卫`, () => {
       const src = fs.readFileSync(path.join(ROOT, rel), 'utf-8');
       const i = src.indexOf(`export async function ${method}(`);
       expect(i).toBeGreaterThan(-1);
       const body = src.slice(i);
-      expect(/requireProjectAccess\([^)]*'edit'\)/.test(body)).toBe(true);
+      expect(body.match(/requireProjectAccess\([^)]*'(edit|spend)'\)/)?.[1]).toBe(level);
     });
   }
 

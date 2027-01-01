@@ -46,6 +46,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const body = await request.json().catch(() => ({} as any));
   const doHeal = body?.heal === true;
+  if (doHeal && proj.user_id !== payload.sub) {
+    return NextResponse.json({error:'仅项目制片人可发起付费制作'}, {status:403});
+  }
   const doRecompose = body?.recompose === true;
   const videoProvider: string | undefined = typeof body?.videoProvider === 'string' ? body.videoProvider : undefined;
 

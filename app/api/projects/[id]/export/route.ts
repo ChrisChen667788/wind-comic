@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const { id: projectId } = await params;
   // v12.230(鉴权复扫收口):v12.218「鉴权总修」只修了对抗报告点名的端点,未系统复扫
   // projects/[id]/** —— 本路由当时漏网,任何人知道 projectId 即可调用。
-  const _g = await requireProjectAccess(request, projectId, 'view');
+  const _g = await requireProjectAccess(request, projectId, 'export');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
   // v12.429:交付前审计 —— 这一版要交出去的东西里有多少不是真出图的。
@@ -97,6 +97,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     async function checkRights(use: RightsUse) {
       const rights = await projectRights(projectId, use).catch(() => null);
       if (!rights) return NextResponse.json({ error: '素材授权核对失败，请稍后重试。' }, { status: 503 });
+      // A collaborator may still be able to view the project after losing export rights.
+      const access = await requireProjectAccess(request, projectId, 'export');
+      if (!access.ok) return NextResponse.json({ message: access.message }, { status: access.status });
       pending = rights.pending;
       if (use === 'internal') return;
       if (!rights.rows.some((r) => r.ref === source.ref && r.fingerprint === source.fingerprint))
@@ -185,11 +188,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           }
         }
 
-        // Transcoding can take minutes. Recheck both the viewer and the actual source before streaming.
+        // Transcoding can take minutes. Recheck both export permission and the actual source before streaming.
         if (wantTranscode || wantIntro) {
-          const access = await requireProjectAccess(request, projectId, 'view');
-          const denial = access.ok ? await checkRights(purpose) :
-            NextResponse.json({ message: access.message }, { status: access.status });
+          const denial = await checkRights(purpose);
           if (denial) {
             if (introTmpDir) fs.rmSync(introTmpDir, { recursive: true, force: true });
             return denial;

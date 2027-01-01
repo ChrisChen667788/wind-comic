@@ -35,7 +35,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 编排器还会读它的导演台站位与参考视频;任何登录用户填别人的项目号就能越权读写。带了就必须有编辑权限。
   if (input.projectId != null && input.projectId !== '') {
     const { requireProjectAccess } = await import('@/lib/auth-guard');
-    const g = await requireProjectAccess(request as any, String(input.projectId), 'edit');
+    const g = await requireProjectAccess(request as any, String(input.projectId), body?.mode === 'real' ? 'spend' : 'edit');
     if (!g.ok) return NextResponse.json({ error: '无权在该项目上运行工作流' }, { status: 403 });
   }
   const mode = body?.mode === 'real' ? 'real' : 'dry-run';

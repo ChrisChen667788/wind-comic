@@ -10,7 +10,7 @@ export async function GET(req: Request, { params }: Context) {
   const g = await requireProjectAccess(req, id, 'view');
   if (!g.ok) return fail(g.message, g.status);
   try {
-    const canExport = (await requireProjectAccess(req, id, 'edit')).ok;
+    const canExport = (await requireProjectAccess(req, id, 'export')).ok;
     return Response.json({ ...(await cardOptions(id)), canExport }, { headers });
   } catch {
     return fail('暂时无法核对角色授权。', 503);
@@ -18,12 +18,12 @@ export async function GET(req: Request, { params }: Context) {
 }
 export async function POST(req: Request, { params }: Context) {
   const { id } = await params;
-  const g = await requireProjectAccess(req, id, 'edit');
+  const g = await requireProjectAccess(req, id, 'export');
   if (!g.ok) return fail(g.message, g.status);
   try {
     const result = await publicCharacterCard(id, await req.json().catch(() => null), req.signal);
     // Permission may be revoked while the server processes the selected images.
-    const current = await requireProjectAccess(req, id, 'edit');
+    const current = await requireProjectAccess(req, id, 'export');
     if (!current.ok) return fail('项目权限已变化，无法导出。', current.status);
     return new Response(new Uint8Array(result.bytes), {
       headers: {

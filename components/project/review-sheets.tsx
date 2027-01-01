@@ -16,7 +16,7 @@ export function ReviewSheets({ project }: { project: string }) {
           !response.headers.get('content-disposition')?.startsWith('attachment')) {
         setMessage(response.status === 413 ? '审片页过大，请分项目导出。' :
           response.status === 409 ? '导出期间剧本、分镜或授权已变更，请刷新后重新导出。' :
-          response.status === 403 ? '当前没有查看权限，请联系项目负责人。' :
+          response.status === 403 ? '当前没有导出权限，请刷新项目或联系制片人。' :
           response.status === 404 ? '暂无镜头可导出。' : '导出失败，请检查登录状态和项目权限。');
         return;
       }

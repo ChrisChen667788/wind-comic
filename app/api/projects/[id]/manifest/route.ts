@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: Request, {params}:{params:Promise<{id:string}>}) {
   const {id}=await params;
-  const access=await requireProjectAccess(request,id,'view');
+  const access=await requireProjectAccess(request,id,'export');
   if (!access.ok) return Response.json({message:access.message},{status:access.status});
   try {
     const version = request.headers.get('x-wind-manifest-version') ?? '1';

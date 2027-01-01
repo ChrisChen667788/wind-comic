@@ -541,14 +541,19 @@ export default function ProjectDetailPage() {
               </div>
             )}
             {/* v2.16 P0.2: 4K 导出 dropdown — 点开选分辨率, plan-gate 在 route 层最终校验 */}
-            <ExportResolutionDropdown projectId={id} />
+            {project.canExport && <ExportResolutionDropdown projectId={id} canHandoff={project.projectSeat==='owner'} />}
             {/* v3.5.1: 平台导出 — 抖音/快手/小红书 横竖屏 + 平台字幕 */}
-            <PlatformExportDropdown projectId={id} />
+            {project.canExport && <PlatformExportDropdown projectId={id} />}
           </div>
         </div>
       </nav>
 
       <main className="max-w-6xl mx-auto px-6 py-8">
+        {project.canSpend === false && (
+          <p className="mb-4 rounded-lg border border-white/15 px-3 py-2 text-sm leading-6">
+            {project.canEdit ? '编辑 · 可以修改并导出常规成片' : project.projectSeat === 'commenter' ? '审阅者 · 可以查看和评论' : '客户 · 仅供查看'}。请由制片人发起付费生成和项目交接。
+          </p>
+        )}
         {/* v9.2.3 P4.1: editorial split 头部 — 杂志感非对称双栏 (宽标题栏 + 竖线分隔的 meta deck) */}
         <motion.header
           initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
@@ -916,7 +921,7 @@ export default function ProjectDetailPage() {
               <BoardLocks key={id+'-locks'} checks={checks} {...lockProps}
                 images={new Map(storyboards.map(sb=>[sb.id,sb.mediaUrls?.[0]]))}
                 openVideo={clip=>{setJumpAsset({target:clip,project:id});setActiveTab('videos');}}/>
-              <ReviewSheets key={'review-sheets-' + id} project={id}/>
+              {project.id === id && project.canExport && <ReviewSheets key={'review-sheets-' + id} project={id}/>}
               <BoardProof project={id} boards={storyboards} scripts={boardScripts} editable={project.canEdit !== false}
                 onSave={acceptBoardNote}/>
               <StoryboardDensity key={id} numbers={storyboards.map(sb => sb.shotNumber)}>

@@ -53,7 +53,7 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
   // 于是匿名请求 uid 为空,**既跳过预算也没有任何归属校验**,可对任意 projectId
   // 循环触发真实付费视频生成(单次 ¥0.5–3),烧平台配额且不计费到任何账户,项目属主毫无感知。
   // 单镜重生属写操作,要 editor 权限。
-  const _g = await requireProjectAccess(request, projectId, 'edit');
+  const _g = await requireProjectAccess(request, projectId, 'spend');
   if (!_g.ok) return NextResponse.json({ error: _g.message }, { status: _g.status });
 
   if (!shotNumber) {
