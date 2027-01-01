@@ -64,8 +64,19 @@ export async function enqueuePipelineJob(input: {
   return (await getPipelineJob(id))!;
 }
 
-export async function getPipelineJob(id: string): Promise<PipelineJobRow | null> {
-  const r = await getDbDriver().get<any>('SELECT * FROM pipeline_jobs WHERE id = ?', [id]);
+// Queue entries can outlive project membership. Recheck the current owner or
+// editing grant on user-facing reads and on the actual retry, including legacy rows.
+const currentAccess = ` AND EXISTS (
+  SELECT 1 FROM projects p WHERE p.id = pipeline_jobs.project_id AND
+    (p.user_id=pipeline_jobs.user_id OR EXISTS (
+      SELECT 1 FROM project_collaborators c WHERE c.project_id=p.id
+        AND c.user_id=pipeline_jobs.user_id AND c.role='editor'
+    ))
+)`;
+
+export async function getPipelineJob(id: string, reader?: string): Promise<PipelineJobRow | null> {
+  const r = await getDbDriver().get<any>('SELECT * FROM pipeline_jobs WHERE id = ?' + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
+    reader === undefined ? [id] : [id, reader]);
   return r ? rowToJob(r) : null;
 }
 
@@ -191,7 +202,7 @@ export async function failJob(id: string, error: string, opts?: { terminal?: boo
  * 让「我要跨租户读」变成代码里看得见的决定,而不是默认行为。
  */
 export async function listPipelineJobs(
-  opts?: { state?: PipelineJobState; limit?: number; userId?: string; allUsers?: boolean },
+  opts?: { state?: PipelineJobState; limit?: number; userId?: string; allUsers?: boolean; currentAccessOnly?: boolean },
 ): Promise<PipelineJobRow[]> {
   const limit = Math.min(Math.max(opts?.limit ?? 50, 1), 200);
   const conds: string[] = [];
@@ -199,7 +210,7 @@ export async function listPipelineJobs(
   if (opts?.state) { conds.push('state = ?'); params.push(opts.state); }
   if (!opts?.allUsers) {
     // 未显式要全量 → 必须按 user 过滤;没给 userId 就用查不到的哨兵(空集,绝不泄露)
-    conds.push('user_id = ?');
+    conds.push('user_id = ?' + (opts?.currentAccessOnly ? currentAccess : ''));
     params.push(opts?.userId || '__no_auth__');
   }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
@@ -213,10 +224,11 @@ export async function listPipelineJobs(
  * 保留 attempts(>1 → worker 走续跑断点装载,不重复生成);清 last_error。
  * 每次手动重投给一次新机会:下次失败 attempts 已超限 → 直接回死信。
  */
-export async function requeueJob(id: string): Promise<boolean> {
+export async function requeueJob(id: string, reader?: string): Promise<boolean> {
   const r = await getDbDriver().run(
-    `UPDATE pipeline_jobs SET state = 'queued', last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'`,
-    [nowIso(), id],
+    `UPDATE pipeline_jobs SET state = 'queued', last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'`
+      + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
+    reader === undefined ? [nowIso(), id] : [nowIso(), id, reader],
   );
   return (r.changes ?? 0) > 0;
 }

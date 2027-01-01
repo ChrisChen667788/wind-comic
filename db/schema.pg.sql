@@ -314,6 +314,16 @@ CREATE TABLE IF NOT EXISTS project_collaborators (
   joined_at TEXT NOT NULL,
   UNIQUE(project_id, user_id)
 );
+CREATE TABLE IF NOT EXISTS project_job_inbox (
+  user_id TEXT NOT NULL,
+  project_id TEXT NOT NULL,
+  item_id TEXT NOT NULL,
+  event_version TEXT NOT NULL,
+  is_read INTEGER NOT NULL DEFAULT 0,
+  handler TEXT NOT NULL DEFAULT '',
+  revision INTEGER NOT NULL,
+  PRIMARY KEY (user_id,project_id,item_id,event_version)
+);
 CREATE TABLE IF NOT EXISTS project_locked_characters (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -857,6 +867,9 @@ ALTER TABLE "project_collaborators" ADD COLUMN IF NOT EXISTS "role" TEXT DEFAULT
 ALTER TABLE "project_collaborators" ADD COLUMN IF NOT EXISTS "invited_by_user_id" TEXT;
 ALTER TABLE "project_collaborators" ADD COLUMN IF NOT EXISTS "invited_via_token" TEXT;
 ALTER TABLE "project_collaborators" ADD COLUMN IF NOT EXISTS "joined_at" TEXT;
+ALTER TABLE "project_job_inbox" ADD COLUMN IF NOT EXISTS "is_read" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "project_job_inbox" ADD COLUMN IF NOT EXISTS "handler" TEXT DEFAULT '' NOT NULL;
+ALTER TABLE "project_job_inbox" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "character_name" TEXT;
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "image_url" TEXT DEFAULT '' NOT NULL;

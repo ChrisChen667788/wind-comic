@@ -299,6 +299,28 @@ async function main() {
     assert.deepEqual(await trialReceipts(randomUUID()),[]);
     await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
     console.log('OK video trials isolate project owners and deduplicate matching task digests');
+    {
+      const inbox = requireLocal('./lib/repos/job-inbox-repo.ts');
+      const jobsApi = requireLocal('./lib/repos/pipeline-job-repo.ts');
+      const stale = await jobsApi.enqueuePipelineJob({type:'create',projectId:id,userId:u.id,payload:{idea:'private-idea'}});
+      await db.run("UPDATE pipeline_jobs SET state='failed',attempts=1 WHERE id=?",[stale.id]);
+      const active = (await inbox.listInbox(u.id)).items.find(x=>x.id==='job/'+stale.id);
+      assert(active && !active.read);
+      assert(!(await inbox.listInbox(randomUUID())).items.length);
+      assert.equal(await inbox.saveInbox(randomUUID(),active),false);
+      const change = {...active,read:true,handler:'self'};
+      assert.deepEqual((await Promise.all([inbox.saveInbox(u.id,change),inbox.saveInbox(u.id,change)])).sort(),[false,true]);
+      const saved = (await inbox.listInbox(u.id)).items.find(x=>x.id===active.id);
+      assert(saved.read && saved.handler==='self' && saved.revision===1);
+      assert.equal(await inbox.saveInbox(u.id,{...saved,read:false}),true);
+      assert.equal(await jobsApi.requeueJob(stale.id,randomUUID()),false);
+      assert.equal(await jobsApi.requeueJob(stale.id,u.id),true);
+      assert.equal(await inbox.saveInbox(u.id,saved),false);
+      await db.run('DELETE FROM pipeline_jobs WHERE id=?',[stale.id]);
+      await db.run('DELETE FROM project_job_inbox WHERE project_id=?',[id]);
+      console.log('OK project job inbox enforces owner revision and concurrent initial read');
+    }
+
 
 
 

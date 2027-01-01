@@ -15,11 +15,11 @@ const STATES: PipelineJobState[] = ['queued', 'running', 'done', 'failed'];
 
 export async function GET(request: NextRequest) {
   const payload = getUserFromRequest(request);
-  if (!payload) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
+  if (!payload?.sub) return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
 
   const raw = request.nextUrl.searchParams.get('state') || '';
   const state = (STATES as string[]).includes(raw) ? (raw as PipelineJobState) : undefined;
-  const jobs = await listPipelineJobs({ state, limit: 50, userId: payload.sub });
+  const jobs = await listPipelineJobs({ state, limit: 50, userId: payload.sub, currentAccessOnly: true });
   // payload 体积大(完整创意输入)且对列表无用 → 只回标题摘要
   const slim = jobs.map((j) => ({
     id: j.id, type: j.type, projectId: j.projectId, state: j.state, step: j.step,
@@ -27,5 +27,5 @@ export async function GET(request: NextRequest) {
     createdAt: j.createdAt, updatedAt: j.updatedAt,
     ideaPreview: typeof j.payload?.idea === 'string' ? j.payload.idea.slice(0, 60) : '',
   }));
-  return NextResponse.json({ jobs: slim, workerActive: process.env.PIPELINE_QUEUE === '1' });
+  return NextResponse.json({ jobs: slim, workerActive: process.env.PIPELINE_QUEUE === '1' }, { headers: { 'Cache-Control': 'private, no-store' } });
 }

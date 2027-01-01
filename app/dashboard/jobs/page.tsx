@@ -7,8 +7,9 @@
  *   queued/running 看进度阶段,failed 显示 last_error + 「重投」按钮 ——
  *   重投保留 attempts → worker 走断点续跑(已有产物阶段跳过,不重复生成/计费)。
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { JobInbox } from './job-inbox';
 import { ArrowsClockwise as RefreshCw, Queue as QueueIcon, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { getToken } from '@/lib/auth';
 
@@ -49,11 +50,22 @@ export default function JobsPage() {
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState<string | null>(null);
 
+  // The inbox and queue share project access. Discard reads started before revocation.
+  const queueScope = useRef(0);
+  const forgetJobs = useCallback(() => {
+    queueScope.current++;
+    setJobs([]);
+    setLoading(false);
+  }, []);
+
   const refresh = useCallback(async () => {
+    const scope = queueScope.current;
     try {
       const res = await fetch('/api/pipeline-jobs', { headers: authHeaders() });
-      if (!res.ok) return;
+      if (scope !== queueScope.current) return;
+      if (!res.ok) { setJobs([]); return; }
       const data = await res.json();
+      if (scope !== queueScope.current) return;
       setJobs(data.jobs || []);
       setWorkerActive(!!data.workerActive);
     } catch { /* 网络抖动忽略,下个轮询周期再试 */ } finally {
@@ -91,8 +103,10 @@ export default function JobsPage() {
         </button>
       </div>
       <p className="text-sm text-[var(--muted)] mb-4">
-        流水线进度与死信可见;失败任务可一键重投 —— 续跑只补缺失阶段,不重复生成已出产物。
+        查看流水线进度，重投前请先核对上游受理记录和剩余额度。
       </p>
+
+      <JobInbox onAccessChange={forgetJobs} />
 
       {!workerActive && (
         <div className="mb-4 px-4 py-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-sm">

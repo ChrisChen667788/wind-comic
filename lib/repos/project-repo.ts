@@ -107,6 +107,7 @@ export async function deleteProject(id: string, userId: string): Promise<boolean
     if (!owner) return false;
     const r = await tx.run('DELETE FROM projects WHERE id = ? AND user_id = ?', [id, userId]);
     if (r.changes) {
+      await tx.run('DELETE FROM project_job_inbox WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_video_submissions WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_board_locks WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_asset_rights WHERE project_id=?', [id]);
