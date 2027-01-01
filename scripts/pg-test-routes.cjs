@@ -751,6 +751,21 @@ async function main() {
           assert.equal((await postMix({action:'undo',revision:updated.revision})).status,200);
           assert.equal((await readMix()).saved,null);
           assert.equal((await listAssetsByType(isolated,'sfx')).length,1);
+          const stems=requireLocal('./app/api/projects/[id]/audio-stems/route.ts');
+          const listing=await stems.GET(req(),here);
+          assert.equal(listing.status,200);
+          const offer=await listing.json();
+          assert.equal(offer.sources.length,2);
+          assert(offer.captions);
+          const selected=offer.sources.map(a=>a.ref);
+          const body={revision:offer.revision,language:'yue',purpose:'internal',selected};
+          assert.equal((await stems.POST(req('POST',{...body,purpose:'public'}),here)).status,409);
+          const out=await stems.POST(req('POST',body),here);
+          assert.equal(out.status,200);
+          assert.equal(out.headers.get('X-Stem-Count'),'0');
+          const archive=require('fflate').unzipSync(new Uint8Array(await out.arrayBuffer()));
+          assert.deepEqual(Object.keys(archive).sort(),['README.txt','manifest.json','subtitles.srt']);
+          console.log('OK audio stems protect purpose and list absent audio without creating silence');
         } finally {await deleteProjectCascade(isolated,u.id);}
         console.log('OK mix concurrent saves and undo preserve authorized sources');
         const meter=requireLocal('./app/api/projects/[id]/audio-measure/route.ts');

@@ -28,7 +28,9 @@ export function stereoWave(pcm: Int16Array) {
 export async function decodeMixSource(src: string, maxSeconds: number, signal?: AbortSignal) {
   const input = await readLocalMedia(src, signal);
   if (input.state !== 'ready') throw new MixError('本机音轨缺失或超出读取上限。');
-  const b = input.bytes;
+  return decodeMixBytes(input.bytes, maxSeconds, signal);
+}
+export async function decodeMixBytes(b: Buffer, maxSeconds: number, signal?: AbortSignal) {
   const fmt =
     b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WAVE'
       ? 'wav'
