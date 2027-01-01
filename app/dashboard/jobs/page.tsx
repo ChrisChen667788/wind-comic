@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /dashboard/jobs (v10.4.2) — 流水线任务队列(进度 / 死信可见,失败任务一键重投)。
  *
@@ -50,6 +52,7 @@ function authHeaders(): Record<string, string> {
 }
 
 export default function JobsPage() {
+  const uiText = useWorkbenchText();
   const [jobs, setJobs] = useState<JobItem[]>([]);
   const [workerActive, setWorkerActive] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -106,24 +109,24 @@ export default function JobsPage() {
     <div className="p-6 max-w-5xl mx-auto">
       <div className="flex items-center justify-between mb-1.5">
         <h1 className="text-xl font-bold text-white flex items-center gap-2">
-          <QueueIcon className="w-5 h-5 text-[#E8C547]" /> 任务队列
+          <QueueIcon className="w-5 h-5 text-[#E8C547]" /> {uiText("任务队列")}
         </h1>
         <button
           onClick={refresh}
           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs text-white/70 border border-[var(--border)] hover:border-[var(--border-hover)] hover:text-white transition-colors"
         >
-          <RefreshCw className="w-3.5 h-3.5" /> 刷新
+          <RefreshCw className="w-3.5 h-3.5" /> {uiText("刷新")}
         </button>
       </div>
       <p className="text-sm text-[var(--muted)] mb-4">
-        查看流水线进度，重投前请先核对上游受理记录和剩余额度。
+        {uiText("查看流水线进度，重投前请先核对上游受理记录和剩余额度。")}
       </p>
 
       {jobs.some(j => j.state === 'queued') && (
         <details className="mb-3 text-xs leading-6 text-white/70">
-          <summary className="cursor-pointer text-white/90">排队顺序怎么定？</summary>
-          <p>优先安排运行中任务较少的账号。每个账号最多同时执行两项，其中创作限一项。同等负载下，入队满两分钟的任务优先，其次是锁定稿单镜或单句重录，最后是常规任务。同档按入队时间排序。</p>
-          <p>暂停或待核对的任务暂不参与。短任务按镜数和句数判断，实际耗时取决于模型和素材。已开始的任务不会被中断。</p>
+          <summary className="cursor-pointer text-white/90">{uiText("排队顺序怎么定？")}</summary>
+          <p>{uiText("优先安排运行中任务较少的账号。每个账号最多同时执行两项，其中创作限一项。同等负载下，入队满两分钟的任务优先，其次是锁定稿单镜或单句重录，最后是常规任务。同档按入队时间排序。")}</p>
+          <p>{uiText("暂停或待核对的任务暂不参与。短任务按镜数和句数判断，实际耗时取决于模型和素材。已开始的任务不会被中断。")}</p>
         </details>
       )}
       {!!jobs.length && <BatchRecovery ids={jobs.map(j => j.id)} refresh={refresh} />}
@@ -132,17 +135,17 @@ export default function JobsPage() {
 
       {!workerActive && (
         <div className="mb-4 px-4 py-2.5 rounded-lg bg-amber-500/10 border border-amber-500/25 text-amber-200 text-sm">
-          当前未启用队列模式(<code className="text-amber-100">PIPELINE_QUEUE=1</code>)— 创作走请求内联执行;重投的任务会入队等待队列模式开启。
+          {uiText("当前未启用队列模式(")}<code className="text-amber-100">PIPELINE_QUEUE=1</code>{uiText(")— 创作走请求内联执行;重投的任务会入队等待队列模式开启。")}
         </div>
       )}
 
       {loading ? (
         <div className="flex items-center gap-2 text-white/60 text-sm py-12 justify-center">
-          <Loader2 className="w-4 h-4 animate-spin" /> 加载中…
+          <Loader2 className="w-4 h-4 animate-spin" /> {uiText("加载中…")}
         </div>
       ) : jobs.length === 0 ? (
         <div className="text-white/60 text-sm py-16 text-center border border-dashed border-[var(--border)] rounded-2xl">
-          暂无任务记录。队列模式下在创作工坊 ROLL 即产生任务。
+          {uiText("暂无任务记录。队列模式下在创作工坊 ROLL 即产生任务。")}
         </div>
       ) : (
         <div className="space-y-2.5">
@@ -154,9 +157,9 @@ export default function JobsPage() {
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.cls}`}>{meta.label}</span>
                   <span className="text-[11px] text-white/60 font-mono">{j.id}</span>
                   {j.step && (
-                    <span className="text-[11px] text-white/70">阶段:{STEP_LABEL[j.step] || j.step}</span>
+                    <span className="text-[11px] text-white/70">{uiText("阶段:")}{STEP_LABEL[j.step] || j.step}</span>
                   )}
-                  <span className="text-[11px] text-white/60">尝试 {j.attempts} 次</span>
+                  <span className="text-[11px] text-white/60">{uiText("尝试")} {j.attempts} {uiText("次")}</span>
                   <span className="text-[11px] text-white/60 ml-auto">{new Date(j.updatedAt || j.createdAt).toLocaleString()}</span>
                 </div>
                 {j.state === 'queued' && j.queueReason && (
@@ -170,7 +173,7 @@ export default function JobsPage() {
                     href={`/projects/${encodeURIComponent(j.projectId)}`}
                     className="text-[11px] text-[#E8C547] hover:underline"
                   >
-                    查看项目 →
+                    {uiText("查看项目 →")}
                   </Link>
                   {j.state === 'failed' && (
                     <>
@@ -182,10 +185,10 @@ export default function JobsPage() {
                         <button type="button" onClick={() => retry(j)} disabled={!!retrying}
                           className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg bg-amber-200 px-3 text-xs font-semibold text-black disabled:opacity-50">
                           {retrying === j.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                          重投(断点续跑)
+                          {uiText("重投(断点续跑)")}
                         </button>
                       ) : j.recovery?.kind === 'budget' || j.recovery?.kind === 'quota' ? (
-                        <Link className="ml-auto py-2 text-xs text-amber-200 underline" href="/dashboard/usage">查看用量与预算</Link>
+                        <Link className="ml-auto py-2 text-xs text-amber-200 underline" href="/dashboard/usage">{uiText("查看用量与预算")}</Link>
                       ) : ['retrieve', 'receipt', 'paused'].includes(j.recovery?.kind || '') ? (
                         <Link className="ml-auto py-2 text-xs text-amber-200 underline" href={`/projects/${encodeURIComponent(j.projectId)}#video-receipts`}>
                           {j.recovery?.kind === 'retrieve' ? '查看取回状态' : '前往监看台'}

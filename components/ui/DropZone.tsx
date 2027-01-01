@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useCallback, useId, useMemo, useState } from 'react';
 
 interface DropZoneProps {
@@ -118,6 +120,7 @@ export default function DropZone({
   maxSize = DEFAULT_MAX_SIZE,
   onError,
 }: DropZoneProps) {
+  const uiText = useWorkbenchText();
   // v12.339:id 此前写死为 "file-upload" —— 同页放两个 DropZone,后一个的 label
   // 会指到前一个的 input 上,点第二个区域触发的是第一个的文件选择器。
   const inputId = useId();
@@ -167,15 +170,15 @@ export default function DropZone({
         <div className="space-y-2">
           <div className="text-4xl">📁</div>
           {uploading ? (
-            <p className="text-blue-500">上传中...</p>
+            <p className="text-blue-500">{uiText("上传中...")}</p>
           ) : uploadError ? (
-            <p className="text-red-500" role="alert">上传失败:{uploadError}</p>
+            <p className="text-red-500" role="alert">{uiText("上传失败:")}{uploadError}</p>
           ) : isDragging ? (
-            <p className="text-blue-500">放开以上传文件...</p>
+            <p className="text-blue-500">{uiText("放开以上传文件...")}</p>
           ) : (
             <>
               <p className="text-gray-600 dark:text-gray-400">
-                拖拽文件到这里，或点击选择文件
+                {uiText("拖拽文件到这里，或点击选择文件")}
               </p>
               <p className="text-sm text-gray-500 dark:text-gray-500">
                 {hintText}

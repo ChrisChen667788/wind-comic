@@ -1,5 +1,7 @@
 "use client"
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { X } from '@phosphor-icons/react';import { cn } from "@/lib/utils"
@@ -54,6 +56,7 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
 }
 
 export function DialogContent({ className, children }: DialogContentProps) {
+  const uiText = useWorkbenchText();
   const context = React.useContext(DialogContext)
   const [mounted, setMounted] = React.useState(false)
 
@@ -109,7 +112,7 @@ export function DialogContent({ className, children }: DialogContentProps) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        aria-label="对话框"
+        aria-label={uiText("对话框")}
         tabIndex={-1}
         className={cn(
           "relative bg-neutral-900 border border-white/10 rounded-lg shadow-2xl outline-none",
@@ -125,7 +128,7 @@ export function DialogContent({ className, children }: DialogContentProps) {
             e.stopPropagation()
             onOpenChange(false)
           }}
-          aria-label="关闭"
+          aria-label={uiText("关闭")}
           className="absolute right-4 top-4 rounded-md p-1.5 hover:bg-white/10 transition-colors z-[10]"
         >
           <X className="w-4 h-4 text-white" />

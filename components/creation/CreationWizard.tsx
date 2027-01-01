@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * CreationWizard (v2.0 Sprint 0 D7)
  *
@@ -149,6 +151,7 @@ export function CreationWizard({
   onCancel,
   className,
 }: CreationWizardProps) {
+  const uiText = useWorkbenchText();
   const [stepIdx, setStepIdx] = React.useState(0);
   const [draft, setDraft] = React.useState<WizardDraft>(() => ({
     ...DEFAULT_DRAFT,
@@ -246,7 +249,7 @@ export function CreationWizard({
               className="text-sm text-neutral-400 hover:text-white"
               data-testid="wizard-cancel"
             >
-              取消
+              {uiText("取消")}
             </button>
           )}
         </div>
@@ -258,7 +261,7 @@ export function CreationWizard({
             className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
             data-testid="wizard-prev"
           >
-            上一步
+            {uiText("上一步")}
           </button>
 
           {!isLast ? (
@@ -272,7 +275,7 @@ export function CreationWizard({
               )}
               data-testid="wizard-next"
             >
-              下一步
+              {uiText("下一步")}
             </button>
           ) : (
             <button
@@ -285,7 +288,7 @@ export function CreationWizard({
               )}
               data-testid="wizard-submit"
             >
-              {submitting ? '提交中...' : <span className="inline-flex items-center gap-1.5"><Rocket size={15} weight="duotone" /> 启动生成</span>}
+              {submitting ? uiText("提交中...") : <span className="inline-flex items-center gap-1.5"><Rocket size={15} weight="duotone" /> {uiText("启动生成")}</span>}
             </button>
           )}
         </div>
@@ -354,16 +357,17 @@ interface DetailsStepProps {
 }
 
 function DetailsStep({ draft, update }: DetailsStepProps) {
+  const uiText = useWorkbenchText();
   return (
     <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
       <div className="flex flex-col gap-4">
         <div>
-          <label className="mb-1.5 block text-sm font-medium text-white">项目标题</label>
+          <label className="mb-1.5 block text-sm font-medium text-white">{uiText("项目标题")}</label>
           <input
             type="text"
             value={draft.title}
             onChange={e => update('title', e.target.value)}
-            placeholder="例：灵眸·短篇漫剧 第 1 集"
+            placeholder={uiText("例：灵眸·短篇漫剧 第 1 集")}
             className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#E8C547]/60 focus:outline-none"
             data-testid="wizard-title-input"
             maxLength={60}
@@ -372,24 +376,24 @@ function DetailsStep({ draft, update }: DetailsStepProps) {
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-white">
-            创作 Prompt
+            {uiText("创作 Prompt")}
           </label>
           <textarea
             value={draft.prompt}
             onChange={e => update('prompt', e.target.value)}
-            placeholder="描述你想生成的画面/故事。例：晨雾中的古镇，一位身着汉服的少女抱着古琴漫步石板路..."
+            placeholder={uiText("描述你想生成的画面/故事。例：晨雾中的古镇，一位身着汉服的少女抱着古琴漫步石板路...")}
             rows={8}
             className="w-full resize-none rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#E8C547]/60 focus:outline-none"
             data-testid="wizard-prompt-input"
           />
           <div className="mt-1 text-[11px] text-neutral-500">
-            {draft.prompt.length} 字 · 至少 5 个字符
+            {draft.prompt.length} {uiText("字 · 至少 5 个字符")}
           </div>
         </div>
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-white">
-            单镜头时长（秒）
+            {uiText("单镜头时长（秒）")}
           </label>
           <div className="flex gap-2" data-testid="wizard-duration-row">
             {[4, 5, 8, 10, 15].map(d => (
@@ -423,15 +427,16 @@ function DetailsStep({ draft, update }: DetailsStepProps) {
 }
 
 function ReviewStep({ draft }: { draft: WizardDraft }) {
+  const uiText = useWorkbenchText();
   const modePreset = draft.mode ? MODE_PRESETS[draft.mode] : undefined;
   const finalPrompt = applyStyleToPrompt(draft.prompt, draft.styleId);
 
   return (
     <div className="grid gap-4 lg:grid-cols-2" data-testid="wizard-review">
       <div className="space-y-3">
-        <ReviewRow label="项目标题" value={draft.title || '(未填写)'} />
+        <ReviewRow label={uiText("项目标题")} value={draft.title || '(未填写)'} />
         <ReviewRow
-          label="创作模式"
+          label={uiText("创作模式")}
           value={
             modePreset ? (
               <span className="flex items-center gap-2">
@@ -448,9 +453,9 @@ function ReviewStep({ draft }: { draft: WizardDraft }) {
             )
           }
         />
-        <ReviewRow label="风格预设" value={draft.styleId ?? '(未选择)'} />
+        <ReviewRow label={uiText("风格预设")} value={draft.styleId ?? '(未选择)'} />
         <ReviewRow
-          label="全局资产"
+          label={uiText("全局资产")}
           value={
             draft.globalAssetIds.length > 0
               ? `已选 ${draft.globalAssetIds.length} 个`
@@ -458,18 +463,18 @@ function ReviewStep({ draft }: { draft: WizardDraft }) {
           }
         />
         <ReviewRow
-          label="分辨率 / 比例"
+          label={uiText("分辨率 / 比例")}
           value={`${draft.output.resolution.toUpperCase()} · ${draft.output.aspectRatio}`}
         />
-        <ReviewRow label="单镜头时长" value={`${draft.durationSec}s`} />
+        <ReviewRow label={uiText("单镜头时长")} value={`${draft.durationSec}s`} />
       </div>
 
       <div className="rounded-lg border border-white/10 bg-white/5 p-4">
         <div className="mb-2 text-xs font-semibold uppercase text-neutral-400">
-          最终 Prompt 预览
+          {uiText("最终 Prompt 预览")}
         </div>
         <div className="whitespace-pre-wrap break-words text-sm text-neutral-200">
-          {finalPrompt || '(空)'}
+          {finalPrompt || uiText("(空)")}
         </div>
       </div>
     </div>

@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * AssetLedgerPanel (v10.6.1) — 资产级连续性台账面板(连贯性 tab 内,种子锁控制台之下)。
  * 服装/场景/道具条目 × 引用镜号;改描述 → 即时显示受影响镜头清单(对应分镜/视频已置 stale)。
@@ -28,6 +31,8 @@ function authHeaders(): Record<string, string> {
 }
 
 export function AssetLedgerPanel({ projectId }: { projectId: string }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
@@ -78,21 +83,21 @@ export function AssetLedgerPanel({ projectId }: { projectId: string }) {
   return (
     <div className="mt-6 rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4" data-testid="asset-ledger">
       <div className="flex items-center justify-between gap-3 mb-1">
-        <h3 className="text-sm font-semibold text-white">资产连续性台账</h3>
+        <h3 className="text-sm font-semibold text-white">{uiText("资产连续性台账")}</h3>
         <div className="flex items-center gap-1.5">
           <input
             value={newProp}
             onChange={(e) => setNewProp(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') addProp(); }}
-            placeholder="登记关键道具(如:旧照片)"
-            aria-label="登记关键道具"
+            placeholder={uiText("登记关键道具(如:旧照片)")}
+            aria-label={uiText("登记关键道具")}
             className="px-2 py-1 text-[11px] rounded-md bg-black/30 border border-white/10 focus:outline-none focus:border-[#E8C547]/50 w-44"
           />
-          <button onClick={addProp} className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#E8C547] text-[#0C0C0C] hover:bg-[#D4A830]">登记</button>
+          <button onClick={addProp} className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#E8C547] text-[#0C0C0C] hover:bg-[#D4A830]">{uiText("登记")}</button>
         </div>
       </div>
       <p className="text-[11px] text-[var(--muted)] mb-3">
-        服装/场景/道具逐条登记 × 引用镜号;改描述会列出受影响镜头并标记待重渲。配 Vision key 后可升级为画面级漂移比对(BYO)。
+        {uiText("服装/场景/道具逐条登记 × 引用镜号;改描述会列出受影响镜头并标记待重渲。配 Vision key 后可升级为画面级漂移比对(BYO)。")}
       </p>
 
       {notice && (
@@ -102,7 +107,7 @@ export function AssetLedgerPanel({ projectId }: { projectId: string }) {
       )}
 
       {entries.length === 0 ? (
-        <p className="text-xs text-[var(--muted)] py-4 text-center">暂无条目 —— 项目生成剧本/角色/场景后自动登记。</p>
+        <p className="text-xs text-[var(--muted)] py-4 text-center">{uiText("暂无条目 —— 项目生成剧本/角色/场景后自动登记。")}</p>
       ) : (
         <ul className="space-y-2">
           {entries.map((e) => {
@@ -113,9 +118,9 @@ export function AssetLedgerPanel({ projectId }: { projectId: string }) {
                 <div className="flex items-center gap-2 flex-wrap">
                   <span className={`px-1.5 py-0.5 rounded text-[10px] border ${meta.cls}`}>{meta.label}</span>
                   <span className="text-[12.5px] font-medium text-white">{e.name}</span>
-                  {e.source === 'manual' && <span className="text-[10px] text-white/60">手动</span>}
+                  {e.source === 'manual' && <span className="text-[10px] text-white/60">{uiText("手动")}</span>}
                   <span className="ml-auto text-[11px] text-white/70">
-                    引用镜:{e.shotNumbers.length ? e.shotNumbers.join('、') : '—'}
+                    {uiText("引用镜:")}{e.shotNumbers.length ? e.shotNumbers.join('、') : '—'}
                   </span>
                 </div>
                 {isEditing ? (
@@ -124,19 +129,19 @@ export function AssetLedgerPanel({ projectId }: { projectId: string }) {
                       value={draft}
                       onChange={(ev) => setDraft(ev.target.value)}
                       rows={2}
-                      aria-label={`${e.name} 描述`}
+                      aria-label={uiFormat('description', { name: e.name })}
                       className="flex-1 px-2 py-1.5 text-xs rounded-md bg-black/30 border border-white/10 focus:outline-none focus:border-[#E8C547]/50"
                     />
-                    <button onClick={() => save(e)} className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#E8C547] text-[#0C0C0C] hover:bg-[#D4A830]">保存</button>
-                    <button onClick={() => setEditing(null)} className="px-2 py-1 rounded-md text-[11px] text-white/70 border border-white/15 hover:text-white">取消</button>
+                    <button onClick={() => save(e)} className="px-2.5 py-1 rounded-md text-[11px] font-semibold bg-[#E8C547] text-[#0C0C0C] hover:bg-[#D4A830]">{uiText("保存")}</button>
+                    <button onClick={() => setEditing(null)} className="px-2 py-1 rounded-md text-[11px] text-white/70 border border-white/15 hover:text-white">{uiText("取消")}</button>
                   </div>
                 ) : (
                   <button
                     onClick={() => { setEditing(e.id); setDraft(e.description); setNotice(''); }}
                     className="mt-1 block w-full text-left text-[11.5px] text-white/70 hover:text-white/95 transition-colors"
-                    title="点击编辑描述"
+                    title={uiText("点击编辑描述")}
                   >
-                    {e.description || <span className="opacity-60">(无描述 — 点击补充,变更会标记受影响镜头)</span>}
+                    {e.description || <span className="opacity-60">{uiText("(无描述 — 点击补充,变更会标记受影响镜头)")}</span>}
                   </button>
                 )}
               </li>

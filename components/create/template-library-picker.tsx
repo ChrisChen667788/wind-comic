@@ -1,5 +1,9 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { studioLabels } from '@/lib/studio-labels';
+import { presetLabels } from '@/lib/preset-labels';
+
 /**
  * components/create/template-library-picker (v2.18 P1.1 + P1.2)
  *
@@ -63,6 +67,10 @@ export interface TemplateLibraryPickerProps {
 export function TemplateLibraryPicker({
   selectedId, onSelect, onSaveCurrentAsTemplate,
 }: TemplateLibraryPickerProps) {
+  const uiText = useWorkbenchText();
+  const locale = useWorkbenchLocale();
+  const studioText = studioLabels(locale);
+  const preset = useMemo(() => presetLabels(locale), [locale]);
   const { showToast } = useToast();   // v12.300:失败要让用户看见,不能只进 console
   const [search, setSearch] = useState('');
   const [activeTags, setActiveTags] = useState<Set<string>>(new Set());
@@ -137,9 +145,12 @@ export function TemplateLibraryPicker({
     return merged
       .filter((t) => {
         if (q) {
-          const hay = (
-            t.name + ' ' + t.nameEn + ' ' + t.category + ' ' + (t.tags || []).join(' ') + ' ' + t.description
-          ).toLowerCase();
+          // Keep original searches valid, and let people find the labels they see.
+          const tags = t.tags || [];
+          const hay = [
+            t.name, t.nameEn, t.category, ...tags, t.description,
+            preset.name(t), preset.filter(t.category), ...(isPersonal(t) ? [] : tags.map(preset.filter)),
+          ].join(' ').toLowerCase();
           if (!hay.includes(q)) return false;
         }
         if (activeTags.size > 0) {
@@ -159,7 +170,7 @@ export function TemplateLibraryPicker({
         }
         return 0;
       });
-  }, [personalList, search, activeTags, sortMode]);
+  }, [personalList, search, activeTags, sortMode, preset]);
 
   const toggleTag = (tag: string) => {
     setActiveTags((prev) => {
@@ -203,7 +214,7 @@ export function TemplateLibraryPicker({
         // v12.300:同上 —— 克隆弹框停留但无任何错误文字,用户以为要重新命名或刷新
         const body = await res.json().catch(() => ({}));
         console.warn('[TemplateLibrary] clone failed:', body.error);
-        showToast({ title: '模板克隆失败', description: String(body?.error || `HTTP ${res.status}`).slice(0, 120), type: 'error', duration: 4000 });
+        showToast({ title: uiText("模板克隆失败"), description: String(body?.error || `HTTP ${res.status}`).slice(0, 120), type: 'error', duration: 4000 });
         return;
       }
       setCloneOpenForId(null);
@@ -215,7 +226,7 @@ export function TemplateLibraryPicker({
   };
 
   const handleDeletePersonal = async (t: PersonalTemplate) => {
-    if (!confirm(`删除个人模板 "${t.name}" ?`)) return;
+    if (!confirm(studioText('删除个人模板「{0}」？', t.name))) return;
     try {
       await fetch(`/api/global-assets/${encodeURIComponent(t.personalAssetId)}`, { method: 'DELETE' });
       if (selectedId === t.id) onSelect(null);
@@ -271,11 +282,11 @@ export function TemplateLibraryPicker({
       const text = await file.text();
       const parsed = JSON.parse(text);
       if (parsed?.__windComicTemplate !== 'v1') {
-        alert('不是 Wind Comic 模板 JSON. 请用 "导出" 按钮生成的文件.');
+        alert(uiText("不是 Wind Comic 模板 JSON. 请用 \"导出\" 按钮生成的文件."));
         return;
       }
       if (typeof parsed.name !== 'string' || !parsed.name.trim()) {
-        alert('JSON 里缺 name 字段, 无法导入');
+        alert(uiText("JSON 里缺 name 字段, 无法导入"));
         return;
       }
       const safeName = String(parsed.name).slice(0, 60);
@@ -307,13 +318,13 @@ export function TemplateLibraryPicker({
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        alert(body.error || `导入失败 (${res.status})`);
+        alert(body.error || `${studioText('导入失败')} (${res.status})`);
         return;
       }
       await refreshPersonal();
-      alert(`已导入: ${safeName} (导入)`);
+      alert(`${studioText('已导入')} · ${safeName} (导入)`);
     } catch (e) {
-      alert(e instanceof Error ? `JSON 解析失败: ${e.message}` : 'JSON 解析失败');
+      alert(e instanceof Error ? `${uiText('JSON 解析失败')} · ${e.message}` : uiText("JSON 解析失败"));
     }
   };
 
@@ -336,37 +347,38 @@ export function TemplateLibraryPicker({
       });
       const body = await res.json();
       if (!res.ok) {
-        alert(body.error || '生成分享链接失败');
+        alert(body.error || uiText("生成分享链接失败"));
         return;
       }
       const expiryNote = body.expiresAt
-        ? `\n\n⏳ 此链接 ${new Date(body.expiresAt).toLocaleDateString()} 过期`
-        : '\n\n♾️ 永久有效';
+        ? `\n\n⏳ ${studioText('链接有效至 {0}', new Date(body.expiresAt).toLocaleDateString(locale))}`
+        : `\n\n♾️ ${studioText('永久有效')}`;
       // 复制到剪贴板
       try {
         await navigator.clipboard.writeText(body.url);
         setCopiedToken(body.token);
         setTimeout(() => setCopiedToken(null), 3000);
-        alert(`分享链接已复制到剪贴板:\n${body.url}\n\n任何人打开都能看到这个模板, 也能克隆到自己库。${expiryNote}`);
+        alert(`${studioText('分享链接已复制到剪贴板')}\n${body.url}\n\n${studioText('任何人打开链接都能查看和克隆此模板。')}${expiryNote}`);
       } catch {
         // clipboard 失败时仍弹链接让用户手动复制
-        alert(`分享链接 (请手动复制):\n${body.url}${expiryNote}`);
+        alert(`${studioText('请手动复制分享链接')}\n${body.url}\n\n${studioText('任何人打开链接都能查看和克隆此模板。')}${expiryNote}`);
       }
     } catch (e) {
-      alert(e instanceof Error ? e.message : '生成分享链接失败');
+      alert(e instanceof Error ? e.message : uiText("生成分享链接失败"));
     } finally {
       setSharingId(null);
     }
   };
 
   const expandedTemplate = visibleTemplates.find((t) => t.id === expandedId);
+  const expandedTags = expandedTemplate?.tags || [];
 
   return (
     <div>
       <div className="flex items-center justify-between mb-2">
-        <span className="cinema-eyebrow">Genre · 故事模板库</span>
+        <span className="cinema-eyebrow">{uiText("Genre · 故事模板库")}</span>
         <span className="cinema-mono text-[10px] opacity-50">
-          {storyTemplates.length} 内置 · {personalList.length} 个人 · 当前显示 {visibleTemplates.length}
+          {storyTemplates.length} {uiText("内置 ·")} {personalList.length} {uiText("个人 · 当前显示")} {visibleTemplates.length}
         </span>
       </div>
 
@@ -376,7 +388,7 @@ export function TemplateLibraryPicker({
           <Search className="w-3 h-3 absolute left-2 top-1/2 -translate-y-1/2 opacity-50" />
           <input
             type="text"
-            placeholder="搜模板名 / 标签 / 类别"
+            placeholder={uiText("搜模板名 / 标签 / 类别")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="w-full pl-7 pr-7 py-1.5 cinema-mono text-[11px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded focus:outline-none focus:border-[var(--cinema-amber)]"
@@ -398,15 +410,15 @@ export function TemplateLibraryPicker({
               className={`cinema-btn !px-2.5 !py-1 !text-[11px] inline-flex items-center gap-1 ${
                 activeTags.size > 0 ? 'cinema-btn-primary' : ''
               }`}
-              title="按标签筛选"
+              title={uiText("按标签筛选")}
             >
               <Filter className="w-3 h-3" />
-              筛选 {activeTags.size > 0 && `(${activeTags.size})`}
+              {uiText("筛选")} {activeTags.size > 0 && `(${activeTags.size})`}
             </button>
           </PopoverTrigger>
           <PopoverContent align="start" className="w-72 max-h-80 overflow-y-auto">
             <div className="cinema-mono text-[10px] tracking-widest opacity-60 mb-2">
-              FILTER · 选 1 个或多个 (AND)
+              {uiText("FILTER · 选 1 个或多个 (AND)")}
             </div>
             <div className="flex flex-wrap gap-1">
               {allTags.map((tag) => {
@@ -417,7 +429,7 @@ export function TemplateLibraryPicker({
                     onClick={() => toggleTag(tag)}
                     className={`cinema-btn !px-2 !py-0.5 !text-[10px] ${active ? 'cinema-btn-primary' : ''}`}
                   >
-                    {tag}
+                    {preset.filter(tag)}
                   </button>
                 );
               })}
@@ -427,7 +439,7 @@ export function TemplateLibraryPicker({
                 onClick={() => setActiveTags(new Set())}
                 className="cinema-mono text-[10px] mt-2 opacity-60 hover:opacity-100"
               >
-                清空筛选
+                {uiText("清空筛选")}
               </button>
             )}
           </PopoverContent>
@@ -437,11 +449,11 @@ export function TemplateLibraryPicker({
           value={sortMode}
           onChange={(e) => setSortMode(e.target.value as any)}
           className="cinema-mono text-[10px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded px-2 py-1 focus:outline-none focus:border-[var(--cinema-amber)]"
-          title="排序"
+          title={uiText("排序")}
         >
-          <option value="default">默认顺序</option>
-          <option value="personal-first">个人优先</option>
-          <option value="builtin-first">内置优先</option>
+          <option value="default">{uiText("默认顺序")}</option>
+          <option value="personal-first">{uiText("个人优先")}</option>
+          <option value="builtin-first">{uiText("内置优先")}</option>
         </select>
 
         {onSaveCurrentAsTemplate && (
@@ -449,20 +461,20 @@ export function TemplateLibraryPicker({
             type="button"
             onClick={() => onSaveCurrentAsTemplate()}
             className="cinema-btn !px-2.5 !py-1 !text-[11px] inline-flex items-center gap-1"
-            title="把当前选定的画风 + idea + 镜头设置存为个人模板"
+            title={uiText("把当前选定的画风 + idea + 镜头设置存为个人模板")}
           >
             <Sparkles className="w-3 h-3" />
-            存为模板
+            {uiText("存为模板")}
           </button>
         )}
 
         {/* v2.19 P0.4: 从 JSON 导入模板 (离线团队协作场景) */}
         <label
           className="cinema-btn !px-2.5 !py-1 !text-[11px] inline-flex items-center gap-1 cursor-pointer"
-          title="从 JSON 文件导入模板 (绕开分享链接, 适合离线协作)"
+          title={uiText("从 JSON 文件导入模板 (绕开分享链接, 适合离线协作)")}
         >
           <Upload className="w-3 h-3" />
-          导入 JSON
+          {uiText("导入 JSON")}
           <input
             type="file"
             accept="application/json,.json"
@@ -479,16 +491,22 @@ export function TemplateLibraryPicker({
       {/* 模板网格 */}
       {visibleTemplates.length === 0 ? (
         <div className="cinema-mono text-[11px] opacity-50 py-4 text-center">
-          没有匹配的模板。{search && '试着清空搜索'}{activeTags.size > 0 && '/筛选'}。
+          {uiText("没有匹配的模板。")}{search && uiText("试着清空搜索")}{activeTags.size > 0 && uiText("/筛选")}。
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-1.5 max-h-[280px] overflow-y-auto custom-scrollbar -mx-1 px-1 pb-1">
           {visibleTemplates.map((template) => {
             const isSelected = selectedId === template.id;
             const personal = isPersonal(template);
+            const name = preset.name(template);
+            const category = preset.filter(template.category);
+            const subtitle = personal && template.nameEn !== name ? template.nameEn
+              : category.toLowerCase() !== name.toLowerCase() ? category
+              : `${template.shotCount.min}–${template.shotCount.max} ${uiText("镜")}`;
             return (
               <div key={template.id} className="flex flex-col">
                 <button
+                  title={`${name} · ${subtitle}`}
                   onClick={() => onSelect(isSelected ? null : (template as StoryTemplate))}
                   className={`overflow-hidden border text-left transition-colors relative ${
                     isSelected
@@ -499,7 +517,7 @@ export function TemplateLibraryPicker({
                 >
                   {personal && (
                     <span className="absolute top-1 right-1 cinema-mono text-[8px] tracking-widest bg-[var(--cinema-amber)] text-black px-1 rounded">
-                      MY
+                      {studioText('我的模板')}
                     </span>
                   )}
                   {/* 个人和宣传片模板使用自带图标，不拼接不存在的图片地址。 */}
@@ -517,18 +535,18 @@ export function TemplateLibraryPicker({
                     )}
                   </div>
                   <div className="px-1.5 py-1 text-center">
-                    <div className="cinema-headline text-[11px] truncate">{template.name}</div>
-                    <div className="cinema-mono text-[8px] opacity-50 truncate mt-0.5">{template.nameEn}</div>
+                    <div className="cinema-headline text-[11px] truncate">{name}</div>
+                    <div className="cinema-mono text-[8px] opacity-50 truncate mt-0.5">{subtitle}</div>
                   </div>
                 </button>
                 <div className="flex items-center justify-center gap-1 mt-1">
                   <button
                     onClick={() => setExpandedId(expandedId === template.id ? null : template.id)}
                     className="cinema-eyebrow hover:text-[var(--cinema-amber)] transition-colors flex items-center gap-0.5"
-                    title="展开详情"
+                    title={uiText("展开详情")}
                   >
                     {expandedId === template.id ? <ChevronUp className="w-2.5 h-2.5" /> : <ChevronDown className="w-2.5 h-2.5" />}
-                    详情
+                    {uiText("详情")}
                   </button>
                   <Popover open={cloneOpenForId === template.id} onOpenChange={(o) => {
                     setCloneOpenForId(o ? template.id : null);
@@ -537,14 +555,14 @@ export function TemplateLibraryPicker({
                     <PopoverTrigger asChild>
                       <button
                         className="cinema-eyebrow hover:text-[var(--cinema-amber)] transition-colors flex items-center gap-0.5"
-                        title="克隆为我的模板"
+                        title={uiText("克隆为我的模板")}
                       >
                         <Copy className="w-2.5 h-2.5" />
-                        克隆
+                        {uiText("克隆")}
                       </button>
                     </PopoverTrigger>
                     <PopoverContent align="center" className="w-64 space-y-2">
-                      <div className="cinema-mono text-[10px] tracking-widest opacity-60">CLONE TEMPLATE</div>
+                      <div className="cinema-mono text-[10px] tracking-widest opacity-60">{uiText("克隆为我的模板")}</div>
                       <input
                         autoFocus
                         type="text"
@@ -559,14 +577,14 @@ export function TemplateLibraryPicker({
                           onClick={() => setCloneOpenForId(null)}
                           className="cinema-btn !px-3 !py-1 !text-[11px] flex-1"
                         >
-                          取消
+                          {uiText("取消")}
                         </button>
                         <button
                           onClick={() => handleClone(template)}
                           disabled={!cloneName.trim() || savingClone}
                           className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px] flex-1 disabled:opacity-40"
                         >
-                          {savingClone ? '保存中…' : '保存到我的库'}
+                          {savingClone ? uiText("保存中…") : uiText("保存到我的库")}
                         </button>
                       </div>
                     </PopoverContent>
@@ -578,18 +596,18 @@ export function TemplateLibraryPicker({
                         <PopoverTrigger
                           disabled={sharingId === template.id}
                           className="cinema-eyebrow hover:text-[var(--cinema-amber)] transition-colors flex items-center gap-0.5 disabled:opacity-50"
-                          title="生成公开分享链接, 让别人能看到 + 克隆这个模板"
+                          title={uiText("生成公开分享链接, 让别人能看到 + 克隆这个模板")}
                         >
                           {copiedToken ? (
                             <Check className="w-2.5 h-2.5 text-[var(--cinema-green)]" />
                           ) : (
                             <Share2 className="w-2.5 h-2.5" />
                           )}
-                          分享
+                          {uiText("分享")}
                         </PopoverTrigger>
                         <PopoverContent className="w-56 p-2">
                           <div className="cinema-mono text-[10px] opacity-60 mb-2">
-                            链接有效期
+                            {uiText("链接有效期")}
                           </div>
                           <div className="flex flex-col gap-1">
                             {[
@@ -604,12 +622,12 @@ export function TemplateLibraryPicker({
                                 disabled={sharingId === template.id}
                                 className="cinema-btn !text-[11px] !py-1 hover:cinema-btn-primary text-left disabled:opacity-50"
                               >
-                                {opt.label}
+                                {studioText(opt.label)}
                               </button>
                             ))}
                           </div>
                           <p className="cinema-mono text-[9px] opacity-50 mt-2 leading-relaxed">
-                            过期后链接自动失效, 已克隆的副本不受影响
+                            {uiText("过期后链接自动失效, 已克隆的副本不受影响")}
                           </p>
                         </PopoverContent>
                       </Popover>
@@ -617,14 +635,14 @@ export function TemplateLibraryPicker({
                       <button
                         onClick={() => handleExportTemplate(template)}
                         className="cinema-eyebrow hover:text-[var(--cinema-amber)] transition-colors flex items-center gap-0.5"
-                        title="导出为 JSON 文件 (可分享给团队 / 备份)"
+                        title={uiText("导出为 JSON 文件 (可分享给团队 / 备份)")}
                       >
                         <Download className="w-2.5 h-2.5" />
                       </button>
                       <button
                         onClick={() => handleDeletePersonal(template as PersonalTemplate)}
                         className="cinema-eyebrow hover:text-[var(--cinema-red)] transition-colors flex items-center gap-0.5"
-                        title="删除"
+                        title={uiText("删除")}
                       >
                         <Trash2 className="w-2.5 h-2.5" />
                       </button>
@@ -642,12 +660,14 @@ export function TemplateLibraryPicker({
         <div className="cinema-card-hi mt-2 p-3 space-y-2">
           <div className="flex items-center gap-1.5">
             <span className="text-base">{expandedTemplate.icon}</span>
-            <span className="cinema-headline text-sm">{expandedTemplate.name}</span>
-            <span className="cinema-mono text-[10px] opacity-60">· {expandedTemplate.nameEn}</span>
+            <span className="cinema-headline text-sm">{preset.name(expandedTemplate)}</span>
+            {isPersonal(expandedTemplate) && expandedTemplate.nameEn !== expandedTemplate.name && (
+              <span className="cinema-mono text-[10px] opacity-60">· {expandedTemplate.nameEn}</span>
+            )}
             {isPersonal(expandedTemplate) && (
               <span className="cinema-mono text-[9px] tracking-widest bg-[var(--cinema-amber)] text-black px-1 rounded">
                 <User className="w-2.5 h-2.5 inline mr-0.5" />
-                PERSONAL
+                {preset.filter(expandedTemplate.category)}
               </span>
             )}
           </div>
@@ -657,17 +677,17 @@ export function TemplateLibraryPicker({
               <span key={el} className="cinema-chip cinema-chip-amber">{el}</span>
             ))}
           </div>
-          <div className="cinema-mono text-[10px] opacity-60">EMOTION CURVE · {expandedTemplate.emotionCurve}</div>
-          {expandedTemplate.tags && expandedTemplate.tags.length > 0 && (
+          <div className="cinema-mono text-[10px] opacity-60">{preset.emotion} · {expandedTemplate.emotionCurve}</div>
+          {expandedTags.length > 0 && (
             <div className="cinema-mono text-[10px] opacity-60">
-              TAGS · {expandedTemplate.tags.join(' · ')}
+              {uiText("标签")} · {(isPersonal(expandedTemplate) ? expandedTags : expandedTags.map(preset.filter)).join(' · ')}
             </div>
           )}
         </div>
       )}
 
       {loadingPersonal && (
-        <div className="cinema-mono text-[10px] opacity-40 mt-1">加载个人模板…</div>
+        <div className="cinema-mono text-[10px] opacity-40 mt-1">{uiText("加载个人模板…")}</div>
       )}
     </div>
   );

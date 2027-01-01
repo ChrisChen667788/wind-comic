@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState } from 'react';
 import { useToast } from '@/components/ui/toast-provider';
 
@@ -14,6 +16,7 @@ interface Props {
  * 适配成片体检面板(film-health-panel)中有降级/缺失镜时显示。
  */
 export function HealShotsButton({ projectId, onHealed }: Props) {
+  const uiText = useWorkbenchText();
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
 
@@ -29,7 +32,7 @@ export function HealShotsButton({ projectId, onHealed }: Props) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         showToast({
-          title: '自愈失败',
+          title: uiText("自愈失败"),
           description: data?.error || `服务器返回 ${res.status}`,
           type: 'error',
           duration: 6000,
@@ -45,30 +48,30 @@ export function HealShotsButton({ projectId, onHealed }: Props) {
           description: [
             failed > 0 ? `${failed} 镜失败` : '',
             skipped > 0 ? `${skipped} 镜无分镜图跳过` : '',
-          ].filter(Boolean).join('，') || '全部镜头已修复',
+          ].filter(Boolean).join('，') || uiText("全部镜头已修复"),
           type: 'success',
           duration: 7000,
         });
         onHealed?.();
       } else if (failed > 0) {
         showToast({
-          title: '自愈未成功',
+          title: uiText("自愈未成功"),
           description: `${failed} 镜补拍失败，${skipped} 镜无分镜图跳过`,
           type: 'warning',
           duration: 6000,
         });
       } else {
         showToast({
-          title: '无可自愈镜',
-          description: skipped > 0 ? `${skipped} 镜无分镜图，无法锚定补拍` : '成片质量良好，无需自愈',
+          title: uiText("无可自愈镜"),
+          description: skipped > 0 ? `${skipped} 镜无分镜图，无法锚定补拍` : uiText("成片质量良好，无需自愈"),
           type: 'info',
           duration: 5000,
         });
       }
     } catch (e) {
       showToast({
-        title: '自愈请求失败',
-        description: e instanceof Error ? e.message : '网络错误',
+        title: uiText("自愈请求失败"),
+        description: e instanceof Error ? e.message : uiText("网络错误"),
         type: 'error',
         duration: 6000,
       });
@@ -84,7 +87,7 @@ export function HealShotsButton({ projectId, onHealed }: Props) {
       disabled={busy}
       className="cinema-btn-ghost !text-[10px] !py-0.5 !px-2 disabled:opacity-40"
     >
-      {busy ? '自愈中…' : '🩺 一键自愈'}
+      {busy ? uiText("自愈中…") : uiText("🩺 一键自愈")}
     </button>
   );
 }

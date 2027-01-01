@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v6.1.3 — 生成前就绪度预览. 实时(随创意/参考变化)算一个就绪度分 + 检查清单,
  * 让用户按"开始创作"前先补齐. 纯逻辑在 lib/prompt-readiness (已单测), 这里组装数据 + 展示.
@@ -23,6 +25,7 @@ export function PromptReadiness({
   cameoScore?: number | null;
   refs: ReferenceAsset[];
 }) {
+  const uiText = useWorkbenchText();
   const [assets, setAssets] = useState<MentionableAsset[]>([]);
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +59,7 @@ export function PromptReadiness({
           {report.score}
         </div>
         <div>
-          <p className="text-sm font-medium text-white flex items-center gap-1.5"><Gauge className="w-4 h-4" />生成就绪度</p>
+          <p className="text-sm font-medium text-white flex items-center gap-1.5"><Gauge className="w-4 h-4" />{uiText("生成就绪度")}</p>
           <p className="text-[11px] text-gray-500 mt-0.5">{blurb}</p>
         </div>
       </div>

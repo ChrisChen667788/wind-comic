@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v4.1.2 — Agent 编排可视化编辑器.
  *
@@ -26,6 +28,7 @@ function authHeaders(): Record<string, string> {
 }
 
 export default function WorkflowStudioPage() {
+  const uiText = useWorkbenchText();
   const [graph, setGraph] = useState<WorkflowGraph>(() => defaultWorkflow('我的工作流'));
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
@@ -173,17 +176,17 @@ export default function WorkflowStudioPage() {
   return (
     <div className="cinema-page min-h-screen bg-[var(--cinema-bg,#0a0a0f)] text-white p-3 sm:p-6 max-w-6xl mx-auto">
       <div className="flex flex-wrap gap-3 items-center justify-between mb-5">
-        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-sm"><ArrowLeft className="w-4 h-4" /> 返回</Link>
-        <h1 className="inline-flex items-center gap-2 text-lg font-semibold"><Workflow className="w-5 h-5 text-indigo-400" /> Agent 编排工作室</h1>
+        <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-sm"><ArrowLeft className="w-4 h-4" /> {uiText("返回")}</Link>
+        <h1 className="inline-flex items-center gap-2 text-lg font-semibold"><Workflow className="w-5 h-5 text-indigo-400" /> {uiText("Agent 编排工作室")}</h1>
         <div className="flex gap-2">
           <button onClick={save} disabled={saving || !!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
-            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} 保存
+            {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} {uiText("保存")}
           </button>
           <button onClick={() => run('dry-run')} disabled={!!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} dry-run
           </button>
-          <button onClick={() => run('real')} disabled={!!interrupted || running || !validation.valid} title="真跑 orchestrator (需配置 LLM key)" className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
-            {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} 真实运行
+          <button onClick={() => run('real')} disabled={!!interrupted || running || !validation.valid} title={uiText("真跑 orchestrator (需配置 LLM key)")} className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+            {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} {uiText("真实运行")}
           </button>
         </div>
       </div>
@@ -191,29 +194,29 @@ export default function WorkflowStudioPage() {
       {msg && <div className="mb-3 text-sm text-amber-300">{msg}</div>}
 
       {interrupted && !running && <div className="mb-4 p-4 border border-amber-400/40 rounded-lg text-sm space-y-3">
-        <p>上次请求可能已执行。请在本页查询，结果在同一台服务器最多保留 15 分钟。不会自动重试。</p>
-        <button className="cinema-btn cinema-btn-primary mr-4" onClick={recover}>查询上次结果</button>
+        <p>{uiText("上次请求可能已执行。请在本页查询，结果在同一台服务器最多保留 15 分钟。不会自动重试。")}</p>
+        <button className="cinema-btn cinema-btn-primary mr-4" onClick={recover}>{uiText("查询上次结果")}</button>
         <button className="underline" onClick={() => {
           if (!window.confirm('关闭后将无法在本页找回上次结果。已发出的调用仍可能计费，确定关闭？')) return;
           setInterrupted(null); setRecord(null); setRunSteps(null); setMsg(null);
-        }}>放弃恢复</button>
+        }}>{uiText("放弃恢复")}</button>
       </div>}
       {record && !interrupted && !running && <ReplayPanel key={record.id} record={record} graph={graph} idea={ideaInput} run={run} />}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 左: 编辑 */}
         <fieldset disabled={running || !!interrupted} className="min-w-0 lg:col-span-2 space-y-3">
           <div className="flex items-center gap-2">
-            <input value={graph.name} onChange={(e) => setName(e.target.value)} className="cinema-input min-w-0 flex-1 !text-sm" placeholder="工作流名称" />
+            <input value={graph.name} onChange={(e) => setName(e.target.value)} className="cinema-input min-w-0 flex-1 !text-sm" placeholder={uiText("工作流名称")} />
             {savedList.length > 0 && (
               <select onChange={(e) => e.target.value && loadWorkflow(e.target.value)} className="cinema-input max-w-[45%] !text-xs" defaultValue="">
-                <option value="">载入已存…</option>
+                <option value="">{uiText("载入已存…")}</option>
                 {savedList.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
               </select>
             )}
           </div>
 
           {/* 创意输入 (real 运行 / director 步用) */}
-          <input value={ideaInput} onChange={(e) => setIdeaInput(e.target.value)} className="cinema-input w-full !text-sm" placeholder="创意 idea (真实运行时喂给 AI 导演)" />
+          <input value={ideaInput} onChange={(e) => setIdeaInput(e.target.value)} className="cinema-input w-full !text-sm" placeholder={uiText("创意 idea (真实运行时喂给 AI 导演)")} />
 
           {/* 调色板 */}
           <div className="flex flex-wrap gap-1.5">
@@ -236,8 +239,8 @@ export default function WorkflowStudioPage() {
                   </div>
                   <button onClick={() => removeNode(n.id)} className="text-rose-400/70 hover:text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
                 </div>
-                <input value={n.label} onChange={(e) => updateNode(n.id, { label: e.target.value })} className="cinema-input w-full !text-xs mb-2" placeholder="步骤标签" />
-                <div className="text-[10px] text-white/40 mb-1">依赖 (勾选先决步骤):</div>
+                <input value={n.label} onChange={(e) => updateNode(n.id, { label: e.target.value })} className="cinema-input w-full !text-xs mb-2" placeholder={uiText("步骤标签")} />
+                <div className="text-[10px] text-white/40 mb-1">{uiText("依赖 (勾选先决步骤):")}</div>
                 <div className="flex flex-wrap gap-1.5">
                   {graph.nodes.filter((o) => o.id !== n.id).map((o) => (
                     <label key={o.id} className={`px-1.5 py-0.5 rounded text-[10px] border cursor-pointer ${n.dependsOn.includes(o.id) ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/40' : 'border-white/15 text-white/50'}`}>
@@ -245,11 +248,11 @@ export default function WorkflowStudioPage() {
                       {o.label}
                     </label>
                   ))}
-                  {graph.nodes.length <= 1 && <span className="text-[10px] text-white/30">无其他步骤</span>}
+                  {graph.nodes.length <= 1 && <span className="text-[10px] text-white/30">{uiText("无其他步骤")}</span>}
                 </div>
               </div>
             ))}
-            {graph.nodes.length === 0 && <div className="text-center text-white/40 text-sm py-8">点上方调色板添加步骤</div>}
+            {graph.nodes.length === 0 && <div className="text-center text-white/40 text-sm py-8">{uiText("点上方调色板添加步骤")}</div>}
           </div>
         </fieldset>
 
@@ -257,20 +260,20 @@ export default function WorkflowStudioPage() {
         <div className="space-y-3">
           <div className="rounded-lg border border-white/10 bg-white/5 p-3">
             <div className="cinema-eyebrow mb-2 flex items-center gap-1.5">
-              {validation.valid ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />} 校验
+              {validation.valid ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" /> : <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />} {uiText("校验")}
             </div>
-            {validation.valid ? <div className="text-[11px] text-emerald-400">通过 ✓</div> : (
+            {validation.valid ? <div className="text-[11px] text-emerald-400">{uiText("通过 ✓")}</div> : (
               <ul className="text-[11px] text-rose-300 space-y-0.5 list-disc list-inside">{validation.errors.map((e, i) => <li key={i}>{e}</li>)}</ul>
             )}
           </div>
 
           <div className="rounded-lg border border-white/10 bg-white/5 p-3">
-            <div className="cinema-eyebrow mb-2">执行计划 (层内并行)</div>
+            <div className="cinema-eyebrow mb-2">{uiText("执行计划 (层内并行)")}</div>
             {plan.ok ? (
               <div className="space-y-1.5">
                 {plan.levels.map((lvl, i) => (
                   <div key={i} className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] text-white/40 w-10">第{i + 1}层</span>
+                    <span className="text-[10px] text-white/40 w-10">{uiText("第")}{i + 1}{uiText("层")}</span>
                     {lvl.map((id) => <span key={id} className="px-1.5 py-0.5 rounded text-[10px] bg-white/10">{graph.nodes.find((n) => n.id === id)?.label || id}</span>)}
                   </div>
                 ))}
@@ -280,7 +283,7 @@ export default function WorkflowStudioPage() {
 
           {runSteps && (
             <div className="rounded-lg border border-white/10 bg-white/5 p-3">
-              <div className="cinema-eyebrow mb-2">运行结果</div>
+              <div className="cinema-eyebrow mb-2">{uiText("运行结果")}</div>
               <div className="space-y-1">
                 {runSteps.map((s) => (
                   <div key={s.nodeId} className="flex items-center justify-between text-[11px]">

@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * StylePicker (v2.0 Sprint 0 D5)
  *
@@ -62,6 +65,7 @@ export function StylePicker({
   clearable = false,
   className,
 }: StylePickerProps) {
+  const uiText = useWorkbenchText();
   const [tab, setTab] = React.useState<TabKey>(defaultTab);
   const [query, setQuery] = React.useState('');
 
@@ -117,7 +121,7 @@ export function StylePicker({
           type="search"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="搜索风格..."
+          placeholder={uiText("搜索风格...")}
           className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#E8C547]/60 focus:outline-none md:w-56"
           data-testid="style-search"
         />
@@ -126,7 +130,7 @@ export function StylePicker({
       {/* Grid */}
       {filtered.length === 0 ? (
         <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-white/10 text-sm text-neutral-400">
-          没有找到匹配的风格
+          {uiText("没有找到匹配的风格")}
         </div>
       ) : (
         <div className={cn('grid gap-3', gridCols)} data-testid="style-grid">
@@ -153,7 +157,7 @@ export function StylePicker({
           onClick={() => onChange?.('', STYLE_PRESETS.find(p => p.id === value)!)}
           className="self-end text-xs text-neutral-400 underline hover:text-white"
         >
-          清空选择
+          {uiText("清空选择")}
         </button>
       )}
     </div>
@@ -171,6 +175,8 @@ interface StyleCardProps {
 }
 
 function StyleCard({ preset, selected, onSelect }: StyleCardProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [imgError, setImgError] = React.useState(false);
   const engineInfo = preset.recommendedEngine
     ? ENGINE_BADGE[preset.recommendedEngine]
@@ -190,7 +196,7 @@ function StyleCard({ preset, selected, onSelect }: StyleCardProps) {
       data-testid={`style-card-${preset.id}`}
       data-selected={selected}
       aria-pressed={selected}
-      aria-label={`选择风格 ${preset.name}`}
+      aria-label={uiFormat('chooseStyle', { name: preset.name })}
     >
       {/* 缩略图 or 渐变占位 */}
       {!imgError ? (
@@ -222,7 +228,7 @@ function StyleCard({ preset, selected, onSelect }: StyleCardProps) {
       {/* 热度标签 */}
       {preset.popularity >= 90 && (
         <span className="absolute left-2 top-2 rounded bg-orange-500/80 px-1.5 py-0.5 text-[10px] font-bold text-white shadow">
-          热门
+          {uiText("热门")}
         </span>
       )}
 

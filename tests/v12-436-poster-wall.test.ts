@@ -188,7 +188,7 @@ describe('v12.436 · 案例库:送去创作页的那句话必须开得了机', (
     // 题材签在画面分支**之前**、顶层渲染
     expect(chipAt).toBeLessThan(videoBranchAt);
     // 版权诚实标记仍然跟着视频走
-    expect(code).toMatch(/\{c\.videoUrl && \(\s*<span[^>]*>示意片段<\/span>/);
+    expect(code).toMatch(/\{c\.videoUrl && \(\s*<span[^>]*>\{uiText\("示意片段"\)\}<\/span>/);
     // 没有硬偏移补丁
     expect(code).not.toContain('translate-y-6');
   });

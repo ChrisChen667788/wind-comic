@@ -1,11 +1,14 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useRef, useState } from 'react';
 import { documentTypes, readDocument, placeLabel } from '@/lib/script-document';
 
 type Draft = Awaited<ReturnType<typeof readDocument>> & { before: string };
 
 export function ScriptDocumentInput({ current, apply }: { current: string; apply: (text: string) => void }) {
+  const uiText = useWorkbenchText();
   const serial = useRef(0);
   const [draft, setDraft] = useState<Draft>();
   const [message, setMessage] = useState('');
@@ -28,16 +31,15 @@ export function ScriptDocumentInput({ current, apply }: { current: string; apply
   }
   return (
     <details className="mt-2 min-w-0 rounded-lg border border-white/10 p-3 text-xs leading-relaxed">
-      <summary className="cursor-pointer">从本地文稿导入</summary>
+      <summary className="cursor-pointer">{uiText("从本地文稿导入")}</summary>
       <p className="my-2">
-        支持 UTF-8 的 TXT、Markdown、Fountain，按纯文本读取。每个非空行算一段。换页符和 Fountain
-        分页线显示为「[[分页]]」。
+        {uiText("支持 UTF-8 的 TXT、Markdown、Fountain，按纯文本读取。每个非空行算一段。换页符和 Fountain 分页线显示为「[[分页]]」。")}
       </p>
       <p className="mb-2">
-        预览留在浏览器。采用后进入「保留全文」，正文随创作请求提交。改稿后以提交版本定位。
+        {uiText("预览留在浏览器。采用后进入「保留全文」，正文随创作请求提交。改稿后以提交版本定位。")}
       </p>
       <input
-        aria-label="选择本地原稿"
+        aria-label={uiText("选择本地原稿")}
         className="block w-full min-w-0 text-xs"
         type="file"
         accept={documentTypes}
@@ -48,13 +50,13 @@ export function ScriptDocumentInput({ current, apply }: { current: string; apply
         }}
       />
       <div role="status" className="mt-2 text-amber-200">
-        {pending ? '正在读取…' : message}
+        {pending ? uiText("正在读取…") : message}
         {draft &&
           (current !== draft.before ? (
-            '编辑区已变化，请重新选择文稿。'
+            uiText("编辑区已变化，请重新选择文稿。")
           ) : (
             <>
-              {draft.entries.length} 段 · {draft.pages ? draft.pages + ' 页（含空页）' : '无分页信息'}
+              {draft.entries.length} {uiText("段 ·")} {draft.pages ? draft.pages + ' 页（含空页）' : uiText("无分页信息")}
             </>
           ))}
       </div>
@@ -80,14 +82,14 @@ export function ScriptDocumentInput({ current, apply }: { current: string; apply
                 setMessage('已采用。请在下方核对逐镜文本。');
               }}
             >
-              {current ? '用文稿替换编辑区' : '采用这份文稿'}
+              {current ? uiText("用文稿替换编辑区") : uiText("采用这份文稿")}
             </button>
             <button
               type="button"
               className="min-h-9 rounded border border-white/20 px-2"
               onClick={() => void preview()}
             >
-              取消
+              {uiText("取消")}
             </button>
           </div>
         </>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v6.1.1 — 智能提示词编辑器 (Prompt IDE UI).
  *
@@ -37,6 +39,7 @@ export function PromptEditor({
   rows?: number;
   className?: string;
 }) {
+  const uiText = useWorkbenchText();
   const taRef = useRef<HTMLTextAreaElement>(null);
   const [assets, setAssets] = useState<MentionableAsset[]>([]);
   const [caret, setCaret] = useState(0);
@@ -122,7 +125,7 @@ export function PromptEditor({
         {dropdownVisible && (
           <div className="absolute left-3 right-3 z-30 mt-1 max-h-64 overflow-y-auto rounded-xl border border-white/15 bg-[rgba(20,20,24,0.98)] backdrop-blur-xl shadow-2xl">
             <div className="px-3 py-1.5 text-[10px] text-gray-500 border-b border-white/5 flex items-center gap-1">
-              <AtSign className="w-3 h-3" /> 引用资产 · ↑↓ 选择 · Enter 确认 · Esc 关闭
+              <AtSign className="w-3 h-3" /> {uiText("引用资产 · ↑↓ 选择 · Enter 确认 · Esc 关闭")}
             </div>
             {suggestions.map((a, i) => (
               <button
@@ -144,7 +147,7 @@ export function PromptEditor({
       {/* 工具条: 提示 + 预览开关 */}
       <div className="mt-1.5 flex items-center justify-between text-[11px]">
         <span className="text-gray-500 flex items-center gap-1">
-          <AtSign className="w-3 h-3" /> 输入 @ 引用角色 / 场景 / 风格资产{assets.length > 0 ? `(${assets.length} 个可用)` : ''}
+          <AtSign className="w-3 h-3" /> {uiText("输入 @ 引用角色 / 场景 / 风格资产")}{assets.length > 0 ? `(${assets.length} 个可用)` : ''}
         </span>
         <button
           type="button"
@@ -152,15 +155,15 @@ export function PromptEditor({
           className="inline-flex items-center gap-1 text-gray-400 hover:text-white transition-colors"
         >
           {showPreview ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-          {showPreview ? '收起编译预览' : '编译预览'}
+          {showPreview ? uiText("收起编译预览") : uiText("编译预览")}
         </button>
       </div>
 
       {/* 编译预览面板 */}
       {compiled && (
         <div className="mt-2 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-[12px]">
-          <p className="text-[10px] text-gray-500 mb-1.5">编译后 prompt(@引用已展开,交给图像引擎的实际文本)</p>
-          <p className="text-gray-200 leading-relaxed whitespace-pre-wrap break-words">{compiled.prompt || <span className="text-gray-600">（空）</span>}</p>
+          <p className="text-[10px] text-gray-500 mb-1.5">{uiText("编译后 prompt(@引用已展开,交给图像引擎的实际文本)")}</p>
+          <p className="text-gray-200 leading-relaxed whitespace-pre-wrap break-words">{compiled.prompt || <span className="text-gray-600">{uiText("（空）")}</span>}</p>
           {compiled.used.length > 0 && (
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {compiled.used.map((a) => (
@@ -173,7 +176,7 @@ export function PromptEditor({
           {compiled.unresolved.length > 0 && (
             <p className="mt-2 text-[11px] text-amber-300/90 flex items-start gap-1">
               <X className="w-3 h-3 mt-0.5 shrink-0" />
-              未匹配引用(将按裸名输出,建议先在角色库/资产库创建):{compiled.unresolved.join('、')}
+              {uiText("未匹配引用(将按裸名输出,建议先在角色库/资产库创建):")}{compiled.unresolved.join('、')}
             </p>
           )}
         </div>

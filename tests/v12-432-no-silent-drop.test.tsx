@@ -359,7 +359,10 @@ describe('v12.432 · 分享页:标题上的镜数要等于看得见的格子数'
   it('分享页真的用了它,而且缺的镜头留着格子(不许 return null)', () => {
     const src = read('app/share/[token]/page.tsx');
     expect(src).toContain("from '@/lib/share-shots'");
-    expect(src).toContain('shareShotsLabel(shots)');
+    expect(src).toContain('playableShotCount(shots)');
+    expect(src).toContain('playable < shots.length');
+    expect(src).toContain('{playable}/');
+    expect(src).toContain('label="已出片"');
     expect(src).toContain('这镜还没出片');
     // 「不存在」类断言必须先去注释 —— 讲这段历史的注释里就写着旧代码,
     // 拿原文断言等于被自己的注释挡住,永远绿。

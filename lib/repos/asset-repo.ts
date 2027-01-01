@@ -7,6 +7,7 @@
  * 单测: tests/v4-2-3-asset-repo.test.ts.
  */
 
+import { generalAssetFilter, privateAssetTypes } from '../asset-visibility';
 import { nanoid } from 'nanoid';
 import { applyProvenance } from '@/lib/placeholder-provenance';
 import { latestStoryboardByShot } from '@/lib/storyboard-latest';
@@ -37,8 +38,8 @@ const COLS = 'id, project_id, type, name, data, media_urls, persistent_url, shot
 
 export async function listProjectAssets(projectId: string, exec?: DbExecutor): Promise<AssetRow[]> {
   return (exec ?? getDbDriver()).query<AssetRow>(
-    `SELECT ${COLS} FROM project_assets WHERE project_id = ? ORDER BY type, shot_number`,
-    [projectId],
+    `SELECT ${COLS} FROM project_assets WHERE project_id = ? AND ${generalAssetFilter} ORDER BY type, shot_number`,
+    [projectId, ...privateAssetTypes],
   );
 }
 

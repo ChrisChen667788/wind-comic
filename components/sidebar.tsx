@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
+import { LocaleSwitcher } from '@/components/locale-switcher';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth-provider';
@@ -52,7 +55,7 @@ const navItems = [
   { href: '/dashboard/jobs', label: '任务队列', icon: Queue },
   // v2.12 Sprint C.2: Stripe 4 档订阅管理
   { href: '/dashboard/billing', label: '订阅 / 计费', icon: CreditCard },
-];
+] as const;
 
 // Match Tailwind's lg breakpoint. Keep just one navigation tree mounted,
 // so resizing a modal to desktop also releases the focus trap and scroll lock.
@@ -71,8 +74,9 @@ export function Sidebar() {
 
 function MobileNavigation() {
   const [open, setOpen] = useState(false);
-  const expand = '展开侧边栏';
-  const collapse = '收起侧边栏';
+  const uiText = useWorkbenchText();
+  const expand = uiText('展开侧边栏');
+  const collapse = uiText('收起侧边栏');
   return (
     <Dialog.Root open={open} onOpenChange={setOpen}>
       <Dialog.Trigger className="absolute left-4 top-3 z-30 grid size-11 place-items-center rounded-lg border border-[var(--border)] text-[var(--text)] hover:bg-[var(--surface)]"
@@ -96,6 +100,7 @@ function MobileNavigation() {
 }
 
 function SidebarContent({ close }: { close?: () => void }) {
+  const uiText = useWorkbenchText();
   const pathname = usePathname();
   const router = useRouter();
   const { user, logout } = useAuth();
@@ -117,7 +122,7 @@ function SidebarContent({ close }: { close?: () => void }) {
       <Link
         href="/"
         onClick={close}
-        title="返回首页"
+        title={uiText("返回首页")}
         className={`flex items-center gap-3 pt-5 pb-3 transition-opacity hover:opacity-80 ${collapsed ? 'justify-center px-3' : 'px-5'}`}
       >
         <div className="w-7 h-7 rounded-md grid place-items-center shrink-0 relative overflow-hidden">
@@ -126,7 +131,7 @@ function SidebarContent({ close }: { close?: () => void }) {
         </div>
         {!collapsed && (
           <span className="flex items-baseline gap-1.5">
-            <span className="text-[15px] font-bold tracking-tight text-[var(--text)]">青枫</span>
+            <span className="text-[15px] font-bold tracking-tight text-[var(--text)]">{uiText("青枫漫剧")}</span>
             <span className="text-[10px] text-[var(--soft)] font-medium tracking-[0.15em] uppercase">Studio</span>
           </span>
         )}
@@ -135,12 +140,14 @@ function SidebarContent({ close }: { close?: () => void }) {
       {/* Collapse toggle */}
       {!close && <button
         onClick={() => setCollapsed(!collapsed)}
-        aria-label={collapsed ? '展开侧边栏' : '收起侧边栏'}
-        title={collapsed ? '展开侧边栏' : '收起侧边栏'}
+        aria-label={collapsed ? uiText("展开侧边栏") : uiText("收起侧边栏")}
+        title={collapsed ? uiText("展开侧边栏") : uiText("收起侧边栏")}
         className="absolute -right-3.5 top-[56px] size-7 rounded-full bg-[var(--background-elevated)] border border-[var(--border)] grid place-items-center text-[var(--muted)] hover:text-[var(--text)] hover:border-[var(--border-hover)] transition-all z-10"
       >
         {collapsed ? <CaretRight size={10} weight="bold" /> : <CaretLeft size={10} weight="bold" />}
       </button>}
+
+      <div className="flex justify-center mb-2"><LocaleSwitcher compact={collapsed} /></div>
 
       {/* Thin divider */}
       <div className="mx-4 h-px bg-[var(--border)] mb-1" />
@@ -157,10 +164,10 @@ function SidebarContent({ close }: { close?: () => void }) {
               onClick={close}
               aria-current={isActive ? 'page' : undefined}
               className={`sidebar-nav-item ${isActive ? 'active' : ''} ${collapsed ? 'justify-center px-0' : ''}`}
-              title={collapsed ? item.label : undefined}
+              title={collapsed ? uiText(item.label) : undefined}
             >
               <Icon size={17} weight={isActive ? 'duotone' : 'light'} className={`shrink-0 transition-colors ${isActive ? 'text-[#E8C547]' : ''}`} />
-              {!collapsed && <span>{item.label}</span>}
+              {!collapsed && <span>{uiText(item.label)}</span>}
             </Link>
           );
         })}
@@ -187,10 +194,10 @@ function SidebarContent({ close }: { close?: () => void }) {
           className={`flex items-center gap-2 text-[12px] text-[var(--soft)] hover:text-[var(--muted)] transition-colors rounded-md hover:bg-[var(--surface)] ${
             collapsed ? 'p-2 justify-center' : 'px-3 py-1.5'
           }`}
-          title={collapsed ? '退出' : undefined}
+          title={collapsed ? uiText("退出") : undefined}
         >
           <SignOut size={14} weight="light" />
-          {!collapsed && <span>退出</span>}
+          {!collapsed && <span>{uiText("退出")}</span>}
         </button>
       </div>
     </aside>

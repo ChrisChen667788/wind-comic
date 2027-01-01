@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api-client';
@@ -11,10 +13,13 @@ import { LocaleSwitcher } from '@/components/locale-switcher';
 import { useLocale } from '@/hooks/use-locale';
 import { formatMetric, metricSubLabel, emptyStateLabel, type MetricState } from '@/lib/metric-display';
 import { ContinueCard } from '@/components/dashboard/continue-card';
+import { dashboardLabels, dashboardTimeAgo } from '@/lib/dashboard-labels';
 import { timeAgoZh } from '@/lib/relative-time';
 
 export default function DashboardPage() {
-  const { t } = useLocale();
+  const uiText = useWorkbenchText();
+  const { t, locale } = useLocale();
+  const dash = dashboardLabels(locale);
   const [metrics, setMetrics] = useState({ projects: 0, generations: 0, cases: 0, uptime: 0 });
   const [generations, setGenerations] = useState<any[]>([]);
   /**
@@ -38,7 +43,7 @@ export default function DashboardPage() {
   }, []);
 
   const stat = (v: number) => formatMetric(metricsState, v);
-  const statSub = (label: string) => metricSubLabel(metricsState, label);
+  const statSub = (label: string) => dash(metricSubLabel(metricsState, label));
 
   /**
    * v12.301:最近动态改为**该用户的真实生成记录**。
@@ -49,11 +54,11 @@ export default function DashboardPage() {
     const st = String(g?.status || '');
     const ok = st === 'completed' || st === 'success';
     const failed = st === 'failed' || st === 'error';
-    const label = String(g?.style || g?.prompt || '生成任务').slice(0, 18);
+    const label = String(g?.style || g?.prompt || dash('生成任务')).slice(0, 18);
     return {
       key: String(g?.id ?? i),
-      text: `${label} · ${failed ? '生成失败' : ok ? '生成完成' : '进行中'}`,
-      time: timeAgoZh(g?.createdAt) || '',
+      text: `${label} · ${dash(failed ? '生成失败' : ok ? '生成完成' : '进行中')}`,
+      time: locale === 'zh-CN' ? timeAgoZh(g?.createdAt) : dashboardTimeAgo(locale, g?.createdAt),
       dot: failed ? 'bg-red-400' : ok ? 'bg-emerald-400' : 'bg-[#E8C547]',
     };
   });
@@ -74,10 +79,10 @@ export default function DashboardPage() {
               <span className={`text-xs font-medium tracking-wide ${
                 metricsState === 'failed' ? 'text-amber-400' : metricsState === 'loading' ? 'text-white/50' : 'text-emerald-400'
               }`}>
-                {metricsState === 'failed' ? '接口没响应' : metricsState === 'loading' ? '连接中…' : t.dashboard.systemOnline}
+                {metricsState === 'failed' ? uiText("接口没响应") : metricsState === 'loading' ? uiText("连接中…") : t.dashboard.systemOnline}
               </span>
             </div>
-            <h1 className="text-[2rem] font-extrabold text-white mb-1.5 tracking-tight leading-none">{t.dashboard.title}</h1>
+            <h1 className="text-[2rem] font-extrabold text-white mb-1.5 tracking-tight leading-none">{uiText("创作总览")}</h1>
             <p className="text-sm text-[var(--muted)]">{t.dashboard.subtitle}</p>
           </div>
           {/* v5.0: 语言切换 */}
@@ -105,7 +110,7 @@ export default function DashboardPage() {
             <div className="w-14 h-14 rounded-[16px] bg-gradient-to-br from-[#E8C547] to-[#D4A830] grid place-items-center shadow-[0_8px_24px_-6px_rgba(232,197,71,0.5)] shrink-0">
               <Sparkle size={26} weight="duotone" className="text-[#0A0A0B]" />
             </div>
-            <span className="text-[10px] font-mono tracking-[0.25em] uppercase text-[#E8C547]/70">Studio · One idea → one film</span>
+            <span className="text-[10px] font-mono tracking-[0.25em] uppercase text-[#E8C547]/70">{uiText("创作工坊")} · {dash('一个创意 → 一部成片')}</span>
           </div>
           <div>
             <h2 className="text-2xl lg:text-[1.75rem] font-extrabold text-white tracking-tight leading-tight mb-2 text-balance">{t.dashboard.quickStartTitle}</h2>
@@ -182,8 +187,8 @@ export default function DashboardPage() {
               )) : (
                 <div className="text-center py-10 text-[var(--soft)]">
                   <Sparkle size={32} weight="light" className="mx-auto mb-2 opacity-30" />
-                  <p className="text-sm">{t.dashboard.noRecords}</p>
-                  <Link href="/dashboard/create" className="text-xs text-[#E8C547] hover:text-[#D4A830] mt-1 inline-block">{t.dashboard.startFirst}</Link>
+                  <p className="text-sm">{dash(emptyStateLabel(generationsState, t.dashboard.noRecords))}</p>
+                  {generationsState === 'ok' && <Link href="/dashboard/create" className="text-xs text-[#E8C547] hover:text-[#D4A830] mt-1 inline-block">{t.dashboard.startFirst}</Link>}
                 </div>
               )}
             </div>
@@ -204,7 +209,7 @@ export default function DashboardPage() {
                 { label: '视频生成', status: 'Google Veo 3.1', color: 'pink' },
               ].map((s) => (
                 <div key={s.label} className="flex items-center justify-between py-2 border-b border-[var(--border)] last:border-0">
-                  <span className="text-xs text-[var(--muted)]">{s.label}</span>
+                  <span className="text-xs text-[var(--muted)]">{dash(s.label)}</span>
                   <div className="flex items-center gap-1.5">
                     <div className={`w-1.5 h-1.5 rounded-full bg-${s.color}-400`} />
                     <span className="text-xs text-white font-medium">{s.status}</span>
@@ -236,7 +241,7 @@ export default function DashboardPage() {
                 </div>
               )) : (
                 <div className={`py-4 text-center text-[12px] ${generationsState === 'failed' ? 'text-amber-400/80' : 'text-[var(--soft)]'}`}>
-                  {emptyStateLabel(generationsState, '还没有动态 —— 创建第一个项目后,这里会显示你的真实进度')}
+                  {dash(emptyStateLabel(generationsState, '还没有动态 —— 创建第一个项目后,这里会显示你的真实进度'))}
                 </div>
               )}
             </div>

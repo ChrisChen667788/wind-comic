@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * ClipWithAudio (v12.1.0 / v12.1.2) — 片段预览叠播配音 + 带声试听开关(阶段二十 B)。
  *
@@ -29,6 +31,7 @@ export function ClipWithAudio({
   className?: string;
   overlay?: React.ReactNode;
 }) {
+  const uiText = useWorkbenchText();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   // v12.13.2:按视频真实比例显示(裸 <video> 默认拉伸进固定框 = 变形)。探测到比例则用 aspectRatio + object-contain。
@@ -128,17 +131,17 @@ export function ClipWithAudio({
       {/* 三态就绪度徽章 —— 反映 live 静音态,不在已静音时假称「带配音/有声」 */}
       <div className="absolute top-2 left-2 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-[10px]" data-testid="clip-audio-badge" data-audio-state={state}>
         {state === 'voiceover' && (audible
-          ? (<><SpeakerHigh className="w-3 h-3 text-emerald-300" /><span className="text-emerald-200">带配音</span></>)
-          : (<><SpeakerSlash className="w-3 h-3 text-white/40" /><span className="text-white/40">配音已静音</span></>))}
+          ? (<><SpeakerHigh className="w-3 h-3 text-emerald-300" /><span className="text-emerald-200">{uiText("带配音")}</span></>)
+          : (<><SpeakerSlash className="w-3 h-3 text-white/40" /><span className="text-white/40">{uiText("配音已静音")}</span></>))}
         {state === 'native' && (audible
-          ? (<><MusicNotes className="w-3 h-3 text-sky-300" /><span className="text-sky-200">原生音轨</span></>)
-          : (<><SpeakerSlash className="w-3 h-3 text-white/40" /><span className="text-white/40">原生音已静音</span></>))}
-        {state === 'none' && (<><SpeakerSlash className="w-3 h-3 text-white/40" /><span className="text-white/40">片段无独立音轨 · 成片含配乐+配音</span></>)}
+          ? (<><MusicNotes className="w-3 h-3 text-sky-300" /><span className="text-sky-200">{uiText("原生音轨")}</span></>)
+          : (<><SpeakerSlash className="w-3 h-3 text-white/40" /><span className="text-white/40">{uiText("原生音已静音")}</span></>))}
+        {state === 'none' && (<><SpeakerSlash className="w-3 h-3 text-white/40" /><span className="text-white/40">{uiText("片段无独立音轨 · 成片含配乐+配音")}</span></>)}
       </div>
       {/* 自动播放被浏览器拦截 → 诚实提示(不假装有声) */}
       {audioBlocked && audible && (
         <div className="absolute bottom-2 left-2 flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-amber-100 text-[10px]" data-testid="clip-audio-blocked">
-          <WarningCircle className="w-3 h-3" /><span>声音被浏览器拦截,点击画面后重试</span>
+          <WarningCircle className="w-3 h-3" /><span>{uiText("声音被浏览器拦截,点击画面后重试")}</span>
         </div>
       )}
       {/* 每镜「带声试听」开关(仅在有可听声源时显示;稳定 aria-label,aria-pressed 携带状态) */}
@@ -147,15 +150,15 @@ export function ClipWithAudio({
           type="button"
           onClick={() => setAudible((x) => !x)}
           aria-pressed={audible}
-          aria-label="带声试听"
+          aria-label={uiText("带声试听")}
           data-testid="clip-audio-toggle"
-          title={audible ? '当前带声 · 点击静音' : '当前静音 · 点击带声试听'}
+          title={audible ? uiText("当前带声 · 点击静音") : uiText("当前静音 · 点击带声试听")}
           className={`absolute top-2 right-2 flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] border transition-colors ${
             audible ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-black/60 border-white/15 text-white/50'
           }`}
         >
           {audible ? <SpeakerHigh className="w-3 h-3" /> : <SpeakerSlash className="w-3 h-3" />}
-          <span>{audible ? '带声试听' : '静音'}</span>
+          <span>{audible ? uiText("带声试听") : uiText("静音")}</span>
         </button>
       )}
     </div>

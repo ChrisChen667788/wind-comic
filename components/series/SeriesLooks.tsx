@@ -1,10 +1,13 @@
 'use client';
+import { useSeriesCopy } from '@/components/series/messages';
 
+import { useSeriesNotice } from './feedback';
 import { useState } from 'react';
 import { SceneCostume } from './SceneCostume';
 import { lookOn, storyDay, activeOutfit, type CalendarView } from '@/lib/series-looks';
 
 export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => Record<string, string> }) {
+  const ui = useSeriesCopy();
   const [view, setView] = useState<CalendarView>();
   const [shot, setShot] = useState('');
   const [day, setDay] = useState('1');
@@ -12,7 +15,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
   const [missing, setMissing] = useState('');
   const [note, setNote] = useState('');
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useSeriesNotice(ui);
   const [error, setError] = useState(false);
   const field = 'w-full min-w-0 rounded border border-white/15 bg-zinc-900 px-2 py-2 text-white';
   const button =
@@ -38,7 +41,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
       });
       const data = await res.json();
       if (!res.ok) {
-        setMessage(data.error || '操作失败，请重新读取。');
+        setMessage({ error: data.error, fallback: 'actionFailed' });
         setError(true);
         return;
       }
@@ -53,9 +56,9 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
         if (!data.sources.some((a: { id: string }) => a.id === source)) setSource(data.sources[0]?.id ?? '');
       }
       if (change?.action === 'look') setNote('');
-      setMessage(change ? '日历已保存，已有画面保持不变。' : '已读取最新日历。');
+      setMessage(change ? 'calendarSaved' : 'calendarLoaded');
     } catch {
-      setMessage('无法确认结果，请重新读取。');
+      setMessage('verify');
       setError(true);
     } finally {
       setPending(false);
@@ -66,7 +69,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
     if (!view || !selected || !note.trim()) return;
     if (
       view.looks.some((l) => l.day === Number(day) && l.character === selected.character) &&
-      !window.confirm('替换这个角色在同一剧情日开始的造型？')
+      !window.confirm(ui('replaceLook'))
     )
       return;
     void send({
@@ -84,23 +87,23 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
         if (e.currentTarget.open && !view) void send();
       }}
     >
-      <summary className="cursor-pointer text-sm text-cyan-200">跨集造型日历</summary>
+      <summary className="cursor-pointer text-sm text-cyan-200">{ui('looks')}</summary>
       <p className="mt-2">
-        剧情日按故事发生的先后填写。例如第 5 集回忆初遇，把回忆镜设为第 1 天。单镜设置优先于整集。
+        {ui('dayHelp')}
       </p>
       <div className="my-2 flex flex-wrap items-center justify-between gap-2">
         <span role="status" className={error ? 'text-amber-300' : ''}>
-          {pending ? '正在读取或保存…' : message}
+          {pending ? ui('updating') : message}
         </span>
         <button className="underline" type="button" disabled={pending} onClick={() => void send()}>
-          重新读取
+          {ui('reload')}
         </button>
       </div>
       {view && (
         <fieldset className="min-w-0 space-y-3" disabled={pending}>
           <div className="grid gap-2 sm:grid-cols-3">
             <label className="min-w-0">
-              选择剧集
+              {ui('chooseEpisode')}
               <select
                 className={field}
                 value={view.project}
@@ -108,13 +111,13 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
               >
                 {view.episodes.map((ep) => (
                   <option key={ep.id} value={ep.id}>
-                    第 {ep.number} 集
+                    {ui('episode', { n: ep.number })}
                   </option>
                 ))}
               </select>
             </label>
             <label className="min-w-0">
-              生效范围
+              {ui('scope')}
               <select
                 className={field}
                 value={shot}
@@ -123,16 +126,16 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                   setDay(String(storyDay(view.times, view.project, e.target.value) ?? 1));
                 }}
               >
-                <option value="">整集默认</option>
+                <option value="">{ui('whole')}</option>
                 {view.shots.map((s) => (
                   <option key={s.id} value={s.id}>
-                    第 {s.number} 镜 · {s.names.join('、') || '未标人物'}
+                    {ui('shot', { n: s.number })} · {s.names.join(ui('separator')) || ui('unnamed')}
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              剧情日
+              {ui('storyDay')}
               <input
                 type="number"
                 min={1}
@@ -149,7 +152,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
               className={button}
               onClick={() => void send({ action: 'time', shot, day: Number(day) })}
             >
-              保存剧情日
+              {ui('saveDay')}
             </button>
             {exact && (
               <button
@@ -157,25 +160,25 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                 className="underline"
                 onClick={() => void send({ action: 'unset', shot })}
               >
-                {shot ? '恢复整集默认' : '清除整集默认'}
+                {shot ? ui('restoreDay') : ui('clearDay')}
               </button>
             )}
-            <span>{current ? '当前第 ' + current + ' 天' : '未设置，沿用原参考'}</span>
+            <span>{current ? ui('currentDay', { n: current }) : ui('noDay')}</span>
           </div>
           <div className="border-t border-white/10 pt-3">
-            <h4 className="font-medium text-white">从第 {day || '…'} 天起使用的角色造型</h4>
+            <h4 className="font-medium text-white">{ui('fromDay', { n: day || '…' })}</h4>
             <p>
-              按剧本角色全名匹配，持续至该角色下一次换装。命中时优先使用所选定妆图，不混用旧造型的角度图。
+              {ui('lookHelp')}
             </p>
             {selected?.preview && (
               <div className="mt-2 flex items-center gap-3">
                 {missing === selected.preview ? (
-                  <span className="text-amber-200">预览失败，请先检查原图。</span>
+                  <span className="text-amber-200">{ui('previewFailed')}</span>
                 ) : (
                   <img
                     key={selected.preview}
                     src={selected.preview}
-                    alt={selected.character + '定妆图'}
+                    alt={ui('portrait', { name: selected.character })}
                     width={80}
                     height={80}
                     className="size-20 rounded object-contain"
@@ -183,28 +186,28 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                   />
                 )}
                 <span>
-                  {selected.character} · 第 {selected.episode} 集
+                  {selected.character} · {ui('episode', { n: selected.episode })}
                 </span>
               </div>
             )}
             {view.sources.length ? (
               <div className="mt-2 grid items-end gap-2 sm:grid-cols-[1fr_1fr_auto]">
                 <label className="min-w-0">
-                  系列定妆图
+                  {ui('images')}
                   <select className={field} value={source} onChange={(e) => setSource(e.target.value)}>
                     {view.sources.map((s, i) => (
                       <option value={s.id} key={s.id}>
-                        {s.character} · 第 {s.episode} 集 · 图 {i + 1}
+                        {s.character} · {ui('episode', { n: s.episode })} · {ui('image', { n: i + 1 })}
                       </option>
                     ))}
                   </select>
                 </label>
                 <label className="min-w-0">
-                  服装和妆容
+                  {ui('outfit')}
                   <input
                     className={field}
                     value={note}
-                    placeholder="白衬衣，左颊伤妆"
+                    placeholder={ui('outfitHint')}
                     maxLength={100}
                     onChange={(e) => setNote(e.target.value)}
                   />
@@ -215,11 +218,11 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                   className={button}
                   onClick={saveLook}
                 >
-                  保存造型
+                  {ui('saveLook')}
                 </button>
               </div>
             ) : (
-              <p className="text-amber-200">请先在本系列任一集保存有名字的角色定妆图。</p>
+              <p className="text-amber-200">{ui('needLook')}</p>
             )}
           </div>
           <ul className="divide-y divide-white/10">
@@ -231,18 +234,18 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                   className="flex items-center justify-between gap-3 py-1.5"
                 >
                   <span className="min-w-0 break-words">
-                    第 {l.day} 天起 · {l.character} · {l.note}{' '}
-                    {asset ? '（第 ' + asset.episode + ' 集）' : '（素材失效，沿用原参考）'}
+                    {ui('since', { n: l.day })} · {l.character} · {l.note}{' '}
+                    {asset ? ui('aside', { value: ui('episode', { n: asset.episode }) }) : ui('missingAsset')}
                   </span>
                   <button
                     type="button"
                     className="shrink-0 underline"
                     onClick={() => {
-                      if (window.confirm('移除这条造型？后续镜头将按剩余日历匹配。'))
+                      if (window.confirm(ui('removeLook')))
                         void send({ action: 'remove', day: l.day, character: l.character });
                     }}
                   >
-                    移除
+                    {ui('remove')}
                   </button>
                 </li>
               );
@@ -250,15 +253,15 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
           </ul>
           <SceneCostume key={view.project} view={view} send={send} />
           <div className="rounded-lg bg-black/20 p-3">
-            <h4 className="font-medium text-white">镜头参考预览</h4>
-            <p>只影响后续生成。使用不接收参考图的引擎时，结果可能不同。</p>
-            {!shots.length && <p className="mt-2">本集尚无主稿镜头，可先设整集剧情日。</p>}
+            <h4 className="font-medium text-white">{ui('references')}</h4>
+            <p>{ui('referenceNote')}</p>
+            {!shots.length && <p className="mt-2">{ui('noShots')}</p>}
             <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto">
               {shots.map((s) => {
                 const d = storyDay(view.times, view.project, s.id);
                 return (
                   <li key={s.id} className="break-words">
-                    第 {s.number} 镜 · {d ? '第 ' + d + ' 天' : '未定时间'} ·{' '}
+                    {ui('shot', { n: s.number })} · {d ? ui('day', { n: d }) : ui('undated')} ·{' '}
                     {s.names
                       .map((name) => {
                         const active = activeOutfit(view.outfits, view.project, s.id, name, byId);
@@ -280,7 +283,7 @@ export function SeriesLooks({ seriesId, auth }: { seriesId: string; auth: () => 
                           '）'
                         );
                       })
-                      .join('、') || '未标人物'}
+                      .join(ui('separator')) || ui('unnamed')}
                   </li>
                 );
               })}

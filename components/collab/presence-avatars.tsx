@@ -14,6 +14,8 @@
  *   - hover 显示名字
  */
 
+import { workbenchFormatter } from '@/lib/workbench-formats';
+import { useWorkbenchLocale } from '@/hooks/use-workbench-text';
 import { useEffect, useState } from 'react';
 import { useYjs } from '@/hooks/use-yjs';
 
@@ -60,6 +62,7 @@ const TAB_LABEL: Record<string, string> = {
 };
 
 export function PresenceAvatars({ projectId, currentUser, activeTab, maxVisible = 5 }: PresenceAvatarsProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
   const yjs = useYjs(`project-${projectId}`);
   const [users, setUsers] = useState<PresenceUser[]>([]);
 
@@ -126,7 +129,7 @@ export function PresenceAvatars({ projectId, currentUser, activeTab, maxVisible 
   const overflow = users.length - visible.length;
 
   return (
-    <div className="flex items-center -space-x-2" title={`${users.length} 人在线`}>
+    <div className="flex items-center -space-x-2" title={uiFormat('online', { count: users.length })}>
       {visible.map((u) => {
         const isSelf = u.id === currentUser.id;
         const tabLabel = u.activeTab ? TAB_LABEL[u.activeTab] || u.activeTab : null;
@@ -166,7 +169,7 @@ export function PresenceAvatars({ projectId, currentUser, activeTab, maxVisible 
       {overflow > 0 && (
         <div
           className="w-7 h-7 rounded-full border-2 border-[var(--cinema-surface)] bg-black/60 grid place-items-center cinema-mono text-[10px]"
-          title={`还有 ${overflow} 人`}
+          title={uiFormat('overflow', { count: overflow })}
         >
           +{overflow}
         </div>

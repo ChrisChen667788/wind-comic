@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * AssetGrid (v2.0 Sprint 0 D6)
  *
@@ -95,6 +97,7 @@ export function AssetGrid({
   onCreateClick,
   className,
 }: AssetGridProps) {
+  const uiText = useWorkbenchText();
   const [type, setType] = React.useState<GlobalAssetType | 'all'>(initialType);
   const [query, setQuery] = React.useState('');
   const [debouncedQuery, setDebouncedQuery] = React.useState('');
@@ -170,7 +173,7 @@ export function AssetGrid({
           type="search"
           value={query}
           onChange={e => setQuery(e.target.value)}
-          placeholder="搜索资产..."
+          placeholder={uiText("搜索资产...")}
           className="w-full rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#E8C547]/60 focus:outline-none md:w-56"
           data-testid="asset-search"
         />
@@ -180,7 +183,7 @@ export function AssetGrid({
       {selectable && (
         <div className="flex items-center justify-between text-xs text-neutral-400">
           <span>
-            已选 <span className="font-semibold text-[#E8C547]">{selected.length}</span> /{' '}
+            {uiText("已选")} <span className="font-semibold text-[#E8C547]">{selected.length}</span> /{' '}
             {maxSelection}
           </span>
           {selected.length > 0 && (
@@ -189,7 +192,7 @@ export function AssetGrid({
               className="text-neutral-400 underline hover:text-white"
               onClick={() => onSelectionChange?.([])}
             >
-              清空
+              {uiText("清空")}
             </button>
           )}
         </div>
@@ -200,7 +203,7 @@ export function AssetGrid({
         <AssetSkeletonGrid />
       ) : error ? (
         <div className="flex flex-col items-center gap-2 rounded-lg border border-red-500/30 bg-red-500/10 p-6 text-sm text-red-300">
-          <span>加载资产失败</span>
+          <span>{uiText("加载资产失败")}</span>
           <span className="text-xs text-red-400/80">{error}</span>
         </div>
       ) : assets.length === 0 ? (
@@ -237,6 +240,7 @@ interface AssetCardProps {
 }
 
 function AssetCard({ asset, selected, selectable, onToggle }: AssetCardProps) {
+  const uiText = useWorkbenchText();
   const [imgError, setImgError] = React.useState(false);
 
   return (
@@ -278,7 +282,7 @@ function AssetCard({ asset, selected, selectable, onToggle }: AssetCardProps) {
       {/* Usage count badge (被多少项目用过) */}
       {asset.referencedByProjects.length > 0 && (
         <span className="absolute right-2 top-2 rounded bg-[#E8C547]/90 px-1.5 py-0.5 text-[10px] font-semibold text-black">
-          用过 {asset.referencedByProjects.length}
+          {uiText("用过")} {asset.referencedByProjects.length}
         </span>
       )}
 
@@ -335,6 +339,7 @@ interface EmptyStateProps {
 }
 
 function EmptyState({ type, onCreate, query }: EmptyStateProps) {
+  const uiText = useWorkbenchText();
   const typeInfo = TYPE_TABS.find(t => t.key === type);
   const hasQuery = query && query.length > 0;
 
@@ -350,7 +355,7 @@ function EmptyState({ type, onCreate, query }: EmptyStateProps) {
           : `还没有${type === 'all' ? '' : typeInfo?.label ?? ''}资产`}
       </div>
       <div className="text-xs text-neutral-400">
-        {hasQuery ? '试试其它关键词' : '创建你的第一个全局资产，跨项目复用'}
+        {hasQuery ? uiText("试试其它关键词") : uiText("创建你的第一个全局资产，跨项目复用")}
       </div>
       {!hasQuery && onCreate && (
         <button
@@ -358,7 +363,7 @@ function EmptyState({ type, onCreate, query }: EmptyStateProps) {
           onClick={() => onCreate(type)}
           className="mt-2 rounded-lg bg-gradient-to-r from-[#E8C547] to-[#FF6B35] px-4 py-2 text-sm font-medium text-white hover:opacity-90"
         >
-          + 创建资产
+          {uiText("+ 创建资产")}
         </button>
       )}
     </div>

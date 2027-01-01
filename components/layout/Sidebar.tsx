@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 
@@ -55,6 +57,7 @@ export default function Sidebar({ width }: SidebarProps) {
 }
 
 function ToolContent({ activeTab }: { activeTab: string }) {
+  const uiText = useWorkbenchText();
   const contentMap: Record<string, { title: string; description: string }> = {
     text: {
       title: '文本生成',
@@ -93,7 +96,7 @@ function ToolContent({ activeTab }: { activeTab: string }) {
 
       {/* 工具特定内容将在后续添加 */}
       <div className="text-sm text-gray-500 dark:text-gray-500 italic">
-        工具内容开发中...
+        {uiText("工具内容开发中...")}
       </div>
     </div>
   );

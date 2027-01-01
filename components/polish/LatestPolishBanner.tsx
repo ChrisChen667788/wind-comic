@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * LatestPolishBanner — 项目详情页顶部"最近一次润色体检"横幅。
  *
@@ -39,6 +41,7 @@ export default function LatestPolishBanner({
   entry: LatestPolishEntry | null | undefined;
   projectId: string;
 }) {
+  const uiText = useWorkbenchText();
   const [expanded, setExpanded] = useState(false);
 
   // Hook 在 early return 前先跑完 (React hooks 规则),
@@ -77,10 +80,10 @@ export default function LatestPolishBanner({
           <Stethoscope className="w-5 h-5 text-violet-300" />
           <div>
             <p className="text-[11px] text-violet-300 tracking-widest uppercase leading-none">
-              最近一次润色
+              {uiText("最近一次润色")}
             </p>
             <p className="text-[10px] text-white/40 mt-1">
-              {entry.mode === 'pro' ? 'Pro · 行业级诊断' : 'Basic'}
+              {entry.mode === 'pro' ? uiText("Pro · 行业级诊断") : 'Basic'}
               {when ? ` · ${when}` : ''}
             </p>
           </div>
@@ -102,7 +105,7 @@ export default function LatestPolishBanner({
         {/* 改动点数 */}
         {Array.isArray(entry.notes) && entry.notes.length > 0 ? (
           <span className="text-[11px] text-white/55 bg-white/5 px-2 py-0.5 rounded-full">
-            {entry.notes.length} 处调整
+            {entry.notes.length} {uiText("处调整")}
           </span>
         ) : null}
 
@@ -112,19 +115,19 @@ export default function LatestPolishBanner({
             <button
               onClick={() => setExpanded((v) => !v)}
               className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-[12px] text-white/80 transition-colors flex items-center gap-1"
-              title={expanded ? '折叠体检单' : '展开完整体检单'}
+              title={expanded ? uiText("折叠体检单") : uiText("展开完整体检单")}
             >
               {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-              {expanded ? '收起' : '查看体检单'}
+              {expanded ? uiText("收起") : uiText("查看体检单")}
             </button>
           ) : null}
           <Link
             href={`/dashboard/polish?projectId=${encodeURIComponent(projectId)}`}
             className="px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 text-[12px] text-violet-100 border border-violet-500/30 transition-colors flex items-center gap-1"
-            title="去 Polish Studio 再润色一次"
+            title={uiText("去 Polish Studio 再润色一次")}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            再润色
+            {uiText("再润色")}
             <ExternalLink className="w-3 h-3 opacity-60" />
           </Link>
         </div>

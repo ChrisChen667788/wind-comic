@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v6.3 — 风格模板画廊. 浏览 60 个命名风格预设 (写实/动漫/艺术/复古/实验) →
  * 一键套用到创作工坊 (经 sessionStorage 把风格名传给 /dashboard/create).
@@ -13,6 +15,7 @@ import type { StylePreset } from '@/types/agents';
 import { STYLE_PRESETS, STYLE_CATEGORIES, categoryLabel, searchStyles } from '@/lib/style-presets';
 
 export default function StylesPage() {
+  const uiText = useWorkbenchText();
   const router = useRouter();
   const [q, setQ] = useState('');
   const [cat, setCat] = useState<string>('all');
@@ -33,10 +36,10 @@ export default function StylesPage() {
       <div className="mb-6">
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <Palette className="w-6 h-6 text-amber-400" />
-          风格画廊
+          {uiText("风格画廊")}
         </h2>
         <p className="text-sm text-[var(--muted)] mt-1">
-          {STYLE_PRESETS.length} 个命名风格预设 · 一键套用到创作工坊,锁定全片画风
+          {STYLE_PRESETS.length} {uiText("个命名风格预设 · 一键套用到创作工坊,锁定全片画风")}
         </p>
       </div>
 
@@ -46,7 +49,7 @@ export default function StylesPage() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="搜索风格名 / 英文名 / 关键词…"
+          placeholder={uiText("搜索风格名 / 英文名 / 关键词…")}
           className="w-full bg-[rgba(255,255,255,0.04)] border border-[var(--border)] rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/40 transition-colors"
         />
       </div>
@@ -70,7 +73,7 @@ export default function StylesPage() {
 
       {/* Grid */}
       {list.length === 0 ? (
-        <p className="text-sm text-[var(--muted)] text-center py-16">没有匹配的风格</p>
+        <p className="text-sm text-[var(--muted)] text-center py-16">{uiText("没有匹配的风格")}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
           {list.map((s) => (
@@ -82,7 +85,7 @@ export default function StylesPage() {
                     藏完就是一张匿名色块,分不清「这风格就长这样」还是「预览没出来」。
                     img 必须 relative:绝对定位的兄弟节点会画在非定位元素之上,不加就变成
                     每张正常预览图上都盖着「预览未出」。 */}
-                <span className="absolute inset-0 flex items-center justify-center text-[10px] text-amber-200/40">预览未出</span>
+                <span className="absolute inset-0 flex items-center justify-center text-[10px] text-amber-200/40">{uiText("预览未出")}</span>
                 <img
                   src={s.thumbnail}
                   alt={s.name}
@@ -98,13 +101,13 @@ export default function StylesPage() {
                 <h4 className="text-sm font-semibold text-white truncate">{s.name}</h4>
                 <p className="text-[11px] text-[var(--muted)] truncate">{s.nameEn}</p>
                 {s.recommendedEngine && (
-                  <p className="text-[10px] text-[var(--soft)] mt-1">推荐引擎 · {s.recommendedEngine}</p>
+                  <p className="text-[10px] text-[var(--soft)] mt-1">{uiText("推荐引擎 ·")} {s.recommendedEngine}</p>
                 )}
                 <button
                   onClick={() => apply(s)}
                   className="mt-2.5 w-full inline-flex items-center justify-center gap-1.5 py-1.5 rounded-xl text-[12px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25 hover:bg-amber-500/25 transition-all"
                 >
-                  {applied === s.id ? <><Check className="w-3.5 h-3.5" /> 已套用</> : <><Sparkles className="w-3.5 h-3.5" /> 套用此风格</>}
+                  {applied === s.id ? <><Check className="w-3.5 h-3.5" /> {uiText("已套用")}</> : <><Sparkles className="w-3.5 h-3.5" /> {uiText("套用此风格")}</>}
                 </button>
               </div>
             </div>

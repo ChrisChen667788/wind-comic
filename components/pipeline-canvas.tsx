@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ReactFlow,
@@ -245,6 +247,7 @@ function buildEdges(nodes: Node<PipelineNodeData>[]): Edge[] {
 }
 
 export function PipelineCanvas({ layoutReady = true }: { layoutReady?: boolean } = {}) {
+  const uiText = useWorkbenchText();
   const storeNodes = useProjectWorkspaceStore(s => s.nodes);
   const assets = useProjectWorkspaceStore(s => s.assets);
   const setActiveAgent = useProjectWorkspaceStore(s => s.setActiveAgent);
@@ -305,7 +308,7 @@ export function PipelineCanvas({ layoutReady = true }: { layoutReady?: boolean }
   const { showToast } = useToast();
   // 存不上要说出来:真机验证时拖太远被接口按范围拒(400),界面却毫无反馈 —— 刷新才发现没存
   const saver = useRef(createLayoutSaver(500, undefined, (reason) => {
-    showToast({ title: '画布布局没保存上', description: reason, type: 'warning', duration: 6000 });
+    showToast({ title: uiText("画布布局没保存上"), description: reason, type: 'warning', duration: 6000 });
   }));
 
   const [nodes, setNodes, onNodesChange] = useNodesState<Node<PipelineNodeData>>([]);

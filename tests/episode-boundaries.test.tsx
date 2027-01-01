@@ -1,4 +1,4 @@
-import { afterEach, it, expect, vi } from 'vitest';
+import { beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { fireEvent, cleanup, screen, render } from '@testing-library/react';
 import { episodeLines, divideEpisodes, defaultBoundaries } from '@/lib/episode-boundaries';
 import { EpisodeBoundaries } from '@/components/series/EpisodeBoundaries';
@@ -9,7 +9,9 @@ import { nanoid } from 'nanoid';
 const text = '场景：车站\r\n林海：等等。\n\n△ 列车离站\r阿南：等等。\n林海：等等。\n甲：안녕';
 const input = () => screen.getByLabelText('分集原稿');
 const accept = () => screen.getByRole('button', { name: '填入各集梗概' });
+beforeEach(() => localStorage.setItem('qfmj-locale', 'zh-CN'));
 afterEach(() => {
+  localStorage.removeItem('qfmj-locale');
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();

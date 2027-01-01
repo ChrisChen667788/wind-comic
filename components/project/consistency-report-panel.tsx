@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v9.4.5 — 项目级一致性报告面板。拉 /api/projects/[id]/consistency(lib/consistency-report 聚合),
  * 展示连贯/光影/脸 3 维的最新分 + 跨轮 sparkline + 趋势箭头 + 最弱维。挂在「成片质检」tab。
@@ -32,6 +35,8 @@ function arrow(d: Trend['direction']): { ch: string; cls: string } {
 }
 
 export function ConsistencyReportPanel({ projectId, refreshKey }: { projectId: string; refreshKey?: number }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [report, setReport] = useState<Report | null>(null);
 
   useEffect(() => {
@@ -52,10 +57,10 @@ export function ConsistencyReportPanel({ projectId, refreshKey }: { projectId: s
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-white/80 text-sm font-medium">
-          <ChartBar className="w-4 h-4" /> 一致性趋势 · {report.rounds} 轮
+          <ChartBar className="w-4 h-4" /> {uiText("一致性趋势 ·")} {report.rounds} {uiText("轮")}
         </div>
         {report.weakest && (
-          <span className="text-[11px] text-white/45">最弱:{report.weakest.label} {report.weakest.score}</span>
+          <span className="text-[11px] text-white/45">{uiText("最弱:")}{report.weakest.label} {report.weakest.score}</span>
         )}
       </div>
 
@@ -72,7 +77,7 @@ export function ConsistencyReportPanel({ projectId, refreshKey }: { projectId: s
                     key={i}
                     className="flex-1 min-w-[2px] rounded-sm"
                     style={{ height: `${Math.max(6, Math.min(100, s[t.dimension]))}%`, backgroundColor: DIM_COLOR[t.dimension], opacity: i === report.series.length - 1 ? 1 : 0.4 }}
-                    title={`第 ${i + 1} 轮:${s[t.dimension]}`}
+                    title={uiFormat('round', { round: i + 1, score: s[t.dimension] })}
                   />
                 ))}
               </div>

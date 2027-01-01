@@ -1,4 +1,6 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useMemo, useRef, useState } from 'react';
 type Note = {
   id: string;
@@ -13,6 +15,7 @@ type Note = {
 type Data = { notes: Note[]; canEdit: boolean; canComment: boolean; scriptRevision: string };
 type Props = { projectId: string; assetId: string; revision: string; text: string };
 export default function ScriptNotes({ projectId, assetId, revision, text }: Props) {
+  const uiText = useWorkbenchText();
   const [data, setData] = useState<Data>();
   const [line, setLine] = useState(0);
   const [filter, setFilter] = useState<'open' | 'all' | 'done'>('all');
@@ -86,32 +89,31 @@ export default function ScriptNotes({ projectId, assetId, revision, text }: Prop
       }}
     >
       <summary className="cursor-pointer">
-        最新已保存稿 · 逐行批注
-        {current ? ' · ' + current.notes.filter((n) => !n.done).length + ' 条待处理' : ''}
+        {uiText("最新已保存稿 · 逐行批注")}{current ? ' · ' + current.notes.filter((n) => !n.done).length + ' 条待处理' : ''}
       </summary>
       <p className="my-2 text-xs text-white/70">
-        批注会向项目成员显示。新稿保存后，旧批注保留，但不会移到另一句相同台词。
+        {uiText("批注会向项目成员显示。新稿保存后，旧批注保留，但不会移到另一句相同台词。")}
       </p>
       <button type="button" className="min-h-9 underline" disabled={busy} onClick={() => void load()}>
-        重新读取批注
+        {uiText("重新读取批注")}
       </button>
       <span role="status" className="ml-2 text-amber-200">
-        {busy ? '处理中…' : message}
+        {busy ? uiText("处理中…") : message}
       </span>
       {current?.canComment && (
         <div className="my-2">
           <label>
-            选择已保存稿的原句
+            {uiText("选择已保存稿的原句")}
             <select
               value={line}
               className="my-1 block w-full min-w-0 rounded bg-neutral-900 p-2"
               onChange={(e) => setLine(Number(e.target.value))}
             >
-              <option value={0}>按行选择</option>
+              <option value={0}>{uiText("按行选择")}</option>
               {lines.map((s, i) =>
                 s.trim() ? (
                   <option key={i} value={i + 1}>
-                    第 {i + 1} 行 · {s.slice(0, 80)}
+                    {uiText("第")} {i + 1} {uiText("行 ·")} {s.slice(0, 80)}
                   </option>
                 ) : null,
               )}
@@ -127,7 +129,7 @@ export default function ScriptNotes({ projectId, assetId, revision, text }: Prop
       {(current?.canComment || note) && (
         <div>
           <label>
-            批注内容
+            {uiText("批注内容")}
             <textarea
               className="mt-1 block w-full rounded bg-black/30 p-2"
               rows={2}
@@ -143,7 +145,7 @@ export default function ScriptNotes({ projectId, assetId, revision, text }: Prop
             disabled={!current?.canComment || busy || !line || !note.trim()}
             onClick={() => void load('POST', { scriptRevision: revision, line, text: note })}
           >
-            添加批注
+            {uiText("添加批注")}
           </button>
         </div>
       )}
@@ -162,12 +164,12 @@ export default function ScriptNotes({ projectId, assetId, revision, text }: Prop
               </button>
             ))}
           </div>
-          {!shown.length && <p>这里还没有批注。</p>}
+          {!shown.length && <p>{uiText("这里还没有批注。")}</p>}
           <ol className="max-h-80 overflow-y-auto [overflow-wrap:anywhere]">
             {shown.map((n) => (
               <li key={n.id} className="border-t border-white/10 py-2">
                 <p className="text-xs text-white/70">
-                  {n.author} · {n.done ? '已处理' : '待处理'} ·{' '}
+                  {n.author} · {n.done ? uiText("已处理") : uiText("待处理")} ·{' '}
                   {n.line ? '第 ' + n.line + ' 行' : '原句定位已失效 · 旧稿第 ' + n.originalLine + ' 行'}
                 </p>
                 {n.line && (
@@ -183,7 +185,7 @@ export default function ScriptNotes({ projectId, assetId, revision, text }: Prop
                     disabled={busy}
                     onClick={() => void load('PATCH', { id: n.id, version: n.version, done: !n.done })}
                   >
-                    {n.done ? '重新标为待处理' : '标为已处理'}
+                    {n.done ? uiText("重新标为待处理") : uiText("标为已处理")}
                   </button>
                 )}
                 {current.canComment && n.mine && (
@@ -192,11 +194,11 @@ export default function ScriptNotes({ projectId, assetId, revision, text }: Prop
                     disabled={busy}
                     className="min-h-9 underline"
                     onClick={() => {
-                      if (window.confirm('删除这条批注？'))
+                      if (window.confirm(uiText("删除这条批注？")))
                         void load('DELETE', { id: n.id, version: n.version });
                     }}
                   >
-                    删除我的批注
+                    {uiText("删除我的批注")}
                   </button>
                 )}
               </li>

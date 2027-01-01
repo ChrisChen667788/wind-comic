@@ -30,6 +30,7 @@ describe('v12.199 · UX 速修批', () => {
   it('④ series 空态去除技术路径文案,改用户友好说明', () => {
     const sp = fs.readFileSync('app/dashboard/series/page.tsx', 'utf-8');
     expect(sp).not.toContain('POST /api/series');
-    expect(sp).toContain('设为系列锚点');
+    expect(sp).toContain("ui('anchorHelp')");
+    expect(fs.readFileSync('components/series/messages.ts', 'utf-8')).toContain('设为系列锚点');
   });
 });

@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { presetLabels } from '@/lib/preset-labels';
+
 /**
  * components/create/camera-language-picker (v2.14 P0.2)
  *
@@ -32,25 +35,29 @@ export function CameraLanguagePicker({
   className = '',
   showHeading = true,
 }: CameraLanguagePickerProps) {
-  const active = CAMERA_LANGUAGE_PRESETS.find((p) => p.id === value);
+  const uiText = useWorkbenchText();
+  const { camera } = presetLabels(useWorkbenchLocale());
+  const selected = CAMERA_LANGUAGE_PRESETS.find((p) => p.id === value);
+  const active = selected && camera(selected);
 
   return (
     <div className={className}>
       {showHeading && (
         <div className="flex items-center justify-between mb-2">
-          <span className="cinema-eyebrow">CAMERA · 镜头语言</span>
+          <span className="cinema-eyebrow">{uiText("CAMERA · 镜头语言")}</span>
           {active ? (
             <span className="cinema-mono text-[10px] opacity-80 truncate max-w-[60%]" title={active.desc}>
               {active.label} · {active.desc}
             </span>
           ) : (
-            <span className="cinema-mono text-[10px] opacity-70">默认 · 轻微推近</span>
+            <span className="cinema-mono text-[10px] opacity-70">{uiText("默认 · 轻微推近")}</span>
           )}
         </div>
       )}
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="镜头语言预设">
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={uiText("镜头语言预设")}>
         {CAMERA_LANGUAGE_PRESETS.map((p) => {
           const isActive = value === p.id;
+          const { label, desc } = camera(p);
           return (
             <button
               key={p.id}
@@ -59,13 +66,12 @@ export function CameraLanguagePicker({
               aria-checked={isActive}
               disabled={disabled}
               onClick={() => onChange(isActive ? null : p.id)}
-              title={`${p.label} (${p.en}) · ${p.desc}`}
+              title={`${label} · ${desc}`}
               className={`cinema-btn !px-2.5 !py-1 !text-[11px] cinema-mono transition-all ${
                 isActive ? 'cinema-btn-primary' : ''
               }`}
             >
-              {p.label}
-              <span className="opacity-50 ml-1 text-[9px] tracking-wide">{p.en}</span>
+              {label}
             </button>
           );
         })}

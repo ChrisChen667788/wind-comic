@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v9.6.5 — 项目级成本归因面板(阶段十六 T3 性能成本)。拉 /api/projects/[id]/cost
  * (cost_log → engine 归类 → lib/cost-attribution),展示:总成本 + 各类目占比(降序条形)
@@ -42,6 +44,7 @@ interface CogsLine { engine: string; count: number; totalSec: number; unit: 'per
 interface CogsReport { totalCogsCny: number; lines: CogsLine[]; margin: { saleCny: number; cogsCny: number; grossProfitCny: number; grossMarginPct: number } | null; }
 
 export function CostAttributionPanel({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [attr, setAttr] = useState<CostAttribution | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [cap, setCap] = useState('');
@@ -93,16 +96,16 @@ export function CostAttributionPanel({ projectId }: { projectId: string }) {
       </div>
 
       {!attr || attr.totalCny === 0 ? (
-        <EmptyState icon={CurrencyCny} title="暂无成本数据" hint="生成成片后即可看每阶段花销与省钱建议" />
+        <EmptyState icon={CurrencyCny} title={uiText("暂无成本数据")} hint={uiText("生成成片后即可看每阶段花销与省钱建议")} />
       ) : (
         <>
           {/* v9.7.17 预算护栏 */}
           <div className="mb-3 rounded border border-[var(--cinema-border)] bg-[var(--cinema-surface-2)] p-2.5">
             <div className="flex items-center justify-between gap-2 mb-1.5">
-              <span className="cinema-mono text-[11px] text-[var(--cinema-text-3)]">预算上限 ¥</span>
+              <span className="cinema-mono text-[11px] text-[var(--cinema-text-3)]">{uiText("预算上限 ¥")}</span>
               <input
                 type="number" min="0" inputMode="decimal" value={cap}
-                onChange={(e) => onCapChange(e.target.value)} placeholder="未设"
+                onChange={(e) => onCapChange(e.target.value)} placeholder={uiText("未设")}
                 className="cinema-input !w-20 !py-0.5 !text-[11px] text-right"
               />
             </div>
@@ -145,16 +148,16 @@ export function CostAttributionPanel({ projectId }: { projectId: string }) {
               onClick={() => { const next = !showCogs; setShowCogs(next); if (next && !cogs) void loadCogs(sale); }}
               className="cinema-mono text-[11px] text-[var(--cinema-text-2)] hover:text-[var(--cinema-amber)] flex items-center gap-1.5"
             >
-              📊 COGS 报告 · 单片销货成本与毛利 {showCogs ? '▾' : '▸'}
+              {uiText("📊 COGS 报告 · 单片销货成本与毛利")} {showCogs ? '▾' : '▸'}
             </button>
             {showCogs && (
               <div className="mt-2 space-y-2">
                 <div className="flex items-center gap-2">
-                  <span className="cinema-mono text-[11px] text-[var(--cinema-text-3)]">参考售价 ¥</span>
+                  <span className="cinema-mono text-[11px] text-[var(--cinema-text-3)]">{uiText("参考售价 ¥")}</span>
                   <input
                     type="number" min="0" inputMode="decimal" value={sale}
                     onChange={(e) => setSale(e.target.value)} onBlur={() => void loadCogs(sale)}
-                    placeholder="填单片售价算毛利" className="cinema-input !w-28 !py-0.5 !text-[11px] text-right"
+                    placeholder={uiText("填单片售价算毛利")} className="cinema-input !w-28 !py-0.5 !text-[11px] text-right"
                   />
                 </div>
                 {cogs && (
@@ -164,7 +167,7 @@ export function CostAttributionPanel({ projectId }: { projectId: string }) {
                         <div key={l.engine} className="flex items-center gap-2 cinema-mono text-[11px]">
                           <span className="w-24 shrink-0 truncate text-[var(--cinema-text-2)]" title={l.engine}>{l.engine}</span>
                           <span className="text-[var(--cinema-text-3)] w-28 shrink-0">
-                            ¥{l.unitRateCny}/{l.unit === 'per_sec' ? '秒' : '次'} × {l.unit === 'per_sec' ? `${l.totalSec}s` : `${l.count}次`}
+                            ¥{l.unitRateCny}/{l.unit === 'per_sec' ? uiText("秒") : uiText("次")} × {l.unit === 'per_sec' ? `${l.totalSec}s` : `${l.count}次`}
                           </span>
                           <div className="flex-1 min-w-0 h-1.5 rounded bg-[var(--cinema-border)] overflow-hidden">
                             <div className="h-full rounded bg-[var(--cinema-amber)]" style={{ width: `${Math.max(2, l.pct)}%` }} />
@@ -174,13 +177,13 @@ export function CostAttributionPanel({ projectId }: { projectId: string }) {
                       ))}
                     </div>
                     <div className="flex items-center justify-between cinema-mono text-[11px] pt-1.5 border-t border-[var(--cinema-border)]">
-                      <span className="text-[var(--cinema-text-2)]">总 COGS</span>
+                      <span className="text-[var(--cinema-text-2)]">{uiText("总 COGS")}</span>
                       <span className="tabular-nums text-[var(--cinema-text-1)]">¥{cogs.totalCogsCny.toFixed(2)}</span>
                     </div>
                     {cogs.margin && (
                       <div className={`cinema-mono text-[11px] rounded p-2 ${cogs.margin.grossProfitCny >= 0 ? 'bg-emerald-500/10 text-emerald-300' : 'bg-rose-500/10 text-rose-300'}`}>
-                        售价 ¥{cogs.margin.saleCny.toFixed(2)} − COGS ¥{cogs.margin.cogsCny.toFixed(2)} = 毛利 ¥{cogs.margin.grossProfitCny.toFixed(2)}
-                        <span className="opacity-80"> · 毛利率 {cogs.margin.grossMarginPct}%</span>
+                        {uiText("售价 ¥")}{cogs.margin.saleCny.toFixed(2)} − COGS ¥{cogs.margin.cogsCny.toFixed(2)} {uiText("= 毛利 ¥")}{cogs.margin.grossProfitCny.toFixed(2)}
+                        <span className="opacity-80"> {uiText("· 毛利率")} {cogs.margin.grossMarginPct}%</span>
                       </div>
                     )}
                   </>

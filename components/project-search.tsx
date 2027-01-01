@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState } from 'react';
 import { MagnifyingGlass as Search, X, Funnel as Filter } from '@phosphor-icons/react';
 import { Button } from './ui/button';
@@ -11,6 +13,7 @@ interface ProjectSearchProps {
 }
 
 export function ProjectSearch({ onSearch, onFilterChange, currentFilter }: ProjectSearchProps) {
+  const uiText = useWorkbenchText();
   const [query, setQuery] = useState('');
 
   const handleSearch = (value: string) => {
@@ -39,7 +42,7 @@ export function ProjectSearch({ onSearch, onFilterChange, currentFilter }: Proje
           type="text"
           value={query}
           onChange={(e) => handleSearch(e.target.value)}
-          placeholder="搜索项目标题或描述..."
+          placeholder={uiText("搜索项目标题或描述...")}
           className="w-full h-12 pl-12 pr-12 bg-white/5 border border-white/10 rounded-xl text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#E8C547]/50 focus:border-[#E8C547]/50 transition-all"
         />
         {query && (

@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * PolishHistoryPanel — 历史润色记录浏览 / 恢复 modal
  *
@@ -48,6 +51,8 @@ export default function PolishHistoryPanel({
   onView: (entry: PolishHistoryEntry) => void;
   onRestoreSource: (entry: PolishHistoryEntry) => void;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   // 按时间倒序已经是入库的顺序 (handleSaveToProject 倒序 slice), 这里不再排序
   // 但为了防止有人手工改动 asset 数据导致顺序错乱, 再做一次稳定排序
   const sorted = useMemo(() => {
@@ -84,7 +89,7 @@ export default function PolishHistoryPanel({
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="润色历史"
+      aria-label={uiText("润色历史")}
       tabIndex={-1}
     >
       <div
@@ -96,16 +101,16 @@ export default function PolishHistoryPanel({
           <div className="flex items-center gap-2 min-w-0">
             <History className="w-4 h-4 text-violet-300 shrink-0" />
             <h3 className="text-sm font-semibold text-white truncate">
-              润色历史 · 最近 {sorted.length} 次
+              {uiText("润色历史 · 最近")} {sorted.length} {uiText("次")}
             </h3>
-            <span className="text-[10px] text-white/40 hidden sm:inline shrink-0">· 最多保留 10 条</span>
+            <span className="text-[10px] text-white/40 hidden sm:inline shrink-0">{uiText("· 最多保留 10 条")}</span>
           </div>
 
           {/* v2.13.4: AIGC 趋势 sparkline — 一眼看分数有没有越润越好 */}
           {trend.length >= 2 && (
             <div
               className="flex items-center gap-2 px-2.5 py-1 rounded-lg bg-black/40 border border-white/5 shrink-0"
-              title={`AIGC 就绪度从 ${trend[0].score} → ${trend[trend.length - 1].score} (${trend.length} 次)`}
+              title={uiFormat('readiness', { start: trend[0].score, end: trend[trend.length - 1].score, count: trend.length })}
             >
               <span className="text-[9.5px] text-white/45 uppercase tracking-wider hidden sm:inline">TREND</span>
               <Sparkline values={trendValues} width={70} height={18} domain={[0, 100]} />
@@ -134,7 +139,7 @@ export default function PolishHistoryPanel({
           <button
             onClick={onClose}
             className="p-1 rounded-md hover:bg-white/10 text-white/60 hover:text-white transition-colors shrink-0"
-            title="关闭"
+            title={uiText("关闭")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -145,9 +150,9 @@ export default function PolishHistoryPanel({
           {sorted.length === 0 ? (
             <div className="py-12 text-center text-sm text-white/50 flex flex-col items-center gap-3">
               <FileText className="w-8 h-8 text-white/20" />
-              <p>还没有历史记录</p>
+              <p>{uiText("还没有历史记录")}</p>
               <p className="text-[11px] text-white/35 max-w-[280px]">
-                跑完润色后点"回写项目",这里就会出现可回看/恢复的版本。
+                {uiText("跑完润色后点\"回写项目\",这里就会出现可回看/恢复的版本。")}
               </p>
             </div>
           ) : (
@@ -167,8 +172,8 @@ export default function PolishHistoryPanel({
 
         {/* footer hint */}
         <div className="px-5 py-2.5 border-t border-[var(--border)] bg-black/20 text-[10.5px] text-white/45 leading-relaxed">
-          <strong className="text-white/60">查看</strong> 把这次润色填回右侧结果区 ·{' '}
-          <strong className="text-white/60">替换原文</strong> 把这次的润色结果作为新的原文,从它迭代
+          <strong className="text-white/60">{uiText("查看")}</strong> {uiText("把这次润色填回右侧结果区 ·")}{' '}
+          <strong className="text-white/60">{uiText("替换原文")}</strong> {uiText("把这次的润色结果作为新的原文,从它迭代")}
         </div>
       </div>
     </div>
@@ -183,6 +188,7 @@ function HistoryRow({
   onView: () => void;
   onRestoreSource: () => void;
 }) {
+  const uiText = useWorkbenchText();
   const when = useMemo(() => {
     if (!entry.at) return '—';
     try {
@@ -245,13 +251,13 @@ function HistoryRow({
             {entry.summary}
           </p>
         ) : (
-          <p className="text-[11.5px] text-white/40 italic">(无摘要)</p>
+          <p className="text-[11.5px] text-white/40 italic">{uiText("(无摘要)")}</p>
         )}
 
         {/* 下: 尺寸 + 动作 */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <span className="text-[10px] text-white/35 tabular-nums">
-            {(entry.polished || '').length} 字 · {entry.notes?.length || 0} 调整点
+            {(entry.polished || '').length} {uiText("字 ·")} {entry.notes?.length || 0} {uiText("调整点")}
           </span>
           {entry.model ? (
             <span className="text-[10px] text-white/30 font-mono truncate max-w-[160px]" title={entry.model}>
@@ -262,18 +268,18 @@ function HistoryRow({
             <button
               onClick={onView}
               className="px-2 py-1 rounded-md text-[11px] bg-white/5 hover:bg-white/10 text-white/80 border border-white/5 transition-colors flex items-center gap-1"
-              title="把这次润色载入到右侧结果区"
+              title={uiText("把这次润色载入到右侧结果区")}
             >
               <Eye className="w-3 h-3" />
-              查看
+              {uiText("查看")}
             </button>
             <button
               onClick={onRestoreSource}
               className="px-2 py-1 rounded-md text-[11px] bg-violet-500/10 hover:bg-violet-500/20 text-violet-200 border border-violet-500/25 transition-colors flex items-center gap-1"
-              title="把这次润色结果作为新的原文 (在此版本上迭代)"
+              title={uiText("把这次润色结果作为新的原文 (在此版本上迭代)")}
             >
               <ArrowRightLeft className="w-3 h-3" />
-              替换原文
+              {uiText("替换原文")}
             </button>
           </div>
         </div>

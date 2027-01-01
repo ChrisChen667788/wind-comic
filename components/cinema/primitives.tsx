@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * Cinema 视觉 primitive — 跟 oiioii 拉开签名距离的影院专属组件
  *
@@ -135,6 +137,7 @@ export function SlateCard({
   /** v2.13.4: notes 是否用词级别 stagger 动画显现(默认开;短文/无中文时也安全) */
   animateNotes?: boolean;
 }) {
+  const uiText = useWorkbenchText();
   return (
     <div className="cinema-card-hi p-5 relative overflow-hidden cinema-spotlight">
       {spotlight && <Spotlight position="top-right" fill="rgba(201, 163, 94, 0.18)" />}
@@ -155,14 +158,14 @@ export function SlateCard({
             <TooltipTrigger asChild>
               <span className="cursor-help"><Eyebrow>SCENE</Eyebrow></span>
             </TooltipTrigger>
-            <TooltipContent side="top">场号 · 当前在剧本里的第几场</TooltipContent>
+            <TooltipContent side="top">{uiText("场号 · 当前在剧本里的第几场")}</TooltipContent>
           </Tooltip>
           <span className="cinema-mono text-sm">{scene || '—'}</span>
           <Tooltip>
             <TooltipTrigger asChild>
               <span className="cursor-help"><Eyebrow>TAKE</Eyebrow></span>
             </TooltipTrigger>
-            <TooltipContent side="top">本场已写第几遍 · 按字数自动递增</TooltipContent>
+            <TooltipContent side="top">{uiText("本场已写第几遍 · 按字数自动递增")}</TooltipContent>
           </Tooltip>
           <span className="cinema-mono text-sm">{take || '—'}</span>
         </div>

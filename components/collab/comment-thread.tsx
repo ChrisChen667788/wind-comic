@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v3.0 P0.1 — CommentThread for one (projectId, targetType, targetId).
  *
@@ -189,6 +192,8 @@ export function CommentThread({
   projectId, targetType, targetId, contextLabel, currentUserId,
   pollIntervalMs = 30_000, enableRealtime = true,
 }: CommentThreadProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const { t } = useLocale();
   const [comments, setComments] = useState<FetchedComment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -204,7 +209,7 @@ export function CommentThread({
   const uploadAttachment = async (file: File) => {
     if (uploadingAttachment) return;
     if (draftAttachments.length >= 6) {
-      setError('附件最多 6 个');
+      setError(uiText("附件最多 6 个"));
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
@@ -224,7 +229,7 @@ export function CommentThread({
       }
       setDraftAttachments((prev) => [...prev, { url: body.url, type: body.type, size: body.size, filename: body.filename }]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '上传失败');
+      setError(e instanceof Error ? e.message : uiText("上传失败"));
     } finally {
       setUploadingAttachment(false);
     }
@@ -336,7 +341,7 @@ export function CommentThread({
     });
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
-      alert(body.error || '删除失败');
+      alert(body.error || uiText("删除失败"));
       return;
     }
     await fetchComments();
@@ -361,17 +366,17 @@ export function CommentThread({
                 : 'text-[var(--cinema-amber)]'
               }`}
               title={
-                yjs.status === 'connected' ? '实时同步已开 (Yjs WS)'
-                : yjs.status === 'connecting' ? '正在连接实时同步...'
-                : 'WS 已断, 走轮询兜底 — 检查 npm run dev:ws'
+                yjs.status === 'connected' ? uiText("实时同步已开 (Yjs WS)")
+                : yjs.status === 'connecting' ? uiText("正在连接实时同步...")
+                : uiText("WS 已断, 走轮询兜底 — 检查 npm run dev:ws")
               }
             >
               {yjs.status === 'connected' ? <Radio className="w-2.5 h-2.5" /> : <RadioReceiver className="w-2.5 h-2.5" />}
-              {yjs.status === 'connected' ? '实时' : yjs.status === 'connecting' ? '...' : '离线'}
+              {yjs.status === 'connected' ? uiText("实时") : yjs.status === 'connecting' ? '...' : uiText("离线")}
             </span>
           )}
           <span className="cinema-mono text-[10px] opacity-50">
-            {comments.filter((c) => !c.deletedAt).length} 条
+            {comments.filter((c) => !c.deletedAt).length} {uiText("条")}
           </span>
         </div>
       </div>
@@ -383,11 +388,11 @@ export function CommentThread({
       <div className="space-y-3 max-h-[400px] overflow-y-auto pr-1 custom-scrollbar">
         {loading ? (
           <div className="cinema-mono text-[11px] opacity-50 py-4 text-center inline-flex items-center justify-center gap-2">
-            <Loader2 className="w-3 h-3 animate-spin" /> 加载中
+            <Loader2 className="w-3 h-3 animate-spin" /> {uiText("加载中")}
           </div>
         ) : threads.length === 0 ? (
           <div className="cinema-mono text-[11px] opacity-50 py-4 text-center">
-            还没有评论, 第 1 个评论从你开始 ✨
+            {uiText("还没有评论, 第 1 个评论从你开始 ✨")}
           </div>
         ) : (
           threads.map(({ root, replies }) => (
@@ -416,7 +421,7 @@ export function CommentThread({
                     value={replyDraft}
                     onChange={setReplyDraft}
                     rows={2}
-                    placeholder={`回复 ${root.authorName}... ⌘+Enter 发送`}
+                    placeholder={uiFormat('reply', { name: root.authorName ?? '' })}
                     onSubmit={() => post(replyDraft, root.id)}
                     autoFocus
                   />
@@ -427,13 +432,13 @@ export function CommentThread({
                       className="cinema-btn cinema-btn-primary !px-2.5 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-40"
                     >
                       {submitting ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Send className="w-2.5 h-2.5" />}
-                      发送
+                      {uiText("发送")}
                     </button>
                     <button
                       onClick={() => { setReplyTo(null); setReplyDraft(''); }}
                       className="cinema-mono text-[10px] opacity-50 hover:opacity-100"
                     >
-                      取消
+                      {uiText("取消")}
                     </button>
                   </div>
                 </div>
@@ -483,7 +488,7 @@ export function CommentThread({
                 <button
                   onClick={() => setDraftAttachments((prev) => prev.filter((_, idx) => idx !== i))}
                   className="absolute top-0.5 right-0.5 p-0.5 rounded bg-black/60 text-white/80 opacity-0 group-hover/att:opacity-100 transition-opacity"
-                  title="移除附件"
+                  title={uiText("移除附件")}
                 >
                   <XIcon className="w-2.5 h-2.5" />
                 </button>
@@ -497,14 +502,14 @@ export function CommentThread({
               className={`cinema-mono text-[10px] inline-flex items-center gap-1 px-2 py-0.5 rounded border border-[var(--cinema-border)] cursor-pointer hover:border-[var(--cinema-amber)] transition-colors ${
                 uploadingAttachment || draftAttachments.length >= 6 ? 'opacity-40 cursor-not-allowed' : ''
               }`}
-              title={draftAttachments.length >= 6 ? '已达 6 附件上限' : '上传图片/视频 (≤10MB, 最多 6 个)'}
+              title={draftAttachments.length >= 6 ? uiText("已达 6 附件上限") : uiText("上传图片/视频 (≤10MB, 最多 6 个)")}
             >
               {uploadingAttachment ? (
                 <Loader2 className="w-3 h-3 animate-spin" />
               ) : (
                 <Paperclip className="w-3 h-3" />
               )}
-              附件
+              {uiText("附件")}
               <input
                 type="file"
                 accept="image/*,video/*"
@@ -526,7 +531,7 @@ export function CommentThread({
             className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-40"
           >
             {submitting ? <Loader2 className="w-3 h-3 animate-spin" /> : <Send className="w-3 h-3" />}
-            发送评论
+            {uiText("发送评论")}
           </button>
         </div>
       </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState } from 'react';
 import type { PipelineNodeStatus, AgentRole } from '@/types/agents';
 import { CheckCircle, Check, Chat as MessageSquare, ArrowsClockwise as RefreshCw, X, CircleNotch as Loader2 } from '@phosphor-icons/react';
@@ -26,6 +28,7 @@ const COLOR_MAP: Record<string, { glow: string; border: string; bg: string; acce
 };
 
 export function NodeShell({ status, color, children, className = '', agentRole }: Props) {
+  const uiText = useWorkbenchText();
   const c = COLOR_MAP[color] || COLOR_MAP.purple;
   const [confirmed, setConfirmed] = useState(false);
   // v12.432:和 editor-node 同病 —— await 之前就变绿写「已确认」,后端失败被吞。
@@ -134,7 +137,7 @@ export function NodeShell({ status, color, children, className = '', agentRole }
           {confirmed ? (
             <div className="flex items-center justify-center gap-1.5 text-[10px] text-emerald-400/80">
               <CheckCircle className="w-3 h-3" />
-              {confirmedLocalOnly ? '已确认(未入库)' : '已确认'}
+              {confirmedLocalOnly ? uiText("已确认(未入库)") : uiText("已确认")}
             </div>
           ) : (
             <button
@@ -147,12 +150,12 @@ export function NodeShell({ status, color, children, className = '', agentRole }
               }`}
             >
               {confirming ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-              {confirming ? '保存中…' : '确认保存'}
+              {confirming ? uiText("保存中…") : uiText("确认保存")}
             </button>
           )}
           {confirmErr && (
             <div className="mt-1.5 text-[10px] text-red-300 bg-red-500/10 border border-red-500/25 rounded px-2 py-1 leading-snug">
-              {confirmErr} —— 再点一次「确认保存」
+              {confirmErr} {uiText("—— 再点一次「确认保存」")}
             </div>
           )}
 
@@ -163,7 +166,7 @@ export function NodeShell({ status, color, children, className = '', agentRole }
               className="mt-1.5 w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md bg-[#E8C547]/06 text-[#E8C547]/60 text-[10px] font-medium hover:bg-[#E8C547]/12 hover:text-[#E8C547]/80 transition-colors"
             >
               <MessageSquare className="w-3 h-3" />
-              微调
+              {uiText("微调")}
             </button>
           )}
 
@@ -181,7 +184,7 @@ export function NodeShell({ status, color, children, className = '', agentRole }
                   <textarea
                     value={feedback}
                     onChange={(e) => setFeedback(e.target.value)}
-                    placeholder="输入修改意见..."
+                    placeholder={uiText("输入修改意见...")}
                     className="w-full bg-black/30 border border-[#E8C547]/20 rounded-md px-2.5 py-1.5 text-[10px] text-gray-300 placeholder:text-gray-600 resize-none max-h-[60px] custom-scrollbar focus:outline-none focus:border-[#E8C547]/40 transition-colors"
                     rows={2}
                   />
@@ -196,7 +199,7 @@ export function NodeShell({ status, color, children, className = '', agentRole }
                       ) : (
                         <RefreshCw className="w-3 h-3" />
                       )}
-                      重新生成
+                      {uiText("重新生成")}
                     </button>
                     <button
                       onClick={() => {

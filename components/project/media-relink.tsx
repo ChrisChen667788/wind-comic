@@ -1,4 +1,6 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { getToken } from '@/lib/auth';
@@ -51,6 +53,7 @@ async function matchFiles(files: File[], targets: RelinkTarget[], signal: AbortS
   return { matches, skipped };
 }
 function Candidate({ file }: { file: File }) {
+  const uiText = useWorkbenchText();
   const [src, setSrc] = useState('');
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -65,12 +68,13 @@ function Candidate({ file }: { file: File }) {
   if (file.type.startsWith('audio/')) return <audio controls className="w-full" src={src} />;
   if (['image/png', 'image/jpeg', 'image/webp'].includes(file.type))
     return (
-      <img src={src} alt="本机候选原片" className="mx-auto max-h-56 max-w-full rounded object-contain" />
+      <img src={src} alt={uiText("本机候选原片")} className="mx-auto max-h-56 max-w-full rounded object-contain" />
     );
-  return <p>浏览器没有提供可预览的媒体格式。请先在本机确认文件内容。</p>;
+  return <p>{uiText("浏览器没有提供可预览的媒体格式。请先在本机确认文件内容。")}</p>;
 }
 class RelinkProblem extends Error {}
 export function MediaRelink({ projectId, close }: { projectId: string; close: () => void }) {
+  const uiText = useWorkbenchText();
   const [scan, setScan] = useState<RelinkScan>();
   const [matches, setMatches] = useState<Match[]>([]);
   const [position, setPosition] = useState(0);
@@ -202,35 +206,35 @@ export function MediaRelink({ projectId, close }: { projectId: string; close: ()
     >
       <DialogContent className="w-[calc(100%-2rem)] max-w-lg p-5 text-sm text-neutral-100">
         <DialogHeader>
-          <DialogTitle>找回本地媒体</DialogTitle>
+          <DialogTitle>{uiText("找回本地媒体")}</DialogTitle>
           <DialogDescription>
-            搬迁前先记录文件摘要，原片需要另行备份。已按内容存储的素材也可直接查找。
+            {uiText("搬迁前先记录文件摘要，原片需要另行备份。已按内容存储的素材也可直接查找。")}
           </DialogDescription>
         </DialogHeader>
         <div className="my-4 flex flex-wrap gap-2">
           <button type="button" className="cinema-btn" disabled={busy} onClick={remember}>
-            搬迁前记录摘要
+            {uiText("搬迁前记录摘要")}
           </button>
           <button type="button" className="cinema-btn cinema-btn-primary" disabled={busy} onClick={search}>
-            查找缺失媒体
+            {uiText("查找缺失媒体")}
           </button>
         </div>
         {scan && (
           <div className="rounded-md border border-white/10 p-3 leading-relaxed">
             <p>
-              可匹配 {scan.missing.length} · 缺少摘要 {scan.unverified} · 超限 {scan.oversized}
+              {uiText("可匹配")} {scan.missing.length} {uiText("· 缺少摘要")} {scan.unverified} {uiText("· 超限")} {scan.oversized}
             </p>
             {scan.missing.length > 0 && (
               <>
                 <ul className="mt-1 max-h-24 overflow-auto text-xs text-neutral-300">
                   {scan.missing.map((t) => (
                     <li key={t.ref}>
-                      {label(t)} · {t.full ? '完整摘要' : '存储摘要'}
+                      {label(t)} · {t.full ? uiText("完整摘要") : uiText("存储摘要")}
                     </li>
                   ))}
                 </ul>
                 <label className="mt-3 inline-flex cursor-pointer items-center rounded border border-white/25 px-3 py-1.5 focus-within:outline">
-                  选择本机原片
+                  {uiText("选择本机原片")}
                   <input
                     type="file"
                     multiple
@@ -255,7 +259,7 @@ export function MediaRelink({ projectId, close }: { projectId: string; close: ()
           <div className="space-y-3">
             {matches.length > 1 ? (
               <select
-                aria-label="匹配的素材"
+                aria-label={uiText("匹配的素材")}
                 className="w-full rounded bg-neutral-800 p-2"
                 disabled={busy}
                 value={position}
@@ -275,15 +279,15 @@ export function MediaRelink({ projectId, close }: { projectId: string; close: ()
               {selected.file.name} · {(selected.file.size / 1048576).toFixed(2)} MiB
             </p>
             <p className="text-xs text-neutral-400">
-              确认后只上传所选原片。使用相同存储地址的引用会一起恢复。旧路径的文件不会被覆盖。
+              {uiText("确认后只上传所选原片。使用相同存储地址的引用会一起恢复。旧路径的文件不会被覆盖。")}
             </p>
             <button type="button" className="cinema-btn cinema-btn-primary" disabled={busy} onClick={bind}>
-              确认恢复原片
+              {uiText("确认恢复原片")}
             </button>
           </div>
         )}
         <p className="mt-4 text-xs text-neutral-400">
-          仅检查工作室本机存储，不访问外链。支持 JPG、PNG、WebP、MP4、WAV、MP3，每个文件最多 128 MiB。
+          {uiText("仅检查工作室本机存储，不访问外链。支持 JPG、PNG、WebP、MP4、WAV、MP3，每个文件最多 128 MiB。")}
         </p>
       </DialogContent>
     </Dialog>

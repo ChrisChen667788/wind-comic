@@ -1,5 +1,8 @@
 'use client';
 
+import { listFailureText } from '@/lib/workbench-strings';
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 「读不到」的统一说法(v12.434)。
  *
@@ -26,20 +29,21 @@ export function LoadErrorState({
   onRetry?: () => void;
   className?: string;
 }) {
+  const uiText = useWorkbenchText();
   return (
     <div className={`text-center py-20 ${className}`} role="status">
       <WarningCircle className="w-12 h-12 mx-auto mb-3 text-amber-400/60" weight="duotone" />
-      <p className="text-sm text-amber-300/90">{what}加载失败</p>
-      {reason && <p className="text-xs mt-1.5 text-gray-500">{reason}</p>}
+      <p className="text-sm text-amber-300/90">{uiText("{what}加载失败").replace("{what}", () => what)}</p>
+      {reason && <p className="text-xs mt-1.5 text-gray-500">{listFailureText(reason, uiText)}</p>}
       {/* 说清楚这不是「你没有数据」—— 用户最容易误判的就是这一点 */}
-      <p className="text-xs mt-1 text-gray-600">这不代表你的{what}没了,只是这次没读到。</p>
+      <p className="text-xs mt-1 text-gray-600">{uiText("这不代表你的{what}没了,只是这次没读到。").replace("{what}", () => what)}</p>
       {onRetry && (
         <button
           onClick={onRetry}
           className="mt-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs bg-amber-500/15 text-amber-300 border border-amber-500/25 hover:bg-amber-500/25 transition-colors"
         >
           <ArrowClockwise className="w-3.5 h-3.5" />
-          重试
+          {uiText("重试")}
         </button>
       )}
     </div>

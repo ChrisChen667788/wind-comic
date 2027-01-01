@@ -5,58 +5,56 @@
  *
  * 4 卡:Free / Creator / Pro / Enterprise. 当前 tier 高亮.
  * 点"升级到 X" → POST /api/stripe/checkout → 重定向到 Stripe Checkout.
- * Stripe 跳回时带 ?status=success 或 ?status=canceled, 我们渲染 toast.
+ * Stripe 跳回时带 ?status=success 或 ?status=canceled, 显示回执信息.
  *
  * 不直接做"降级 / 取消" — 那走 Stripe 的 Customer Portal (Stripe 自己的页面).
- * MVP 里把 Customer Portal 链接当 placeholder, 等用户配 STRIPE_PORTAL_LINK 再启用.
+ * 仅配置 NEXT_PUBLIC_STRIPE_PORTAL_LINK 时显示订阅管理入口。
  */
 
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { CircleNotch as Loader2, Check, Star, ArrowSquareOut as ExternalLink } from '@phosphor-icons/react';
 import { useAuth } from '@/components/auth-provider';
-import { PRICING_TIERS } from '@/lib/pricing';
+import { PRICING_TIERS, localizeTier, getTierById, getTierLabel } from '@/lib/pricing';
 import { useToast } from '@/components/ui/toast-provider';
 import { useLocale } from '@/hooks/use-locale';
+import { LocaleSwitcher } from '@/components/locale-switcher';
 
 export default function BillingPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const params = useSearchParams();
-  const [currentTier, setCurrentTier] = useState<string>('free');
+  // undefined while loading, null on failure. A failed request cannot identify the plan.
+  const [currentTier, setCurrentTier] = useState<string | null>();
+  const [reload, setReload] = useState(0);
   const [busy, setBusy] = useState<string | null>(null);
 
   // 从 /api/auth/me 拿 subscription_tier(/api/auth/me 已经返回, 见下方注释)
   useEffect(() => {
+    let active = true;
+    setCurrentTier(undefined);
     const fetchPlan = async () => {
       try {
         const token = typeof window !== 'undefined' ? localStorage.getItem('qfmj-token') : null;
         const res = await fetch('/api/auth/me', {
           headers: token ? { Authorization: `Bearer ${token}` } : undefined,
         });
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.subscriptionTier) setCurrentTier(data.subscriptionTier);
-        }
-      } catch { /* 静默 — 默认 free */ }
+        const data = res.ok ? await res.json() : null;
+        if (active) setCurrentTier(getTierById(data?.subscriptionTier)?.id ?? null);
+      } catch {
+        if (active) setCurrentTier(null);
+      }
     };
     fetchPlan();
-  }, [user]);
+    return () => { active = false; };
+  }, [user, reload]);
 
-  // Stripe 跳回时显示状态
-  useEffect(() => {
-    const status = params.get('status');
-    if (status === 'success') {
-      const tier = params.get('tier');
-      showToast({ title: `🎉 ${t.billing.upgradedPrefix} ${tier || ''}${t.billing.upgradedSuffix}`, type: 'success' });
-    } else if (status === 'canceled') {
-      showToast({ title: t.billing.paymentCanceled, type: 'info' });
-    }
-  }, [params, showToast]);
+  // Browser return parameters cannot establish payment or subscription status.
+  const returnStatus = params.get('status');
 
   const startCheckout = async (tier: string) => {
-    if (tier === 'free') return;
+    if (tier === 'free' || !currentTier) return;
     setBusy(tier);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('qfmj-token') : null;
@@ -70,13 +68,13 @@ export default function BillingPage() {
       });
       const data = await res.json();
       if (!res.ok) {
-        showToast({ title: data.error || t.billing.checkoutFailed, type: 'error' });
+        showToast({ title: res.status === 422 ? t.pricing.alertPayment : t.billing.checkoutFailed, type: 'error' });
         return;
       }
       // 跳到 Stripe Checkout 页
       window.location.href = data.url;
-    } catch (e) {
-      showToast({ title: e instanceof Error ? e.message : t.billing.checkoutFailed, type: 'error' });
+    } catch {
+      showToast({ title: t.billing.checkoutFailed, type: 'error' });
     } finally {
       setBusy(null);
     }
@@ -85,16 +83,34 @@ export default function BillingPage() {
   return (
     <div className="max-w-6xl mx-auto py-6">
       <div className="mb-8">
-        <h1 className="text-2xl font-bold">{t.billing.title}</h1>
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold">{t.billing.title}</h1>
+          <LocaleSwitcher compact />
+        </div>
         <p className="text-sm text-[var(--soft)] mt-1">
-          {t.billing.currentTier}<span className="text-[#E8C547] font-semibold">{tierLabel(currentTier)}</span>
+          {t.billing.currentTier}
+          <span className="text-[#E8C547] font-semibold">
+            {currentTier ? getTierLabel(currentTier, locale) : currentTier === null ? t.usagePage.loadFailed : t.common.loading}
+          </span>
+          {currentTier === null && (
+            <button type="button" className="ml-2 underline" onClick={() => setReload(n => n + 1)}>
+              {t.usagePage.refreshTitle}
+            </button>
+          )}
           <span className="text-white/30 mx-2">·</span>
           {t.billing.paymentNote}
         </p>
       </div>
 
+      {(returnStatus === 'success' || returnStatus === 'canceled') && (
+        <p role="status" className="mb-4 text-sm text-[var(--muted)]">
+          {returnStatus === 'success' ? t.billing.upgradedPrefix + t.billing.upgradedSuffix : t.billing.paymentCanceled}
+        </p>
+      )}
+
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-        {PRICING_TIERS.map(tier => {
+        {PRICING_TIERS.map(definition => {
+          const tier = localizeTier(definition, locale);
           const isCurrent = tier.id === currentTier;
           const isFree = tier.id === 'free';
           const isCustom = tier.price === -1;
@@ -121,8 +137,8 @@ export default function BillingPage() {
                 </div>
               )}
               <div className="mb-3">
-                <div className="text-xs text-[var(--soft)] uppercase tracking-wider">{tier.nameEn}</div>
-                <div className="text-xl font-bold mt-0.5" style={{ color: tier.color }}>
+                {tier.name !== tier.nameEn && <div className="text-xs text-[var(--soft)] uppercase tracking-wider">{tier.nameEn}</div>}
+                <div className="text-xl font-bold mt-0.5 [overflow-wrap:anywhere]" style={{ color: tier.color }}>
                   {tier.name}
                 </div>
               </div>
@@ -131,7 +147,7 @@ export default function BillingPage() {
                   <div className="text-2xl font-bold">{t.billing.contactUs}</div>
                 ) : (
                   <>
-                    <span className="text-3xl font-bold tabular-nums">¥{tier.price}</span>
+                    <span className="text-3xl font-bold tabular-nums">CNY {tier.price}</span>
                     <span className="text-sm text-[var(--soft)] ml-1">{t.billing.perMonth}</span>
                   </>
                 )}
@@ -146,8 +162,8 @@ export default function BillingPage() {
               </ul>
               <button
                 onClick={() => startCheckout(tier.id)}
-                disabled={isCurrent || isFree || busy !== null}
-                className={`w-full px-3 py-2 rounded-lg text-sm font-semibold transition ${
+                disabled={isCurrent || isFree || !currentTier || busy !== null}
+                className={`w-full px-3 py-2 rounded-lg text-sm font-semibold transition disabled:cursor-not-allowed ${
                   isCurrent
                     ? 'bg-emerald-500/20 text-emerald-300 cursor-default'
                     : isFree
@@ -172,6 +188,8 @@ export default function BillingPage() {
         })}
       </div>
 
+      <p className="mt-5 text-sm text-[var(--soft)]">{t.pricing.footnote}</p>
+
       <div className="mt-8 p-4 bg-white/5 border border-white/10 rounded-xl">
         <h2 className="text-sm font-semibold mb-2">{t.billing.title}</h2>
         <p className="text-xs text-[var(--soft)] leading-relaxed">
@@ -191,8 +209,4 @@ export default function BillingPage() {
       </div>
     </div>
   );
-}
-
-function tierLabel(id: string): string {
-  return PRICING_TIERS.find(t => t.id === id)?.name || '免费版';
 }

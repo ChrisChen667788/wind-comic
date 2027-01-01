@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /dashboard/mv · MV 卡点规划台(v12.250 前端入口 → v12.246 /api/mv/plan)
  *
@@ -32,11 +34,12 @@ const SECTION_COLOR: Record<string, string> = {
   outro: '#8A6D3B',
   unknown: '#555',
 };
-const SECTION_LABEL: Record<string, string> = {
-  chorus: '副歌', verse: '主歌', bridge: '过渡', intro: '前奏', outro: '尾奏', unknown: '—',
-};
-
 export default function MvPlanPage() {
+  const uiText = useWorkbenchText();
+  const SECTION_LABEL: Record<string, string> = {
+    chorus: uiText("副歌"), verse: uiText("主歌"), bridge: uiText("过渡"),
+    intro: uiText("前奏"), outro: uiText("尾奏"), unknown: '—',
+  };
   const [durationSec, setDurationSec] = useState(60);
   const [bpm, setBpm] = useState(120);
   const [beatsPerShot, setBeatsPerShot] = useState(8);
@@ -165,8 +168,8 @@ export default function MvPlanPage() {
   const useRealClips = videoClips.length > 0;
 
   const compose = async () => {
-    if (!shots || shots.length === 0 || !plannedParams) { showToast({ title: '先生成卡点时间轴', type: 'error' }); return; }
-    if (!useRealClips && images.length === 0) { showToast({ title: '先上传画面,或添加真视频片段', type: 'error' }); return; }
+    if (!shots || shots.length === 0 || !plannedParams) { showToast({ title: uiText("先生成卡点时间轴"), type: 'error' }); return; }
+    if (!useRealClips && images.length === 0) { showToast({ title: uiText("先上传画面,或添加真视频片段"), type: 'error' }); return; }
     setComposing(true);
     setMvUrl(''); setMvDuration(0); setMvMusicDropped(false); setComposeError('');
     try {
@@ -189,7 +192,7 @@ export default function MvPlanPage() {
       setMvUrl(body.finalVideoUrl || '');
       setMvDuration(Number(body.duration) || 0);
       setMvMusicDropped(!!body.musicDropped);
-      showToast({ title: body.musicDropped ? 'MV 已合成(配乐被跳过)' : 'MV 已合成', type: body.musicDropped ? 'warning' : 'success' });
+      showToast({ title: body.musicDropped ? uiText("MV 已合成(配乐被跳过)") : uiText("MV 已合成"), type: body.musicDropped ? 'warning' : 'success' });
     } catch (e) {
       const msg = e instanceof Error ? e.message : '网络错误,合成失败';
       setComposeError(msg); showToast({ title: msg, type: 'error' });
@@ -205,11 +208,10 @@ export default function MvPlanPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <MusicNotes className="w-6 h-6 text-[#E8C547]" weight="duotone" />
-          MV 卡点规划台
+          {uiText("MV 卡点规划台")}
         </h1>
         <p className="text-sm text-[var(--soft)] mt-1">
-          给音乐时长 + BPM,AI 算出每镜落在拍上的**卡点时间轴**(副歌自动加密、末镜贴合结尾)。
-          规划完成后,每镜配画面 → 卡点合成复用既有出片链路(下一步)。
+          {uiText("给音乐时长 + BPM,AI 算出每镜落在拍上的**卡点时间轴**(副歌自动加密、末镜贴合结尾)。 规划完成后,每镜配画面 → 卡点合成复用既有出片链路(下一步)。")}
         </p>
       </div>
 
@@ -217,7 +219,7 @@ export default function MvPlanPage() {
       <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">音乐时长(秒)</label>
+            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("音乐时长(秒)")}</label>
             <input
               type="number" min={1} max={600} value={durationSec}
               onChange={e => setDurationSec(Number(e.target.value))}
@@ -226,7 +228,7 @@ export default function MvPlanPage() {
           </div>
           <div>
             <div className="flex items-center justify-between gap-2">
-              <label className="text-xs text-[var(--soft)] uppercase tracking-wider">BPM(每分钟拍数)</label>
+              <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("BPM(每分钟拍数)")}</label>
               {/* v12.351:检测函数从 v12.246 就在,这里却一直让用户自己数拍子。 */}
               <button
                 type="button"
@@ -234,9 +236,9 @@ export default function MvPlanPage() {
                 disabled={bpmBusy || !musicUrl.trim()}
                 data-testid="detect-bpm"
                 className="text-[10px] px-2 py-0.5 rounded-md border border-white/10 hover:border-[#E8C547]/50 disabled:opacity-40 disabled:cursor-not-allowed"
-                title={musicUrl.trim() ? '从配乐自动测 BPM' : '先填配乐 URL'}
+                title={musicUrl.trim() ? uiText("从配乐自动测 BPM") : uiText("先填配乐 URL")}
               >
-                {bpmBusy ? '检测中…' : '自动检测'}
+                {bpmBusy ? uiText("检测中…") : uiText("自动检测")}
               </button>
             </div>
             <input
@@ -249,13 +251,13 @@ export default function MvPlanPage() {
             )}
           </div>
           <div>
-            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">每镜拍数</label>
+            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("每镜拍数")}</label>
             <input
               type="number" min={1} max={64} value={beatsPerShot}
               onChange={e => setBeatsPerShot(Number(e.target.value))}
               className="mt-2 w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-[#E8C547]/50 text-sm tabular-nums"
             />
-            <div className="text-[10px] text-[var(--soft)] mt-1 opacity-60">越小切得越碎;副歌会自动减半加密</div>
+            <div className="text-[10px] text-[var(--soft)] mt-1 opacity-60">{uiText("越小切得越碎;副歌会自动减半加密")}</div>
           </div>
         </div>
 
@@ -264,7 +266,7 @@ export default function MvPlanPage() {
           disabled={planning || !(durationSec > 0) || !(bpm > 0) || !(beatsPerShot > 0)}
           className="w-full px-4 py-2.5 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center justify-center gap-2"
         >
-          {planning ? (<><Loader2 className="w-4 h-4 animate-spin" /> 规划中…</>) : (<><Waveform className="w-4 h-4" weight="bold" /> 生成卡点时间轴</>)}
+          {planning ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("规划中…")}</>) : (<><Waveform className="w-4 h-4" weight="bold" /> {uiText("生成卡点时间轴")}</>)}
         </button>
       </div>
 
@@ -273,14 +275,14 @@ export default function MvPlanPage() {
         {errorMsg ? (
           <div className="bg-[rgba(255,255,255,0.04)] border border-rose-500/20 rounded-2xl p-6 text-center">
             <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-rose-400" />
-            <div className="text-sm text-rose-300 mb-1">规划失败</div>
+            <div className="text-sm text-rose-300 mb-1">{uiText("规划失败")}</div>
             <div className="text-[11px] text-white/50">{errorMsg}</div>
           </div>
         ) : shots && shots.length === 0 ? (
           // 规划成功但零镜头(如节拍太快):要和「还没点」区分,并把 summary 显出来,别让结果静默消失。
           <div className="bg-[rgba(255,255,255,0.04)] border border-[var(--border)] rounded-2xl p-6 text-center">
-            <div className="text-sm text-[var(--muted)] mb-1">{summary || '没有可规划的卡点镜头'}</div>
-            <div className="text-[11px] text-[var(--soft)]">试试调低 BPM 或每镜拍数、或加长音乐时长。</div>
+            <div className="text-sm text-[var(--muted)] mb-1">{summary || uiText("没有可规划的卡点镜头")}</div>
+            <div className="text-[11px] text-[var(--soft)]">{uiText("试试调低 BPM 或每镜拍数、或加长音乐时长。")}</div>
           </div>
         ) : shots && shots.length > 0 ? (
           <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5">
@@ -290,11 +292,11 @@ export default function MvPlanPage() {
             </div>
 
             {/* 卡点色带:每镜按时长占比着色,段落配色 */}
-            <div className="flex w-full h-9 rounded-lg overflow-hidden border border-white/10 mb-2" role="img" aria-label="卡点镜头时间轴">
+            <div className="flex w-full h-9 rounded-lg overflow-hidden border border-white/10 mb-2" role="img" aria-label={uiText("卡点镜头时间轴")}>
               {shots.map((s) => (
                 <div
                   key={s.index}
-                  title={`第${s.index}镜 · ${s.startSec.toFixed(2)}–${s.endSec.toFixed(2)}s · ${SECTION_LABEL[s.section] || s.section}`}
+                  title={`${uiText("镜头")} ${s.index} · ${s.startSec.toFixed(2)}–${s.endSec.toFixed(2)}s · ${SECTION_LABEL[s.section] || s.section}`}
                   style={{ width: `${(s.durationSec / total) * 100}%`, background: SECTION_COLOR[s.section] || SECTION_COLOR.unknown }}
                   className="h-full border-r border-black/30 last:border-r-0 grid place-items-center text-[9px] font-mono text-black/70 overflow-hidden"
                 >
@@ -317,12 +319,12 @@ export default function MvPlanPage() {
               <table className="w-full text-xs">
                 <thead>
                   <tr className="text-[var(--soft)] text-left border-b border-white/10">
-                    <th className="py-1.5 pr-3 font-medium">镜</th>
-                    <th className="py-1.5 pr-3 font-medium">起(s)</th>
-                    <th className="py-1.5 pr-3 font-medium">止(s)</th>
-                    <th className="py-1.5 pr-3 font-medium">时长(s)</th>
-                    <th className="py-1.5 pr-3 font-medium">段落</th>
-                    <th className="py-1.5 font-medium">对齐拍</th>
+                    <th className="py-1.5 pr-3 font-medium">{uiText("镜")}</th>
+                    <th className="py-1.5 pr-3 font-medium">{uiText("起(s)")}</th>
+                    <th className="py-1.5 pr-3 font-medium">{uiText("止(s)")}</th>
+                    <th className="py-1.5 pr-3 font-medium">{uiText("时长(s)")}</th>
+                    <th className="py-1.5 pr-3 font-medium">{uiText("段落")}</th>
+                    <th className="py-1.5 font-medium">{uiText("对齐拍")}</th>
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
@@ -349,25 +351,25 @@ export default function MvPlanPage() {
             <div className="mt-5 pt-4 border-t border-white/10">
               <div className="flex items-center gap-2 mb-2">
                 <FilmSlate className="w-4 h-4 text-[#E8C547]" weight="duotone" />
-                <span className="text-sm text-white font-medium">出片 · 给每镜配画面</span>
+                <span className="text-sm text-white font-medium">{uiText("出片 · 给每镜配画面")}</span>
               </div>
               <p className="text-[11px] text-[var(--soft)] mb-3 opacity-70">
-                两种画面来源(填了**真片段**就优先用真片段):<br />
-                · <b className="text-white/80">真视频片段</b> —— 贴几段视频 URL(可来自「单图变视频」的成片,或你自己的片段),每段按卡点时长硬切成按拍剪辑的真片段 MV。<br />
-                · <b className="text-white/80">静帧动效</b> —— 传几张图,每镜做 ken-burns 动画再硬切。<br />
-                不够都会循环用。可选配乐。
+                {uiText("两种画面来源(填了**真片段**就优先用真片段):")}<br />
+                · <b className="text-white/80">{uiText("真视频片段")}</b> {uiText("—— 贴几段视频 URL(可来自「单图变视频」的成片,或你自己的片段),每段按卡点时长硬切成按拍剪辑的真片段 MV。")}<br />
+                · <b className="text-white/80">{uiText("静帧动效")}</b> {uiText("—— 传几张图,每镜做 ken-burns 动画再硬切。")}<br />
+                {uiText("不够都会循环用。可选配乐。")}
               </p>
 
               {/* v12.254 真视频片段(优先) */}
               <div className="mb-4">
-                <div className="text-[11px] text-[var(--soft)] uppercase tracking-wider mb-1.5">真视频片段(优先 · 每段按拍裁切)</div>
+                <div className="text-[11px] text-[var(--soft)] uppercase tracking-wider mb-1.5">{uiText("真视频片段(优先 · 每段按拍裁切)")}</div>
                 {videoClips.length > 0 && (
                   <ul className="space-y-1 mb-2">
                     {videoClips.map((u, i) => (
                       <li key={i} className="flex items-center gap-2 text-[11px] bg-black/25 rounded px-2 py-1">
                         <span className="w-4 h-4 rounded bg-[#E8C547]/15 text-[#E8C547] grid place-items-center font-mono shrink-0">{i + 1}</span>
                         <span className="flex-1 truncate text-[var(--muted)]" title={u}>{u}</span>
-                        <button onClick={() => setVideoClips((prev) => prev.filter((_, j) => j !== i))} title="移除" className="text-[var(--soft)] hover:text-rose-300"><X className="w-3 h-3" /></button>
+                        <button onClick={() => setVideoClips((prev) => prev.filter((_, j) => j !== i))} title={uiText("移除")} className="text-[var(--soft)] hover:text-rose-300"><X className="w-3 h-3" /></button>
                       </li>
                     ))}
                   </ul>
@@ -376,10 +378,10 @@ export default function MvPlanPage() {
                   <input
                     type="url" value={clipDraft} onChange={e => setClipDraft(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') addClip(); }}
-                    placeholder="视频片段 URL(http(s) 或站内 serve-file)"
+                    placeholder={uiText("视频片段 URL(http(s) 或站内 serve-file)")}
                     className="flex-1 px-2 py-1.5 bg-black/30 border border-white/10 rounded text-xs focus:outline-none focus:border-[#E8C547]/50"
                   />
-                  <button onClick={addClip} disabled={!clipDraft.trim()} className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40">加片段</button>
+                  <button onClick={addClip} disabled={!clipDraft.trim()} className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40">{uiText("加片段")}</button>
                 </div>
               </div>
 
@@ -387,10 +389,10 @@ export default function MvPlanPage() {
               <div className="flex flex-wrap gap-2 mb-3">
                 {images.map((u, i) => (
                   <div key={i} className="relative w-16 h-16 rounded-lg overflow-hidden border border-white/10 group">
-                    <img loading="lazy" decoding="async" src={u} alt={`画面 ${i + 1}`} className="w-full h-full object-cover" />
+                    <img loading="lazy" decoding="async" src={u} alt={`${uiText("画面")} ${i + 1}`} className="w-full h-full object-cover" />
                     <button
                       onClick={() => setImages((prev) => prev.filter((_, j) => j !== i))}
-                      title="移除" className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white grid place-items-center opacity-0 group-hover:opacity-100 transition"
+                      title={uiText("移除")} className="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-black/70 text-white grid place-items-center opacity-0 group-hover:opacity-100 transition"
                     ><X className="w-2.5 h-2.5" /></button>
                   </div>
                 ))}
@@ -398,7 +400,7 @@ export default function MvPlanPage() {
                   onClick={() => imgRef.current?.click()}
                   disabled={uploading}
                   className="w-16 h-16 rounded-lg border border-dashed border-white/20 grid place-items-center text-[var(--soft)] hover:bg-white/5 disabled:opacity-40"
-                  title="上传画面"
+                  title={uiText("上传画面")}
                 >
                   {uploading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Upload className="w-4 h-4" />}
                 </button>
@@ -409,7 +411,7 @@ export default function MvPlanPage() {
               {/* 配乐(可选) */}
               <input
                 type="url" value={musicUrl} onChange={e => setMusicUrl(e.target.value)}
-                placeholder="配乐 URL(可选,http(s) 或站内 serve-file)"
+                placeholder={uiText("配乐 URL(可选,http(s) 或站内 serve-file)")}
                 className="w-full px-3 py-2 mb-3 bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-[#E8C547]/50 text-xs"
               />
 
@@ -419,39 +421,39 @@ export default function MvPlanPage() {
                 className="w-full px-4 py-2.5 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center justify-center gap-2 text-sm"
               >
                 {composing
-                  ? (<><Loader2 className="w-4 h-4 animate-spin" /> 合成中…(每镜一次渲染,稍候)</>)
+                  ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("合成中…(每镜一次渲染,稍候)")}</>)
                   : useRealClips
-                    ? (<><FilmSlate className="w-4 h-4" weight="bold" /> 生成 MV({videoClips.length} 段真片段 × {shots.length} 镜)</>)
-                    : (<><Images className="w-4 h-4" weight="bold" /> 生成 MV({images.length} 张画面 × {shots.length} 镜)</>)}
+                    ? (<><FilmSlate className="w-4 h-4" weight="bold" /> {uiText("生成 MV(")}{videoClips.length} {uiText("段真片段 ×")} {shots.length} {uiText("镜)")}</>)
+                    : (<><Images className="w-4 h-4" weight="bold" /> {uiText("生成 MV(")}{images.length} {uiText("张画面 ×")} {shots.length} {uiText("镜)")}</>)}
               </button>
 
               {composeError && <div className="mt-2 text-[12px] text-rose-300">✕ {composeError}</div>}
               {mvUrl && (
                 <div className="mt-4">
-                  <div className="text-[12px] text-emerald-400 mb-2 inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4" weight="duotone" /> MV 合成完成</div>
+                  <div className="text-[12px] text-emerald-400 mb-2 inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4" weight="duotone" /> {uiText("MV 合成完成")}</div>
                   {mvMusicDropped && (
-                    <div className="text-[11px] text-amber-300/85 mb-2">⚠ 配乐未生效(URL 格式不对或超 64MB 被限流)—— 成片无 BGM,其余正常。</div>
+                    <div className="text-[11px] text-amber-300/85 mb-2">{uiText("⚠ 配乐未生效(URL 格式不对或超 64MB 被限流)—— 成片无 BGM,其余正常。")}</div>
                   )}
                   {/* 诚实提示:真片段短于其镜卡点时长时,composeVideo 只能用完整段,成片会短于规划时间轴。 */}
                   {mvDuration > 0 && total > 0 && mvDuration < total * 0.9 && (
                     <div className="text-[11px] text-amber-300/85 mb-2 leading-relaxed">
-                      ⚠ 成片 {mvDuration.toFixed(1)}s,短于规划的 {total.toFixed(1)}s —— 有片段短于其镜卡点时长,已按片段实际长度用(想严格贴拍,请让每段片段 ≥ 对应镜的卡点时长)。
+                      {uiText("⚠ 成片")} {mvDuration.toFixed(1)}{uiText("s,短于规划的")} {total.toFixed(1)}{uiText("s —— 有片段短于其镜卡点时长,已按片段实际长度用(想严格贴拍,请让每段片段 ≥ 对应镜的卡点时长)。")}
                     </div>
                   )}
                   <video src={mvUrl} controls className="w-full rounded-xl bg-black/40 max-h-[460px]" />
                   <a href={mvUrl} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-white">
-                    <Download className="w-3.5 h-3.5" /> 打开 / 下载 MV
+                    <Download className="w-3.5 h-3.5" /> {uiText("打开 / 下载 MV")}
                   </a>
                 </div>
               )}
               <p className="text-[11px] text-[var(--soft)] mt-3 opacity-60 leading-relaxed">
-                ✦ 真片段最好每段 ≥ 对应镜的卡点时长(短了会缩短成片);片段可来自「单图变视频」成片或你自己的素材。
+                {uiText("✦ 真片段最好每段 ≥ 对应镜的卡点时长(短了会缩短成片);片段可来自「单图变视频」成片或你自己的素材。")}
               </p>
             </div>
           </div>
         ) : (
           <div className="text-center text-[var(--soft)] text-sm opacity-60 py-10">
-            填时长与 BPM,点「生成卡点时间轴」——结果会出现在这里。
+            {uiText("填时长与 BPM,点「生成卡点时间轴」——结果会出现在这里。")}
           </div>
         )}
       </div>

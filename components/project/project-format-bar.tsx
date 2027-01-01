@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/project-format-bar (v7.4) — 项目级格式条 (对标 CineFlow 顶栏)
  *
@@ -51,6 +53,7 @@ export function ProjectFormatBar({ projectId, aspect, initialFormat, safeArea, o
   onSafeAreaChange?: (on: boolean) => void;
   onSaved?: (f: ProjectFormat) => void;
 }) {
+  const uiText = useWorkbenchText();
   const a = describeProjectAspect(aspect);
   const [f, setF] = useState<ProjectFormat>(() => normalizeProjectFormat(initialFormat));
   const [saving, setSaving] = useState(false);
@@ -76,36 +79,36 @@ export function ProjectFormatBar({ projectId, aspect, initialFormat, safeArea, o
 
   return (
     <div className="cinema-card-hi !p-2.5 mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-      <span className="cinema-eyebrow flex items-center gap-1.5 shrink-0"><Clapperboard size={13} className="text-[var(--primary)]" /> 项目格式</span>
+      <span className="cinema-eyebrow flex items-center gap-1.5 shrink-0"><Clapperboard size={13} className="text-[var(--primary)]" /> {uiText("项目格式")}</span>
 
-      <span className="flex items-center gap-1.5 cinema-mono text-[10px] opacity-80" title={ASPECT_HINT}>画幅
+      <span className="flex items-center gap-1.5 cinema-mono text-[10px] opacity-80" title={ASPECT_HINT}>{uiText("画幅")}
         <span data-testid="format-aspect" className="cinema-input !py-1 !text-[11px] !w-auto flex items-center gap-1">
           <Lock size={10} className="opacity-50" />{a.label}
         </span>
         {!a.videoReady && (
           <span data-testid="format-aspect-warn" className="text-[var(--cinema-amber)]"
-            title={VIDEO_ASPECT_HINT}>视频不按此画幅出</span>
+            title={VIDEO_ASPECT_HINT}>{uiText("视频不按此画幅出")}</span>
         )}
       </span>
-      <label className="flex items-center gap-1.5 cinema-mono text-[10px] opacity-80" title={COLOR_HINT}>色彩
+      <label className="flex items-center gap-1.5 cinema-mono text-[10px] opacity-80" title={COLOR_HINT}>{uiText("色彩")}
         <select className="cinema-input !py-1 !text-[11px] !w-auto" value={f.colorSpaceId} onChange={(e) => set({ colorSpaceId: e.target.value })}>
           {COLOR_SPACES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
         </select>
       </label>
-      <label className="flex items-center gap-1.5 cinema-mono text-[10px] opacity-80" title={FPS_HINT}>成片帧率
+      <label className="flex items-center gap-1.5 cinema-mono text-[10px] opacity-80" title={FPS_HINT}>{uiText("成片帧率")}
         <select className="cinema-input !py-1 !text-[11px] !w-auto" value={f.fps} onChange={(e) => set({ fps: Number(e.target.value) })}>
           {FRAME_RATES.map((r) => <option key={r} value={r}>{`${r}fps`}</option>)}
         </select>
       </label>
       <button onClick={toggleSafeArea} disabled={!safeAreaUsable} aria-pressed={safeAreaUsable && safeOn}
-        title={safeAreaUsable ? SAFE_AREA_HINT : '安全区叠层目前只有 9:16 竖屏版本'}
+        title={safeAreaUsable ? SAFE_AREA_HINT : uiText("安全区叠层目前只有 9:16 竖屏版本")}
         className={`cinema-mono text-[10px] px-2 py-1 rounded border disabled:opacity-40 disabled:cursor-not-allowed ${safeAreaUsable && safeOn ? 'border-[var(--accent-green)] text-[var(--accent-green)]' : 'border-[var(--border)] text-[var(--muted)]'}`}>
-        安全框 {!safeAreaUsable ? '仅竖屏' : safeOn ? 'ON' : 'OFF'}
+        {uiText("安全框")} {!safeAreaUsable ? uiText("仅竖屏") : safeOn ? 'ON' : 'OFF'}
       </button>
 
       <button onClick={save} disabled={saving} className="cinema-btn-ghost !text-[11px] ml-auto disabled:opacity-50">
         {saving ? <Loader2 size={12} className="animate-spin" /> : saved ? <Check size={12} className="text-[var(--accent-green)]" /> : <Save size={12} />}
-        {saved ? '已保存' : '保存格式'}
+        {saved ? uiText("已保存") : uiText("保存格式")}
       </button>
     </div>
   );

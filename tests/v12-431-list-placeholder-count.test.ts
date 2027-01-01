@@ -128,7 +128,7 @@ describe('v12.431 卡片显示', () => {
     expect(containerCls, '容器自己必须是绝对定位,否则会被页脚流式内容挤开').toContain('absolute');
     const containerAt = firstDiv;
     const nextAbsolute = code.indexOf('className="absolute', containerAt + 20);
-    const shotAt = code.indexOf('{shotCount} 镜', i);
+    const shotAt = code.indexOf('{shotCount} {uiText("镜")}', i);
     const phAt = code.indexOf('处示意', i);
     expect(shotAt, '容器里没有「N 镜」').toBeGreaterThan(i);
     expect(phAt, '容器里没有示意徽章').toBeGreaterThan(i);

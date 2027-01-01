@@ -1,5 +1,7 @@
 'use client';
+import { useSeriesCopy } from '@/components/series/messages';
 import { useState } from 'react';
+import { factLabels, useSeriesNotice } from './feedback';
 import { factKinds, overlaps, type SeriesFact } from '@/lib/series-facts';
 
 interface Props {
@@ -8,13 +10,14 @@ interface Props {
   auth: () => Record<string, string>;
 }
 export function SeriesFacts({ seriesId, numbers, auth }: Props) {
+  const ui = useSeriesCopy();
   const [record, setRecord] = useState<{ revision: number; facts: SeriesFact[] }>();
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useSeriesNotice(ui);
   const [episode, setEpisode] = useState(numbers[0]);
   const [all, setAll] = useState(false);
   const [field, set] = useState<SeriesFact>({
-    kind: '人物关系',
+    kind: factKinds[0],
     key: '',
     value: '',
     from: numbers[0],
@@ -26,8 +29,8 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
   const related = available.filter((f) => overlaps(f, field));
   async function send(action?: 'set' | 'remove', fact = field) {
     if (pending) return;
-    if (action === 'remove' && !window.confirm('删除这条资料的整个适用区间？')) return;
-    if (action === 'set' && related.length && !window.confirm('替换重叠集数的资料？区间外的记录会保留。'))
+    if (action === 'remove' && !window.confirm(ui('removeFact'))) return;
+    if (action === 'set' && related.length && !window.confirm(ui('replaceFact')))
       return;
     setPending(true);
     setMessage('');
@@ -40,7 +43,7 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
       });
       const data = await r.json();
       if (!r.ok) {
-        setMessage(data.error || '暂时无法保存，请重新读取。');
+        setMessage({ error: data.error, fallback: 'saveFailed' });
         return;
       }
       if (!Array.isArray(data.facts) || !Number.isInteger(data.revision)) throw Error();
@@ -50,10 +53,10 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
           setEpisode(fact.from);
           set({ ...field, key: '', value: '' });
         }
-        setMessage(action === 'set' ? '已保存。' : '已删除。');
-      } else setMessage('已读取最新资料。');
+        setMessage(action === 'set' ? 'saved' : 'deleted');
+      } else setMessage('loaded');
     } catch {
-      setMessage('无法核实结果，已保留输入，请重新读取。');
+      setMessage('kept');
     } finally {
       setPending(false);
     }
@@ -69,7 +72,7 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
         >
           {numbers.map((n) => (
             <option key={n} value={n}>
-              第 {n} 集
+              {ui('episode', { n })}
             </option>
           ))}
         </select>
@@ -83,27 +86,27 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
         if (e.currentTarget.open && !record) void send();
       }}
     >
-      <summary className="cursor-pointer text-sm text-cyan-200">剧集资料卡</summary>
+      <summary className="cursor-pointer text-sm text-cyan-200">{ui('facts')}</summary>
       <p className="my-2">
-        同一角色请沿用固定代号。选定集数后可更名，之前的记录会保留。仅供核对，保存不会改写项目或生成画面。
+        {ui('factHelp')}
       </p>
       <fieldset disabled={pending} className="min-w-0">
         <div className="flex flex-wrap items-center gap-3">
-          {pick('查看', episode, (n) => {
+          {pick(ui('view'), episode, (n) => {
             setEpisode(n);
             setAll(false);
           })}
           <label>
-            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> 全部记录
+            <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> {ui('records')}
           </label>
           <button type="button" className="min-h-10 underline" onClick={() => void send()}>
-            重新读取
+            {ui('reload')}
           </button>
         </div>
-        <div role="status">{pending ? '请稍候…' : message}</div>
+        <div role="status">{pending ? ui('wait') : message}</div>
         {record && (
           <>
-            {!visible.length && <p className="my-2">当前范围尚无资料。</p>}
+            {!visible.length && <p className="my-2">{ui('none')}</p>}
             <ul className="max-h-60 overflow-auto">
               {visible.map((f) => (
                 <li
@@ -111,7 +114,7 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
                   key={JSON.stringify([f.kind, f.key, f.from])}
                 >
                   <strong>
-                    {f.kind} · {f.key} · 第 {f.from === f.to ? f.from : f.from + '–' + f.to} 集
+                    {ui(factLabels[f.kind])} · {f.key} · {ui('episode', { n: f.from === f.to ? f.from : f.from + '–' + f.to })}
                   </strong>
                   <p className="whitespace-pre-wrap">{f.value}</p>
                   <div className="flex gap-4">
@@ -121,10 +124,10 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
                         type="button"
                         onClick={() => {
                           set({ ...f, from: all ? f.from : episode });
-                          setMessage('已载入，请核对起止集后保存。');
+                          setMessage('loadedForEdit');
                         }}
                       >
-                        载入修改
+                        {ui('edit')}
                       </button>
                     )}
                     <button
@@ -132,7 +135,7 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
                       className="min-h-9 underline"
                       onClick={() => void send('remove', f)}
                     >
-                      删除该段
+                      {ui('deleteRange')}
                     </button>
                   </div>
                 </li>
@@ -140,47 +143,48 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
             </ul>
             <div className="my-3 flex flex-wrap items-center gap-3">
               <label>
-                类别{' '}
+                {ui('category')}{' '}
                 <select
                   className="rounded bg-zinc-900 p-2 text-white"
                   value={field.kind}
                   onChange={(e) => set({ ...field, kind: e.target.value as SeriesFact['kind'] })}
                 >
                   {factKinds.map((k) => (
-                    <option key={k}>{k}</option>
+                    <option key={k} value={k}>{ui(factLabels[k])}</option>
                   ))}
                 </select>
               </label>
-              {pick('从', field.from, (from) => set({ ...field, from }))}
-              {pick('到', field.to, (to) => set({ ...field, to }))}
+              {pick(ui('from'), field.from, (from) => set({ ...field, from }))}
+              {pick(ui('to'), field.to, (to) => set({ ...field, to }))}
             </div>
             <label className="block">
-              固定代号
+              {ui('stableId')}
               <input
                 className="my-1 block w-full rounded bg-black/30 p-2 text-sm"
                 value={field.key}
-                placeholder="例如，主角的姐姐"
+                placeholder={ui('identifier')}
                 maxLength={60}
                 onChange={(e) => set({ ...field, key: e.target.value })}
               />
             </label>
             <label className="block">
-              资料内容
+              {ui('entry')}
               <textarea
                 className="my-1 block w-full rounded bg-black/30 p-2 text-sm"
                 value={field.value}
-                placeholder="记录本段集数使用的姓名、关系或背景"
+                placeholder={ui('entryHint')}
                 maxLength={500}
                 onChange={(e) => set({ ...field, value: e.target.value })}
               />
             </label>
             {field.from > field.to ? (
-              <p role="alert">起始集不能晚于结束集。</p>
+              <p role="alert">{ui('badRange')}</p>
             ) : (
               related.length > 0 && (
                 <p className="text-amber-200">
-                  涉及已有记录 {related.map((f) => f.from + '–' + f.to + ' 集').join('、')}
-                  。只会替换重叠部分。
+                  {ui('overlap', {
+                    ranges: related.map((f) => ui('episode', { n: f.from + '–' + f.to })).join(ui('separator')),
+                  })}
                 </p>
               )
             )}
@@ -190,7 +194,7 @@ export function SeriesFacts({ seriesId, numbers, auth }: Props) {
               disabled={!field.key.trim() || !field.value.trim() || field.from > field.to}
               onClick={() => void send('set')}
             >
-              保存资料
+              {ui('saveFact')}
             </button>
           </>
         )}

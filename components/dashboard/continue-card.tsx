@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { dashboardLabels, dashboardStatus } from '@/lib/dashboard-labels';
+
 /**
  * ContinueCard (v10.5.4) — dashboard「继续创作」卡(留存面)。
  * 取项目列表 → pickContinueProject 挑最该继续的一部 → 按状态给下一步建议。
@@ -9,11 +12,13 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '@/lib/api-client';
 import { pickContinueProject, suggestNextStep, type ProjectLike } from '@/lib/next-step';
+import { projectStatusMeta } from '@/lib/project-status';
 import { ArrowRight, FilmSlate } from '@phosphor-icons/react';
 
-const STATUS_LABEL: Record<string, string> = { active: '创作中', draft: '草稿', completed: '已完成' };
-
 export function ContinueCard() {
+  const uiText = useWorkbenchText();
+  const locale = useWorkbenchLocale();
+  const label = dashboardLabels(locale);
   const [project, setProject] = useState<(ProjectLike & { covers?: string[] }) | null>(null);
 
   useEffect(() => {
@@ -49,13 +54,13 @@ export function ContinueCard() {
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-[10px] font-mono tracking-[0.22em] uppercase text-[#E8C547]/75 mb-0.5">
-          继续创作 · {STATUS_LABEL[project.status || ''] || project.status}
+          {uiText("继续创作 ·")} {dashboardStatus(projectStatusMeta(project.status), label)}
         </span>
         <span className="block text-sm font-semibold text-white truncate">{project.title || project.id}</span>
-        <span className="block text-xs text-[var(--muted)] truncate">{step.hint}</span>
+        <span className="block text-xs text-[var(--muted)] truncate">{label(step.hint)}</span>
       </span>
-      <span className="shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold text-[#E8C547] whitespace-nowrap">
-        {step.label}
+      <span className="max-w-[47%] inline-flex items-center justify-end text-right gap-1.5 text-xs font-semibold text-[#E8C547]">
+        {label(step.label)}
         <ArrowRight className="w-3.5 h-3.5 transition-transform group-hover:translate-x-0.5" />
       </span>
     </Link>

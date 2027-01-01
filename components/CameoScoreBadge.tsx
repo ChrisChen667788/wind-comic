@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * CameoScoreBadge (v2.11 #2)
  *
@@ -49,18 +51,19 @@ const VERDICT_META: Record<
 };
 
 export function CameoScoreBadge({ loading, error, data, compact = false }: Props) {
+  const uiText = useWorkbenchText();
   if (loading) {
     return (
       <div className="mt-3 p-3 bg-white/5 border border-white/10 rounded-xl flex items-center gap-2 text-xs text-gray-400">
         <Loader2 className="w-3.5 h-3.5 animate-spin" />
-        正在分析这张脸的适配度…
+        {uiText("正在分析这张脸的适配度…")}
       </div>
     );
   }
   if (error) {
     return (
       <div className="mt-3 p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-gray-500">
-        评分暂不可用({error}),不影响锁脸。
+        {uiText("评分暂不可用(")}{error}{uiText("),不影响锁脸。")}
       </div>
     );
   }
@@ -74,7 +77,7 @@ export function CameoScoreBadge({ loading, error, data, compact = false }: Props
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <Sparkles className={`w-4 h-4 ${v.color}`} />
-          <span className="text-xs text-gray-300">Cameo 适配度</span>
+          <span className="text-xs text-gray-300">{uiText("Cameo 适配度")}</span>
         </div>
         <div className="flex items-center gap-2">
           <span className={`text-xl font-bold ${v.color} leading-none`}>{data.score}</span>
@@ -86,10 +89,10 @@ export function CameoScoreBadge({ loading, error, data, compact = false }: Props
 
       {/* 四维 mini-bar */}
       <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
-        <DimBar label="清晰度" value={data.dimensions.clarity} />
-        <DimBar label="光线"   value={data.dimensions.lighting} />
-        <DimBar label="角度"   value={data.dimensions.angle} />
-        <DimBar label="尺寸"   value={data.dimensions.size} />
+        <DimBar label={uiText("清晰度")} value={data.dimensions.clarity} />
+        <DimBar label={uiText("光线")}   value={data.dimensions.lighting} />
+        <DimBar label={uiText("角度")}   value={data.dimensions.angle} />
+        <DimBar label={uiText("尺寸")}   value={data.dimensions.size} />
       </div>
 
       {/* 警告(红) */}

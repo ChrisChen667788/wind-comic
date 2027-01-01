@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /template/[token] · v2.18 P2.3 — 分享模板的公开落地页 (client part)
  *
@@ -39,6 +41,7 @@ interface SharedTemplate {
 }
 
 export default function SharedTemplateClient({ token }: { token: string }) {
+  const uiText = useWorkbenchText();
   const [data, setData] = useState<SharedTemplate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,12 +54,12 @@ export default function SharedTemplateClient({ token }: { token: string }) {
         const res = await fetch(`/api/templates/shared/${encodeURIComponent(token)}`);
         const body = await res.json();
         if (!res.ok) {
-          setError(body.error || '加载失败');
+          setError(body.error || uiText("加载失败"));
           return;
         }
         setData(body);
       } catch (e) {
-        setError(e instanceof Error ? e.message : '加载失败');
+        setError(e instanceof Error ? e.message : uiText("加载失败"));
       } finally {
         setLoading(false);
       }
@@ -74,12 +77,12 @@ export default function SharedTemplateClient({ token }: { token: string }) {
       });
       const body = await res.json();
       if (!res.ok) {
-        alert(body.error || '克隆失败');
+        alert(body.error || uiText("克隆失败"));
         return;
       }
       setCloned({ id: body.newAssetId, name: body.newAssetName });
     } catch (e) {
-      alert(e instanceof Error ? e.message : '克隆失败');
+      alert(e instanceof Error ? e.message : uiText("克隆失败"));
     } finally {
       setCloning(false);
     }
@@ -90,7 +93,7 @@ export default function SharedTemplateClient({ token }: { token: string }) {
       <div className="cinema-page min-h-screen flex items-center justify-center text-white">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-[var(--cinema-amber)]" />
-          <p className="cinema-mono text-[11px] opacity-70">加载分享模板...</p>
+          <p className="cinema-mono text-[11px] opacity-70">{uiText("加载分享模板...")}</p>
         </div>
       </div>
     );
@@ -101,10 +104,10 @@ export default function SharedTemplateClient({ token }: { token: string }) {
       <div className="cinema-page min-h-screen flex items-center justify-center text-white px-4">
         <div className="cinema-card-hi p-8 max-w-md w-full text-center">
           <AlertTriangle className="w-10 h-10 text-[var(--cinema-amber)] mx-auto mb-3" />
-          <h1 className="cinema-headline text-lg mb-2">链接不可用</h1>
-          <p className="cinema-mono text-[11px] opacity-70 mb-4">{error || '该分享模板不存在或已过期'}</p>
+          <h1 className="cinema-headline text-lg mb-2">{uiText("链接不可用")}</h1>
+          <p className="cinema-mono text-[11px] opacity-70 mb-4">{error || uiText("该分享模板不存在或已过期")}</p>
           <Link href="/dashboard/create" className="cinema-btn cinema-btn-primary !text-[12px]">
-            去自己创建一个
+            {uiText("去自己创建一个")}
           </Link>
         </div>
       </div>
@@ -120,7 +123,7 @@ export default function SharedTemplateClient({ token }: { token: string }) {
         <div className="max-w-3xl mx-auto px-6 py-3 flex items-center justify-between">
           <Link href="/dashboard/create" className="cinema-btn-ghost cinema-btn !p-2 inline-flex items-center gap-1 !text-[11px]">
             <ArrowLeft className="w-3.5 h-3.5" />
-            返回创作工坊
+            {uiText("返回创作工坊")}
           </Link>
           <div className="flex items-center gap-2">
             <span className="cinema-chip cinema-chip-amber">
@@ -129,7 +132,7 @@ export default function SharedTemplateClient({ token }: { token: string }) {
             </span>
             <span className="cinema-chip">
               <Copy className="w-3 h-3" />
-              {data.cloneCount} 克隆
+              {data.cloneCount} {uiText("克隆")}
             </span>
           </div>
         </div>
@@ -162,22 +165,21 @@ export default function SharedTemplateClient({ token }: { token: string }) {
           <div className="cinema-card-hi p-5 border-[var(--cinema-green)]/40">
             <div className="flex items-center gap-2 mb-2">
               <Check className="w-5 h-5 text-[var(--cinema-green)]" />
-              <h3 className="cinema-headline text-base">已克隆到你的模板库</h3>
+              <h3 className="cinema-headline text-base">{uiText("已克隆到你的模板库")}</h3>
             </div>
             <p className="cinema-mono text-[11px] opacity-75 mb-4">
-              新模板:「{cloned.name}」(id: {cloned.id.slice(0, 12)}...) 已保存到你的个人库, 下次创作时在
-              "故事模板库" 里就能看到。
+              {uiText("新模板:「")}{cloned.name}」(id: {cloned.id.slice(0, 12)}{uiText("...) 已保存到你的个人库, 下次创作时在 \"故事模板库\" 里就能看到。")}
             </p>
             <Link href="/dashboard/create" className="cinema-btn cinema-btn-primary !text-[12px]">
-              去使用 →
+              {uiText("去使用 →")}
             </Link>
           </div>
         ) : (
           <div className="cinema-card-hi p-5 flex items-center justify-between gap-3 flex-wrap">
             <div>
-              <div className="cinema-eyebrow mb-1">克隆到自己的模板库</div>
+              <div className="cinema-eyebrow mb-1">{uiText("克隆到自己的模板库")}</div>
               <p className="cinema-mono text-[11px] opacity-70">
-                克隆后这个模板会出现在你的个人库, 后续可改可删, 不影响原作者。
+                {uiText("克隆后这个模板会出现在你的个人库, 后续可改可删, 不影响原作者。")}
               </p>
             </div>
             <button
@@ -190,7 +192,7 @@ export default function SharedTemplateClient({ token }: { token: string }) {
               ) : (
                 <Copy className="w-3.5 h-3.5" />
               )}
-              {cloning ? '克隆中…' : '克隆到我的库'}
+              {cloning ? uiText("克隆中…") : uiText("克隆到我的库")}
             </button>
           </div>
         )}
@@ -198,14 +200,14 @@ export default function SharedTemplateClient({ token }: { token: string }) {
         {/* 详情卡 */}
         {t.exampleIdea && (
           <div className="cinema-card-hi p-4">
-            <div className="cinema-eyebrow mb-2">EXAMPLE IDEA · 示例创意</div>
+            <div className="cinema-eyebrow mb-2">{uiText("EXAMPLE IDEA · 示例创意")}</div>
             <p className="cinema-subhead text-[12.5px] opacity-90 leading-relaxed">{t.exampleIdea}</p>
           </div>
         )}
 
         {t.structureHint && (
           <div className="cinema-card-hi p-4">
-            <div className="cinema-eyebrow mb-2">STRUCTURE · 结构提示</div>
+            <div className="cinema-eyebrow mb-2">{uiText("STRUCTURE · 结构提示")}</div>
             <p className="cinema-subhead text-[11.5px] opacity-85 leading-relaxed">{t.structureHint}</p>
           </div>
         )}
@@ -238,22 +240,22 @@ export default function SharedTemplateClient({ token }: { token: string }) {
         )}
 
         <div className="cinema-card p-4">
-          <div className="cinema-eyebrow mb-2">RECOMMENDED · 推荐设置</div>
+          <div className="cinema-eyebrow mb-2">{uiText("RECOMMENDED · 推荐设置")}</div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 cinema-mono text-[11px]">
             <div>
-              <div className="opacity-50">画风</div>
+              <div className="opacity-50">{uiText("画风")}</div>
               <div className="opacity-90">{t.styleRecommendation || '—'}</div>
             </div>
             <div>
-              <div className="opacity-50">时长</div>
+              <div className="opacity-50">{uiText("时长")}</div>
               <div className="opacity-90">{t.recommendedDuration ? `${t.recommendedDuration}s` : '—'}</div>
             </div>
             <div>
-              <div className="opacity-50">画幅</div>
+              <div className="opacity-50">{uiText("画幅")}</div>
               <div className="opacity-90">{t.recommendedAspect || '—'}</div>
             </div>
             <div>
-              <div className="opacity-50">运镜</div>
+              <div className="opacity-50">{uiText("运镜")}</div>
               <div className="opacity-90">{t.recommendedCamera || '—'}</div>
             </div>
           </div>

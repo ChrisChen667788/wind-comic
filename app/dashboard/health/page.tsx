@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v6.7 — API 健康仪表盘. 一眼看每个网关/模型 正常 / 额度用尽 / 配置缺失 / 不可达.
  * 数据来自 /api/health/providers (服务端实时探测, 缓存 60s, 不回传任何 key).
@@ -41,6 +43,7 @@ const STATUS_ICON: Record<HealthStatus, typeof CheckCircle2> = {
 };
 
 export default function HealthPage() {
+  const uiText = useWorkbenchText();
   const { t, locale } = useLocale();
 
   const KIND_LABEL: Record<string, string> = {
@@ -146,7 +149,7 @@ export default function HealthPage() {
     <section className="max-w-5xl mx-auto">
       <h2 className="text-2xl font-bold">{t.healthPage.title}</h2>
       <p className="mt-4" role="status">{locale.startsWith('zh')
-        ? '演示模式已关闭外部服务探测和模型切换，不会产生探测费用。'
+        ? uiText("演示模式已关闭外部服务探测和模型切换，不会产生探测费用。")
         : 'Provider checks and model changes are disabled in demo mode. No probe requests are sent.'}</p>
     </section>
   );

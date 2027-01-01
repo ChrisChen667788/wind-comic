@@ -1,6 +1,6 @@
 // 国际化 (i18n) 基础设施
 
-export type Locale = 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'ru'; // v12.186:ko/ru 就位(文案先以 en 兜底渐进补)
+export type Locale = 'zh-CN' | 'zh-TW' | 'en' | 'ja' | 'ko' | 'ru';
 
 export interface Translations {
   collab: {
@@ -425,8 +425,18 @@ export interface Translations {
   providerHealth: Record<string, string>;
 }
 
+// The pricing page and help center must always present the same licensing guidance.
+const commercialUse = {
+  zhCN: "MIT 许可证适用于 Wind Comic 源代码。订阅套餐不会自动授予成片商用权。发布前请核对各模型服务条款，以及素材、音乐和声音的授权范围。",
+  zhTW: "MIT 授權適用於 Wind Comic 原始碼。訂閱方案不會自動授予成片商用權。發布前請確認各模型的服務條款及素材、音樂和聲音的授權範圍。",
+  en: "The MIT license covers Wind Comic source code. A plan does not grant commercial rights to a film. Check each model provider’s terms and the licenses for your assets, music and voices before publishing.",
+  ja: "MIT ライセンスは Wind Comic のソースコードに適用されます。契約だけで作品の商用利用権は得られません。公開前に各モデルの利用規約と素材・音楽・音声の利用許諾をご確認ください。",
+  ko: "MIT 라이선스는 Wind Comic 소스 코드에 적용됩니다. 구독만으로 완성 영상의 상업적 이용 권한이 부여되지는 않습니다. 공개 전 모델별 약관과 소재, 음악, 음성 사용 권한을 확인하세요.",
+  ru: "Лицензия MIT распространяется на исходный код Wind Comic. Подписка не даёт автоматического права использовать фильм в коммерческих целях. До публикации проверьте условия поставщиков моделей и лицензии на материалы, музыку и голоса.",
+};
+
 const zhCN: Translations = {
-  collab: { notifTitle: '通知', markAllRead: '全部标已读', justNow: '刚刚', mentioned: '提到了你', replied: '回复了你', notifEmpty: '暂无通知', loginPrompt: '登录后查看通知', reply: '回复', deleted: '[已删除]', commentPlaceholder: '写评论… @ 提及他人', commentEmpty: '还没有评论,来抢沙发', send: '发送', confirmDelete: '确认删除这条评论?', demoMode: '演示模式', demoEnginesOff: '引擎未配置', demoPlaceholder: '生成将使用占位 / 示意资产', demoLipsyncReady: '口型渲染已零配置可用', demoHowToEnable: '如何启用', demoImage: '图像生成', demoVideo: '视频生成', readinessTitle: '引擎配置', readinessReal: '真', readinessSim: '示意' },
+  collab: { notifTitle: '通知', markAllRead: '全部标已读', justNow: '刚刚', mentioned: '提到了你', replied: '回复了你', notifEmpty: '暂无通知', loginPrompt: '登录后查看通知', reply: '回复', deleted: '[已删除]', commentPlaceholder: '写评论… @ 提及他人', commentEmpty: '还没有评论,来抢沙发', send: '发送', confirmDelete: '确认删除这条评论?', demoMode: '演示模式', demoEnginesOff: '引擎未配置', demoPlaceholder: '生成将使用占位 / 示意资产', demoLipsyncReady: '口型同步取决于模型和语言设置', demoHowToEnable: '如何启用', demoImage: '图像生成', demoVideo: '视频生成', readinessTitle: '引擎配置', readinessReal: '真', readinessSim: '示意' },
   common: {
     create: '创建',
     save: '保存',
@@ -445,7 +455,7 @@ const zhCN: Translations = {
     reset: '重置',
   },
   brand: {
-    studio: 'AI 漫剧工作室',
+    studio: '青枫漫剧',
   },
   nav: {
     home: '首页',
@@ -463,7 +473,7 @@ const zhCN: Translations = {
   create: {
     badge: 'AI 创作工作台',
     title: '开始你的创作之旅',
-    subtitle: '描述你的故事创意，AI 团队将为你打造完整的漫剧作品',
+    subtitle: '输入创意，或导入已有剧本，逐镜制作动画。',
     ideaLabel: '故事创意',
     ideaPlaceholder: '例如：一个关于时间旅行者的爱情故事...',
     videoProviderLabel: '视频生成引擎',
@@ -486,7 +496,7 @@ const zhCN: Translations = {
     title: '创作总览',
     subtitle: 'AI 多智能体协作引擎，从创意到成片的一站式漫剧生产线',
     quickStartTitle: '开始创作',
-    quickStartSubtitle: '输入创意，AI 七人团队自动接力创作',
+    quickStartSubtitle: '从创意或剧本开始，规划分镜和配音。',
     statProjects: '我的项目',
     statProjectsSub: '创作中的漫剧项目',
     statGenerations: '生成次数',
@@ -506,8 +516,8 @@ const zhCN: Translations = {
     title: '设置',
     subtitle: '管理你的应用偏好和账户设置',
     general: '通用设置',
-    generalDesc: '语言和地区偏好',
-    language: '语言',
+    generalDesc: '仅更改界面语言，不会翻译剧本或改动配音。',
+    language: '界面语言',
     appearance: '外观',
     appearanceDesc: '自定义界面主题',
     theme: '主题',
@@ -532,9 +542,9 @@ const zhCN: Translations = {
     billing: '账单与订阅',
     billingDesc: '管理你的订阅计划',
     freePlan: '免费计划',
-    currentPlan: '当前计划',
-    freeQuota: '每月 10 个项目额度',
-    upgradePro: '升级到专业版',
+    currentPlan: '查看当前套餐',
+    freeQuota: '免费版无需订阅。使用真实模型可能产生费用。',
+    upgradePro: '比较套餐',
     saved: '设置已保存',
     savedDesc: '你的偏好设置已更新',
     resetDone: '设置已重置',
@@ -564,41 +574,41 @@ const zhCN: Translations = {
   billing: {
     title: '订阅管理',
     currentTier: '当前档位：',
-    paymentNote: '支付走 Stripe Checkout(国际版),取消 / 改卡走 Stripe Customer Portal',
+    paymentNote: '开通 Stripe 的实例可在线订阅。请在结账前核对金额和币种。',
     recommended: '推荐',
     currentBadge: '当前档位',
     contactUs: '联系我们',
     perMonth: '/月',
     alreadyThis: '已是此档位',
     freeNoPurchase: '免费 · 无需购买',
-    businessTalk: '商务洽谈',
+    businessTalk: '查看结账报价',
     upgradeTo: '升级到',
-    portalNote: '升级 / 降级 / 取消 / 改支付方式都在 Stripe Customer Portal 完成;自托管需配置 STRIPE_PORTAL_LINK。',
+    portalNote: '如已启用 Stripe 客户门户，可在其中管理订阅和付款方式。否则请联系实例管理员。',
     openPortal: '打开 Stripe Customer Portal',
     checkoutFailed: 'Checkout 失败',
     paymentCanceled: '已取消支付',
-    upgradedPrefix: '已升级到',
-    upgradedSuffix: '!订阅已激活',
+    upgradedPrefix: '已从结账页返回',
+    upgradedSuffix: '。请核对当前套餐。',
   },
   cases: {
     title: '案例库',
     titlePublic: '案例精选',
-    subtitle: '来自青枫漫剧合作伙伴与创作者',
-    subtitleReuse: '来自青枫漫剧合作伙伴与创作者 · 点击一键复用创意',
+    subtitle: '浏览创作案例和分镜示例',
+    subtitleReuse: '选择案例，复用它的创意。',
     copyPrompt: '复制提示词',
     copied: '已复制',
     usePrompt: '用这个创作',
   },
   home: {
-    heroTagline1: '/ AI 短剧制作台 · 不止生成',
-    heroTagline2: '节奏审计 · 质量门禁 · 角色锁脸一致性 · AAF/EDL 进剪辑线 · 团队协作 — 把「能出片」变成「能交付」',
-    heroEngines: '生成层 · 接入当下最强引擎(BYO Key)',
+    heroTagline1: '从剧本到成片的 AI 动画工作台',
+    heroTagline2: '规划分镜、调整节奏，与团队一起审片。可导出 AAF 或 EDL，继续剪辑。',
+    heroEngines: '连接模型服务，费用以服务商账单为准',
     heroCtaCreate: '开始创作 →',
     heroCtaCases: '查看作品',
     featureTitle: '像导演一样掌控节奏',
     featureSubtitle: '脚本、分镜、动画、音效全流程可视化协作。',
     agentsTitle: '一支 AI 动画 Agent 团队',
-    agentsSubtitle: '每一个角色都在实时协作。',
+    agentsSubtitle: '从剧本、分镜到配音，按制作阶段协作。',
     lensCaption: '镜头盒：自定义镜头运动、焦段、视角',
     lensTitle: '镜头语言统一到每一帧',
     lensDesc: '统一风格、色彩与镜头运动规则。',
@@ -614,7 +624,7 @@ const zhCN: Translations = {
     vibeTitle: '氛围与节奏实时预览',
     vibeDesc: '画面、镜头、配乐同时驱动情绪。',
     casesTitle: '案例精选',
-    casesSubtitle: '来自青枫漫剧合作伙伴与创作者。',
+    casesSubtitle: '浏览创作案例和分镜示例',
     casesTryNow: '立即体验',
     ctaTitle: '把故事变成动画',
     ctaDesc: '现在就开始你的第一部 AI 漫剧',
@@ -625,26 +635,26 @@ const zhCN: Translations = {
     badge: '定价方案',
     titleLead: '选择适合你的',
     titleHighlight: '创作套餐',
-    subtitle: '从免费体验到企业私有化部署，青枫漫剧为每位创作者提供最合适的 AI 漫剧制作方案',
+    subtitle: '比较这套部署的套餐和用量限制。Wind Comic 源代码按 MIT 许可证开源。',
     custom: '定制',
     customNote: '按需报价，联系销售',
     free: '免费',
     startUsing: '开始使用',
     apiAccess: 'API 访问',
     commercialLicense: '商业授权',
-    footnote: '所有套餐均包含 7×24 小时 AI 引擎支持 · 付款后立即生效 · 随时可取消',
+    footnote: '价格以人民币列示，订阅以实际结账页为准。模型服务可能另行收费，预算不会抵扣服务商账单。',
     faqTitle: '常见问题',
     faq: [
-      { q: '免费版有哪些限制？', a: '免费版每月可创建 3 个项目，角色库最多存储 5 个角色，视频导出分辨率为 720p，并包含青枫水印。适合个人体验使用。' },
-      { q: '升级后能立即使用新功能吗？', a: '是的，付款成功后系统将立即激活对应套餐的权益，无需等待审核。' },
-      { q: '专业版的商业授权包含哪些范围？', a: '专业版商业授权允许将使用青枫漫剧生成的内容用于商业目的，包括广告、品牌宣传、影视发行等，但不包含源模型的二次训练权利。' },
-      { q: '企业版与专业版的主要区别是什么？', a: '企业版支持私有化部署，可将整套 AI 系统部署在您的私有服务器上，并提供自定义 AI 智能体开发、SLA 保障和专属客户成功经理服务。' },
-      { q: '可以随时取消订阅吗？', a: '可以，您可以随时在账户设置中取消订阅。取消后，当前付费周期结束前仍可正常使用所有功能。' },
+      { q: '免费版有哪些限制？', a: '免费版无需订阅。请先在用量页查看预算和套餐上限，调用已配置的模型仍可能产生费用。' },
+      { q: '如何确认套餐已生效？', a: '支付服务通知服务器后，订阅页会显示新套餐。若刷新后仍未更新，请联系管理员。' },
+      { q: '生成的作品可以商用吗？', a: commercialUse.zhCN },
+      { q: '自托管需要企业版吗？', a: '可按部署文档自行运行开源版本。定制部署、运维和支持范围由具体服务协议约定。' },
+      { q: '如何变更或取消订阅？', a: '如已启用 Stripe 客户门户，可在其中管理订阅和付款方式。否则请联系实例管理员。' },
     ],
     moreTitle: '还有其他问题？',
-    moreDesc: '我们的团队随时为你解答疑问',
+    moreDesc: '如需核对费用或开通方式，请联系实例管理员。',
     contactSupport: '联系支持团队',
-    alertPayment: '支付尚未接入，当前为免费 / 自托管版本。',
+    alertPayment: '当前实例未配置该套餐的在线支付。',
   },
   help: {
     examples: '示例作品',
@@ -653,21 +663,21 @@ const zhCN: Translations = {
     searchPlaceholder: '搜索帮助文档...',
     quickGuides: '快速指南',
     guides: [
-      { title: '快速开始', description: '5分钟学会创作你的第一个 AI 漫剧' },
+      { title: '快速开始', description: '导入示例，练习修改并导出一个镜头。' },
       { title: '创作指南', description: '掌握 AI 漫剧创作的技巧和最佳实践' },
       { title: '社区教程', description: '来自创作者社区的经验分享' },
     ],
     faqTitle: '常见问题',
     faqs: [
-      { q: '如何开始创作我的第一个项目？', a: '点击「开始创作」按钮，输入你的故事创意，选择视频生成引擎，AI 会自动为你生成完整的漫剧作品。' },
-      { q: '支持哪些视频生成引擎？', a: '我们支持 Minimax、Vidu 和可灵 AI 等多个视频生成引擎，你可以根据需求选择最适合的引擎。' },
-      { q: '生成一个项目需要多长时间？', a: '通常需要 5-15 分钟，具体时间取决于项目复杂度和所选的视频生成引擎。' },
+      { q: '如何开始创作我的第一个项目？', a: '可以先在项目页导入示例熟悉流程。正式生成前，请检查模型配置和预算。' },
+      { q: '支持哪些视频生成引擎？', a: '可接入 MiniMax、Vidu、Kling 等模型。可用模型和费用取决于实例配置与服务商账户。' },
+      { q: '生成一个项目需要多长时间？', a: '耗时取决于镜头数量、模型和队列。请在任务页查看进度。' },
       { q: '可以编辑 AI 生成的内容吗？', a: '是的，你可以编辑剧本、调整角色设计、修改分镜图，完全掌控创作过程。' },
-      { q: '生成的作品可以商用吗？', a: '生成素材的版权归属各底层生成引擎(Kling / MiniMax 等),是否可商用取决于各引擎的服务条款,请自行核对。青枫仅提供多智能体编排与后期编辑工具,不对生成素材的商用权利作担保。' },
-      { q: '如何导出我的作品？', a: '在项目详情页点击「下载」按钮，可以导出视频、图片和剧本等所有素材。' },
+      { q: '生成的作品可以商用吗？', a: commercialUse.zhCN },
+      { q: '如何导出我的作品？', a: '打开项目，在交付区选择可用的成片或素材导出选项。' },
     ],
     moreTitle: '还有其他问题？',
-    moreDesc: '我们的支持团队随时为你提供帮助',
+    moreDesc: '遇到问题时，请提供重现步骤并隐藏密钥和私人内容。',
     sendEmail: '发送邮件',
     liveChat: '在线客服',
   },
@@ -675,7 +685,7 @@ const zhCN: Translations = {
     title: '精选作品',
     subtitle: '探索由 AI 创作的精彩漫剧作品',
     ctaTitle: '准备好创作你的作品了吗？',
-    ctaDesc: '加入数千位创作者，开始你的 AI 漫剧创作之旅',
+    ctaDesc: '从一个创意开始，制作你的第一段动画。',
     ctaButton: '立即开始创作',
   },
 
@@ -742,7 +752,7 @@ const zhCN: Translations = {
       thisMonthBudget: "本月预算",
       quotaTitle: "本月配额",
       quotaUnlimited: "无上限",
-      quotaExceeded: "已超档上限,请充值或改用经济引擎",
+      quotaExceeded: "已达到套餐上限，请核对用量与预算。",
       quotaNearLimit: "接近档上限",
       quotaOfCeiling: "档上限",
       projectedEndPrefix: "预计月末",
@@ -803,7 +813,7 @@ const zhCN: Translations = {
       rollbackDefault: "(回代码默认)",
       checkedAt: "探测于",
       cachedNote: "· 缓存结果 (点「重新探测」强制刷新)",
-      footer: "· 仪表盘只读各家额度,不存储/不回传任何 API Key。",
+      footer: "检查结果取决于当前配置，费用和额度请以服务商记录为准。",
       scanFailed: "扫描失败",
       upgradeFailed: "升级失败",
       upgradeFailedLogin: "升级失败(需登录)",
@@ -902,7 +912,7 @@ const zhCN: Translations = {
 };
 
 const en: Translations = {
-  collab: { notifTitle: 'Notifications', markAllRead: 'Mark all read', justNow: 'just now', mentioned: 'mentioned you', replied: 'replied to you', notifEmpty: 'No notifications', loginPrompt: 'Sign in to see notifications', reply: 'Reply', deleted: '[deleted]', commentPlaceholder: 'Write a comment… @ to mention', commentEmpty: 'No comments yet — be the first', send: 'Send', confirmDelete: 'Delete this comment?', demoMode: 'Demo mode', demoEnginesOff: 'engine(s) not configured', demoPlaceholder: 'generations will use placeholder assets', demoLipsyncReady: 'lip-sync render works out of the box', demoHowToEnable: 'How to enable', demoImage: 'image', demoVideo: 'video', readinessTitle: 'Engine setup', readinessReal: 'real', readinessSim: 'mock' },
+  collab: { notifTitle: 'Notifications', markAllRead: 'Mark all read', justNow: 'just now', mentioned: 'mentioned you', replied: 'replied to you', notifEmpty: 'No notifications', loginPrompt: 'Sign in to see notifications', reply: 'Reply', deleted: '[deleted]', commentPlaceholder: 'Write a comment… @ to mention', commentEmpty: 'No comments yet — be the first', send: 'Send', confirmDelete: 'Delete this comment?', demoMode: 'Demo mode', demoEnginesOff: 'engine(s) not configured', demoPlaceholder: 'generations will use placeholder assets', demoLipsyncReady: 'Lip sync depends on the model and language', demoHowToEnable: 'How to enable', demoImage: 'image', demoVideo: 'video', readinessTitle: 'Engine setup', readinessReal: 'real', readinessSim: 'mock' },
   common: {
     create: 'Create',
     save: 'Save',
@@ -921,7 +931,7 @@ const en: Translations = {
     reset: 'Reset',
   },
   brand: {
-    studio: 'AI Comic Studio',
+    studio: 'Wind Comic',
   },
   nav: {
     home: 'Home',
@@ -939,7 +949,7 @@ const en: Translations = {
   create: {
     badge: 'AI Creation Studio',
     title: 'Start Your Creative Journey',
-    subtitle: 'Describe your story idea, and our AI team will create a complete comic drama for you',
+    subtitle: 'Start with an idea or import a script, then build your animation shot by shot.',
     ideaLabel: 'Story Idea',
     ideaPlaceholder: 'e.g., A love story about a time traveler...',
     videoProviderLabel: 'Video Generation Engine',
@@ -962,7 +972,7 @@ const en: Translations = {
     title: 'Creation Overview',
     subtitle: 'Multi-agent AI engine — an end-to-end comic production line from idea to finished film',
     quickStartTitle: 'Start Creating',
-    quickStartSubtitle: 'Enter an idea and a 7-agent AI team creates it for you',
+    quickStartSubtitle: 'Plan shots and voices from an idea or script.',
     statProjects: 'My Projects',
     statProjectsSub: 'Comic projects in progress',
     statGenerations: 'Generations',
@@ -982,8 +992,8 @@ const en: Translations = {
     title: 'Settings',
     subtitle: 'Manage your app preferences and account settings',
     general: 'General',
-    generalDesc: 'Language and region preferences',
-    language: 'Language',
+    generalDesc: 'Changing the interface language leaves scripts and voices unchanged.',
+    language: 'Interface language',
     appearance: 'Appearance',
     appearanceDesc: 'Customize the interface theme',
     theme: 'Theme',
@@ -1008,9 +1018,9 @@ const en: Translations = {
     billing: 'Billing & Subscription',
     billingDesc: 'Manage your subscription plan',
     freePlan: 'Free Plan',
-    currentPlan: 'Current plan',
-    freeQuota: '10 projects per month',
-    upgradePro: 'Upgrade to Pro',
+    currentPlan: 'View current plan',
+    freeQuota: 'The free plan requires no subscription. Model providers may charge for live generation.',
+    upgradePro: 'Compare plans',
     saved: 'Settings saved',
     savedDesc: 'Your preferences have been updated',
     resetDone: 'Settings reset',
@@ -1040,41 +1050,41 @@ const en: Translations = {
   billing: {
     title: 'Subscription',
     currentTier: 'Current plan: ',
-    paymentNote: 'Payments via Stripe Checkout; cancel or change card via the Stripe Customer Portal',
+    paymentNote: 'Online subscriptions require Stripe. Check the amount and currency at checkout.',
     recommended: 'Recommended',
     currentBadge: 'Current',
     contactUs: 'Contact Us',
     perMonth: '/mo',
     alreadyThis: 'Current plan',
     freeNoPurchase: 'Free · no purchase',
-    businessTalk: 'Contact Sales',
+    businessTalk: 'Review quote at checkout',
     upgradeTo: 'Upgrade to',
-    portalNote: 'Upgrade, downgrade, cancel, or change payment in the Stripe Customer Portal; self-hosting requires STRIPE_PORTAL_LINK.',
+    portalNote: 'Manage your subscription and payment method in the Stripe customer portal if enabled. Otherwise contact your administrator.',
     openPortal: 'Open Stripe Customer Portal',
     checkoutFailed: 'Checkout failed',
     paymentCanceled: 'Payment canceled',
-    upgradedPrefix: 'Upgraded to',
-    upgradedSuffix: '! Subscription active',
+    upgradedPrefix: 'Back from checkout',
+    upgradedSuffix: '. Check your current plan.',
   },
   cases: {
     title: 'Showcase',
     titlePublic: 'Featured Cases',
-    subtitle: 'From QingFeng partners and creators',
-    subtitleReuse: 'From QingFeng partners and creators · click to reuse the idea',
+    subtitle: 'Explore example projects and storyboards',
+    subtitleReuse: 'Choose an example to reuse its idea.',
     copyPrompt: 'Copy Prompt',
     copied: 'Copied',
     usePrompt: 'Use This',
   },
   home: {
-    heroTagline1: '/ The AI short-drama production console — beyond generation',
-    heroTagline2: 'Pacing audits · quality gates · character-lock consistency · AAF/EDL into your NLE · team workflow — turning "it generates" into "it ships".',
-    heroEngines: 'Generation layer · plug in today\'s strongest engines (BYO key)',
+    heroTagline1: 'An AI animation studio for scripts, storyboards and finished films',
+    heroTagline2: 'Plan shots, adjust pacing and review cuts together. Export AAF or EDL to continue editing.',
+    heroEngines: 'Connect model providers. Provider charges may apply.',
     heroCtaCreate: 'Start Creating →',
     heroCtaCases: 'View Work',
     featureTitle: 'Direct the pacing like a filmmaker',
     featureSubtitle: 'Visual, collaborative workflow across script, storyboard, animation and sound.',
     agentsTitle: 'An AI animation agent team',
-    agentsSubtitle: 'Every role collaborating in real time.',
+    agentsSubtitle: 'Work through the script, storyboard and voice tracks in stages.',
     lensCaption: 'Lens box: customize camera movement, focal length and angle',
     lensTitle: 'Cinematic language, unified to every frame',
     lensDesc: 'Consistent style, color and camera-movement rules.',
@@ -1090,7 +1100,7 @@ const en: Translations = {
     vibeTitle: 'Preview mood and rhythm in real time',
     vibeDesc: 'Visuals, camera and score drive the emotion together.',
     casesTitle: 'Featured Cases',
-    casesSubtitle: 'From QingFeng partners and creators.',
+    casesSubtitle: 'Explore example projects and storyboards',
     casesTryNow: 'Try Now',
     ctaTitle: 'Turn your story into animation',
     ctaDesc: 'Start your first AI comic drama now',
@@ -1101,26 +1111,26 @@ const en: Translations = {
     badge: 'Pricing',
     titleLead: 'Choose the ',
     titleHighlight: 'plan that fits you',
-    subtitle: 'From free trials to enterprise self-hosting, QingFeng offers every creator the right AI comic-production plan.',
+    subtitle: 'Compare plans and usage limits for this installation. Wind Comic source code is available under the MIT license.',
     custom: 'Custom',
     customNote: 'Quote on request, contact sales',
     free: 'Free',
     startUsing: 'Get Started',
     apiAccess: 'API access',
     commercialLicense: 'Commercial license',
-    footnote: 'All plans include 24/7 AI engine support · effective immediately after payment · cancel anytime',
+    footnote: 'Prices are shown in CNY. Check the final amount at checkout. Providers may charge separately. A budget is not prepaid credit.',
     faqTitle: 'FAQ',
     faq: [
-      { q: 'What are the limits of the Free plan?', a: 'The Free plan allows 3 projects per month, up to 5 characters in the library, 720p video export, and includes a QingFeng watermark. Best for individual trials.' },
-      { q: 'Can I use new features right after upgrading?', a: 'Yes. Once payment succeeds, the corresponding plan benefits activate immediately — no review wait.' },
-      { q: 'Can I use generated content commercially?', a: "Copyright of generated assets belongs to the underlying engines (Kling, MiniMax, etc.). Whether you may use them commercially depends on each engine's terms of service — please verify them yourself. QingFeng only provides multi-agent orchestration and post-production tooling; it does not grant or guarantee commercial rights over generated content." },
-      { q: 'How does Enterprise differ from Pro?', a: 'Enterprise supports self-hosting — deploying the full AI system on your own private servers — plus custom AI-agent development, SLA guarantees, and a dedicated customer success manager.' },
-      { q: 'Can I cancel my subscription anytime?', a: 'Yes. You can cancel anytime in account settings. After canceling, you keep full access until the end of the current billing cycle.' },
+      { q: 'What are the limits of the Free plan?', a: 'No subscription is required. Check your budget and plan limits under Usage. Live model calls may still cost money.' },
+      { q: 'How can I check my plan?', a: 'The billing page shows the new plan after the payment service confirms it. Refresh the page or contact your administrator if it stays unchanged.' },
+      { q: 'Can I use my work commercially?', a: commercialUse.en },
+      { q: 'Do I need Enterprise to self-host?', a: 'You can run the open-source version using the deployment guide. Managed deployment, operations and support depend on your service agreement.' },
+      { q: 'How do I change or cancel my subscription?', a: 'Manage your subscription and payment method in the Stripe customer portal if enabled. Otherwise contact your administrator.' },
     ],
     moreTitle: 'Still have questions?',
-    moreDesc: 'Our team is always here to help',
+    moreDesc: 'Contact the administrator of this installation for billing and setup questions.',
     contactSupport: 'Contact Support',
-    alertPayment: 'Payments are not yet integrated — this is currently free / self-hosted.',
+    alertPayment: 'Online checkout for this plan is unavailable on this installation.',
   },
   help: {
     examples: 'Examples',
@@ -1129,21 +1139,21 @@ const en: Translations = {
     searchPlaceholder: 'Search help docs...',
     quickGuides: 'Quick Guides',
     guides: [
-      { title: 'Quick Start', description: 'Create your first AI comic drama in 5 minutes' },
+      { title: 'Quick Start', description: 'Import a sample and practice editing and exporting a shot.' },
       { title: 'Creation Guide', description: 'Master the techniques and best practices of AI comic creation' },
       { title: 'Community Tutorials', description: 'Tips shared by the creator community' },
     ],
     faqTitle: 'FAQ',
     faqs: [
-      { q: 'How do I start my first project?', a: 'Click "Start Creating", enter your story idea, pick a video engine, and the AI generates a complete comic drama for you.' },
-      { q: 'Which video engines are supported?', a: 'We support Minimax, Vidu and Kling AI, among others — pick the engine that best fits your needs.' },
-      { q: 'How long does it take to generate a project?', a: 'Usually 5–15 minutes, depending on project complexity and the chosen video engine.' },
+      { q: 'How do I start my first project?', a: 'Try importing a sample from Projects. Check your model configuration and budget before generating with live providers.' },
+      { q: 'Which video engines are supported?', a: 'Options include MiniMax, Vidu and Kling. Availability and pricing depend on your configuration and provider accounts.' },
+      { q: 'How long does it take to generate a project?', a: 'Timing depends on the number of shots, model and queue. Check progress on the jobs page.' },
       { q: 'Can I edit AI-generated content?', a: 'Yes — you can edit the script, adjust character designs and revise the storyboard, staying fully in control.' },
-      { q: 'Can I use the work commercially?', a: 'Pro and Enterprise users can use their work commercially. The Free plan is for personal learning only.' },
-      { q: 'How do I export my work?', a: 'On the project detail page, click "Download" to export video, images, script and all assets.' },
+      { q: 'Can I use my work commercially?', a: commercialUse.en },
+      { q: 'How do I export my work?', a: 'Open your project and choose an available video or asset export in the delivery section.' },
     ],
     moreTitle: 'Still have questions?',
-    moreDesc: 'Our support team is always ready to help',
+    moreDesc: 'Include steps to reproduce the issue. Remove credentials and private content before sharing.',
     sendEmail: 'Send Email',
     liveChat: 'Live Chat',
   },
@@ -1151,7 +1161,7 @@ const en: Translations = {
     title: 'Featured Work',
     subtitle: 'Explore stunning comic dramas created by AI',
     ctaTitle: 'Ready to create your own?',
-    ctaDesc: 'Join thousands of creators and start your AI comic journey',
+    ctaDesc: 'Turn an idea into your first animated scene.',
     ctaButton: 'Start Creating Now',
   },
 
@@ -1218,7 +1228,7 @@ const en: Translations = {
       thisMonthBudget: "This month's budget",
       quotaTitle: "Monthly quota",
       quotaUnlimited: "Unlimited",
-      quotaExceeded: "Over plan ceiling — top up or switch to an economy engine",
+      quotaExceeded: "Plan limit reached. Check your usage and budget.",
       quotaNearLimit: "Near plan ceiling",
       quotaOfCeiling: "plan ceiling",
       projectedEndPrefix: "Projected month-end",
@@ -1279,7 +1289,7 @@ const en: Translations = {
       rollbackDefault: "(restore code default)",
       checkedAt: "Probed at",
       cachedNote: "· Cached result (click \"Re-probe\" to force refresh)",
-      footer: "· Dashboard is read-only for quotas; no API keys stored or transmitted.",
+      footer: "Results depend on your configuration. Verify charges and limits with each provider.",
       scanFailed: "Scan failed",
       upgradeFailed: "Upgrade failed",
       upgradeFailedLogin: "Upgrade failed (login required)",
@@ -1379,7 +1389,7 @@ const en: Translations = {
 
 // v5.0: 繁体中文 (之前是 zhCN 占位)
 const zhTW: Translations = {
-  collab: { notifTitle: '通知', markAllRead: '全部標已讀', justNow: '剛剛', mentioned: '提到了你', replied: '回覆了你', notifEmpty: '暫無通知', loginPrompt: '登入後查看通知', reply: '回覆', deleted: '[已刪除]', commentPlaceholder: '寫評論… @ 提及他人', commentEmpty: '還沒有評論,來搶沙發', send: '發送', confirmDelete: '確認刪除這條評論?', demoMode: '示範模式', demoEnginesOff: '引擎未設定', demoPlaceholder: '生成將使用佔位 / 示意素材', demoLipsyncReady: '口型算繪已零設定可用', demoHowToEnable: '如何啟用', demoImage: '圖像生成', demoVideo: '影片生成', readinessTitle: '引擎設定', readinessReal: '真', readinessSim: '示意' },
+  collab: { notifTitle: '通知', markAllRead: '全部標已讀', justNow: '剛剛', mentioned: '提到了你', replied: '回覆了你', notifEmpty: '暫無通知', loginPrompt: '登入後查看通知', reply: '回覆', deleted: '[已刪除]', commentPlaceholder: '寫評論… @ 提及他人', commentEmpty: '還沒有評論,來搶沙發', send: '發送', confirmDelete: '確認刪除這條評論?', demoMode: '示範模式', demoEnginesOff: '引擎未設定', demoPlaceholder: '生成將使用佔位 / 示意素材', demoLipsyncReady: '嘴形同步取決於模型與語言設定', demoHowToEnable: '如何啟用', demoImage: '圖像生成', demoVideo: '影片生成', readinessTitle: '引擎設定', readinessReal: '真', readinessSim: '示意' },
   common: {
     create: '建立', save: '儲存', cancel: '取消', delete: '刪除', edit: '編輯',
     share: '分享', download: '下載', loading: '載入中...', error: '錯誤', success: '成功',
@@ -1387,7 +1397,7 @@ const zhTW: Translations = {
     saveChanges: '儲存變更', saving: '儲存中...', reset: '重置',
   },
   brand: {
-    studio: 'AI 漫劇工作室',
+    studio: '青楓漫劇',
   },
   nav: {
     home: '首頁', projects: '我的專案', create: '開始創作', pricing: '定價', profile: '個人資料', settings: '設定',
@@ -1396,7 +1406,7 @@ const zhTW: Translations = {
   create: {
     badge: 'AI 創作工作台',
     title: '開始你的創作之旅',
-    subtitle: '描述你的故事創意，AI 團隊將為你打造完整的漫劇作品',
+    subtitle: '輸入創意或匯入劇本，逐鏡製作動畫。',
     ideaLabel: '故事創意',
     ideaPlaceholder: '例如：一個關於時間旅行者的愛情故事...',
     videoProviderLabel: '影片生成引擎',
@@ -1412,7 +1422,7 @@ const zhTW: Translations = {
     title: '創作總覽',
     subtitle: 'AI 多智能體協作引擎，從創意到成片的一站式漫劇生產線',
     quickStartTitle: '開始創作',
-    quickStartSubtitle: '輸入創意，AI 七人團隊自動接力創作',
+    quickStartSubtitle: '從創意或劇本開始，規劃分鏡與配音。',
     statProjects: '我的專案',
     statProjectsSub: '創作中的漫劇專案',
     statGenerations: '生成次數',
@@ -1432,8 +1442,8 @@ const zhTW: Translations = {
     title: '設定',
     subtitle: '管理你的應用偏好與帳戶設定',
     general: '通用設定',
-    generalDesc: '語言與地區偏好',
-    language: '語言',
+    generalDesc: '只變更介面語言，不會翻譯劇本或更換配音。',
+    language: '介面語言',
     appearance: '外觀',
     appearanceDesc: '自訂介面主題',
     theme: '主題',
@@ -1458,9 +1468,9 @@ const zhTW: Translations = {
     billing: '帳單與訂閱',
     billingDesc: '管理你的訂閱方案',
     freePlan: '免費方案',
-    currentPlan: '目前方案',
-    freeQuota: '每月 10 個專案額度',
-    upgradePro: '升級到專業版',
+    currentPlan: '查看目前方案',
+    freeQuota: '免費版無需訂閱。使用實際模型可能產生費用。',
+    upgradePro: '比較方案',
     saved: '設定已儲存',
     savedDesc: '你的偏好設定已更新',
     resetDone: '設定已重置',
@@ -1490,41 +1500,41 @@ const zhTW: Translations = {
   billing: {
     title: '訂閱管理',
     currentTier: '目前方案：',
-    paymentNote: '付款走 Stripe Checkout(國際版),取消 / 改卡走 Stripe Customer Portal',
+    paymentNote: '啟用 Stripe 的站台可線上訂閱。結帳前請確認金額與幣別。',
     recommended: '推薦',
     currentBadge: '目前方案',
     contactUs: '聯絡我們',
     perMonth: '/月',
     alreadyThis: '已是此方案',
     freeNoPurchase: '免費 · 無需購買',
-    businessTalk: '商務洽談',
+    businessTalk: '查看結帳報價',
     upgradeTo: '升級到',
-    portalNote: '升級 / 降級 / 取消 / 改付款方式都在 Stripe Customer Portal 完成;自架需設定 STRIPE_PORTAL_LINK。',
+    portalNote: '若已啟用 Stripe 客戶入口網站，可在其中管理訂閱及付款方式。否則請聯絡站台管理員。',
     openPortal: '開啟 Stripe Customer Portal',
     checkoutFailed: 'Checkout 失敗',
     paymentCanceled: '已取消付款',
-    upgradedPrefix: '已升級到',
-    upgradedSuffix: '!訂閱已啟用',
+    upgradedPrefix: '已從結帳頁返回',
+    upgradedSuffix: '。請確認目前方案。',
   },
   cases: {
     title: '案例庫',
     titlePublic: '案例精選',
-    subtitle: '來自青楓漫劇合作夥伴與創作者',
-    subtitleReuse: '來自青楓漫劇合作夥伴與創作者 · 點擊一鍵複用創意',
+    subtitle: '瀏覽創作案例與分鏡範例',
+    subtitleReuse: '選擇案例，套用創意。',
     copyPrompt: '複製提示詞',
     copied: '已複製',
     usePrompt: '用這個創作',
   },
   home: {
-    heroTagline1: '/ AI 短劇製作台 · 不止生成',
-    heroTagline2: '節奏審計 · 品質門禁 · 角色鎖臉一致性 · AAF/EDL 進剪輯線 · 團隊協作 — 把「能出片」變成「能交付」',
-    heroEngines: '生成層 · 接入當下最強引擎(BYO Key)',
+    heroTagline1: '從劇本到成片的 AI 動畫工作台',
+    heroTagline2: '規劃分鏡、調整節奏，與團隊一起審片。可匯出 AAF 或 EDL，繼續剪輯。',
+    heroEngines: '連接模型服務，費用以供應商帳單為準',
     heroCtaCreate: '開始創作 →',
     heroCtaCases: '查看作品',
     featureTitle: '像導演一樣掌控節奏',
     featureSubtitle: '腳本、分鏡、動畫、音效全流程可視化協作。',
     agentsTitle: '一支 AI 動畫 Agent 團隊',
-    agentsSubtitle: '每一個角色都在即時協作。',
+    agentsSubtitle: '從劇本、分鏡到配音，按製作階段協作。',
     lensCaption: '鏡頭盒：自訂鏡頭運動、焦段、視角',
     lensTitle: '鏡頭語言統一到每一幀',
     lensDesc: '統一風格、色彩與鏡頭運動規則。',
@@ -1540,7 +1550,7 @@ const zhTW: Translations = {
     vibeTitle: '氛圍與節奏即時預覽',
     vibeDesc: '畫面、鏡頭、配樂同時驅動情緒。',
     casesTitle: '案例精選',
-    casesSubtitle: '來自青楓漫劇合作夥伴與創作者。',
+    casesSubtitle: '瀏覽創作案例與分鏡範例',
     casesTryNow: '立即體驗',
     ctaTitle: '把故事變成動畫',
     ctaDesc: '現在就開始你的第一部 AI 漫劇',
@@ -1551,26 +1561,26 @@ const zhTW: Translations = {
     badge: '定價方案',
     titleLead: '選擇適合你的',
     titleHighlight: '創作套餐',
-    subtitle: '從免費體驗到企業私有化部署，青楓漫劇為每位創作者提供最合適的 AI 漫劇製作方案',
+    subtitle: '比較此站台的方案與用量限制。Wind Comic 原始碼採用 MIT 授權。',
     custom: '客製',
     customNote: '依需求報價，聯絡銷售',
     free: '免費',
     startUsing: '開始使用',
     apiAccess: 'API 存取',
     commercialLicense: '商業授權',
-    footnote: '所有套餐均包含 7×24 小時 AI 引擎支援 · 付款後立即生效 · 隨時可取消',
+    footnote: '價格以人民幣列示，訂閱以實際結帳頁為準。模型服務可能另行收費，預算無法折抵供應商帳單。',
     faqTitle: '常見問題',
     faq: [
-      { q: '免費版有哪些限制？', a: '免費版每月可建立 3 個專案，角色庫最多儲存 5 個角色，影片匯出解析度為 720p，並包含青楓浮水印。適合個人體驗使用。' },
-      { q: '升級後能立即使用新功能嗎？', a: '是的，付款成功後系統將立即啟用對應套餐的權益，無需等待審核。' },
-      { q: '專業版的商業授權包含哪些範圍？', a: '專業版商業授權允許將使用青楓漫劇生成的內容用於商業目的，包括廣告、品牌宣傳、影視發行等，但不包含原始模型的二次訓練權利。' },
-      { q: '企業版與專業版的主要區別是什麼？', a: '企業版支援私有化部署，可將整套 AI 系統部署在您的私有伺服器上，並提供自訂 AI 智慧體開發、SLA 保障和專屬客戶成功經理服務。' },
-      { q: '可以隨時取消訂閱嗎？', a: '可以，您可以隨時在帳戶設定中取消訂閱。取消後，當前付費週期結束前仍可正常使用所有功能。' },
+      { q: '免費版有哪些限制？', a: '免費版無需訂閱。請先在用量頁查看預算與方案上限，呼叫已設定的模型仍可能產生費用。' },
+      { q: '如何確認方案已生效？', a: '付款服務通知伺服器後，訂閱頁會顯示新方案。若重新整理後仍未更新，請聯絡管理員。' },
+      { q: '生成的作品可以商用嗎？', a: commercialUse.zhTW },
+      { q: '自行架設需要企業版嗎？', a: '可依部署文件自行執行開源版本。客製部署、維運與支援範圍依個別服務合約而定。' },
+      { q: '如何變更或取消訂閱？', a: '若已啟用 Stripe 客戶入口網站，可在其中管理訂閱及付款方式。否則請聯絡站台管理員。' },
     ],
     moreTitle: '還有其他問題？',
-    moreDesc: '我們的團隊隨時為你解答疑問',
+    moreDesc: '如需確認費用或啟用方式，請聯絡站台管理員。',
     contactSupport: '聯絡支援團隊',
-    alertPayment: '付款尚未接入，目前為免費 / 自架版本。',
+    alertPayment: '此站台尚未設定此方案的線上付款。',
   },
   help: {
     examples: '範例作品',
@@ -1579,21 +1589,21 @@ const zhTW: Translations = {
     searchPlaceholder: '搜尋說明文件...',
     quickGuides: '快速指南',
     guides: [
-      { title: '快速開始', description: '5 分鐘學會創作你的第一個 AI 漫劇' },
+      { title: '快速開始', description: '匯入範例，練習修改並匯出一個鏡頭。' },
       { title: '創作指南', description: '掌握 AI 漫劇創作的技巧和最佳實踐' },
       { title: '社群教學', description: '來自創作者社群的經驗分享' },
     ],
     faqTitle: '常見問題',
     faqs: [
-      { q: '如何開始創作我的第一個專案？', a: '點擊「開始創作」按鈕，輸入你的故事創意，選擇影片生成引擎，AI 會自動為你生成完整的漫劇作品。' },
-      { q: '支援哪些影片生成引擎？', a: '我們支援 Minimax、Vidu 和可靈 AI 等多個影片生成引擎，你可以依需求選擇最適合的引擎。' },
-      { q: '生成一個專案需要多長時間？', a: '通常需要 5-15 分鐘，具體時間取決於專案複雜度和所選的影片生成引擎。' },
+      { q: '如何開始創作我的第一個專案？', a: '可先在專案頁匯入範例熟悉流程。正式生成前，請檢查模型設定與預算。' },
+      { q: '支援哪些影片生成引擎？', a: '可連接 MiniMax、Vidu、Kling 等模型。可用模型與費用取決於站台設定與供應商帳戶。' },
+      { q: '生成一個專案需要多長時間？', a: '所需時間取決於鏡頭數、模型與佇列。請在任務頁查看進度。' },
       { q: '可以編輯 AI 生成的內容嗎？', a: '是的，你可以編輯腳本、調整角色設計、修改分鏡圖，完全掌控創作過程。' },
-      { q: '生成的作品可以商用嗎？', a: '生成素材的版權歸屬各底層生成引擎(Kling / MiniMax 等),是否可商用取決於各引擎的服務條款,請自行核對。青楓僅提供多智能體編排與後期編輯工具,不對生成素材的商用權利作擔保。' },
-      { q: '如何匯出我的作品？', a: '在專案詳情頁點擊「下載」按鈕，可以匯出影片、圖片和腳本等所有素材。' },
+      { q: '生成的作品可以商用嗎？', a: commercialUse.zhTW },
+      { q: '如何匯出我的作品？', a: '開啟專案，在交付區選擇可用的成片或素材匯出選項。' },
     ],
     moreTitle: '還有其他問題？',
-    moreDesc: '我們的支援團隊隨時為你提供協助',
+    moreDesc: '遇到問題時，請提供重現步驟並隱藏金鑰與私人內容。',
     sendEmail: '寄送郵件',
     liveChat: '線上客服',
   },
@@ -1601,7 +1611,7 @@ const zhTW: Translations = {
     title: '精選作品',
     subtitle: '探索由 AI 創作的精彩漫劇作品',
     ctaTitle: '準備好創作你的作品了嗎？',
-    ctaDesc: '加入數千位創作者，開始你的 AI 漫劇創作之旅',
+    ctaDesc: '從一個創意開始，製作你的第一段動畫。',
     ctaButton: '立即開始創作',
   },
 
@@ -1668,7 +1678,7 @@ const zhTW: Translations = {
       thisMonthBudget: "本月預算",
       quotaTitle: "本月配額",
       quotaUnlimited: "無上限",
-      quotaExceeded: "已超檔上限,請儲值或改用經濟引擎",
+      quotaExceeded: "已達方案上限，請確認用量與預算。",
       quotaNearLimit: "接近檔上限",
       quotaOfCeiling: "檔上限",
       projectedEndPrefix: "預計月末",
@@ -1729,7 +1739,7 @@ const zhTW: Translations = {
       rollbackDefault: "(回程式碼預設)",
       checkedAt: "探測於",
       cachedNote: "· 快取結果 (點「重新探測」強制刷新)",
-      footer: "· 儀表板僅讀取各方額度，不儲存/不回傳任何 API Key。",
+      footer: "檢查結果取決於目前設定，費用與額度請以供應商紀錄為準。",
       scanFailed: "掃描失敗",
       upgradeFailed: "升級失敗",
       upgradeFailedLogin: "升級失敗(需登入)",
@@ -1829,7 +1839,7 @@ const zhTW: Translations = {
 
 // v5.0: 日本語 (之前是 zhCN 占位)
 const ja: Translations = {
-  collab: { notifTitle: '通知', markAllRead: 'すべて既読', justNow: 'たった今', mentioned: 'メンションされました', replied: '返信されました', notifEmpty: '通知はありません', loginPrompt: 'ログインして通知を表示', reply: '返信', deleted: '[削除済み]', commentPlaceholder: 'コメントを入力… @ でメンション', commentEmpty: 'まだコメントはありません', send: '送信', confirmDelete: 'このコメントを削除しますか?', demoMode: 'デモモード', demoEnginesOff: 'エンジン未設定', demoPlaceholder: '生成にはプレースホルダー素材を使用します', demoLipsyncReady: 'リップシンクはゼロ設定で利用可能', demoHowToEnable: '有効化の方法', demoImage: '画像生成', demoVideo: '動画生成', readinessTitle: 'エンジン設定', readinessReal: '実', readinessSim: 'モック' },
+  collab: { notifTitle: '通知', markAllRead: 'すべて既読', justNow: 'たった今', mentioned: 'メンションされました', replied: '返信されました', notifEmpty: '通知はありません', loginPrompt: 'ログインして通知を表示', reply: '返信', deleted: '[削除済み]', commentPlaceholder: 'コメントを入力… @ でメンション', commentEmpty: 'まだコメントはありません', send: '送信', confirmDelete: 'このコメントを削除しますか?', demoMode: 'デモモード', demoEnginesOff: 'エンジン未設定', demoPlaceholder: '生成にはプレースホルダー素材を使用します', demoLipsyncReady: 'リップシンクはモデルと言語の設定によります', demoHowToEnable: '有効化の方法', demoImage: '画像生成', demoVideo: '動画生成', readinessTitle: 'エンジン設定', readinessReal: '実', readinessSim: 'モック' },
   common: {
     create: '作成', save: '保存', cancel: 'キャンセル', delete: '削除', edit: '編集',
     share: '共有', download: 'ダウンロード', loading: '読み込み中...', error: 'エラー', success: '成功',
@@ -1837,7 +1847,7 @@ const ja: Translations = {
     saveChanges: '変更を保存', saving: '保存中...', reset: 'リセット',
   },
   brand: {
-    studio: 'AI コミックスタジオ',
+    studio: 'Wind Comic',
   },
   nav: {
     home: 'ホーム', projects: 'マイプロジェクト', create: '作成', pricing: '料金', profile: 'プロフィール', settings: '設定',
@@ -1846,7 +1856,7 @@ const ja: Translations = {
   create: {
     badge: 'AI 創作スタジオ',
     title: 'あなたの創作の旅を始めよう',
-    subtitle: 'ストーリーのアイデアを入力すると、AIチームが完全なコミックドラマを作成します',
+    subtitle: 'アイデアを入力するか脚本を読み込み、カットごとにアニメーションを作ります。',
     ideaLabel: 'ストーリーのアイデア',
     ideaPlaceholder: '例：タイムトラベラーのラブストーリー...',
     videoProviderLabel: '動画生成エンジン',
@@ -1862,7 +1872,7 @@ const ja: Translations = {
     title: '創作概要',
     subtitle: 'AIマルチエージェント協調エンジン — アイデアから完成作品までのワンストップ制作ライン',
     quickStartTitle: '作成を始める',
-    quickStartSubtitle: 'アイデアを入力すると、7人のAIチームが自動で創作します',
+    quickStartSubtitle: 'アイデアや脚本からカットと音声を設計します。',
     statProjects: 'マイプロジェクト',
     statProjectsSub: '制作中のコミックプロジェクト',
     statGenerations: '生成回数',
@@ -1882,8 +1892,8 @@ const ja: Translations = {
     title: '設定',
     subtitle: 'アプリの設定とアカウント設定を管理',
     general: '一般設定',
-    generalDesc: '言語と地域の設定',
-    language: '言語',
+    generalDesc: '表示言語を変更しても、脚本や音声は変わりません。',
+    language: '表示言語',
     appearance: '外観',
     appearanceDesc: 'インターフェースのテーマをカスタマイズ',
     theme: 'テーマ',
@@ -1908,9 +1918,9 @@ const ja: Translations = {
     billing: '請求と購読',
     billingDesc: '購読プランを管理',
     freePlan: '無料プラン',
-    currentPlan: '現在のプラン',
-    freeQuota: '月10プロジェクトまで',
-    upgradePro: 'プロ版にアップグレード',
+    currentPlan: '現在のプランを確認',
+    freeQuota: '無料プランに購読は不要です。モデルの実行には料金がかかる場合があります。',
+    upgradePro: 'プランを比較',
     saved: '設定を保存しました',
     savedDesc: '設定が更新されました',
     resetDone: '設定をリセットしました',
@@ -1940,41 +1950,41 @@ const ja: Translations = {
   billing: {
     title: '購読管理',
     currentTier: '現在のプラン：',
-    paymentNote: '支払いは Stripe Checkout 経由、解約 / カード変更は Stripe Customer Portal で',
+    paymentNote: 'オンライン契約には Stripe の設定が必要です。決済時に金額と通貨をご確認ください。',
     recommended: 'おすすめ',
     currentBadge: '現在',
     contactUs: 'お問い合わせ',
     perMonth: '/月',
     alreadyThis: '現在のプラン',
     freeNoPurchase: '無料 · 購入不要',
-    businessTalk: '商談',
+    businessTalk: '決済画面で見積額を確認',
     upgradeTo: 'アップグレード:',
-    portalNote: 'アップグレード / ダウングレード / 解約 / 支払い方法の変更は Stripe Customer Portal で。セルフホスト時は STRIPE_PORTAL_LINK の設定が必要です。',
+    portalNote: 'Stripe のカスタマーポータルが有効な場合は、そこで契約や支払い方法を管理できます。利用できない場合は管理者にご相談ください。',
     openPortal: 'Stripe Customer Portal を開く',
     checkoutFailed: 'Checkout 失敗',
     paymentCanceled: '支払いをキャンセルしました',
-    upgradedPrefix: 'アップグレード:',
-    upgradedSuffix: '! 購読が有効になりました',
+    upgradedPrefix: '決済画面から戻りました',
+    upgradedSuffix: '。現在のプランをご確認ください。',
   },
   cases: {
     title: '事例ライブラリ',
     titlePublic: '注目の事例',
-    subtitle: '青楓のパートナーとクリエイターより',
-    subtitleReuse: '青楓のパートナーとクリエイターより · クリックでアイデアを再利用',
+    subtitle: '制作例と絵コンテを見る',
+    subtitleReuse: '作例を選び、アイデアを活用しましょう。',
     copyPrompt: 'プロンプトをコピー',
     copied: 'コピー済み',
     usePrompt: 'これで作成',
   },
   home: {
-    heroTagline1: '/ AIショートドラマ制作コンソール — 生成のその先へ',
-    heroTagline2: 'テンポ監査 · 品質ゲート · キャラ顔ロック一貫性 · AAF/EDLでNLEへ · チーム協業 — 「作れる」を「納品できる」に。',
-    heroEngines: '生成レイヤー · 最強エンジンを接続(BYOキー)',
+    heroTagline1: '脚本から映像までを手がける AI アニメーションスタジオ',
+    heroTagline2: 'カットとテンポを調整し、チームで映像を確認。AAF や EDL で編集を続けられます。',
+    heroEngines: 'モデルを接続できます。提供元の利用料金をご確認ください。',
     heroCtaCreate: '作成を始める →',
     heroCtaCases: '作品を見る',
     featureTitle: '映画監督のようにテンポを操る',
     featureSubtitle: '脚本・絵コンテ・アニメ・効果音まで、全工程をビジュアルに共同編集。',
     agentsTitle: 'AIアニメーション・エージェントチーム',
-    agentsSubtitle: 'すべての役割がリアルタイムで協働。',
+    agentsSubtitle: '脚本、絵コンテ、音声を段階的に制作します。',
     lensCaption: 'レンズボックス: カメラの動き・焦点距離・アングルをカスタマイズ',
     lensTitle: 'カメラ言語をすべてのフレームに統一',
     lensDesc: 'スタイル・色・カメラワークのルールを統一。',
@@ -1990,7 +2000,7 @@ const ja: Translations = {
     vibeTitle: 'ムードとリズムをリアルタイムでプレビュー',
     vibeDesc: '映像・カメラ・音楽が一体となって感情を動かす。',
     casesTitle: '注目の事例',
-    casesSubtitle: '青楓のパートナーとクリエイターより。',
+    casesSubtitle: '制作例と絵コンテを見る',
     casesTryNow: '今すぐ体験',
     ctaTitle: '物語をアニメーションに',
     ctaDesc: '今すぐ最初のAIコミックドラマを始めよう',
@@ -2001,26 +2011,26 @@ const ja: Translations = {
     badge: '料金プラン',
     titleLead: 'あなたに合った',
     titleHighlight: '制作プランを選ぶ',
-    subtitle: '無料トライアルから企業向けセルフホストまで、青楓は各クリエイターに最適なAIコミック制作プランを提供します。',
+    subtitle: 'この環境のプランと利用上限を比較できます。Wind Comic のソースコードは MIT ライセンスで公開されています。',
     custom: 'カスタム',
     customNote: '要見積もり、営業へお問い合わせ',
     free: '無料',
     startUsing: '使ってみる',
     apiAccess: 'API アクセス',
     commercialLicense: '商用ライセンス',
-    footnote: '全プランに 24 時間 365 日の AI エンジンサポート付き · 支払い後すぐ有効 · いつでも解約可能',
+    footnote: '表示価格は人民元です。決済画面で請求額をご確認ください。モデル利用料は別途発生する場合があります。予算は前払い残高ではありません。',
     faqTitle: 'よくある質問',
     faq: [
-      { q: '無料プランの制限は？', a: '無料プランは月に3プロジェクト、キャラクターライブラリは最大5体、動画の書き出しは720p、青楓のウォーターマーク付きです。個人のお試しに最適です。' },
-      { q: 'アップグレード後すぐ新機能を使えますか？', a: 'はい。支払いが完了すると、該当プランの特典がすぐに有効になります。審査待ちはありません。' },
-      { q: '生成したコンテンツは商用利用できますか？', a: '生成された素材の著作権は各基盤エンジン(Kling / MiniMax 等)に帰属します。商用利用の可否は各エンジンの利用規約によりますので、必ずご自身でご確認ください。青楓はマルチエージェントの編集・後処理ツールを提供するのみで、生成物の商用権利を保証するものではありません。' },
-      { q: '企業版とプロ版の主な違いは？', a: '企業版はセルフホストに対応し、AIシステム一式を自社のプライベートサーバーに導入できます。さらにカスタムAIエージェント開発、SLA保証、専任のカスタマーサクセスマネージャーが付きます。' },
-      { q: 'いつでも解約できますか？', a: 'はい。アカウント設定からいつでも解約できます。解約後も、現在の請求期間の終了までは全機能を利用できます。' },
+      { q: '無料プランの制限は？', a: '購読は不要です。利用状況で予算とプラン上限をご確認ください。モデル実行には料金が発生する場合があります。' },
+      { q: 'プランの反映はどこで確認できますか？', a: '決済サービスの通知を受けると契約ページに反映されます。再読み込みしても変わらない場合は管理者にご連絡ください。' },
+      { q: '生成した作品は商用利用できますか？', a: commercialUse.ja },
+      { q: 'セルフホストには法人プランが必要ですか？', a: '公開版は導入ガイドに従ってご自身で運用できます。導入代行や運用支援の範囲は個別の契約によります。' },
+      { q: '契約の変更や解約はどうすればよいですか？', a: 'Stripe のカスタマーポータルが有効な場合は、そこで契約や支払い方法を管理できます。利用できない場合は管理者にご相談ください。' },
     ],
     moreTitle: '他にご質問は？',
-    moreDesc: '私たちのチームがいつでもお答えします',
+    moreDesc: '料金や利用開始については管理者にお問い合わせください。',
     contactSupport: 'サポートに連絡',
-    alertPayment: '決済は未導入です。現在は無料 / セルフホスト版です。',
+    alertPayment: 'この環境ではこのプランのオンライン決済が設定されていません。',
   },
   help: {
     examples: 'サンプル作品',
@@ -2029,21 +2039,21 @@ const ja: Translations = {
     searchPlaceholder: 'ヘルプ記事を検索...',
     quickGuides: 'クイックガイド',
     guides: [
-      { title: 'クイックスタート', description: '5分で最初のAIコミックドラマを作成' },
+      { title: 'クイックスタート', description: 'サンプルを読み込み、カットの編集と書き出しを試します。' },
       { title: '制作ガイド', description: 'AIコミック制作のコツとベストプラクティスを習得' },
       { title: 'コミュニティチュートリアル', description: 'クリエイターコミュニティからの経験談' },
     ],
     faqTitle: 'よくある質問',
     faqs: [
-      { q: '最初のプロジェクトはどう始めますか？', a: '「作成を始める」をクリックし、ストーリーのアイデアを入力、動画エンジンを選ぶと、AIが完全なコミックドラマを自動生成します。' },
-      { q: '対応している動画エンジンは？', a: 'Minimax、Vidu、可灵 AI など複数の動画エンジンに対応しています。ニーズに合わせて選べます。' },
-      { q: 'プロジェクト生成にかかる時間は？', a: '通常5〜15分です。プロジェクトの複雑さと選んだ動画エンジンによって変わります。' },
+      { q: '最初のプロジェクトはどう始めますか？', a: 'プロジェクト画面でサンプルを読み込み、操作を試せます。実際に生成する前にモデル設定と予算をご確認ください。' },
+      { q: '対応している動画エンジンは？', a: 'MiniMax、Vidu、Kling などに対応しています。実際に使えるモデルと料金は設定や提供元の契約によります。' },
+      { q: 'プロジェクト生成にかかる時間は？', a: 'カット数、モデル、待ち行列で異なります。ジョブ画面で進捗を確認できます。' },
       { q: 'AIが生成した内容を編集できますか？', a: 'はい。脚本の編集、キャラクターデザインの調整、絵コンテの修正ができ、制作を完全にコントロールできます。' },
-      { q: '生成した作品は商用利用できますか？', a: '生成物の著作権は各生成エンジンに帰属します。商用利用の可否は各エンジンの規約をご確認ください。青楓は編集・後処理ツールを提供するのみです。' },
-      { q: '作品はどう書き出しますか？', a: 'プロジェクト詳細ページの「ダウンロード」をクリックすると、動画・画像・脚本などすべての素材を書き出せます。' },
+      { q: '生成した作品は商用利用できますか？', a: commercialUse.ja },
+      { q: '作品はどう書き出しますか？', a: 'プロジェクトの納品画面から動画や素材の書き出しを選びます。' },
     ],
     moreTitle: '他にご質問は？',
-    moreDesc: 'サポートチームがいつでもお手伝いします',
+    moreDesc: '再現手順を添えてください。共有前に認証情報や非公開の内容を削除してください。',
     sendEmail: 'メールを送る',
     liveChat: 'オンラインサポート',
   },
@@ -2051,7 +2061,7 @@ const ja: Translations = {
     title: '注目の作品',
     subtitle: 'AIが創作した素晴らしいコミックドラマを探そう',
     ctaTitle: '自分の作品を作る準備はできましたか？',
-    ctaDesc: '数千人のクリエイターに加わり、AIコミック制作の旅を始めよう',
+    ctaDesc: 'アイデアから最初のアニメーションを作りましょう。',
     ctaButton: '今すぐ作成を始める',
   },
 
@@ -2118,7 +2128,7 @@ const ja: Translations = {
       thisMonthBudget: "今月の予算",
       quotaTitle: "今月のクォータ",
       quotaUnlimited: "無制限",
-      quotaExceeded: "プラン上限を超過 — チャージまたは低コストエンジンへ",
+      quotaExceeded: "プラン上限に達しました。使用量と予算をご確認ください。",
       quotaNearLimit: "プラン上限に接近",
       quotaOfCeiling: "プラン上限",
       projectedEndPrefix: "月末予測",
@@ -2179,7 +2189,7 @@ const ja: Translations = {
       rollbackDefault: "（コードデフォルトに戻す）",
       checkedAt: "プローブ時刻:",
       cachedNote: "· キャッシュ結果（「再プローブ」で強制更新）",
-      footer: "· ダッシュボードは残高の読み取り専用です。API キーは保存・送信されません。",
+      footer: "結果は設定により異なります。料金と利用枠は各提供元でご確認ください。",
       scanFailed: "スキャン失敗",
       upgradeFailed: "アップグレード失敗",
       upgradeFailedLogin: "アップグレード失敗（ログインが必要）",
@@ -2297,7 +2307,7 @@ const ko: Translations = {
     "demoMode": "데모 모드",
     "demoEnginesOff": "엔진이 설정되지 않음",
     "demoPlaceholder": "생성 시 자리 표시 에셋이 사용됩니다",
-    "demoLipsyncReady": "립싱크 렌더링이 바로 사용 가능합니다",
+    "demoLipsyncReady": "립싱크는 모델 및 언어 설정에 따라 달라집니다",
     "demoHowToEnable": "활성화 방법",
     "demoImage": "이미지",
     "demoVideo": "비디오",
@@ -2323,7 +2333,7 @@ const ko: Translations = {
     "reset": "초기화"
   },
   "brand": {
-    "studio": "AI 만화 스튜디오"
+    "studio": "Wind Comic"
   },
   "nav": {
     "home": "홈",
@@ -2341,7 +2351,7 @@ const ko: Translations = {
   "create": {
     "badge": "AI 창작 스튜디오",
     "title": "창작 여정을 시작하세요",
-    "subtitle": "스토리 아이디어를 입력하면 AI 팀이 완성된 만화 드라마를 만들어 드립니다",
+    "subtitle": "아이디어를 입력하거나 대본을 가져와 장면별로 애니메이션을 만드세요.",
     "ideaLabel": "스토리 아이디어",
     "ideaPlaceholder": "예: 시간 여행자의 사랑 이야기...",
     "videoProviderLabel": "비디오 생성 엔진",
@@ -2364,7 +2374,7 @@ const ko: Translations = {
     "title": "창작 현황",
     "subtitle": "멀티 에이전트 AI 엔진 — 아이디어에서 완성작까지 원스톱 만화 제작 라인",
     "quickStartTitle": "창작 시작",
-    "quickStartSubtitle": "아이디어를 입력하면 7인 AI 팀이 제작합니다",
+    "quickStartSubtitle": "아이디어나 대본을 바탕으로 장면과 음성을 구성하세요.",
     "statProjects": "내 프로젝트",
     "statProjectsSub": "진행 중인 만화 프로젝트",
     "statGenerations": "생성 횟수",
@@ -2384,8 +2394,8 @@ const ko: Translations = {
     "title": "설정",
     "subtitle": "앱 환경설정 및 계정 설정을 관리하세요",
     "general": "일반",
-    "generalDesc": "언어 및 지역 설정",
-    "language": "언어",
+    "generalDesc": "화면 언어를 변경해도 대본과 음성은 그대로 유지됩니다.",
+    "language": "화면 언어",
     "appearance": "외관",
     "appearanceDesc": "인터페이스 테마 변경",
     "theme": "테마",
@@ -2410,9 +2420,9 @@ const ko: Translations = {
     "billing": "청구 및 구독",
     "billingDesc": "구독 플랜 관리",
     "freePlan": "무료 플랜",
-    "currentPlan": "현재 플랜",
-    "freeQuota": "월 10개 프로젝트",
-    "upgradePro": "Pro로 업그레이드",
+    "currentPlan": "현재 플랜 보기",
+    "freeQuota": "무료 플랜은 구독이 필요 없습니다. 실제 모델 사용 시 요금이 발생할 수 있습니다.",
+    "upgradePro": "플랜 비교",
     "saved": "설정이 저장되었습니다",
     "savedDesc": "환경설정이 업데이트되었습니다",
     "resetDone": "설정이 초기화되었습니다"
@@ -2442,41 +2452,41 @@ const ko: Translations = {
   "billing": {
     "title": "구독 관리",
     "currentTier": "현재 플랜: ",
-    "paymentNote": "Stripe Checkout으로 결제; 취소 또는 카드 변경은 Stripe Customer Portal에서 진행",
+    "paymentNote": "온라인 구독은 Stripe가 설정된 경우에만 가능합니다. 결제 시 금액과 통화를 확인하세요.",
     "recommended": "추천",
     "currentBadge": "현재",
     "contactUs": "문의하기",
     "perMonth": "/월",
     "alreadyThis": "현재 플랜",
     "freeNoPurchase": "무료 · 구매 불필요",
-    "businessTalk": "영업팀 문의",
+    "businessTalk": "결제 시 견적 확인",
     "upgradeTo": "업그레이드:",
-    "portalNote": "Stripe Customer Portal에서 업그레이드, 다운그레이드, 취소 또는 결제 수단 변경; 자체 호스팅 시 STRIPE_PORTAL_LINK 설정 필요.",
+    "portalNote": "Stripe 고객 포털을 사용할 수 있다면 구독과 결제 수단을 관리할 수 있습니다. 사용할 수 없다면 관리자에게 문의하세요.",
     "openPortal": "Stripe Customer Portal 열기",
     "checkoutFailed": "결제 실패",
     "paymentCanceled": "결제가 취소되었습니다",
-    "upgradedPrefix": "업그레이드 완료:",
-    "upgradedSuffix": "! 구독이 활성화되었습니다"
+    "upgradedPrefix": "결제 페이지에서 돌아왔습니다",
+    "upgradedSuffix": ". 현재 플랜을 확인하세요."
   },
   "cases": {
     "title": "쇼케이스",
     "titlePublic": "추천 케이스",
-    "subtitle": "QingFeng 파트너 및 크리에이터의 작품",
-    "subtitleReuse": "QingFeng 파트너 및 크리에이터 · 클릭하여 아이디어 재사용",
+    "subtitle": "프로젝트와 스토리보드 예시를 살펴보세요",
+    "subtitleReuse": "예시를 선택해 아이디어를 재사용하세요.",
     "copyPrompt": "프롬프트 복사",
     "copied": "복사됨",
     "usePrompt": "이걸로 만들기"
   },
   "home": {
-    "heroTagline1": "/ AI 단편 드라마 제작 콘솔 — 생성을 넘어서",
-    "heroTagline2": "페이싱 감사 · 품질 게이트 · 캐릭터 일관성 고정 · AAF/EDL로 편집 라인 연동 · 팀 워크플로우 — \"생성된다\"를 \"완성된다\"로",
-    "heroEngines": "생성 레이어 · 최강 엔진 직접 연결 (BYO Key)",
+    "heroTagline1": "대본부터 완성 영상까지 만드는 AI 애니메이션 스튜디오",
+    "heroTagline2": "장면과 속도를 조정하고 팀원들과 영상을 검토하세요. AAF 또는 EDL로 내보내 편집을 이어갈 수 있습니다.",
+    "heroEngines": "모델을 연결하세요. 제공업체 요금이 발생할 수 있습니다.",
     "heroCtaCreate": "창작 시작 →",
     "heroCtaCases": "작품 보기",
     "featureTitle": "영화감독처럼 페이싱을 지휘하세요",
     "featureSubtitle": "스크립트, 스토리보드, 애니메이션, 음향 전반의 시각적 협업 워크플로우",
     "agentsTitle": "AI 애니메이션 에이전트 팀",
-    "agentsSubtitle": "모든 역할이 실시간으로 협업합니다",
+    "agentsSubtitle": "대본, 스토리보드, 음성을 단계별로 제작하세요.",
     "lensCaption": "렌즈 박스: 카메라 움직임, 초점 거리, 앵글 커스텀",
     "lensTitle": "모든 프레임에 통일된 시네마틱 언어",
     "lensDesc": "일관된 스타일, 색감, 카메라 무빙 규칙",
@@ -2497,7 +2507,7 @@ const ko: Translations = {
     "vibeTitle": "실시간으로 무드와 리듬 미리보기",
     "vibeDesc": "비주얼, 카메라, 음악이 함께 감정을 이끕니다",
     "casesTitle": "추천 케이스",
-    "casesSubtitle": "QingFeng 파트너 및 크리에이터의 작품",
+    "casesSubtitle": "프로젝트와 스토리보드 예시를 살펴보세요",
     "casesTryNow": "지금 체험",
     "ctaTitle": "스토리를 애니메이션으로",
     "ctaDesc": "지금 바로 첫 AI 만화 드라마를 시작하세요",
@@ -2508,35 +2518,35 @@ const ko: Translations = {
     "badge": "요금제",
     "titleLead": "나에게 맞는 ",
     "titleHighlight": "플랜을 선택하세요",
-    "subtitle": "무료 체험부터 기업 자체 호스팅까지, QingFeng이 모든 크리에이터에게 최적의 AI 만화 제작 플랜을 제공합니다",
+    "subtitle": "이 환경의 플랜과 사용 한도를 비교하세요. Wind Comic 소스 코드는 MIT 라이선스로 공개됩니다.",
     "custom": "맞춤형",
     "customNote": "견적 요청, 영업팀 문의",
     "free": "무료",
     "startUsing": "시작하기",
     "apiAccess": "API 액세스",
     "commercialLicense": "상업용 라이선스",
-    "footnote": "모든 플랜 포함: 24/7 AI 엔진 지원 · 결제 즉시 적용 · 언제든 취소 가능",
+    "footnote": "표시 가격은 중국 위안화(CNY)입니다. 결제 시 최종 금액을 확인하세요. 모델 요금은 별도일 수 있으며 예산은 선불 잔액이 아닙니다.",
     "faqTitle": "자주 묻는 질문",
     "faq": [{
         "q": "무료 플랜의 제한 사항은 무엇인가요?",
-        "a": "무료 플랜은 월 3개 프로젝트, 캐릭터 라이브러리 최대 5개, 720p 비디오 내보내기, QingFeng 워터마크가 포함됩니다. 개인 체험에 적합합니다."
+        "a": "구독은 필요 없습니다. 사용량 페이지에서 예산과 플랜 한도를 확인하세요. 실제 모델 호출에는 요금이 발생할 수 있습니다."
       }, {
-        "q": "업그레이드 후 바로 새 기능을 사용할 수 있나요?",
-        "a": "네. 결제가 완료되면 해당 플랜 혜택이 즉시 활성화됩니다 — 검토 대기 없습니다."
+        "q": "플랜 적용 여부는 어떻게 확인하나요?",
+        "a": "결제 서비스가 확인하면 구독 페이지에 새 플랜이 표시됩니다. 새로고침 후에도 바뀌지 않으면 관리자에게 문의하세요."
       }, {
-        "q": "Pro 상업용 라이선스는 어디까지 적용되나요?",
-        "a": "Pro 상업용 라이선스를 통해 QingFeng으로 생성한 콘텐츠를 광고, 브랜딩, 영상 배급 등 상업 목적으로 사용할 수 있습니다. 단, 소스 모델 재훈련 권리는 포함되지 않습니다."
+        "q": "생성한 작품을 상업적으로 사용할 수 있나요?",
+        "a": commercialUse.ko
       }, {
-        "q": "Enterprise와 Pro의 차이점은 무엇인가요?",
-        "a": "Enterprise는 자체 호스팅을 지원합니다 — 전체 AI 시스템을 자체 프라이빗 서버에 배포하고, 맞춤 AI 에이전트 개발, SLA 보장, 전담 고객 성공 매니저 서비스가 포함됩니다."
+        "q": "직접 호스팅하려면 기업 플랜이 필요한가요?",
+        "a": "배포 가이드에 따라 오픈 소스 버전을 직접 운영할 수 있습니다. 맞춤 배포, 운영 및 지원 범위는 서비스 계약에 따라 다릅니다."
       }, {
-        "q": "구독을 언제든 취소할 수 있나요?",
-        "a": "네. 계정 설정에서 언제든 취소할 수 있습니다. 취소 후 현재 결제 주기가 끝날 때까지 모든 기능을 이용할 수 있습니다."
+        "q": "구독을 변경하거나 취소하려면 어떻게 하나요?",
+        "a": "Stripe 고객 포털을 사용할 수 있다면 구독과 결제 수단을 관리할 수 있습니다. 사용할 수 없다면 관리자에게 문의하세요."
       }],
     "moreTitle": "더 궁금한 점이 있나요?",
-    "moreDesc": "팀이 언제든 도움을 드립니다",
+    "moreDesc": "요금이나 설정은 관리자에게 문의하세요.",
     "contactSupport": "고객 지원 문의",
-    "alertPayment": "결제는 아직 연동되지 않았습니다 — 현재 무료 / 셀프 호스팅입니다."
+    "alertPayment": "이 환경에서는 이 플랜의 온라인 결제를 사용할 수 없습니다."
   },
   "help": {
     "examples": "예시 작품",
@@ -2546,7 +2556,7 @@ const ko: Translations = {
     "quickGuides": "빠른 가이드",
     "guides": [{
         "title": "빠른 시작",
-        "description": "5분 만에 첫 AI 만화 드라마 만들기"
+        "description": "샘플을 가져와 장면 편집과 내보내기를 연습하세요."
       }, {
         "title": "창작 가이드",
         "description": "AI 만화 창작 기술과 모범 사례 익히기"
@@ -2557,25 +2567,25 @@ const ko: Translations = {
     "faqTitle": "자주 묻는 질문",
     "faqs": [{
         "q": "첫 프로젝트는 어떻게 시작하나요?",
-        "a": "\"창작 시작\"을 클릭하고 스토리 아이디어를 입력한 뒤 비디오 엔진을 선택하면 AI가 완성된 만화 드라마를 생성합니다."
+        "a": "프로젝트에서 샘플을 가져와 연습하세요. 실제 생성 전에 모델 설정과 예산을 확인하세요."
       }, {
         "q": "지원하는 비디오 엔진은 무엇인가요?",
-        "a": "Minimax, Vidu, Kling AI 등 여러 엔진을 지원합니다 — 필요에 맞는 엔진을 선택하세요."
+        "a": "MiniMax, Vidu, Kling 등을 연결할 수 있습니다. 이용 가능한 모델과 요금은 설정과 제공업체 계정에 따라 다릅니다."
       }, {
         "q": "프로젝트 생성에 얼마나 걸리나요?",
-        "a": "보통 5~15분 정도이며, 프로젝트 복잡도와 선택한 비디오 엔진에 따라 다릅니다."
+        "a": "장면 수, 모델, 대기열에 따라 다릅니다. 작업 페이지에서 진행 상황을 확인하세요."
       }, {
         "q": "AI가 생성한 콘텐츠를 편집할 수 있나요?",
         "a": "네 — 스크립트 편집, 캐릭터 디자인 조정, 스토리보드 수정이 가능합니다. 창작 과정을 완전히 제어할 수 있습니다."
       }, {
-        "q": "작품을 상업적으로 사용할 수 있나요?",
-        "a": "생성된 자산의 저작권은 각 기반 엔진(Kling / MiniMax 등)에 귀속됩니다. 상업적 사용 가능 여부는 각 엔진의 이용약관에 따르므로 반드시 직접 확인하세요. QingFeng은 멀티 에이전트 편집·후처리 도구만 제공하며 생성물의 상업적 권리를 보장하지 않습니다."
+        "q": "생성한 작품을 상업적으로 사용할 수 있나요?",
+        "a": commercialUse.ko
       }, {
         "q": "작품을 어떻게 내보내나요?",
-        "a": "프로젝트 상세 페이지에서 \"다운로드\"를 클릭하면 비디오, 이미지, 스크립트 및 모든 에셋을 내보낼 수 있습니다."
+        "a": "프로젝트의 납품 영역에서 영상이나 소재 내보내기를 선택하세요."
       }],
     "moreTitle": "더 궁금한 점이 있나요?",
-    "moreDesc": "지원팀이 언제든 도움을 드릴 준비가 되어 있습니다",
+    "moreDesc": "문제를 재현하는 방법을 적어 주세요. 공유 전 인증 정보와 비공개 내용을 삭제하세요.",
     "sendEmail": "이메일 보내기",
     "liveChat": "실시간 채팅"
   },
@@ -2583,7 +2593,7 @@ const ko: Translations = {
     "title": "추천 작품",
     "subtitle": "AI가 만든 멋진 만화 드라마를 탐험해 보세요",
     "ctaTitle": "나만의 작품을 만들 준비가 되셨나요?",
-    "ctaDesc": "수천 명의 크리에이터와 함께 AI 만화 여정을 시작하세요",
+    "ctaDesc": "아이디어로 첫 애니메이션 장면을 만드세요.",
     "ctaButton": "지금 창작 시작"
   },
   "visionAudit": {
@@ -2649,7 +2659,7 @@ const ko: Translations = {
     "thisMonthBudget": "이번 달 예산",
     "quotaTitle": "이번 달 할당량",
     "quotaUnlimited": "무제한",
-    "quotaExceeded": "플랜 상한 초과 — 충전 또는 경제형 엔진으로 전환",
+    "quotaExceeded": "플랜 한도에 도달했습니다. 사용량과 예산을 확인하세요.",
     "quotaNearLimit": "플랜 상한 근접",
     "quotaOfCeiling": "플랜 상한",
     "projectedEndPrefix": "예상 월말 지출",
@@ -2710,7 +2720,7 @@ const ko: Translations = {
     "rollbackDefault": "(코드 기본값 복원)",
     "checkedAt": "탐색 시각",
     "cachedNote": "· 캐시된 결과 (\"재탐색\" 클릭 시 강제 새로고침)",
-    "footer": "· 대시보드는 할당량 읽기 전용으로 API 키를 저장하거나 전송하지 않습니다.",
+    "footer": "설정에 따라 결과가 달라집니다. 요금과 한도는 각 제공업체에서 확인하세요.",
     "scanFailed": "스캔 실패",
     "upgradeFailed": "업그레이드 실패",
     "upgradeFailedLogin": "업그레이드 실패 (로그인 필요)",
@@ -2825,7 +2835,7 @@ const ru: Translations = {
     "demoMode": "Демо-режим",
     "demoEnginesOff": "движок(и) не настроен(ы)",
     "demoPlaceholder": "в генерации будут использоваться placeholder-ресурсы",
-    "demoLipsyncReady": "синхронизация губ работает из коробки",
+    "demoLipsyncReady": "Синхронизация губ зависит от модели и языка",
     "demoHowToEnable": "Как активировать",
     "demoImage": "изображение",
     "demoVideo": "видео",
@@ -2851,7 +2861,7 @@ const ru: Translations = {
     "reset": "Сбросить"
   },
   "brand": {
-    "studio": "AI Comic Studio"
+    "studio": "Wind Comic"
   },
   "nav": {
     "home": "Главная",
@@ -2869,7 +2879,7 @@ const ru: Translations = {
   "create": {
     "badge": "AI-студия создания",
     "title": "Начните свой творческий путь",
-    "subtitle": "Опишите идею — AI-команда создаст для вас полноценный комикс-сериал",
+    "subtitle": "Опишите идею или импортируйте сценарий и создайте анимацию по кадрам.",
     "ideaLabel": "Идея истории",
     "ideaPlaceholder": "Например: история любви путешественника во времени...",
     "videoProviderLabel": "Движок генерации видео",
@@ -2892,7 +2902,7 @@ const ru: Translations = {
     "title": "Обзор создания",
     "subtitle": "Мультиагентный AI-движок — конвейер от идеи до готового фильма",
     "quickStartTitle": "Начать создание",
-    "quickStartSubtitle": "Введите идею — команда из 7 AI-агентов создаст её за вас",
+    "quickStartSubtitle": "Наметьте кадры и озвучку по идее или сценарию.",
     "statProjects": "Мои проекты",
     "statProjectsSub": "Комикс-проекты в работе",
     "statGenerations": "Генераций",
@@ -2912,8 +2922,8 @@ const ru: Translations = {
     "title": "Настройки",
     "subtitle": "Управляйте предпочтениями приложения и параметрами аккаунта",
     "general": "Основные",
-    "generalDesc": "Язык и региональные настройки",
-    "language": "Язык",
+    "generalDesc": "Язык интерфейса не влияет на сценарий и озвучку.",
+    "language": "Язык интерфейса",
     "appearance": "Внешний вид",
     "appearanceDesc": "Настройте тему интерфейса",
     "theme": "Тема",
@@ -2938,9 +2948,9 @@ const ru: Translations = {
     "billing": "Оплата и подписка",
     "billingDesc": "Управление подпиской",
     "freePlan": "Бесплатный план",
-    "currentPlan": "Текущий план",
-    "freeQuota": "10 проектов в месяц",
-    "upgradePro": "Перейти на Pro",
+    "currentPlan": "Посмотреть текущий тариф",
+    "freeQuota": "Бесплатный тариф не требует подписки. Провайдеры могут взимать плату за генерацию.",
+    "upgradePro": "Сравнить тарифы",
     "saved": "Настройки сохранены",
     "savedDesc": "Ваши предпочтения обновлены",
     "resetDone": "Настройки сброшены"
@@ -2970,41 +2980,41 @@ const ru: Translations = {
   "billing": {
     "title": "Подписка",
     "currentTier": "Текущий план: ",
-    "paymentNote": "Оплата через Stripe Checkout; отмена или смена карты — через Stripe Customer Portal",
+    "paymentNote": "Онлайн-подписка доступна при подключении Stripe. Проверьте сумму и валюту при оплате.",
     "recommended": "Рекомендовано",
     "currentBadge": "Текущий",
     "contactUs": "Связаться с нами",
     "perMonth": "/мес",
     "alreadyThis": "Текущий план",
     "freeNoPurchase": "Бесплатно · без покупки",
-    "businessTalk": "Связаться с продажами",
+    "businessTalk": "Уточнить цену при оплате",
     "upgradeTo": "Перейти на",
-    "portalNote": "Повышение, понижение, отмена и смена оплаты — в Stripe Customer Portal; для self-hosting требуется STRIPE_PORTAL_LINK.",
+    "portalNote": "Если портал Stripe доступен, управляйте подпиской и способом оплаты в нём. В остальных случаях обратитесь к администратору.",
     "openPortal": "Открыть Stripe Customer Portal",
     "checkoutFailed": "Ошибка оформления",
     "paymentCanceled": "Оплата отменена",
-    "upgradedPrefix": "Переход на",
-    "upgradedSuffix": "! Подписка активна"
+    "upgradedPrefix": "Возврат со страницы оплаты",
+    "upgradedSuffix": ". Проверьте текущий тариф."
   },
   "cases": {
     "title": "Витрина",
     "titlePublic": "Избранные работы",
-    "subtitle": "От партнёров и авторов QingFeng",
-    "subtitleReuse": "От партнёров и авторов QingFeng · нажмите, чтобы использовать идею",
+    "subtitle": "Посмотрите примеры проектов и раскадровок",
+    "subtitleReuse": "Выберите пример, чтобы использовать его идею.",
     "copyPrompt": "Скопировать промпт",
     "copied": "Скопировано",
     "usePrompt": "Использовать"
   },
   "home": {
-    "heroTagline1": "/ Консоль производства AI-сериалов — не просто генерация",
-    "heroTagline2": "Аудит темпа · контроль качества · консистентность персонажей · AAF/EDL в монтаж · командная работа — от «генерирует» до «сдаёт».",
-    "heroEngines": "Слой генерации · подключи лучшие движки (BYO key)",
+    "heroTagline1": "ИИ-студия анимации от сценария до готового фильма",
+    "heroTagline2": "Планируйте кадры, меняйте темп и обсуждайте монтаж с командой. Экспортируйте AAF или EDL для дальнейшей работы.",
+    "heroEngines": "Подключите модели. Провайдер может взимать плату.",
     "heroCtaCreate": "Начать создание →",
     "heroCtaCases": "Смотреть работы",
     "featureTitle": "Управляй темпом как режиссёр",
     "featureSubtitle": "Визуальный совместный воркфлоу: сценарий, раскадровка, анимация и звук.",
     "agentsTitle": "Команда AI-агентов анимации",
-    "agentsSubtitle": "Каждая роль сотрудничает в реальном времени.",
+    "agentsSubtitle": "Работайте поэтапно над сценарием, раскадровкой и озвучкой.",
     "lensCaption": "Блок линз: настройка движения камеры, фокусного расстояния и угла",
     "lensTitle": "Кинематографический язык, единый для каждого кадра",
     "lensDesc": "Единый стиль, цвет и правила движения камеры.",
@@ -3025,7 +3035,7 @@ const ru: Translations = {
     "vibeTitle": "Настроение и ритм в реальном времени",
     "vibeDesc": "Визуал, камера и музыка вместе передают эмоцию.",
     "casesTitle": "Избранные работы",
-    "casesSubtitle": "От партнёров и авторов QingFeng.",
+    "casesSubtitle": "Посмотрите примеры проектов и раскадровок",
     "casesTryNow": "Попробовать",
     "ctaTitle": "Превратите историю в анимацию",
     "ctaDesc": "Создайте свой первый AI-комикс прямо сейчас",
@@ -3036,35 +3046,35 @@ const ru: Translations = {
     "badge": "Тарифы",
     "titleLead": "Выберите ",
     "titleHighlight": "подходящий план",
-    "subtitle": "От бесплатного доступа до корпоративного self-hosting — QingFeng предлагает каждому автору оптимальный план.",
+    "subtitle": "Сравните тарифы и лимиты этой установки. Исходный код Wind Comic доступен по лицензии MIT.",
     "custom": "Индивидуальный",
     "customNote": "Цена по запросу, свяжитесь с продажами",
     "free": "Бесплатно",
     "startUsing": "Начать",
     "apiAccess": "Доступ к API",
     "commercialLicense": "Коммерческая лицензия",
-    "footnote": "Все планы включают поддержку AI-движка 24/7 · вступает в силу сразу после оплаты · отмена в любое время",
+    "footnote": "Цены указаны в юанях. Уточните сумму при оплате. Возможны отдельные счета за модели. Бюджет не является предоплатой.",
     "faqTitle": "Часто задаваемые вопросы",
     "faq": [{
         "q": "Каковы ограничения бесплатного плана?",
-        "a": "Бесплатный план позволяет 3 проекта в месяц, до 5 персонажей в библиотеке, экспорт видео в 720p и включает водяной знак QingFeng. Подходит для личного ознакомления."
+        "a": "Подписка не нужна. Проверьте бюджет и лимиты в разделе расходов. Вызовы моделей могут быть платными."
       }, {
-        "q": "Могу ли я использовать новые функции сразу после перехода на платный план?",
-        "a": "Да. После успешной оплаты преимущества соответствующего плана активируются немедленно — проверка не требуется."
+        "q": "Как проверить, что тариф изменился?",
+        "a": "Новый тариф отобразится после подтверждения платёжной службы. Обновите страницу. Если тариф не изменился, обратитесь к администратору."
       }, {
-        "q": "Можно ли использовать сгенерированный контент в коммерческих целях?",
-        "a": "Авторские права на сгенерированные материалы принадлежат базовым движкам (Kling, MiniMax и др.). Возможность коммерческого использования зависит от условий каждого движка — проверяйте их самостоятельно. QingFeng предоставляет только инструменты оркестрации и постобработки и не гарантирует коммерческих прав на контент."
+        "q": "Можно ли использовать работу в коммерческих целях?",
+        "a": commercialUse.ru
       }, {
-        "q": "Чем Enterprise отличается от Pro?",
-        "a": "Enterprise поддерживает self-hosting — развёртывание полной AI-системы на ваших серверах — плюс разработку кастомных AI-агентов, гарантии SLA и выделенного менеджера по работе с клиентами."
+        "q": "Нужен ли корпоративный тариф для самостоятельного размещения?",
+        "a": "Открытую версию можно запустить по инструкции. Объём услуг по развёртыванию и поддержке зависит от договора."
       }, {
-        "q": "Могу ли я отменить подписку в любое время?",
-        "a": "Да. Отменить подписку можно в настройках аккаунта в любое время. После отмены доступ сохраняется до конца текущего расчётного периода."
+        "q": "Как изменить или отменить подписку?",
+        "a": "Если портал Stripe доступен, управляйте подпиской и способом оплаты в нём. В остальных случаях обратитесь к администратору."
       }],
     "moreTitle": "Остались вопросы?",
-    "moreDesc": "Наша команда всегда готова помочь",
+    "moreDesc": "По вопросам оплаты и подключения обратитесь к администратору.",
     "contactSupport": "Связаться с поддержкой",
-    "alertPayment": "Оплата ещё не подключена — сейчас это бесплатная / самостоятельно размещаемая версия."
+    "alertPayment": "Для этого тарифа онлайн-оплата не настроена."
   },
   "help": {
     "examples": "Примеры",
@@ -3074,7 +3084,7 @@ const ru: Translations = {
     "quickGuides": "Быстрые руководства",
     "guides": [{
         "title": "Быстрый старт",
-        "description": "Создайте первый AI-комикс за 5 минут"
+        "description": "Импортируйте пример и попробуйте изменить и экспортировать кадр."
       }, {
         "title": "Руководство по созданию",
         "description": "Техники и лучшие практики AI-создания комиксов"
@@ -3085,25 +3095,25 @@ const ru: Translations = {
     "faqTitle": "Часто задаваемые вопросы",
     "faqs": [{
         "q": "Как начать первый проект?",
-        "a": "Нажмите «Начать создание», введите идею истории, выберите видеодвижок — AI создаст для вас полный комикс-сериал."
+        "a": "Импортируйте пример из раздела проектов. Перед генерацией проверьте настройки моделей и бюджет."
       }, {
         "q": "Какие видеодвижки поддерживаются?",
-        "a": "Поддерживаются Minimax, Vidu, Kling AI и другие — выберите тот, что подходит именно вам."
+        "a": "Доступны интеграции с MiniMax, Vidu и Kling. Набор моделей и цены зависят от настроек и аккаунтов провайдеров."
       }, {
         "q": "Сколько времени занимает генерация проекта?",
-        "a": "Обычно 5–15 минут, в зависимости от сложности проекта и выбранного движка."
+        "a": "Срок зависит от числа кадров, модели и очереди. Следите за ходом работы на странице задач."
       }, {
         "q": "Можно ли редактировать AI-контент?",
         "a": "Да — вы можете редактировать сценарий, дизайн персонажей и раскадровку, сохраняя полный контроль."
       }, {
-        "q": "Можно ли использовать работы в коммерческих целях?",
-        "a": "Авторские права на контент принадлежат генерирующим движкам. Проверяйте условия каждого движка для коммерческого использования; QingFeng предоставляет только инструменты редактирования и постобработки."
+        "q": "Можно ли использовать работу в коммерческих целях?",
+        "a": commercialUse.ru
       }, {
         "q": "Как экспортировать работу?",
-        "a": "На странице проекта нажмите «Скачать» — будут экспортированы видео, изображения, сценарий и все ресурсы."
+        "a": "Откройте проект и выберите доступный вариант экспорта фильма или материалов в разделе выдачи."
       }],
     "moreTitle": "Остались вопросы?",
-    "moreDesc": "Наша команда поддержки всегда готова помочь",
+    "moreDesc": "Опишите шаги для воспроизведения ошибки. Удалите конфиденциальные данные перед отправкой.",
     "sendEmail": "Написать email",
     "liveChat": "Онлайн-чат"
   },
@@ -3111,7 +3121,7 @@ const ru: Translations = {
     "title": "Избранные работы",
     "subtitle": "Исследуйте потрясающие комикс-сериалы, созданные AI",
     "ctaTitle": "Готовы создать своё?",
-    "ctaDesc": "Присоединитесь к тысячам авторов и начните свой AI-комикс путь",
+    "ctaDesc": "Превратите идею в первую анимационную сцену.",
     "ctaButton": "Создать сейчас"
   },
   "visionAudit": {
@@ -3177,7 +3187,7 @@ const ru: Translations = {
     "thisMonthBudget": "Бюджет на месяц",
     "quotaTitle": "Месячная квота",
     "quotaUnlimited": "Без лимита",
-    "quotaExceeded": "Превышен лимит плана — пополните или смените движок",
+    "quotaExceeded": "Достигнут лимит тарифа. Проверьте расходы и бюджет.",
     "quotaNearLimit": "Близко к лимиту плана",
     "quotaOfCeiling": "лимит плана",
     "projectedEndPrefix": "Прогноз на конец месяца",
@@ -3238,7 +3248,7 @@ const ru: Translations = {
     "rollbackDefault": "(восстановить код по умолчанию)",
     "checkedAt": "Проверено в",
     "cachedNote": "· Кэшированный результат (нажмите «Повторная проверка» для обновления)",
-    "footer": "· Панель управления читает только квоты; API-ключи не хранятся и не передаются.",
+    "footer": "Результаты зависят от настроек. Уточняйте расходы и лимиты у провайдера.",
     "scanFailed": "Сканирование не удалось",
     "upgradeFailed": "Обновление не удалось",
     "upgradeFailedLogin": "Обновление не удалось (требуется вход)",
@@ -3341,12 +3351,11 @@ const translations: Record<Locale, Translations> = {
   'zh-TW': zhTW,
   'en': en,
   'ja': ja,
-  // v12.213:ko/ru 全量文案包已成
   'ko': ko,
   'ru': ru,
 };
 
-/** 支持的全部 locale (有序: 简/繁/英/日). */
+/** 支持的全部界面语言，顺序与选择器一致。 */
 export const LOCALES: Locale[] = ['zh-CN', 'zh-TW', 'en', 'ja', 'ko', 'ru'];
 
 /** 语言切换器显示名 (各用自身语言写). */
@@ -3359,39 +3368,29 @@ export const LOCALE_LABELS: Record<Locale, string> = {
   'ru': 'Русский',
 };
 
-/**
- * 任意语言标签 (浏览器 / Accept-Language) → 我们支持的 Locale.
- * zh-TW / zh-Hant / zh-HK → 繁中; 其余 zh → 简中; en* → en; ja* → ja; 兜底 zh-CN.
- */
-export function normalizeLocale(input: string | null | undefined): Locale {
-  const s = (input || '').trim().toLowerCase();
-  if (!s) return 'zh-CN';
-  if (s.startsWith('zh-tw') || s.startsWith('zh-hant') || s.startsWith('zh-hk') || s.startsWith('zh-mo')) return 'zh-TW';
-  if (s.startsWith('zh')) return 'zh-CN';
-  if (s.startsWith('ja')) return 'ja';
-  if (s.startsWith('ko')) return 'ko';
-  if (s.startsWith('ru')) return 'ru';
-  if (s.startsWith('en')) return 'en';
-  // v12.186:未知语言标签回退 en(此前回 zh-CN —— 俄语等非中文用户看全中文 UI);
-  // 空输入仍回 zh-CN(无信号维持主用户群默认)。
-  return 'en';
+/** Parse supported browser tags without matching unrelated prefixes like "kok". */
+function matchLocale(input: string): Locale | undefined {
+  const [language, ...tags] = input.trim().toLowerCase().replace(/_/g, '-').split('-');
+  if (language === 'zh') {
+    if (tags.includes('hans')) return 'zh-CN';
+    return tags.some(tag => ['hant', 'tw', 'hk', 'mo'].includes(tag)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (language === 'ja' || language === 'ko' || language === 'ru' || language === 'en') return language;
 }
 
-/** 解析 Accept-Language 头, 按 q 权重挑第一个我们支持的语言. */
+/** 缺少语言信号时使用简中，暂不支持的界面语言显示英文。 */
+export function normalizeLocale(input: string | null | undefined): Locale {
+  if (!input?.trim()) return 'zh-CN';
+  return matchLocale(input) ?? 'en';
+}
+
 export function resolveLocaleFromHeader(acceptLanguage: string | null | undefined): Locale {
-  if (!acceptLanguage) return 'zh-CN';
-  const parts = acceptLanguage.split(',').map((p) => {
-    const [tag, q] = p.trim().split(';q=');
-    return { tag: tag.trim(), q: q ? parseFloat(q) : 1 };
-  }).sort((a, b) => b.q - a.q);
-  for (const { tag } of parts) {
-    const loc = normalizeLocale(tag);
-    // normalizeLocale 兜底总返 zh-CN; 只有真匹配上才提前返回
-    const s = tag.toLowerCase();
-    if (s.startsWith('zh') || s.startsWith('en') || s.startsWith('ja') || s.startsWith('ko') || s.startsWith('ru')) return loc;
-  }
-  // v12.186:头里全是我们不支持的语言 → 该用户显然非中文用户,回退 en(原 zh-CN)
-  return 'en';
+  if (!acceptLanguage?.trim()) return 'zh-CN';
+  const parts = acceptLanguage.split(',').map(part => {
+    const [tag, weight] = part.trim().split(/;\s*q\s*=\s*/i);
+    return { locale: matchLocale(tag), q: weight === undefined ? 1 : Number(weight) };
+  }).filter(item => item.locale && item.q > 0 && item.q <= 1);
+  return parts.sort((a, b) => b.q - a.q)[0]?.locale ?? 'en';
 }
 
 /** 深合并: 用 locale 覆盖 zhCN base, 缺的 key 自动回退简中 (未来部分翻译也安全). */
@@ -3406,9 +3405,7 @@ function deepMergeFallback(base: any, over: any): any {
 }
 
 export function getTranslations(locale: Locale): Translations {
-  // v12.186:ko/ru 文案包未成 —— 以 en 字典兜底(键级渐进补真文案零结构改动)
-  const effective = (locale === 'ko' || locale === 'ru') ? 'en' : locale;
-  const t = translations[effective as keyof typeof translations];
+  const t = translations[locale];
   if (!t) return translations['zh-CN'];
   // 以 zhCN 为底回退, 防某 locale 漏 key 时出现 undefined
   return deepMergeFallback(zhCN, t) as Translations;

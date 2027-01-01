@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * ResolutionSelector (v2.0 Sprint 0 D5)
  *
@@ -100,14 +102,15 @@ export function ResolutionSelector({
   lockAspectRatio = false,
   className,
 }: ResolutionSelectorProps) {
+  const uiText = useWorkbenchText();
   return (
     <div className={cn('flex flex-col gap-5', className)}>
       {/* 分辨率卡片 */}
       <div>
         <div className="mb-2 flex items-baseline justify-between">
-          <h4 className="text-sm font-semibold text-white">分辨率</h4>
+          <h4 className="text-sm font-semibold text-white">{uiText("分辨率")}</h4>
           <span className="text-xs text-neutral-400">
-            创建最高 720P · 成片后单镜可「4K 重渲」(Seedance 或可灵 · plan-gated)
+            {uiText("创建最高 720P · 成片后单镜可「4K 重渲」(Seedance 或可灵 · plan-gated)")}
           </span>
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3" data-testid="resolution-grid">
@@ -139,7 +142,7 @@ export function ResolutionSelector({
                 <div className="mt-1 text-xs text-neutral-400">{meta.dim}</div>
                 <div className="mt-3 text-[11px] text-neutral-300">{meta.desc}</div>
                 <div className="mt-3 flex items-baseline gap-1 border-t border-white/10 pt-2">
-                  <span className="text-xs text-neutral-400">预估</span>
+                  <span className="text-xs text-neutral-400">{uiText("预估")}</span>
                   <span className="text-sm font-semibold text-[#E8C547]">
                     ¥{cost.toFixed(2)}
                   </span>
@@ -154,9 +157,9 @@ export function ResolutionSelector({
       {/* Aspect Ratio */}
       <div>
         <div className="mb-2 flex items-baseline justify-between">
-          <h4 className="text-sm font-semibold text-white">画面比例</h4>
+          <h4 className="text-sm font-semibold text-white">{uiText("画面比例")}</h4>
           {lockAspectRatio && (
-            <span className="text-[11px] text-neutral-500">此模式强制固定比例</span>
+            <span className="text-[11px] text-neutral-500">{uiText("此模式强制固定比例")}</span>
           )}
         </div>
         <div className="flex gap-2" data-testid="aspect-ratio-row">

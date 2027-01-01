@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 import { memo, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { PipelineNodeData } from '@/types/agents';
@@ -9,6 +12,8 @@ import { ZoomableImage } from '@/components/ui/image-lightbox';
 import { useProjectWorkspaceStore } from '@/lib/store';
 
 function CharacterNodeComponent({ data }: NodeProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const d = data as unknown as PipelineNodeData;
   const characters = d.assets?.filter(a => a.type === 'character') || [];
   // v2.24 D: DNA 重抽 state
@@ -68,12 +73,11 @@ function CharacterNodeComponent({ data }: NodeProps) {
         </div>
         <div className="flex-1">
           <div className="text-sm font-semibold text-white flex items-center gap-2">
-            角色设计师
-            {d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
+            {uiText("角色设计师")}{d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
             {d.status === 'completed' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />}
             {d.status === 'pending' && <Clock className="w-3.5 h-3.5 text-gray-500" />}
           </div>
-          <div className="text-[11px] text-gray-400">角色资产 · 多视角设计</div>
+          <div className="text-[11px] text-gray-400">{uiText("角色资产 · 多视角设计")}</div>
         </div>
         {d.status === 'running' && <span className="text-[10px] text-green-400 font-medium">{d.progress}%</span>}
       </div>
@@ -120,16 +124,16 @@ function CharacterNodeComponent({ data }: NodeProps) {
                         }}
                         disabled={dnaBusy !== null}
                         className="opacity-0 group-hover:opacity-100 transition-opacity inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] bg-white/5 hover:bg-white/15 text-white/70 hover:text-white disabled:opacity-30"
-                        title="重抽 DNA — vision 重跑 8 维, 不重生角色图 (~5-10s)"
+                        title={uiText("重抽 DNA — vision 重跑 8 维, 不重生角色图 (~5-10s)")}
                       >
                         <Sparkles className="w-2.5 h-2.5" />
-                        重抽
+                        {uiText("重抽")}
                       </button>
                     )}
                     {isReExtracting && (
                       <span className="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[9px] bg-white/5 text-white/60">
                         <Loader2 className="w-2.5 h-2.5 animate-spin" />
-                        重抽中
+                        {uiText("重抽中")}
                       </span>
                     )}
                   </div>
@@ -138,7 +142,7 @@ function CharacterNodeComponent({ data }: NodeProps) {
                 <button
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (projectId) regenImage(c.name, c.id, projectId); }}
                   disabled={regenBusy !== null || !projectId}
-                  title="重新生成这张角色图(只换这一张)"
+                  title={uiText("重新生成这张角色图(只换这一张)")}
                   className="opacity-0 group-hover:opacity-100 transition-opacity p-1 rounded-lg hover:bg-white/10 flex-shrink-0 disabled:opacity-30">
                   {regenBusy === c.name ? <Loader2 className="w-3 h-3 text-amber-400 animate-spin" /> : <RefreshCw className="w-3 h-3 text-gray-400" />}
                 </button>
@@ -147,8 +151,8 @@ function CharacterNodeComponent({ data }: NodeProps) {
                 <div className="px-1 pb-1">
                   <ZoomableImage
                     src={c.mediaUrls[0]}
-                    alt={`${c.name} 三视图`}
-                    title={`${c.name} — 三视图`}
+                    alt={uiFormat('views', { name: c.name })}
+                    title={uiFormat('viewsTitle', { name: c.name })}
                     className="aspect-[16/9] rounded-lg overflow-hidden bg-white/5"
                   />
                 </div>
@@ -159,7 +163,7 @@ function CharacterNodeComponent({ data }: NodeProps) {
         </div>
       ) : (
         <div className="text-center py-6 text-gray-500 text-xs">
-          {d.status === 'pending' ? '等待编剧完成...' : d.status === 'running' ? '角色设计中...' : ''}
+          {d.status === 'pending' ? uiText("等待编剧完成...") : d.status === 'running' ? uiText("角色设计中...") : ''}
         </div>
       )}
 
@@ -174,13 +178,13 @@ function CharacterNodeComponent({ data }: NodeProps) {
       {/* v2.24 D: DNA 重抽错误 */}
       {dnaError && (
         <div className="mt-2 text-[10px] text-red-300/80 bg-red-900/20 border border-red-500/20 rounded px-2 py-1">
-          DNA 重抽失败: {dnaError}
+          {uiText("DNA 重抽失败:")} {dnaError}
         </div>
       )}
       {/* v12.10.0(#1):单图重生错误 */}
       {regenError && (
         <div className="mt-2 text-[10px] text-red-300/80 bg-red-900/20 border border-red-500/20 rounded px-2 py-1">
-          重生失败: {regenError}
+          {uiText("重生失败:")} {regenError}
         </div>
       )}
 

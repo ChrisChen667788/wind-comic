@@ -1,4 +1,6 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useState, useRef } from 'react';
 import { getStoredUser, getToken } from '@/lib/auth';
 import { checkHandoff, maxPackageBytes, HandoffCheckError } from '@/lib/handoff-check';
@@ -35,6 +37,7 @@ class FileError extends TransferError {}
 class MissingSession extends TransferError {}
 
 export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }) {
+  const uiText = useWorkbenchText();
   const [selected, setSelected] = useState<Plan>();
   const [failures, setFailures] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -236,13 +239,12 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
   }
   return (
     <details className="mb-4 rounded-lg border border-white/10 p-3 text-sm leading-relaxed">
-      <summary className="cursor-pointer">从交接包新建项目</summary>
+      <summary className="cursor-pointer">{uiText("从交接包新建项目")}</summary>
       <p className="mt-2 opacity-75">
-        先在本机预览。确认后分批上传到当前工作室及其媒体存储。同名项目会保留。中断后请在 24
-        小时内用同一浏览器和账号重新选择原 ZIP。
+        {uiText("先在本机预览。确认后分批上传到当前工作室及其媒体存储。同名项目会保留。中断后请在 24 小时内用同一浏览器和账号重新选择原 ZIP。")}
       </p>
       <label className="cursor-pointer underline focus-within:outline">
-        选择 ZIP
+        {uiText("选择 ZIP")}
         <input
           type="file"
           accept=".zip,application/zip"
@@ -259,13 +261,13 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
         {status}
       </p>
       {failures.length > 0 && (
-        <ul aria-label="未完成的素材" className="my-2 max-h-40 overflow-y-auto break-words text-sm">
+        <ul aria-label={uiText("未完成的素材")} className="my-2 max-h-40 overflow-y-auto break-words text-sm">
           {failures.map((reason) => (
             <li key={reason}>{reason}</li>
           ))}
         </ul>
       )}
-      {selected && volatile && <p>浏览器未记录此次导入，刷新前请先完成或撤销。</p>}
+      {selected && volatile && <p>{uiText("浏览器未记录此次导入，刷新前请先完成或撤销。")}</p>}
       {selected && (
         <div className="mt-2 flex flex-wrap gap-2">
           {canPause ? (
@@ -277,7 +279,7 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
                 setStatus('当前文件保存后暂停…');
               }}
             >
-              暂停导入
+              {uiText("暂停导入")}
             </button>
           ) : (
             <button
@@ -286,7 +288,7 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
               disabled={busy}
               onClick={() => void upload()}
             >
-              {selected.started ? '继续导入' : '导入为新项目'}
+              {selected.started ? uiText("继续导入") : uiText("导入为新项目")}
             </button>
           )}
           <button
@@ -301,13 +303,13 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
               }
             }}
           >
-            {selected.started ? '撤销导入' : '取消'}
+            {selected.started ? uiText("撤销导入") : uiText("取消")}
           </button>
         </div>
       )}
       {selected?.started && (
         <p className="text-xs opacity-75">
-          撤销会移除未完成的导入记录。已经创建的项目和可能共用的文件会保留。
+          {uiText("撤销会移除未完成的导入记录。已经创建的项目和可能共用的文件会保留。")}
         </p>
       )}
     </details>

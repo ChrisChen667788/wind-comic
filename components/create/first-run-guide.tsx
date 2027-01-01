@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale } from '@/hooks/use-workbench-text';
+import { creationGuideLabels } from '@/lib/creation-guide-labels';
+
 /**
  * FirstRunGuide (v10.5.3) — 创作工坊首跑三步引导(零依赖 coach marks)。
  *
@@ -17,9 +20,9 @@ import { useFocusTrap } from '@/hooks/use-focus-trap';
 const DONE_KEY = 'qfmj-create-guide-done';
 
 const STEPS = [
-  { target: 'idea', title: '① 写下你的创意', desc: '30 字以上、带题材线索(悬疑/爱情/古风…)效果最好;也可以直接粘贴完整剧本。' },
-  { target: 'style', title: '② 选一个画风', desc: '画风决定全片视觉基调 —— 横向滑动挑一张顺眼的;之后还能在风格画廊里换。' },
-  { target: 'roll', title: '③ 开机 · ROLL', desc: 'AI 团队接管剩下的一切:剧本 → 分镜 → 视频 → 成片;进度随时可在「任务队列」查看。' },
+  { target: 'idea', title: 'ideaTitle', desc: 'ideaHint' },
+  { target: 'style', title: 'styleTitle', desc: 'styleHint' },
+  { target: 'roll', title: 'rollTitle', desc: 'rollHint' },
 ] as const;
 
 function track(event: string, meta: Record<string, unknown> = {}) {
@@ -36,6 +39,7 @@ function track(event: string, meta: Record<string, unknown> = {}) {
 interface Rect { top: number; left: number; width: number; height: number }
 
 export function FirstRunGuide() {
+  const t = creationGuideLabels(useWorkbenchLocale());
   const [step, setStep] = useState(-1); // -1 = 未激活
   const [rect, setRect] = useState<Rect | null>(null);
 
@@ -118,23 +122,23 @@ export function FirstRunGuide() {
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="创作工坊首跑引导"
+        aria-label={t('guide')}
         tabIndex={-1}
         className="w-[360px] max-w-[calc(100vw-24px)] rounded-xl border border-[var(--cinema-amber-deep,#8A6E3F)] bg-[#16130f] p-4 shadow-2xl outline-none"
         style={cardStyle}
       >
         <div className="cinema-mono text-[10px] tracking-widest text-[var(--cinema-amber,#C9A35E)] mb-1.5">
-          FIRST ROLL · {step + 1}/{STEPS.length}
+          {t('heading')} · {step + 1}/{STEPS.length}
         </div>
-        <h3 className="text-[15px] font-semibold text-white mb-1">{s.title}</h3>
-        <p className="text-[12.5px] leading-relaxed text-white/75 mb-3.5">{s.desc}</p>
+        <h3 className="text-[15px] font-semibold text-white mb-1">{t(s.title)}</h3>
+        <p className="text-[12.5px] leading-relaxed text-white/75 mb-3.5">{t(s.desc)}</p>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => finish('skipped')}
             className="text-[11px] text-white/60 hover:text-white/90 underline"
           >
-            跳过引导
+            {t('skip')}
           </button>
           <span className="flex-1" />
           {step > 0 && (
@@ -143,7 +147,7 @@ export function FirstRunGuide() {
               onClick={() => { setStep(step - 1); }}
               className="cinema-btn !px-3 !py-1.5 !text-[12px]"
             >
-              上一步
+              {t('back')}
             </button>
           )}
           <button
@@ -155,7 +159,7 @@ export function FirstRunGuide() {
             }}
             className="cinema-btn cinema-btn-primary !px-4 !py-1.5 !text-[12px]"
           >
-            {last ? '开拍 🎬' : '下一步'}
+            {last ? t('done') : t('next')}
           </button>
         </div>
       </div>

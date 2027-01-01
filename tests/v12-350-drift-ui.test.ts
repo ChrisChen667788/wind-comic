@@ -75,6 +75,6 @@ describe('v12.350 漂移面板接线', () => {
 
   it('图表有无障碍标签', () => {
     expect(PANEL).toMatch(/role="img"/);
-    expect(PANEL).toMatch(/aria-label="逐镜漂移分值"/);
+    expect(PANEL).toContain('aria-label={uiText("逐镜漂移分值")}');
   });
 });

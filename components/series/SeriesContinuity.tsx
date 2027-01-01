@@ -1,5 +1,7 @@
 'use client';
+import { useSeriesCopy } from '@/components/series/messages';
 import { useState } from 'react';
+import { issueLabels, referenceMessage, useSeriesNotice } from './feedback';
 import { checkEpisodeOrder, type EpisodeReferences } from '@/lib/series-continuity';
 
 export function SeriesContinuity({
@@ -9,10 +11,11 @@ export function SeriesContinuity({
   seriesId: string;
   auth: () => Record<string, string>;
 }) {
+  const ui = useSeriesCopy();
   const [source, setSource] = useState<EpisodeReferences[]>();
   const [draft, setDraft] = useState<EpisodeReferences[]>([]);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useSeriesNotice(ui);
   const [filter, setFilter] = useState('');
   async function load() {
     if (busy) return;
@@ -25,14 +28,14 @@ export function SeriesContinuity({
       });
       const data = await r.json();
       if (!r.ok || !Array.isArray(data.rows)) {
-        setError(data.error || '无法核对，请重试。');
+        setError({ error: data.error, fallback: 'cannotCheck' });
         return;
       }
       setDraft(data.rows);
       setSource(data.rows);
       setFilter('');
     } catch {
-      setError('无法读取最新资料，请重试。');
+      setError('cannotRead');
     } finally {
       setBusy(false);
     }
@@ -53,13 +56,13 @@ export function SeriesContinuity({
         if (e.currentTarget.open && !source) void load();
       }}
     >
-      <summary className="cursor-pointer text-sm text-cyan-200">跨集引用检查</summary>
+      <summary className="cursor-pointer text-sm text-cyan-200">{ui('continuity')}</summary>
       <p className="my-2">
-        试排或暂时跳过某一集，查看后续镜头会失去哪些参考。仅在本页预览，不改集号、不删除内容。报告里的集号始终指原集。
+        {ui('continuityHelp')}
       </p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className="underline" disabled={busy} onClick={() => void load()}>
-          重新检查
+          {ui('recheck')}
         </button>
         <button
           type="button"
@@ -70,15 +73,15 @@ export function SeriesContinuity({
             setFilter('');
           }}
         >
-          恢复原顺序
+          {ui('restoreOrder')}
         </button>
         <span role="status">
           {busy
-            ? '正在核对…'
+            ? ui('checking')
             : error
               ? error
               : source
-                ? '试排 ' + draft.length + ' 集 · ' + issues.length + ' 项待核对'
+                ? ui('sorted', { n: draft.length, issues: issues.length })
                 : ''}
         </span>
       </div>
@@ -88,7 +91,7 @@ export function SeriesContinuity({
             {draft.map((e, i) => (
               <li className="flex flex-wrap items-center justify-between py-1" key={e.project}>
                 <span>
-                  {i + 1}. 第 {e.number} 集 · {e.shots.length} 镜
+                  {i + 1}. {ui('episode', { n: e.number })} · {ui('shots', { n: e.shots.length })}
                 </span>
                 <span>
                   {[-1, 1].map((d) => (
@@ -96,41 +99,41 @@ export function SeriesContinuity({
                       key={d}
                       type="button"
                       className={styles}
-                      aria-label={(d > 0 ? '下移' : '上移') + '第' + e.number + '集'}
+                      aria-label={ui(d > 0 ? 'moveDown' : 'moveUp', { n: e.number })}
                       disabled={!draft[i + d]}
                       onClick={() => move(i, d)}
                     >
-                      {d > 0 ? '下移' : '上移'}
+                      {d > 0 ? ui('down') : ui('up')}
                     </button>
                   ))}
                   <button
                     type="button"
                     disabled={draft.length <= 1}
                     className={styles}
-                    aria-label={'跳过第' + e.number + '集'}
+                    aria-label={ui('skipEpisode', { n: e.number })}
                     onClick={() => setDraft(draft.filter((r) => r !== e))}
                   >
-                    跳过
+                    {ui('skip')}
                   </button>
                 </span>
               </li>
             ))}
           </ol>
           <label className="block">
-            问题类型{' '}
+            {ui('issueType')}{' '}
             <select
               className="rounded bg-zinc-900 p-2 text-white"
               value={filter}
               onChange={(e) => setFilter(e.target.value)}
             >
-              <option value="">全部</option>
-              {['人物', '场景', '造型', '时间', '前情', '剧本'].map((k) => (
-                <option key={k}>{k}</option>
+              <option value="">{ui('any')}</option>
+              {Object.entries(issueLabels).map(([k, key]) => (
+                <option key={k} value={k}>{ui(key)}</option>
               ))}
             </select>
           </label>
           <p>
-            按角色名和明确填写的地点名匹配。旁白不需要人物图。只比较整集默认剧情日，单镜回忆不计入倒序提示。请人工核对别名和未标注的场景。
+            {ui('referenceHelp')}
           </p>
           {show.length ? (
             <ul className="max-h-72 space-y-2 overflow-y-auto">
@@ -144,16 +147,16 @@ export function SeriesContinuity({
                       '/projects/' + encodeURIComponent(n.project) + (n.shot ? '#series-shot-' + n.shot : '')
                     }
                   >
-                    第 {n.number} 集{n.shot ? ' · 第 ' + n.shot + ' 镜' : ''}
+                    {ui('episode', { n: n.number })}{n.shot ? ' · ' + ui('shot', { n: n.shot }) : ''}
                   </a>
                   <span>
-                    {n.category} · {n.message}
+                    {ui(issueLabels[n.category])} · {referenceMessage(ui, n)}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p>当前范围内没有需要复核的项目。</p>
+            <p>{ui('clean')}</p>
           )}
         </fieldset>
       )}

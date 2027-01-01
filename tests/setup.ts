@@ -31,6 +31,9 @@ const localStorageMock = {
 };
 global.localStorage = localStorageMock as any;
 if (typeof window !== 'undefined') {
+  // Existing UI fixtures use Simplified Chinese. Locale tests override the browser
+  // getter or set qfmj-locale explicitly, independently of the test machine.
+  Object.defineProperty(window.navigator, 'language', { configurable: true, get: () => 'zh-CN' });
   Object.defineProperty(window, 'localStorage', {
     value: localStorageMock,
     writable: true,

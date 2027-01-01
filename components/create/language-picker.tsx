@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 制作语言选择器(v12.165.0,共享组件)—— 创作工坊/短视频等制作入口复用。
  * listSupportedLanguages 驱动(中英日韩俄西法德葡);选定语种随请求下达
@@ -18,6 +20,7 @@ interface Props {
 }
 
 export function LanguagePicker({ value, onChange, label = '制作语言 · 台词/旁白/配音语种', hint }: Props) {
+  const uiText = useWorkbenchText();
   const [savedTick, setSavedTick] = useState(false);
   const isSystemDefault = getSystemLanguage() === (value as SystemLanguage);
   return (
@@ -26,11 +29,11 @@ export function LanguagePicker({ value, onChange, label = '制作语言 · 台�
         <div className="cinema-mono text-[10px] opacity-50 tracking-wider">{label}</div>
         <button
           type="button"
-          title="设为系统默认语言(各制作入口自动继承)"
+          title={uiText("设为系统默认语言(各制作入口自动继承)")}
           onClick={() => { setSystemLanguage(value as SystemLanguage); setSavedTick(true); setTimeout(() => setSavedTick(false), 1500); }}
           className={`cinema-mono text-[9px] ${isSystemDefault ? 'text-[var(--cinema-amber)]' : 'opacity-40 hover:opacity-90'}`}
         >
-          {savedTick ? '✓ 已设为默认' : isSystemDefault ? '⭐ 系统默认' : '☆ 设为默认'}
+          {savedTick ? uiText("✓ 已设为默认") : isSystemDefault ? uiText("⭐ 系统默认") : uiText("☆ 设为默认")}
         </button>
       </div>
       <select
@@ -39,14 +42,14 @@ export function LanguagePicker({ value, onChange, label = '制作语言 · 台�
         className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white focus:outline-none focus:border-[var(--cinema-amber)] transition-colors"
       >
         {/* issue #2:按文字能分出中 / 英 / 日 / 韩 / 俄;西法德葡和英文同一套字母,会被认成英文 */}
-        <option value="auto">自动识别(按创意文字;西 / 法 / 德 / 葡请手动选)</option>
+        <option value="auto">{uiText("自动识别(按创意文字;西 / 法 / 德 / 葡请手动选)")}</option>
         {listSupportedLanguages().map((l) => (
           <option key={l.code} value={l.code}>
-            {l.nativeName}{l.ttsReliable ? '' : ' · 配音降级'}
+            {l.nativeName}{l.ttsReliable ? '' : ' ' + uiText("· 配音降级")}
           </option>
         ))}
       </select>
-      <div className="cinema-mono text-[9px] opacity-40 mt-1.5">{hint || '仅中/英有原生口型;日/韩/俄等语种剧本+字幕+配音全链,口型近似'}</div>
+      <div className="cinema-mono text-[9px] opacity-40 mt-1.5">{hint || uiText("仅中/英有原生口型;日/韩/俄等语种剧本+字幕+配音全链,口型近似")}</div>
     </div>
   );
 }

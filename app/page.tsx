@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import Link from 'next/link';
 import Image from 'next/image';
 import { SiteHeader } from '@/components/site-header';
@@ -14,6 +16,7 @@ import { Play } from '@phosphor-icons/react';
 import { useLocale } from '@/hooks/use-locale';
 
 export default function Home() {
+  const uiText = useWorkbenchText();
   const { t } = useLocale();
   // v10.3.4 a11y: 系统「减少动态效果」时,英雄循环视频不自动播放(露静态封面),装饰预览同理
   const reduce = useReducedMotion();
@@ -109,8 +112,7 @@ export default function Home() {
             className="text-[clamp(56px,10vw,140px)] font-bold leading-[0.9] mb-6 tracking-tight"
             style={{ textShadow: '0 4px 40px rgba(0,0,0,0.5)' }}
           >
-            <span className="brand-gradient">青枫</span>
-            <span className="text-white/95 ml-3">漫剧</span>
+            <span className="brand-gradient">{t.brand.studio}</span>
           </h1>
 
           <p
@@ -199,7 +201,7 @@ export default function Home() {
               <div className="relative rounded-[30px] overflow-hidden bg-[var(--foreground)] border border-[var(--border)] group">
                 <img loading="lazy" decoding="async" src={IMG_FEATURE_MAIN} alt="Feature" className="w-full h-[380px] object-cover transition-transform duration-400 group-hover:scale-[1.03]" />
                 <div className="absolute inset-0 bg-[linear-gradient(120deg,rgba(232,197,71,0.08),transparent_50%)] pointer-events-none" />
-                <button aria-label="播放" className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[rgba(255,255,255,0.16)] border border-[var(--border)] w-20 h-20 rounded-full grid place-items-center cursor-pointer hover:bg-[rgba(255,255,255,0.24)] transition-colors"><Play size={28} weight="fill" className="ml-1" /></button>
+                <button aria-label={uiText("播放")} className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-[rgba(255,255,255,0.16)] border border-[var(--border)] w-20 h-20 rounded-full grid place-items-center cursor-pointer hover:bg-[rgba(255,255,255,0.24)] transition-colors"><Play size={28} weight="fill" className="ml-1" /></button>
               </div>
               <div className="flex flex-col gap-4">
                 {featureHighlights.map((item) => (
@@ -301,7 +303,7 @@ export default function Home() {
         <section className="relative z-[1] px-[5vw] py-20 text-center">
           <SectionTitle title={t.home.casesTitle} subtitle={t.home.casesSubtitle} />
           <div className="flex justify-between items-center gap-3 px-5 py-3 rounded-lg bg-[rgba(232,197,71,0.08)] border border-[rgba(232,197,71,0.2)] text-[rgba(232,197,71,0.9)] text-[13px] mb-6">
-            <span>QingFeng Manju Studio · AI Animation Agent Team</span>
+            <span>{t.brand.studio} · AI Animation Agent Team</span>
             <span className="font-bold text-[#E8C547] underline cursor-pointer">{t.home.casesTryNow}</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-6">
@@ -320,13 +322,13 @@ export default function Home() {
                       )}
                       {item.videoUrl && (
                         <>
-                          <span className="absolute top-2.5 left-2.5 text-[10px] px-1.5 py-0.5 rounded bg-black/55 text-white/80 border border-white/10 backdrop-blur-sm">示意片段</span>
+                          <span className="absolute top-2.5 left-2.5 text-[10px] px-1.5 py-0.5 rounded bg-black/55 text-white/80 border border-white/10 backdrop-blur-sm">{uiText("示意片段")}</span>
                           <button
-                            aria-label="有声播放"
+                            aria-label={uiText("有声播放")}
                             onClick={() => setPlayingCase(item.id)}
                             className="absolute top-2.5 right-2.5 z-10 text-[10px] px-2 py-1 rounded-full bg-black/55 text-white/90 border border-white/15 backdrop-blur-sm inline-flex items-center gap-1 cursor-pointer hover:bg-black/75 transition-all"
                           >
-                            <Play size={10} weight="fill" /> 有声播放
+                            <Play size={10} weight="fill" /> {uiText("有声播放")}
                           </button>
                         </>
                       )}

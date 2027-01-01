@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v4.0 — Cameo IP 市场页.
  *
@@ -27,6 +29,7 @@ const LICENSE_LABEL: Record<MarketToken['license'], string> = {
 };
 
 export default function CameoMarketPage() {
+  const uiText = useWorkbenchText();
   const [tokens, setTokens] = useState<MarketToken[]>([]);
   const [loading, setLoading] = useState(true);
   const [requesting, setRequesting] = useState<string | null>(null);
@@ -72,26 +75,26 @@ export default function CameoMarketPage() {
     <div className="cinema-page min-h-screen bg-[var(--cinema-bg,#0a0a0f)] text-white p-6 max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-6">
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-sm">
-          <ArrowLeft className="w-4 h-4" /> 返回
+          <ArrowLeft className="w-4 h-4" /> {uiText("返回")}
         </Link>
         <h1 className="inline-flex items-center gap-2 text-lg font-semibold">
-          <Sparkles className="w-5 h-5 text-fuchsia-400" /> Cameo IP 市场
+          <Sparkles className="w-5 h-5 text-fuchsia-400" /> {uiText("Cameo IP 市场")}
         </h1>
         <div className="w-16" />
       </div>
 
       <p className="text-white/50 text-sm mb-6">
-        浏览创作者公开的角色 IP。可二创/可商用的角色直接复用；仅查看的需申请作者授权。
+        {uiText("浏览创作者公开的角色 IP。可二创/可商用的角色直接复用；仅查看的需申请作者授权。")}
       </p>
 
       {msg && <div className="mb-4 text-sm text-emerald-400">{msg}</div>}
 
       {loading ? (
         <div className="flex items-center gap-2 text-white/50 py-16 justify-center">
-          <Loader2 className="w-5 h-5 animate-spin" /> 加载市场…
+          <Loader2 className="w-5 h-5 animate-spin" /> {uiText("加载市场…")}
         </div>
       ) : tokens.length === 0 ? (
-        <div className="text-center text-white/40 py-16">市场还没有公开的角色 IP。</div>
+        <div className="text-center text-white/40 py-16">{uiText("市场还没有公开的角色 IP。")}</div>
       ) : (
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
           {tokens.map((t) => {
@@ -113,8 +116,8 @@ export default function CameoMarketPage() {
                     </span>
                   </div>
                   <div className="mt-1 text-[11px] text-white/40 flex items-center gap-2">
-                    <span>{t.royaltyCny > 0 ? `¥${t.royaltyCny}/次` : '免费'}</span>
-                    <span>· 已复用 {t.useCount}</span>
+                    <span>{t.royaltyCny > 0 ? `¥${t.royaltyCny}/次` : uiText("免费")}</span>
+                    <span>{uiText("· 已复用")} {t.useCount}</span>
                   </div>
                   {open ? (
                     <button
@@ -123,7 +126,7 @@ export default function CameoMarketPage() {
                       className="mt-2 w-full cinema-btn cinema-btn-primary !py-1.5 !text-[11px] inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       {requesting === t.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Check className="w-3 h-3" />}
-                      导入到角色库
+                      {uiText("导入到角色库")}
                     </button>
                   ) : (
                     <button
@@ -132,7 +135,7 @@ export default function CameoMarketPage() {
                       className="mt-2 w-full cinema-btn !py-1.5 !text-[11px] inline-flex items-center justify-center gap-1.5 disabled:opacity-50"
                     >
                       {requesting === t.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Lock className="w-3 h-3" />}
-                      申请授权
+                      {uiText("申请授权")}
                     </button>
                   )}
                 </div>

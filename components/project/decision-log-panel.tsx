@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * DecisionLogPanel (v12.199) — 逐镜可审计决策日志入口。
  *
@@ -26,6 +28,7 @@ interface DecisionLogResp {
 }
 
 export function DecisionLogPanel({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [open, setOpen] = useState(false);
   const [data, setData] = useState<DecisionLogResp | null>(null);
   const [loading, setLoading] = useState(false);
@@ -39,7 +42,7 @@ export function DecisionLogPanel({ projectId }: { projectId: string }) {
       if (!res.ok) throw new Error(d?.error || '加载失败');
       setData(d);
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '加载失败');
+      setErr(e instanceof Error ? e.message : uiText("加载失败"));
     } finally {
       setLoading(false);
     }
@@ -54,24 +57,23 @@ export function DecisionLogPanel({ projectId }: { projectId: string }) {
         onClick={() => { const o = !open; setOpen(o); if (o && !data) void load(); }}
         className="cinema-btn-ghost !text-[11px] !py-1 w-full text-left"
       >
-        🧾 决策日志(逐镜引擎/成本/一致性)
-        {data?.totals ? `(${data.totals.shotCount} 镜 · ¥${data.totals.totalCostCny})` : ''}
+        {uiText("🧾 决策日志(逐镜引擎/成本/一致性)")}{data?.totals ? `(${data.totals.shotCount} 镜 · ¥${data.totals.totalCostCny})` : ''}
         {open ? ' ▲' : ' ▼'}
       </button>
-      {open && loading && <div className="mt-2 cinema-mono text-[10px] opacity-60">查询中…</div>}
+      {open && loading && <div className="mt-2 cinema-mono text-[10px] opacity-60">{uiText("查询中…")}</div>}
       {open && err && <div className="mt-2 cinema-mono text-[10px] text-[var(--cinema-red)]">{err}</div>}
       {open && !loading && !err && shots.length === 0 && (
-        <div className="mt-2 cinema-mono text-[10px] opacity-60">暂无逐镜决策数据(生成成片后自动积累)。</div>
+        <div className="mt-2 cinema-mono text-[10px] opacity-60">{uiText("暂无逐镜决策数据(生成成片后自动积累)。")}</div>
       )}
       {open && shots.length > 0 && (
         <div className="mt-2 overflow-x-auto">
           <table className="w-full text-[11px] cinema-mono">
             <thead>
               <tr className="opacity-55 text-left">
-                <th className="py-1 pr-3">镜</th>
-                <th className="py-1 pr-3">出片引擎</th>
-                <th className="py-1 pr-3">成本</th>
-                <th className="py-1">一致性</th>
+                <th className="py-1 pr-3">{uiText("镜")}</th>
+                <th className="py-1 pr-3">{uiText("出片引擎")}</th>
+                <th className="py-1 pr-3">{uiText("成本")}</th>
+                <th className="py-1">{uiText("一致性")}</th>
               </tr>
             </thead>
             <tbody>
@@ -86,7 +88,7 @@ export function DecisionLogPanel({ projectId }: { projectId: string }) {
             </tbody>
           </table>
           {typeof data?.quality?.overall === 'number' && (
-            <div className="mt-2 text-[10px] opacity-70">项目质量分:{data.quality.overall}</div>
+            <div className="mt-2 text-[10px] opacity-70">{uiText("项目质量分:")}{data.quality.overall}</div>
           )}
         </div>
       )}

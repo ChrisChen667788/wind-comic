@@ -1,8 +1,11 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useEffect, useRef, useState } from 'react';
 import { checkHandoff, maxPackageBytes, HandoffCheckError } from '@/lib/handoff-check';
 
 export function LocalHandoffCheck() {
+  const uiText = useWorkbenchText();
   const current = useRef<AbortController | null>(null);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -54,7 +57,7 @@ export function LocalHandoffCheck() {
   return (
     <div className="mt-1 border-t border-white/10 pt-2 text-xs leading-relaxed">
       <label className="cursor-pointer underline focus-within:outline">
-        在本机检查交接包
+        {uiText("在本机检查交接包")}
         <input
           type="file"
           accept=".zip,application/zip"
@@ -67,7 +70,7 @@ export function LocalHandoffCheck() {
           }}
         />
       </label>
-      <p className="opacity-75">只读检查，不上传、不解压到磁盘、不创建项目。</p>
+      <p className="opacity-75">{uiText("只读检查，不上传、不解压到磁盘、不创建项目。")}</p>
       {busy && (
         <button
           type="button"
@@ -78,7 +81,7 @@ export function LocalHandoffCheck() {
             setBusy(false);
           }}
         >
-          取消检查
+          {uiText("取消检查")}
         </button>
       )}
       <p role="status">{status}</p>

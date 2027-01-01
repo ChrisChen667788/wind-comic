@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v3.0 P0.1 — Textarea with @-mention autocomplete.
  *
@@ -33,6 +35,7 @@ export interface MentionTextareaProps {
 export function MentionTextarea({
   value, onChange, onSubmit, placeholder, rows = 3, disabled, autoFocus,
 }: MentionTextareaProps) {
+  const uiText = useWorkbenchText();
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
   const [hits, setHits] = useState<UserHit[]>([]);
   const [activeIdx, setActiveIdx] = useState(0);
@@ -150,19 +153,19 @@ export function MentionTextarea({
         onKeyDown={handleKeyDown}
         onSelect={evalCaret}
         rows={rows}
-        placeholder={placeholder || '写评论... 输入 @ 唤出选人. ⌘+Enter 发送.'}
+        placeholder={placeholder || uiText("写评论... 输入 @ 唤出选人. ⌘+Enter 发送.")}
         disabled={disabled}
         className="w-full px-3 py-2 cinema-mono text-[12px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded focus:outline-none focus:border-[var(--cinema-amber)] resize-y disabled:opacity-50"
       />
       {open && hits.length > 0 && (
         <div
           role="listbox"
-          aria-label="提及用户候选"
+          aria-label={uiText("提及用户候选")}
           className="absolute z-30 left-0 bottom-full mb-1 w-72 max-h-60 overflow-y-auto bg-[var(--cinema-surface)] border border-[var(--cinema-border-hi)] rounded shadow-2xl"
         >
           <div className="px-3 py-1.5 cinema-mono text-[10px] tracking-widest opacity-50 flex items-center gap-1">
             <AtSign className="w-2.5 h-2.5" />
-            MENTION · {hits.length} 候选
+            MENTION · {hits.length} {uiText("候选")}
           </div>
           {hits.map((h, i) => (
             <button

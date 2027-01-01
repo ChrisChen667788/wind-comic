@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * Cinema 数据可视化组件 (v2.13.3 / v2.13.4)
  *
@@ -51,6 +53,7 @@ export function CameoBarList({
   onClickShot?: (shotNumber: number) => void;
   maxRows?: number;
 }) {
+  const uiText = useWorkbenchText();
   const sorted = useMemo(() => {
     // 把"最低分"排前面,引导用户先看坏的
     return [...items]
@@ -104,7 +107,7 @@ export function CameoBarList({
               {it.score == null ? '—' : it.score}
             </span>
             {it.retried && (
-              <span className="cinema-mono text-[8.5px] opacity-50 tracking-widest" title="本镜触发过自动重生">
+              <span className="cinema-mono text-[8.5px] opacity-50 tracking-widest" title={uiText("本镜触发过自动重生")}>
                 RTY
               </span>
             )}

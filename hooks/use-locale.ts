@@ -1,47 +1,57 @@
 'use client';
 
-/**
- * v5.0 — 当前 locale hook.
- *
- * 优先级: localStorage('qfmj-locale') > 浏览器 navigator.language > 'zh-CN'.
- * setLocale 持久化 + 广播 (同 tab 多组件同步) + 设 <html lang>.
- */
-
-import { useCallback, useEffect, useState } from 'react';
-import { normalizeLocale, getTranslations, type Locale } from '@/lib/i18n';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { LOCALES, normalizeLocale, getTranslations, type Locale } from '@/lib/i18n';
 
 const KEY = 'qfmj-locale';
 const EVT = 'qfmj-locale-change';
+// Storage may be disabled in an embedded browser. Keep a selection for this tab in that case.
+let tabPreference: Locale | undefined;
 
-function readInitial(): Locale {
-  if (typeof window === 'undefined') return 'zh-CN';
-  const saved = localStorage.getItem(KEY);
-  if (saved) return normalizeLocale(saved);
-  return normalizeLocale(navigator.language);
+function readPreference(): Locale {
+  if (tabPreference) return tabPreference;
+  try {
+    const saved = window.localStorage.getItem(KEY);
+    if (saved && LOCALES.includes(saved as Locale)) return saved as Locale;
+  } catch { /* Browser denied access. The language switcher is still available. */ }
+  return normalizeLocale(window.navigator.language);
 }
 
 export function useLocale() {
+  // Match the static root during SSR and hydration, then sync before React's next paint.
   const [locale, setLocaleState] = useState<Locale>('zh-CN');
 
-  useEffect(() => {
-    setLocaleState(readInitial());
-    const onChange = (e: Event) => {
-      const next = (e as CustomEvent<Locale>).detail;
-      if (next) setLocaleState(next);
+  useLayoutEffect(() => {
+    function sync() {
+      const next = readPreference();
+      if (document.documentElement.lang !== next) document.documentElement.lang = next;
+      setLocaleState(next);
+    }
+    function onStorage(event: StorageEvent) {
+      if (event.key !== KEY && event.key !== null) return;
+      tabPreference = undefined;
+      sync();
+    }
+    sync();
+    window.addEventListener(EVT, sync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener(EVT, sync);
+      window.removeEventListener('storage', onStorage);
     };
-    window.addEventListener(EVT, onChange);
-    return () => window.removeEventListener(EVT, onChange);
   }, []);
 
   const setLocale = useCallback((next: Locale) => {
     const norm = normalizeLocale(next);
-    if (typeof window !== 'undefined') {
-      localStorage.setItem(KEY, norm);
-      document.documentElement.lang = norm;
-      window.dispatchEvent(new CustomEvent(EVT, { detail: norm }));
+    try {
+      window.localStorage.setItem(KEY, norm);
+      tabPreference = undefined;
+    } catch {
+      tabPreference = norm;
     }
-    setLocaleState(norm);
+    window.dispatchEvent(new CustomEvent(EVT, { detail: norm }));
   }, []);
 
-  return { locale, setLocale, t: getTranslations(locale) };
+  const t = useMemo(() => getTranslations(locale), [locale]);
+  return { locale, setLocale, t };
 }

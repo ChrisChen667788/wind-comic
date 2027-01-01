@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useEffect, useRef, useState } from 'react';
 import { getToken } from '@/lib/auth';
 import { maxManifestBytes, previewManifest, type ProjectManifest } from '@/lib/portable-manifest';
@@ -7,6 +9,7 @@ import { maxManifestBytes, previewManifest, type ProjectManifest } from '@/lib/p
 import { ManifestIssues } from './manifest-issues';
 
 export function ProjectManifestPanel({projectId}:{projectId:string}) {
+  const uiText = useWorkbenchText();
   const [busy,setBusy]=useState(false);
   const [message,setMessage]=useState('');
   const [checked,setChecked]=useState<ProjectManifest>();
@@ -64,12 +67,12 @@ export function ProjectManifestPanel({projectId}:{projectId:string}) {
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
   return <details className="border-t border-white/10 mt-2 pt-2 px-1 text-xs leading-relaxed">
-    <summary className="cursor-pointer py-1">项目交接清单</summary>
-    <p className="opacity-70">只读预演。v2 含文件与时间线字幕摘要，不含原片、正文或地址。</p>
+    <summary className="cursor-pointer py-1">{uiText("项目交接清单")}</summary>
+    <p className="opacity-70">{uiText("只读预演。v2 含文件与时间线字幕摘要，不含原片、正文或地址。")}</p>
     <div className="flex flex-wrap gap-2 my-2">
-      <button type="button" className="underline" disabled={busy} onClick={()=>void read()}>预览本项目</button>
+      <button type="button" className="underline" disabled={busy} onClick={()=>void read()}>{uiText("预览本项目")}</button>
       <label className="underline cursor-pointer focus-within:outline">
-        检查本机清单
+        {uiText("检查本机清单")}
         <input type="file" disabled={busy} className="sr-only" accept=".json,application/json" onChange={e=>{
           const file=e.currentTarget.files?.[0];
           e.currentTarget.value='';
@@ -78,11 +81,11 @@ export function ProjectManifestPanel({projectId}:{projectId:string}) {
       </label>
     </div>
     {checked && <ManifestIssues manifest={checked} />}
-    <p role="status">{busy?'正在核对…':message}</p>
+    <p role="status">{busy?uiText("正在核对…"):message}</p>
     {busy && <button type="button" className="underline" onClick={()=>{
       current.current?.abort();setBusy(false);setMessage('已取消。');
-    }}>取消核对</button>}
-    {download && <button type="button" className="underline text-amber-300 py-1" onClick={()=>save()}>下载 JSON 清单</button>}
-    {download?.version === 2 && <button type="button" className="ml-3 underline py-1" onClick={()=>save(true)}>兼容版 v1</button>}
+    }}>{uiText("取消核对")}</button>}
+    {download && <button type="button" className="underline text-amber-300 py-1" onClick={()=>save()}>{uiText("下载 JSON 清单")}</button>}
+    {download?.version === 2 && <button type="button" className="ml-3 underline py-1" onClick={()=>save(true)}>{uiText("兼容版 v1")}</button>}
   </details>;
 }

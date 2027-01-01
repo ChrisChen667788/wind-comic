@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 剧本润色 · Polish Studio (v2.11 #5 行业级升级)
  *
@@ -72,6 +74,7 @@ export default function PolishPage() {
 }
 
 function PolishEditor({projectId}:{projectId:string}) {
+  const uiText = useWorkbenchText();
 
   const [source, setSource] = useState('');
   const [mode, setMode] = useState<Mode>('basic');
@@ -192,8 +195,8 @@ function PolishEditor({projectId}:{projectId:string}) {
         // v12.3.3: 计费 gate(402 plan_required)→ 友好提示 + 去 billing,而非误导成 key 问题
         if (res.status === 402 || data?.error === 'plan_required') {
           setError(mode === 'pro'
-            ? 'Pro 润色(行业级诊断 · deepseek-v4-pro)需升级到 creator / pro 档'
-            : (data?.message || '本功能需升级档位'));
+            ? uiText("Pro 润色(行业级诊断 · deepseek-v4-pro)需升级到 creator / pro 档")
+            : (data?.message || uiText("本功能需升级档位")));
           setUpgradeUrl(data?.upgradeUrl || '/dashboard/billing');
         } else {
           setError(data?.error || `润色失败 (${res.status})`);
@@ -203,9 +206,9 @@ function PolishEditor({projectId}:{projectId:string}) {
       setResult(data);
     } catch (e: any) {
       if (e?.name === 'AbortError') {
-        setError('已停止 · 你可以改设置后再点"开始润色"');
+        setError(uiText("已停止 · 你可以改设置后再点\"开始润色\""));
       } else {
-        setError(e?.message || '网络异常');
+        setError(e?.message || uiText("网络异常"));
       }
     } finally {
       setLoading(false);
@@ -517,12 +520,11 @@ function PolishEditor({projectId}:{projectId:string}) {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Wand2 className="w-6 h-6 text-[#E8C547]" />
-            剧本润色
+            {uiText("剧本润色")}
           </h2>
           <p className="text-sm text-[var(--muted)] mt-1">
-            保结构不动情节 · Basic 轻打磨 / Pro 附行业级诊断
-            {projectScriptName ? (
-              <span className="ml-2 text-[#E8C547]">· 已从项目《{projectScriptName}》导入</span>
+            {uiText("保结构不动情节 · Basic 轻打磨 / Pro 附行业级诊断")}{projectScriptName ? (
+              <span className="ml-2 text-[#E8C547]">{uiText("· 已从项目《")}{projectScriptName}{uiText("》导入")}</span>
             ) : null}
           </p>
         </div>
@@ -532,19 +534,19 @@ function PolishEditor({projectId}:{projectId:string}) {
             <button
               onClick={() => setShowHistory(true)}
               className="px-3 py-1.5 rounded-lg text-xs text-violet-200 hover:text-violet-100 bg-violet-500/10 hover:bg-violet-500/20 border border-violet-500/25 transition-colors flex items-center gap-1.5"
-              title="查看此项目最近 10 次润色记录, 支持恢复到任意版本"
+              title={uiText("查看此项目最近 10 次润色记录, 支持恢复到任意版本")}
             >
               <History className="w-3.5 h-3.5" />
-              历史 ({projectScriptAssetData.polishHistory.length})
+              {uiText("历史 (")}{projectScriptAssetData.polishHistory.length})
             </button>
           ) : null}
           <button
             onClick={handleReset}
             className="px-3 py-1.5 rounded-lg text-xs text-[var(--muted)] hover:text-white hover:bg-white/5 transition-colors flex items-center gap-1.5"
-            title="清空所有输入"
+            title={uiText("清空所有输入")}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            重置
+            {uiText("重置")}
           </button>
         </div>
       </div>
@@ -554,7 +556,7 @@ function PolishEditor({projectId}:{projectId:string}) {
         {/* 模式切换: Basic / Pro */}
         <div>
           <label className="text-[11px] text-[var(--muted)] tracking-wider uppercase block mb-2">
-            润色档位
+            {uiText("润色档位")}
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
@@ -573,7 +575,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <span className="ml-auto text-[10px] text-white/40 tabular-nums">15-40s</span>
               </div>
               <p className="text-[11px] text-white/55 leading-relaxed">
-                快速打磨词句 · 不改结构 · 适合小改和风格切换
+                {uiText("快速打磨词句 · 不改结构 · 适合小改和风格切换")}
               </p>
             </button>
             <button
@@ -587,12 +589,12 @@ function PolishEditor({projectId}:{projectId:string}) {
               <div className="flex items-center gap-2 mb-0.5">
                 <Stethoscope className={`w-4 h-4 ${mode === 'pro' ? 'text-violet-300' : 'text-white/50'}`} />
                 <span className={`text-sm font-semibold ${mode === 'pro' ? 'text-violet-200' : 'text-white/80'}`}>
-                  Pro · 行业级
+                  {uiText("Pro · 行业级")}
                 </span>
                 <span className="ml-auto text-[10px] text-white/40 tabular-nums">60-180s</span>
               </div>
               <p className="text-[11px] text-white/55 leading-relaxed">
-                McKee 三幕 + 漫剧节奏 + AIGC 管线就绪度 · 附完整诊断体检单
+                {uiText("McKee 三幕 + 漫剧节奏 + AIGC 管线就绪度 · 附完整诊断体检单")}
               </p>
             </button>
           </div>
@@ -601,7 +603,7 @@ function PolishEditor({projectId}:{projectId:string}) {
         {/* 风格 */}
         <div>
           <label className="text-[11px] text-[var(--muted)] tracking-wider uppercase block mb-2">
-            目标风格 <span className="text-[#E8C547]/60 normal-case">(可选, 不选则保持原风格)</span>
+            {uiText("目标风格")} <span className="text-[#E8C547]/60 normal-case">{uiText("(可选, 不选则保持原风格)")}</span>
           </label>
           <div className="flex gap-2 flex-wrap">
             <button
@@ -612,7 +614,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                   : 'bg-white/5 text-gray-400 border-transparent hover:bg-white/10'
               }`}
             >
-              保持原风格
+              {uiText("保持原风格")}
             </button>
             {STYLES.map((s) => (
               <button
@@ -635,7 +637,7 @@ function PolishEditor({projectId}:{projectId:string}) {
         {/* 力度 */}
         <div>
           <label className="text-[11px] text-[var(--muted)] tracking-wider uppercase block mb-2">
-            润色力度
+            {uiText("润色力度")}
           </label>
           <div className="flex gap-2 flex-wrap">
             {INTENSITIES.map((it) => (
@@ -659,13 +661,13 @@ function PolishEditor({projectId}:{projectId:string}) {
         {/* 特别要求 */}
         <div>
           <label className="text-[11px] text-[var(--muted)] tracking-wider uppercase block mb-2">
-            特别要求 <span className="text-[#E8C547]/60 normal-case">(可选)</span>
+            {uiText("特别要求")} <span className="text-[#E8C547]/60 normal-case">{uiText("(可选)")}</span>
           </label>
           <input
             type="text"
             value={focus}
             onChange={(e) => setFocus(e.target.value)}
-            placeholder='例: "强化视觉感" / "把第三人称改成第一人称" / "多加潜台词"'
+            placeholder={uiText("例: \"强化视觉感\" / \"把第三人称改成第一人称\" / \"多加潜台词\"")}
             className="w-full px-3 py-2 rounded-lg bg-black/30 border border-[var(--border)] text-sm text-white/90 placeholder:text-white/30 focus:outline-none focus:border-[#E8C547]/50"
             maxLength={300}
           />
@@ -695,7 +697,7 @@ function PolishEditor({projectId}:{projectId:string}) {
           <div className="px-4 py-3 border-b border-[var(--border)] bg-black/20 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <FileText className="w-4 h-4 text-purple-300" />
-              <span className="text-sm font-medium text-white">原文</span>
+              <span className="text-sm font-medium text-white">{uiText("原文")}</span>
               <span className={`text-[11px] font-mono ${overLimit ? 'text-red-400' : 'text-[var(--muted)]'}`}>
                 {charCount} / 32000
               </span>
@@ -706,7 +708,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                 onClick={() => changeSource('')}
                 className="text-[11px] text-[var(--muted)] hover:text-white transition-colors"
               >
-                清空
+                {uiText("清空")}
               </button>
             ) : null}
           </div>
@@ -714,23 +716,23 @@ function PolishEditor({projectId}:{projectId:string}) {
             value={source}
             readOnly={loading || saving}
             onChange={(e) => changeSource(e.target.value)}
-            placeholder={`在此粘贴剧本原文 (至少 20 字)…\n\n支持:\n  · 纯文本故事/大纲\n  · 带 "Shot N / 场景 / 对白" 等标签的分镜格式\n  · McKee 三幕结构\n\n润色会保留所有结构标签,只优化内文。`}
+            placeholder={uiText("在此粘贴剧本原文 (至少 20 字)… 支持: · 纯文本故事/大纲 · 带 \"Shot N / 场景 / 对白\" 等标签的分镜格式 · McKee 三幕结构 润色会保留所有结构标签,只优化内文。")}
             className="flex-1 w-full resize-none p-4 bg-transparent text-sm text-white/90 placeholder:text-white/25 leading-relaxed focus:outline-none font-[ui-monospace,SFMono-Regular,Menlo,monospace]"
             spellCheck={false}
           />
           <div className="px-4 py-3 border-t border-[var(--border)] bg-black/20 flex justify-between items-center">
             <span className="text-[11px] text-[var(--muted)]">
-              {projectId ? '来源: 项目导入' : '来源: 手工输入'}
+              {projectId ? uiText("来源: 项目导入") : uiText("来源: 手工输入")}
             </span>
             {loading ? (
               // v2.11 #1a: 跑动中显示"停止"红按钮 — 用户可中途取消改设置
               <button
                 onClick={handleStop}
                 className="px-5 py-2 rounded-xl text-sm font-semibold bg-gradient-to-br from-rose-500 to-red-600 text-white hover:brightness-110 transition-all flex items-center gap-2 shadow-lg shadow-rose-500/25"
-                title="中途停止本次润色 (改设置后可重新开始)"
+                title={uiText("中途停止本次润色 (改设置后可重新开始)")}
               >
                 <StopCircle className="w-4 h-4" />
-                停止 · {mode === 'pro' ? '跑诊断中…' : '润色中…'}
+                {uiText("停止 ·")} {mode === 'pro' ? uiText("跑诊断中…") : uiText("润色中…")}
               </button>
             ) : (
               <button
@@ -745,12 +747,12 @@ function PolishEditor({projectId}:{projectId:string}) {
                 {mode === 'pro' ? (
                   <>
                     <Stethoscope className="w-4 h-4" />
-                    Pro 润色 + 诊断
+                    {uiText("Pro 润色 + 诊断")}
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    开始润色
+                    {uiText("开始润色")}
                   </>
                 )}
               </button>
@@ -763,7 +765,7 @@ function PolishEditor({projectId}:{projectId:string}) {
           <div className="px-4 py-3 border-b border-[var(--border)] bg-black/20 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#E8C547]" />
-              <span className="text-sm font-medium text-white">润色结果</span>
+              <span className="text-sm font-medium text-white">{uiText("润色结果")}</span>
               {result?.elapsedMs ? (
                 <span className="text-[11px] font-mono text-[var(--muted)]">
                   {(result.elapsedMs / 1000).toFixed(1)}s · {result.model?.slice(0, 24)}
@@ -772,7 +774,7 @@ function PolishEditor({projectId}:{projectId:string}) {
             </div>
             {result && selected.size ? (
               <button type="button" className="text-xs text-amber-200 underline" onClick={()=>setResultView('diff')}>
-                请先采用或取消所选改动
+                {uiText("请先采用或取消所选改动")}
               </button>
             ) : result ? (
               <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -788,27 +790,27 @@ function PolishEditor({projectId}:{projectId:string}) {
                           ? 'bg-red-500/15 text-red-300 border-red-500/30'
                           : 'bg-violet-500/10 text-violet-200 border-violet-500/30 hover:bg-violet-500/20'
                     } ${saving ? 'opacity-60 cursor-not-allowed' : ''}`}
-                    title={`回写到项目《${projectScriptName}》的 script asset (追加到 polishHistory, 不会覆盖 shots)`}
+                    title={`${projectScriptName} · ${uiText("保存到项目的润色历史，保留原镜头")}`}
                   >
                     {saving ? (
                       <>
                         <Loader2 className="w-3 h-3 animate-spin" />
-                        写入中
+                        {uiText("写入中")}
                       </>
                     ) : saved === 'ok' ? (
                       <>
                         <Check className="w-3 h-3" />
-                        已写回
+                        {uiText("已写回")}
                       </>
                     ) : saved === 'err' ? (
                       <>
                         <X className="w-3 h-3" />
-                        失败
+                        {uiText("失败")}
                       </>
                     ) : (
                       <>
                         <Save className="w-3 h-3" />
-                        回写项目
+                        {uiText("回写项目")}
                       </>
                     )}
                   </button>
@@ -816,15 +818,15 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <button
                   onClick={handleCopy}
                   className="px-2.5 py-1 rounded-md hover:bg-white/10 transition-colors text-[11px] text-white/70 flex items-center gap-1"
-                  title="复制全文"
+                  title={uiText("复制全文")}
                 >
                   {copied ? <Check className="w-3 h-3 text-green-400" /> : <Copy className="w-3 h-3" />}
-                  {copied ? '已复制' : '复制'}
+                  {copied ? uiText("已复制") : uiText("复制")}
                 </button>
                 <button
                   onClick={handleDownload}
                   className="px-2.5 py-1 rounded-md hover:bg-white/10 transition-colors text-[11px] text-white/70 flex items-center gap-1"
-                  title="下载润色后剧本 .txt"
+                  title={uiText("下载润色后剧本 .txt")}
                 >
                   <Download className="w-3 h-3" />
                   .txt
@@ -832,7 +834,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <button
                   onClick={handleExportMarkdown}
                   className="px-2.5 py-1 rounded-md hover:bg-white/10 transition-colors text-[11px] text-white/70 flex items-center gap-1"
-                  title="导出为 Markdown 体检报告(含 Pro 诊断), 可直接发飞书/Notion"
+                  title={uiText("导出为 Markdown 体检报告(含 Pro 诊断), 可直接发飞书/Notion")}
                 >
                   <FileDown className="w-3 h-3" />
                   .md
@@ -840,7 +842,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <button
                   onClick={handleExportDocx}
                   className="px-2.5 py-1 rounded-md hover:bg-white/10 transition-colors text-[11px] text-white/70 flex items-center gap-1"
-                  title="导出为 Word .doc (Word / WPS / Pages 都能直接打开)"
+                  title={uiText("导出为 Word .doc (Word / WPS / Pages 都能直接打开)")}
                 >
                   <FileDown className="w-3 h-3" />
                   .doc
@@ -855,7 +857,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                         ? 'bg-red-500/15 text-red-300 border-red-500/30'
                         : 'bg-white/5 text-white/70 border-transparent hover:bg-white/10'
                   } ${savingToLib ? 'opacity-60 cursor-not-allowed' : ''}`}
-                  title="保存到我的全局素材库, 之后在新项目可作为参考剧本复用"
+                  title={uiText("保存到我的全局素材库, 之后在新项目可作为参考剧本复用")}
                 >
                   {savingToLib ? (
                     <Loader2 className="w-3 h-3 animate-spin" />
@@ -864,15 +866,15 @@ function PolishEditor({projectId}:{projectId:string}) {
                   ) : (
                     <Library className="w-3 h-3" />
                   )}
-                  {savingToLib ? '存中…' : savedToLib === 'ok' ? '已存' : '存素材库'}
+                  {savingToLib ? uiText("存中…") : savedToLib === 'ok' ? uiText("已存") : uiText("存素材库")}
                 </button>
                 <button
                   onClick={handleReplace}
                   className="px-2.5 py-1 rounded-md hover:bg-white/10 transition-colors text-[11px] text-white/70 flex items-center gap-1"
-                  title="把润色结果回填到左侧原文框"
+                  title={uiText("把润色结果回填到左侧原文框")}
                 >
                   <ArrowRightLeft className="w-3 h-3" />
-                  替换原文
+                  {uiText("替换原文")}
                 </button>
               </div>
             ) : null}
@@ -885,11 +887,11 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <p className="text-sm text-red-300">{error}</p>
                 {upgradeUrl ? (
                   <>
-                    <a href={upgradeUrl} className="cinema-btn-primary !text-[12px]">去升级 →</a>
-                    <p className="text-[11px] text-[var(--muted)]">免费 / 入门档可用「快速润色」(基础模式),无需升级</p>
+                    <a href={upgradeUrl} className="cinema-btn-primary !text-[12px]">{uiText("去升级 →")}</a>
+                    <p className="text-[11px] text-[var(--muted)]">{uiText("免费 / 入门档可用「快速润色」(基础模式),无需升级")}</p>
                   </>
                 ) : (
-                  <p className="text-[11px] text-[var(--muted)]">请检查 OPENAI_API_KEY 配置, 或稍后重试</p>
+                  <p className="text-[11px] text-[var(--muted)]">{uiText("请检查 OPENAI_API_KEY 配置, 或稍后重试")}</p>
                 )}
               </div>
             ) : loading ? (
@@ -897,12 +899,12 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <Loader2 className={`w-8 h-8 animate-spin ${mode === 'pro' ? 'text-violet-300' : 'text-[#E8C547]'}`} />
                 <p className="text-sm text-white/70">
                   {mode === 'pro'
-                    ? '正在跑行业级诊断, 一般需要 60-180 秒…'
-                    : '正在润色中, 一般需要 15-40 秒…'}
+                    ? uiText("正在跑行业级诊断, 一般需要 60-180 秒…")
+                    : uiText("正在润色中, 一般需要 15-40 秒…")}
                 </p>
                 {mode === 'pro' ? (
                   <p className="text-[11px] text-white/40 max-w-[300px] text-center">
-                    Pro 模式会同时出 Hook/三幕/对白/角色锚/光影/AIGC 就绪度 6 项体检报告
+                    {uiText("Pro 模式会同时出 Hook/三幕/对白/角色锚/光影/AIGC 就绪度 6 项体检报告")}
                   </p>
                 ) : null}
               </div>
@@ -913,7 +915,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                   <div className="p-2.5 rounded-xl bg-violet-500/10 border border-violet-500/25 flex gap-2 items-center text-[12px] leading-relaxed text-violet-100">
                     <History className="w-4 h-4 shrink-0" />
                     <span className="flex-1">
-                      正在查看历史版本 ·{' '}
+                      {uiText("正在查看历史版本 ·")}{' '}
                       <span className="font-mono text-violet-200/80">
                         {(() => {
                           try { return new Date(viewingHistoryAt).toLocaleString('zh-CN'); }
@@ -924,9 +926,9 @@ function PolishEditor({projectId}:{projectId:string}) {
                     <button
                       onClick={() => setViewingHistoryAt(null)}
                       className="text-[11px] px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 transition-colors"
-                      title="消除此提示, 但保留当前视图"
+                      title={uiText("消除此提示, 但保留当前视图")}
                     >
-                      知道了
+                      {uiText("知道了")}
                     </button>
                   </div>
                 ) : null}
@@ -953,14 +955,13 @@ function PolishEditor({projectId}:{projectId:string}) {
                   <div className="p-3 rounded-xl bg-orange-500/8 border border-orange-500/20 flex gap-2">
                     <AlertCircle className="w-4 h-4 text-orange-400 shrink-0 mt-0.5" />
                     <p className="text-[12px] text-orange-200/85 leading-relaxed">
-                      模型返回的 JSON 格式有瑕疵(常见于剧本换行未转义),已做兜底提取。
-                      若正文错位,建议点"开始润色"重试,或把原文拆成更短的段落。
+                      {uiText("模型返回的 JSON 格式有瑕疵(常见于剧本换行未转义),已做兜底提取。 若正文错位,建议点\"开始润色\"重试,或把原文拆成更短的段落。")}
                     </p>
                   </div>
                 ) : null}
                 {result.summary ? (
                   <div className="p-3 rounded-xl bg-[#E8C547]/8 border border-[#E8C547]/20">
-                    <p className="text-[10px] text-[#E8C547] tracking-wider uppercase mb-1">改动要点</p>
+                    <p className="text-[10px] text-[#E8C547] tracking-wider uppercase mb-1">{uiText("改动要点")}</p>
                     <p className="text-sm text-white/90 leading-relaxed">{result.summary}</p>
                   </div>
                 ) : null}
@@ -968,7 +969,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                 {result.notes && result.notes.length > 0 ? (
                   <div>
                     <p className="text-[10px] text-[var(--muted)] tracking-wider uppercase mb-2">
-                      具体调整 ({result.notes.length})
+                      {uiText("具体调整 (")}{result.notes.length})
                     </p>
                     <ul className="space-y-1.5">
                       {result.notes.map((n, i) => (
@@ -984,7 +985,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <p className="text-[10px] text-[var(--muted)] tracking-wider uppercase">
-                      {resultView === 'diff' ? '原文 vs 润色 · 对比视图' : '润色后全文'}
+                      {resultView === 'diff' ? uiText("原文 vs 润色 · 对比视图") : uiText("润色后全文")}
                     </p>
                     <div className="flex items-center gap-0.5 p-0.5 rounded-lg bg-black/30 border border-white/5">
                       <button
@@ -994,10 +995,10 @@ function PolishEditor({projectId}:{projectId:string}) {
                             ? 'bg-white/10 text-white'
                             : 'text-white/50 hover:text-white/80'
                         }`}
-                        title="整块展示润色后全文"
+                        title={uiText("整块展示润色后全文")}
                       >
                         <AlignJustify className="w-3 h-3" />
-                        整块
+                        {uiText("整块")}
                       </button>
                       <button
                         onClick={() => setResultView('diff')}
@@ -1006,25 +1007,25 @@ function PolishEditor({projectId}:{projectId:string}) {
                             ? 'bg-white/10 text-white'
                             : 'text-white/50 hover:text-white/80'
                         }`}
-                        title="左右并排对比原文 / 润色, 高亮改动行"
+                        title={uiText("左右并排对比原文 / 润色, 高亮改动行")}
                       >
                         <FileDiff className="w-3 h-3" />
-                        对比
+                        {uiText("对比")}
                       </button>
                     </div>
                   </div>
                   {highlightKeyword ? (
                     <div className="mb-2 p-2 rounded-lg bg-amber-500/10 border border-amber-500/25 flex items-center gap-2 text-[11.5px] text-amber-100">
-                      <span>正在查找:</span>
+                      <span>{uiText("正在查找:")}</span>
                       <code className="px-1.5 py-0.5 rounded bg-black/30 text-amber-200 font-mono">{highlightKeyword}</code>
                       <span className="text-amber-300/60 text-[10.5px] ml-auto tabular-nums">
-                        {countMatches(result.polished, highlightKeyword)} 处匹配
+                        {countMatches(result.polished, highlightKeyword)} {uiText("处匹配")}
                       </span>
                       <button
                         onClick={() => setHighlightKeyword('')}
                         className="text-[10.5px] px-2 py-0.5 rounded-md bg-white/5 hover:bg-white/10 transition-colors text-white/80"
                       >
-                        清除
+                        {uiText("清除")}
                       </button>
                     </div>
                   ) : null}
@@ -1037,8 +1038,8 @@ function PolishEditor({projectId}:{projectId:string}) {
                           select(new Set());
                           setSaved(null);
                           setSavedToLib(null);
-                        }}>撤销手选，恢复全部建议</button>}
-                      {!canReview && <p role="alert" className="mb-2 text-xs text-amber-200">原文已变化。请重新载入历史或重新润色，再逐行采用。</p>}
+                        }}>{uiText("撤销手选，恢复全部建议")}</button>}
+                      {!canReview && <p role="alert" className="mb-2 text-xs text-amber-200">{uiText("原文已变化。请重新载入历史或重新润色，再逐行采用。")}</p>}
                       <DiffPanel before={source} after={result.polished} maxHeight="55vh"
                         review={canReview ? {
                           selected, select, disabled:saving || savingToLib,
@@ -1072,7 +1073,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                     <div className="flex items-center gap-2 mb-3">
                       <Stethoscope className="w-4 h-4 text-violet-300" />
                       <p className="text-[11px] text-violet-300 tracking-widest uppercase">
-                        行业级诊断 · Industry Audit
+                        {uiText("行业级诊断 · Industry Audit")}
                       </p>
                       <span className="ml-auto text-[10px] text-white/30">
                         McKee · Save the Cat · AIGC pipeline
@@ -1090,7 +1091,7 @@ function PolishEditor({projectId}:{projectId:string}) {
                   <div className="p-3 rounded-xl bg-amber-500/8 border border-amber-500/20 flex gap-2">
                     <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
                     <p className="text-[12px] text-amber-200/85 leading-relaxed">
-                      本次未拿到完整诊断结构, 可再跑一次 Pro 模式, 或切到 Basic 先快速打磨。
+                      {uiText("本次未拿到完整诊断结构, 可再跑一次 Pro 模式, 或切到 Basic 先快速打磨。")}
                     </p>
                   </div>
                 ) : null}
@@ -1099,10 +1100,10 @@ function PolishEditor({projectId}:{projectId:string}) {
               <div className="h-full flex flex-col items-center justify-center gap-3 p-6 text-center">
                 <Wand2 className="w-10 h-10 text-white/15" />
                 <p className="text-sm text-[var(--muted)]">
-                  在左侧输入原文 → 选择风格/力度 → 点"开始润色"
+                  {uiText("在左侧输入原文 → 选择风格/力度 → 点\"开始润色\"")}
                 </p>
                 <p className="text-[11px] text-white/40 max-w-[280px]">
-                  结果会保留段落与分镜结构, 只对文字进行打磨。适合做"先打磨再进管线"的两阶段流程。
+                  {uiText("结果会保留段落与分镜结构, 只对文字进行打磨。适合做\"先打磨再进管线\"的两阶段流程。")}
                 </p>
               </div>
             )}
@@ -1123,11 +1124,9 @@ function PolishEditor({projectId}:{projectId:string}) {
       {/* 底部提示 */}
       <div className="mt-6 text-[11px] text-[var(--muted)] flex items-center justify-between flex-wrap gap-2">
         <span>
-          Tips: 润色不会改动情节和角色名。Pro 模式额外出一份行业诊断,
-          覆盖 Hook / 三幕结构 / 对白问题 / 角色 identity 锚 / 场景光影 / AIGC 就绪度。
-          若想对已生成的项目剧本做润色,
-          <Link href="/dashboard/projects" className="text-[#E8C547] hover:underline mx-1">去项目页</Link>
-          点"润色"按钮跳转回来即可。
+          {uiText("Tips: 润色不会改动情节和角色名。Pro 模式额外出一份行业诊断, 覆盖 Hook / 三幕结构 / 对白问题 / 角色 identity 锚 / 场景光影 / AIGC 就绪度。 若想对已生成的项目剧本做润色,")}
+          <Link href="/dashboard/projects" className="text-[#E8C547] hover:underline mx-1">{uiText("去项目页")}</Link>
+          {uiText("点\"润色\"按钮跳转回来即可。")}
         </span>
         <span className="font-mono">max 32,000 chars · {mode === 'pro' ? 'pro: claude-sonnet@0.5°' : 'basic: claude-sonnet@0.7°'}</span>
       </div>

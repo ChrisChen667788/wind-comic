@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { Users, Mountains as Mountain, FilmStrip as Film, Video, MusicNotes as Music, FileText, Package, Play, Trash as Trash2 } from '@phosphor-icons/react';
@@ -55,6 +57,7 @@ function isImageAsset(asset: AssetItem): boolean {
 
 
 export default function AssetsPage() {
+  const uiText = useWorkbenchText();
   const [assets, setAssets] = useState<AssetItem[]>([]);
   const [loading, setLoading] = useState(true);
   // v12.434:同角色库。v12.345 的注释里写过「整个素材库空白至今」—— 同一条路径。
@@ -96,8 +99,8 @@ export default function AssetsPage() {
         method: 'DELETE', headers: t ? { Authorization: `Bearer ${t}` } : {},
       });
       if (res.ok) setAssets((as) => as.filter((a) => a.id !== id));
-      else { const b = await res.json().catch(() => ({})); alert(b.message || '删除失败'); }
-    } catch { alert('删除失败'); }
+      else { const b = await res.json().catch(() => ({})); alert(b.message || uiText("删除失败")); }
+    } catch { alert(uiText("删除失败")); }
   };
 
   const filtered = filter === 'all' ? assets : assets.filter(a => a.type === filter);
@@ -147,13 +150,13 @@ export default function AssetsPage() {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Package className="w-6 h-6 text-[#E8C547]" />
-            素材库
+            {uiText("素材库")}
           </h2>
           <p className="text-sm text-[var(--muted)] mt-1">
-            {view === 'made' ? <>创作产生的数字资产 · 共 {countText(assets.length, loadError)} 个</> : '导演台用的道具、场景、角色模型 · 传一次,以后每个项目都能用'}
+            {view === 'made' ? <>{uiText("创作产生的数字资产 · 共")} {countText(assets.length, loadError)} {uiText("个")}</> : uiText("导演台用的道具、场景、角色模型 · 传一次,以后每个项目都能用")}
           </p>
         </div>
-        <div role="tablist" aria-label="素材库" className="flex gap-1 rounded-xl bg-white/5 p-1">
+        <div role="tablist" aria-label={uiText("素材库")} className="flex gap-1 rounded-xl bg-white/5 p-1">
           {([['made', '创作产出'], ['models', '3D 模型']] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium ${view === id ? 'bg-[#E8C547]/20 text-[#E8C547]' : 'text-gray-400 hover:text-white'}`}>
@@ -181,7 +184,7 @@ export default function AssetsPage() {
                   : 'bg-white/5 text-gray-400 border border-transparent hover:bg-white/10'
               }`}
             >
-              {t === 'all' ? '全部' : meta?.label || t}
+              {t === 'all' ? uiText("全部") : meta?.label || t}
               <span className="text-[10px] opacity-60">({count})</span>
             </button>
           );
@@ -192,15 +195,15 @@ export default function AssetsPage() {
       {loading ? (
         <div className="text-center py-20 text-gray-500">
           <div className="w-8 h-8 border-2 border-[#E8C547] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          加载中...
+          {uiText("加载中...")}
         </div>
       ) : loadError ? (
-        <LoadErrorState what="素材库" reason={loadError} onRetry={fetchAssets} />
+        <LoadErrorState what={uiText("素材库")} reason={loadError} onRetry={fetchAssets} />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-500">
           <Package className="w-12 h-12 mx-auto mb-3 opacity-30" />
-          <p className="text-sm">{filter === 'all' ? '暂无素材' : '该类型暂无素材'}</p>
-          <p className="text-xs mt-1 text-gray-600">完成一次创作后，生成的角色、场景、分镜等素材会自动入库</p>
+          <p className="text-sm">{filter === 'all' ? uiText("暂无素材") : uiText("该类型暂无素材")}</p>
+          <p className="text-xs mt-1 text-gray-600">{uiText("完成一次创作后，生成的角色、场景、分镜等素材会自动入库")}</p>
         </div>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 2xl:grid-cols-6 gap-3">
@@ -251,7 +254,7 @@ export default function AssetsPage() {
                   {/* v11.2.0 删除按钮(hover) */}
                   <button type="button"
                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); removeAsset(asset.id, asset.name); }}
-                    title="删除资产(不可恢复)"
+                    title={uiText("删除资产(不可恢复)")}
                     className="absolute bottom-2 right-2 w-7 h-7 rounded-full bg-black/60 hover:bg-rose-600/80 backdrop-blur-sm flex items-center justify-center text-white/80 hover:text-white opacity-0 group-hover:opacity-100 transition-all z-10">
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -274,7 +277,7 @@ export default function AssetsPage() {
                       {new Date(asset.createdAt).toLocaleDateString('zh-CN')}
                     </span>
                     {asset.shotNumber && (
-                      <span className="text-[10px] text-cyan-500">镜头 {asset.shotNumber}</span>
+                      <span className="text-[10px] text-cyan-500">{uiText("镜头")} {asset.shotNumber}</span>
                     )}
                   </div>
                 </div>

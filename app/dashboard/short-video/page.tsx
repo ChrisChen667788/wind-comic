@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 极速分镜台 · 15s CineSpark (v7.6) — 对标 CineSpark 15s
  *
@@ -32,6 +34,7 @@ const PHASE_COLOR: Record<ActPhase, string> = { hook: '#3B82F6', body: '#52525B'
 const SHOT_SIZES: ShotSize[] = ['ELS', 'WS', 'LS', 'MS', 'CU'];
 
 export default function ShortVideoStudioPage() {
+  const uiText = useWorkbenchText();
   const router = useRouter();
   const [idea, setIdea] = useState('');
   const [durationS, setDurationS] = useState<number>(15);
@@ -47,7 +50,7 @@ export default function ShortVideoStudioPage() {
   const rhythm = getRhythmTemplate(rhythmId);
 
   async function generate() {
-    if (idea.trim().length < 5) { setError('创意至少 5 个字符'); return; }
+    if (idea.trim().length < 5) { setError(uiText("创意至少 5 个字符")); return; }
     setLoading(true); setError(''); setPreviews({});
     try {
       const r = await fetch('/api/short-video/plan', {
@@ -59,7 +62,7 @@ export default function ShortVideoStudioPage() {
       if (!r.ok) { setError(j?.error || `生成失败 (${r.status})`); setPlan(null); }
       else setPlan(j.plan);
     } catch (e: any) {
-      setError(e?.message || '网络错误');
+      setError(e?.message || uiText("网络错误"));
     } finally { setLoading(false); }
   }
 
@@ -131,15 +134,15 @@ export default function ShortVideoStudioPage() {
               <Zap size={17} weight="fill" className="text-blue-400" />
             </div>
             <div>
-              <div className="cinema-headline !text-lg leading-none">极速分镜台 <span className="cinema-mono text-blue-400">15s</span></div>
-              <div className="cinema-eyebrow !mt-0.5">CINESPARK · 三幕极速短视频</div>
+              <div className="cinema-headline !text-lg leading-none">{uiText("极速分镜台")} <span className="cinema-mono text-blue-400">15s</span></div>
+              <div className="cinema-eyebrow !mt-0.5">{uiText("CINESPARK · 三幕极速短视频")}</div>
             </div>
           </div>
 
           <div className="flex-1 min-w-[280px]">
             <input
               className="cinema-input w-full"
-              placeholder="输入创意,如:赛博朋克侦探在雨夜发现一个改变命运的线索"
+              placeholder={uiText("输入创意,如:赛博朋克侦探在雨夜发现一个改变命运的线索")}
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !loading) generate(); }}
@@ -148,7 +151,7 @@ export default function ShortVideoStudioPage() {
 
           {/* 时长锁定 */}
           <div className="shrink-0">
-            <div className="cinema-eyebrow mb-1">时长锁定</div>
+            <div className="cinema-eyebrow mb-1">{uiText("时长锁定")}</div>
             <div className="flex gap-1">
               {SHORT_DURATIONS.map((d) => (
                 <button key={d} onClick={() => setDurationS(d)}
@@ -176,23 +179,23 @@ export default function ShortVideoStudioPage() {
               </button>
             );
           })}
-          <input className="cinema-input !py-1.5 !text-xs w-40" placeholder="画风(可选)" value={style} onChange={(e) => setStyle(e.target.value)} />
+          <input className="cinema-input !py-1.5 !text-xs w-40" placeholder={uiText("画风(可选)")} value={style} onChange={(e) => setStyle(e.target.value)} />
           {/* v12.165:制作语言(台词/标题按此语种;默认继承系统语言) */}
           <select
             value={language}
             onChange={(e) => setLanguage(e.target.value)}
-            title="制作语言:台词/标题文案语种(配音跟随)"
+            title={uiText("制作语言:台词/标题文案语种(配音跟随)")}
             className="cinema-input !py-1.5 !text-xs w-28"
             data-testid="sv-language"
           >
-            <option value="auto" title="按创意文字识别中 / 英 / 日 / 韩 / 俄;西 / 法 / 德 / 葡请手动选">语言:自动</option>
+            <option value="auto" title={uiText("按创意文字识别中 / 英 / 日 / 韩 / 俄;西 / 法 / 德 / 葡请手动选")}>{uiText("语言:自动")}</option>
             {['zh', 'en', 'ja', 'ko', 'ru', 'es', 'fr', 'de', 'pt'].map((c) => (
-              <option key={c} value={c}>{c === 'zh' ? '中文' : c === 'en' ? 'English' : c === 'ja' ? '日本語' : c === 'ko' ? '한국어' : c === 'ru' ? 'Русский' : c.toUpperCase()}</option>
+              <option key={c} value={c}>{c === 'zh' ? uiText("中文") : c === 'en' ? 'English' : c === 'ja' ? uiText("日本語") : c === 'ko' ? '한국어' : c === 'ru' ? 'Русский' : c.toUpperCase()}</option>
             ))}
           </select>
           <button onClick={generate} disabled={loading} className="ml-auto inline-flex items-center justify-center gap-2 bg-white text-zinc-900 hover:bg-zinc-100 font-medium text-sm rounded-sm px-5 py-2 transition disabled:opacity-50">
             {loading ? <Loader2 size={15} className="animate-spin" /> : <Wand2 size={15} />}
-            {loading ? '生成分镜中…' : '生成分镜计划'}
+            {loading ? uiText("生成分镜中…") : uiText("生成分镜计划")}
           </button>
         </div>
         {error && <div className="mt-2 flex items-center gap-1.5 text-[var(--secondary)] text-xs"><AlertCircle size={13} />{error}</div>}
@@ -202,7 +205,7 @@ export default function ShortVideoStudioPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[210px_1fr_270px] gap-4">
         {/* 左:运镜词库 */}
         <aside className="cinema-card !p-3 h-fit">
-          <div className="cinema-eyebrow mb-2">15s 运镜词库</div>
+          <div className="cinema-eyebrow mb-2">{uiText("15s 运镜词库")}</div>
           {(['hook', 'body', 'climax'] as ActPhase[]).map((phase, gi) => (
             <div key={phase} className="mb-3">
               <div className="flex items-center gap-1.5 mb-1.5">
@@ -216,7 +219,7 @@ export default function ShortVideoStudioPage() {
                     <button key={m.id}
                       onClick={() => { const tgt = plan?.shots.find((s) => s.phase === phase); if (tgt) patchShot(tgt.index, { cameraMoveId: m.id }); }}
                       disabled={!plan}
-                      title={plan ? `应用到 ${PHASE_TAG[phase]} 镜` : '先生成分镜计划'}
+                      title={plan ? `应用到 ${PHASE_TAG[phase]} 镜` : uiText("先生成分镜计划")}
                       className={`text-left px-2 py-1 rounded-md border text-[11px] transition disabled:opacity-40 ${usedBy ? 'border-blue-500 bg-blue-500/10' : 'border-[var(--cinema-border)] hover:border-[var(--cinema-border-hi)]'}`}>
                       <span className="block leading-tight">{m.labelZh}</span>
                       <span className="block cinema-mono text-[9px] opacity-50">{m.label}</span>
@@ -234,8 +237,8 @@ export default function ShortVideoStudioPage() {
             <div className="cinema-card grid place-items-center text-center py-20">
               <div>
                 <Clapperboard size={40} className="mx-auto text-[var(--cinema-text-3)] mb-3" />
-                <div className="cinema-subhead">输入创意,一键生成三幕分镜</div>
-                <div className="cinema-mono text-[11px] opacity-50 mt-1">HOOK 钩子 · BODY 核心 · CLIMAX 高潮</div>
+                <div className="cinema-subhead">{uiText("输入创意,一键生成三幕分镜")}</div>
+                <div className="cinema-mono text-[11px] opacity-50 mt-1">{uiText("HOOK 钩子 · BODY 核心 · CLIMAX 高潮")}</div>
               </div>
             </div>
           )}
@@ -250,7 +253,7 @@ export default function ShortVideoStudioPage() {
               {/* 三幕时间轴 */}
               <div className="cinema-card !p-3 mb-3">
                 <div className="flex items-center justify-between mb-2">
-                  <span className="cinema-eyebrow">{plan.durationS}s 时间轴分镜</span>
+                  <span className="cinema-eyebrow">{plan.durationS}{uiText("s 时间轴分镜")}</span>
                   <span className="cinema-mono text-[11px] text-blue-400">{plan.title}</span>
                 </div>
                 <div className="flex gap-px h-7 rounded-sm overflow-hidden">
@@ -300,17 +303,17 @@ export default function ShortVideoStudioPage() {
                           {/* 行 3:AI prompt(默认折叠,展开可上下滑)+ 预览图 */}
                           <div className="flex gap-2">
                             <details className="flex-1 min-w-0">
-                              <summary className="cursor-pointer select-none text-[9px] uppercase tracking-widest text-zinc-500 hover:text-zinc-300 py-0.5">展开 AI Prompt</summary>
+                              <summary className="cursor-pointer select-none text-[9px] uppercase tracking-widest text-zinc-500 hover:text-zinc-300 py-0.5">{uiText("展开 AI Prompt")}</summary>
                               <code className="mt-1.5 block cinema-mono text-[10px] leading-relaxed text-zinc-400 bg-[var(--cinema-surface)] rounded-sm p-2 max-h-40 overflow-auto custom-scrollbar">{s.aiPrompt}</code>
                             </details>
                             {pv?.url && <img loading="lazy" decoding="async" src={pv.url} alt="" className="w-16 h-28 object-cover rounded-sm border border-zinc-700" />}
                           </div>
                           <div className="flex items-center gap-2 mt-2">
                             <button onClick={() => previewShot(s)} disabled={pv?.loading} className="cinema-btn-ghost !text-[11px] !py-1">
-                              {pv?.loading ? <Loader2 size={12} className="animate-spin" /> : <Eye size={12} />} 预览
+                              {pv?.loading ? <Loader2 size={12} className="animate-spin" /> : <Eye size={12} />} {uiText("预览")}
                             </button>
                             <button onClick={() => copyPrompt(s)} className="cinema-btn-ghost !text-[11px] !py-1">
-                              {copied === s.index ? <Check size={12} className="text-[var(--cinema-green)]" /> : <Copy size={12} />} 复制 Prompt
+                              {copied === s.index ? <Check size={12} className="text-[var(--cinema-green)]" /> : <Copy size={12} />} {uiText("复制 Prompt")}
                             </button>
                             {pv?.err && <span className="text-[10px] text-[var(--secondary)]">{pv.err}</span>}
                           </div>
@@ -326,18 +329,18 @@ export default function ShortVideoStudioPage() {
 
         {/* 右:短视频参数面板 */}
         <aside className="cinema-card !p-3 h-fit">
-          <div className="cinema-eyebrow mb-3 flex items-center gap-1.5"><Gauge size={13} /> 短视频参数</div>
-          {!plan && <div className="cinema-mono text-[11px] opacity-50">生成后可调参</div>}
+          <div className="cinema-eyebrow mb-3 flex items-center gap-1.5"><Gauge size={13} /> {uiText("短视频参数")}</div>
+          {!plan && <div className="cinema-mono text-[11px] opacity-50">{uiText("生成后可调参")}</div>}
           {plan && (
             <div className="flex flex-col gap-4">
               {/* 运镜速度 —— 编进每镜 AI Prompt,改了即重编三镜 */}
               <div>
-                <div className="text-[11px] font-medium mb-1.5">运镜速度</div>
+                <div className="text-[11px] font-medium mb-1.5">{uiText("运镜速度")}</div>
                 <div className="flex gap-1">
                   {(['slow', 'normal', 'fast'] as CameraSpeed[]).map((sp) => (
                     <button key={sp} onClick={() => patchParams({ cameraSpeed: sp })} data-testid={`sv-speed-${sp}`}
                       className={`flex-1 text-[10px] py-1 rounded border transition ${plan.params.cameraSpeed === sp ? 'border-blue-500 text-blue-400 bg-blue-500/10' : 'border-[var(--cinema-border)] text-[var(--cinema-text-3)]'}`}>
-                      {sp === 'slow' ? '慢' : sp === 'normal' ? '正常' : '快'}
+                      {sp === 'slow' ? uiText("慢") : sp === 'normal' ? uiText("正常") : uiText("快")}
                     </button>
                   ))}
                 </div>
@@ -345,7 +348,7 @@ export default function ShortVideoStudioPage() {
 
               {/* 输出设置 —— v12.473:只剩画幅(引擎出得了的三种,试拍预览 + 交给创建页);分辨率 / 帧率 / 超分 / 插帧没有读者,已删 */}
               <div>
-                <div className="text-[11px] font-medium mb-1.5">画幅</div>
+                <div className="text-[11px] font-medium mb-1.5">{uiText("画幅")}</div>
                 <div className="flex gap-1" data-testid="sv-aspect">
                   {PROJECT_ASPECTS.map((a) => (
                     <button key={a} onClick={() => patchParams({ aspectRatio: a })}
@@ -355,13 +358,13 @@ export default function ShortVideoStudioPage() {
                   ))}
                 </div>
                 <p className="mt-1.5 text-[10px] leading-relaxed text-[var(--cinema-text-3)]" data-testid="sv-output-note">
-                  画幅会带到创建页。分辨率、帧率不在这里设:出片按视频引擎原生规格,帧率在项目页格式条,单镜 4K 在「镜头工坊」重渲。
+                  {uiText("画幅会带到创建页。分辨率、帧率不在这里设:出片按视频引擎原生规格,帧率在项目页格式条,单镜 4K 在「镜头工坊」重渲。")}
                 </p>
               </div>
 
               {/* 节奏分布 — 细条 + 数值行(替掉环形图,更专业) */}
               <div>
-                <div className="text-[11px] font-medium mb-2 text-zinc-400">节奏分布</div>
+                <div className="text-[11px] font-medium mb-2 text-zinc-400">{uiText("节奏分布")}</div>
                 <div className="flex h-1.5 rounded-sm overflow-hidden mb-2">
                   {plan.acts.map((a) => (
                     <div key={a.phase} style={{ width: `${a.pct}%`, background: PHASE_COLOR[a.phase] }} />
@@ -381,10 +384,10 @@ export default function ShortVideoStudioPage() {
               </div>
 
               <button onClick={sendToCreate} className="w-full inline-flex items-center justify-center gap-2 bg-white text-zinc-900 hover:bg-zinc-100 font-medium text-sm rounded-sm py-2.5 transition">
-                <Sparkles size={15} /> 用此方案去创作 <ArrowRight size={14} />
+                <Sparkles size={15} /> {uiText("用此方案去创作")} <ArrowRight size={14} />
               </button>
               <div className="flex gap-1.5">
-                <button onClick={exportMarkdown} className="cinema-btn-ghost flex-1 justify-center !text-[11px]"><Download size={12} /> 导出分镜表</button>
+                <button onClick={exportMarkdown} className="cinema-btn-ghost flex-1 justify-center !text-[11px]"><Download size={12} /> {uiText("导出分镜表")}</button>
               </div>
             </div>
           )}
@@ -394,10 +397,10 @@ export default function ShortVideoStudioPage() {
       {/* 底部状态条 */}
       {plan && (
         <div className="cinema-statusbar mt-4 flex-wrap">
-          <span className="cinema-statusbar-item"><span className="cinema-statusbar-dot" /> 总时长 {plan.durationS}.0s</span>
-          <span className="cinema-statusbar-item">{plan.shots.length} 镜</span>
+          <span className="cinema-statusbar-item"><span className="cinema-statusbar-dot" /> {uiText("总时长")} {plan.durationS}.0s</span>
+          <span className="cinema-statusbar-item">{plan.shots.length} {uiText("镜")}</span>
           <span className="cinema-statusbar-item">{plan.params.aspectRatio}</span>
-          <span className="cinema-statusbar-item">节奏 {getRhythmTemplate(plan.rhythmTemplateId).label}</span>
+          <span className="cinema-statusbar-item">{uiText("节奏")} {getRhythmTemplate(plan.rhythmTemplateId).label}</span>
           <span className="cinema-statusbar-item ml-auto cinema-mono opacity-60">CineSpark v7.6</span>
         </div>
       )}

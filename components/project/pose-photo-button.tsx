@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * components/project/pose-photo-button (v12.444) — 上传一张参考照片,自动认出姿态与朝向。
  *
@@ -39,6 +42,8 @@ export function PosePhotoButton({ actorName, onRead }: {
   actorName: string;
   onRead: (v: { posePreset: PosePresetId; facingDeg?: number }) => void;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
@@ -92,11 +97,11 @@ export function PosePhotoButton({ actorName, onRead }: {
   return (
     <>
       <button type="button" data-pose-photo={actorName} onClick={() => fileRef.current?.click()} disabled={busy}
-        title="上传一张参考照片,在本机认出姿态与朝向(照片不会上传)"
+        title={uiText("上传一张参考照片,在本机认出姿态与朝向(照片不会上传)")}
         className="flex items-center gap-1 px-1.5 py-0.5 rounded border border-[var(--cinema-border)] text-[10px] hover:border-[var(--cinema-amber)] disabled:opacity-50">
-        {busy ? <Loader2 size={11} className="animate-spin" /> : <UserFocus size={11} />} 照片识别
+        {busy ? <Loader2 size={11} className="animate-spin" /> : <UserFocus size={11} />} {uiText("照片识别")}
       </button>
-      <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label={`${actorName} 的姿态参考照片`} onChange={onPick} />
+      <input ref={fileRef} type="file" accept="image/*" className="hidden" aria-label={uiFormat('poseReference', { name: actorName })} onChange={onPick} />
       {msg && <span data-pose-photo-msg className="text-[10px] opacity-75 basis-full">{msg}</span>}
     </>
   );

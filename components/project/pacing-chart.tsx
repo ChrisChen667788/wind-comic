@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v2.21 P1.4 + v2.24 A/C — 节奏分析图 (PacingChart).
  *
@@ -109,10 +112,12 @@ function PolarityIcon({ p }: { p: Polarity }) {
 }
 
 export function PacingChart({ report, styleAuditShots, dialogueCoverage }: PacingChartProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   if (!report) {
     return (
       <div className="cinema-card-hi">
-        <EmptyState icon={TrendingUp} title="暂无节奏数据" hint="等编剧完成本项目后这里会显示节奏分析" />
+        <EmptyState icon={TrendingUp} title={uiText("暂无节奏数据")} hint={uiText("等编剧完成本项目后这里会显示节奏分析")} />
       </div>
     );
   }
@@ -145,7 +150,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
             <span className="cinema-mono text-[10px] opacity-50">/10</span>
           </div>
           <div className="cinema-mono text-[9px] opacity-40 mt-0.5">
-            {dramaMode ? '短剧 ≥3.5 合格' : '普通 ≥2.5 合格'}
+            {dramaMode ? uiText("短剧 ≥3.5 合格") : uiText("普通 ≥2.5 合格")}
           </div>
         </div>
 
@@ -153,10 +158,10 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           <div className="cinema-eyebrow mb-1">REVERSALS</div>
           <div className="flex items-baseline gap-1">
             <span className="cinema-headline text-2xl">{reversalCount}</span>
-            <span className="cinema-mono text-[10px] opacity-50">次</span>
+            <span className="cinema-mono text-[10px] opacity-50">{uiText("次")}</span>
           </div>
           <div className="cinema-mono text-[9px] opacity-40 mt-0.5">
-            {dramaMode ? '短剧 ≥2 合格' : '普通 ≥1 合格'}
+            {dramaMode ? uiText("短剧 ≥2 合格") : uiText("普通 ≥1 合格")}
           </div>
         </div>
 
@@ -166,17 +171,17 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
             {passed ? (
               <>
                 <CheckCircle2 className="w-5 h-5" style={{ color: 'var(--cinema-green)' }} />
-                <span className="cinema-headline text-base" style={{ color: 'var(--cinema-green)' }}>通过</span>
+                <span className="cinema-headline text-base" style={{ color: 'var(--cinema-green)' }}>{uiText("通过")}</span>
               </>
             ) : (
               <>
                 <AlertTriangle className="w-5 h-5" style={{ color: 'var(--cinema-amber)' }} />
-                <span className="cinema-headline text-base" style={{ color: 'var(--cinema-amber)' }}>待改</span>
+                <span className="cinema-headline text-base" style={{ color: 'var(--cinema-amber)' }}>{uiText("待改")}</span>
               </>
             )}
           </div>
           <div className="cinema-mono text-[9px] opacity-40 mt-0.5">
-            {dramaMode ? '短剧模式' : '普通模式'}
+            {dramaMode ? uiText("短剧模式") : uiText("普通模式")}
           </div>
         </div>
       </div>
@@ -185,14 +190,14 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
       {report.hooks && (
         <div className="cinema-card-hi p-4" data-testid="hook-audit">
           <div className="flex items-center justify-between mb-3">
-            <div className="cinema-eyebrow">钩子审计</div>
+            <div className="cinema-eyebrow">{uiText("钩子审计")}</div>
             <div className="cinema-mono text-[10px] opacity-50">
-              {report.hooks.llmAssisted ? '启发式 + LLM 复核' : '确定性启发式'}
+              {report.hooks.llmAssisted ? uiText("启发式 + LLM 复核") : uiText("确定性启发式")}
             </div>
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <div className="cinema-mono text-[10px] opacity-60 mb-1">开场 3 秒钩子</div>
+              <div className="cinema-mono text-[10px] opacity-60 mb-1">{uiText("开场 3 秒钩子")}</div>
               <div className="flex items-baseline gap-1">
                 <span className="cinema-headline text-xl" style={{ color: scoreColor(report.hooks.openingHook.score) }}>
                   {report.hooks.openingHook.score}
@@ -201,7 +206,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
               </div>
             </div>
             <div>
-              <div className="cinema-mono text-[10px] opacity-60 mb-1">集尾悬念</div>
+              <div className="cinema-mono text-[10px] opacity-60 mb-1">{uiText("集尾悬念")}</div>
               <div className="flex items-baseline gap-1">
                 <span className="cinema-headline text-xl" style={{ color: scoreColor(report.hooks.cliffhanger.score) }}>
                   {report.hooks.cliffhanger.score}
@@ -210,18 +215,18 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
               </div>
             </div>
             <div>
-              <div className="cinema-mono text-[10px] opacity-60 mb-1">BGM 卡点对齐</div>
+              <div className="cinema-mono text-[10px] opacity-60 mb-1">{uiText("BGM 卡点对齐")}</div>
               {report.hooks.bgmSync.available && report.hooks.bgmSync.rate !== null ? (
                 <div className="flex items-baseline gap-1">
                   <span className="cinema-headline text-xl" style={{ color: scoreColor(report.hooks.bgmSync.rate * 10) }}>
                     {Math.round(report.hooks.bgmSync.rate * 100)}%
                   </span>
                   <span className="cinema-mono text-[10px] opacity-50">
-                    {report.hooks.bgmSync.alignedCuts}/{report.hooks.bgmSync.totalCuts} 切点
+                    {report.hooks.bgmSync.alignedCuts}/{report.hooks.bgmSync.totalCuts} {uiText("切点")}
                   </span>
                 </div>
               ) : (
-                <div className="cinema-mono text-[11px] opacity-50">未生成 BGM,暂不可测</div>
+                <div className="cinema-mono text-[11px] opacity-50">{uiText("未生成 BGM,暂不可测")}</div>
               )}
             </div>
           </div>
@@ -239,12 +244,12 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
         <div className="flex items-center justify-between mb-3">
           <div className="cinema-eyebrow">PER-SHOT CONFLICT</div>
           <div className="cinema-mono text-[10px] opacity-50">
-            {shots.length} 镜
+            {shots.length} {uiText("镜")}
           </div>
         </div>
         {shots.length === 0 ? (
           <div className="cinema-mono text-[11px] opacity-50 py-4 text-center">
-            无镜头数据
+            {uiText("无镜头数据")}
           </div>
         ) : (
           <div className="flex items-end gap-1 min-h-[140px]">
@@ -260,7 +265,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
                       <ArrowRight
                         className="w-3 h-3"
                         style={{ color: 'var(--cinema-amber)' }}
-                        aria-label="情绪反转"
+                        aria-label={uiText("情绪反转")}
                       />
                     )}
                   </div>
@@ -290,16 +295,16 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
         )}
         <div className="flex items-center gap-3 mt-3 cinema-mono text-[9px] opacity-50">
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-green)' }} /> 强 ≥7
+            <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-green)' }} /> {uiText("强 ≥7")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-amber)' }} /> 中 4-6
+            <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-amber)' }} /> {uiText("中 4-6")}
           </span>
           <span className="inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-red)' }} /> 弱 &lt;4
+            <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-red)' }} /> {uiText("弱 <4")}
           </span>
           <span className="ml-auto inline-flex items-center gap-1">
-            <ArrowRight className="w-2.5 h-2.5" style={{ color: 'var(--cinema-amber)' }} /> 情绪反转点
+            <ArrowRight className="w-2.5 h-2.5" style={{ color: 'var(--cinema-amber)' }} /> {uiText("情绪反转点")}
           </span>
         </div>
       </div>
@@ -310,7 +315,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           <div className="flex items-center justify-between mb-3">
             <div className="cinema-eyebrow flex items-center gap-1.5">
               <Palette className="w-3 h-3" />
-              STYLE BIBLE 一致性 (每镜 vision 审计)
+              {uiText("STYLE BIBLE 一致性 (每镜 vision 审计)")}
             </div>
             {(() => {
               const scored = styleAuditShots.filter((s) => s.styleAuditScore != null);
@@ -319,7 +324,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
               const retried = styleAuditShots.filter((s) => s.styleAuditRetried).length;
               return (
                 <span className="cinema-mono text-[10px] opacity-60">
-                  平均 {avg.toFixed(0)}/100 · {retried} 镜重生
+                  {uiText("平均")} {avg.toFixed(0)}/100 · {retried} {uiText("镜重生")}
                 </span>
               );
             })()}
@@ -343,7 +348,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
                     <span
                       className="absolute -top-3 cinema-mono text-[10px]"
                       style={{ color: 'var(--cinema-amber)' }}
-                      title={`已重生 (vision 修偏: ${s.styleAuditReason || ''})`}
+                      title={uiFormat('styleFixed', { reason: s.styleAuditReason || '' })}
                     >
                       <RefreshCw className="w-2.5 h-2.5" />
                     </span>
@@ -367,13 +372,13 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           </div>
           <div className="flex items-center gap-3 mt-3 cinema-mono text-[9px] opacity-50">
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-green)' }} /> 强 ≥85
+              <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-green)' }} /> {uiText("强 ≥85")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-amber)' }} /> 中 70-84
+              <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-amber)' }} /> {uiText("中 70-84")}
             </span>
             <span className="inline-flex items-center gap-1">
-              <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-red)' }} /> 弱 &lt;70 (已触发重生)
+              <span className="w-2 h-2 rounded-sm" style={{ background: 'var(--cinema-red)' }} /> {uiText("弱 <70 (已触发重生)")}
             </span>
             <span className="ml-auto inline-flex items-center gap-1"><RefreshCw className="w-2.5 h-2.5" />vision auto-regen</span>
           </div>
@@ -386,7 +391,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           <div className="flex items-center justify-between mb-2">
             <div className="cinema-eyebrow flex items-center gap-1.5">
               <MessageCircle className="w-3 h-3" />
-              对话覆盖度 (正反打 / 反应特写)
+              {uiText("对话覆盖度 (正反打 / 反应特写)")}
             </div>
             <span
               className={`cinema-mono text-[11px] font-bold ${
@@ -399,17 +404,17 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
             </span>
           </div>
           <div className="cinema-mono text-[10px] opacity-60 mb-2">
-            {dialogueCoverage.sceneCount} 个对话场景 · {dialogueCoverage.multiCharSceneCount} 个多角色对话
+            {dialogueCoverage.sceneCount} {uiText("个对话场景 ·")} {dialogueCoverage.multiCharSceneCount} {uiText("个多角色对话")}
           </div>
           {dialogueCoverage.needsReverseShot.length > 0 && (
             <div className="mt-2">
               <div className="cinema-mono text-[10px] opacity-80 mb-1 flex items-center gap-1">
-                <MessageCircle className="w-3 h-3" />缺正反打 ({dialogueCoverage.needsReverseShot.length} 处)
+                <MessageCircle className="w-3 h-3" />{uiText("缺正反打 (")}{dialogueCoverage.needsReverseShot.length} {uiText("处)")}
               </div>
               <ul className="space-y-0.5">
                 {dialogueCoverage.needsReverseShot.slice(0, 5).map((s, i) => (
                   <li key={i} className="cinema-mono text-[10px] opacity-70">
-                    · Shot 群 #{s.startIndex + 1}: {s.characters.join(' / ')} — 仅 1 镜, 缺反应切镜
+                    {uiText("· Shot 群 #")}{s.startIndex + 1}: {s.characters.join(' / ')} {uiText("— 仅 1 镜, 缺反应切镜")}
                   </li>
                 ))}
               </ul>
@@ -418,12 +423,12 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           {dialogueCoverage.needsCloseUp.length > 0 && (
             <div className="mt-2">
               <div className="cinema-mono text-[10px] opacity-80 mb-1">
-                📷 缺反应特写 ({dialogueCoverage.needsCloseUp.length} 处)
+                {uiText("📷 缺反应特写 (")}{dialogueCoverage.needsCloseUp.length} {uiText("处)")}
               </div>
               <ul className="space-y-0.5">
                 {dialogueCoverage.needsCloseUp.slice(0, 5).map((s, i) => (
                   <li key={i} className="cinema-mono text-[10px] opacity-70">
-                    · Shot 群 #{s.startIndex + 1}: {s.characters.join(' / ')} — 全 wide shot, 缺 CU/MCU
+                    {uiText("· Shot 群 #")}{s.startIndex + 1}: {s.characters.join(' / ')} {uiText("— 全 wide shot, 缺 CU/MCU")}
                   </li>
                 ))}
               </ul>
@@ -431,7 +436,7 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           )}
           {dialogueCoverage.rewriteHints.length > 0 && (
             <div className="mt-3 pt-2 border-t border-white/5">
-              <div className="cinema-mono text-[10px] opacity-60 mb-1">改写建议</div>
+              <div className="cinema-mono text-[10px] opacity-60 mb-1">{uiText("改写建议")}</div>
               <ul className="space-y-0.5">
                 {dialogueCoverage.rewriteHints.slice(0, 3).map((h, i) => (
                   <li key={i} className="cinema-mono text-[10px] opacity-70">→ {h}</li>
@@ -447,13 +452,13 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
         <div className="cinema-card-hi p-4 space-y-3">
           <div className="cinema-eyebrow flex items-center gap-1.5">
             <BarChart3 className="w-3 h-3" />
-            节奏诊断 v2
+            {uiText("节奏诊断 v2")}
           </div>
 
           {/* 曲线形状 */}
           {v2.shape && (
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="cinema-mono text-[10px] opacity-60">曲线</span>
+              <span className="cinema-mono text-[10px] opacity-60">{uiText("曲线")}</span>
               <span
                 className={`cinema-mono text-[11px] px-1.5 py-0.5 rounded ${
                   v2.shape.shape === 'escalating'
@@ -461,10 +466,10 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
                     : 'bg-[var(--cinema-amber)]/20 text-[var(--cinema-amber)]'
                 }`}
               >
-                {v2.shape.shape === 'escalating' ? '层层递进' : v2.shape.shape === 'front-loaded' ? '高开低走' : v2.shape.shape === 'no-climax' ? '无明显高潮' : '平铺'}
+                {v2.shape.shape === 'escalating' ? uiText("层层递进") : v2.shape.shape === 'front-loaded' ? uiText("高开低走") : v2.shape.shape === 'no-climax' ? uiText("无明显高潮") : uiText("平铺")}
               </span>
               <span className="cinema-mono text-[10px] opacity-60">
-                斜率 {v2.shape.slope.toFixed(2)} · 高潮在第 {v2.shape.peakIndex} 镜
+                {uiText("斜率")} {v2.shape.slope.toFixed(2)} {uiText("· 高潮在第")} {v2.shape.peakIndex} {uiText("镜")}
               </span>
             </div>
           )}
@@ -472,11 +477,11 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           {/* 拖沓段 —— 最该被看到的:直接点名镜号区间 */}
           {v2.dragSegments && v2.dragSegments.length > 0 && (
             <div>
-              <div className="cinema-mono text-[10px] opacity-60 mb-1">拖沓段(观众最易划走)</div>
+              <div className="cinema-mono text-[10px] opacity-60 mb-1">{uiText("拖沓段(观众最易划走)")}</div>
               <div className="flex flex-wrap gap-1.5">
                 {v2.dragSegments.map((d, i) => (
                   <span key={i} className="cinema-mono text-[11px] px-1.5 py-0.5 rounded bg-[var(--cinema-amber)]/20 text-[var(--cinema-amber)]">
-                    S{d.fromShot}–{d.toShot}(均分 {d.avgScore.toFixed(1)})
+                    S{d.fromShot}–{d.toShot}{uiText("(均分")} {d.avgScore.toFixed(1)})
                   </span>
                 ))}
               </div>
@@ -486,10 +491,10 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           {/* 开场密度 —— 完播率由这里决定 */}
           {v2.opening && (
             <div className="cinema-mono text-[11px]">
-              <span className="opacity-60">开场 </span>
+              <span className="opacity-60">{uiText("开场")} </span>
               <span className={v2.opening.passed ? 'opacity-80' : 'text-[var(--cinema-amber)]'}>
-                前 {v2.opening.sampled} 镜均分 {v2.opening.avgScore.toFixed(1)}
-                {v2.opening.passed ? ' ✓' : ' — 完播率主要由开场决定'}
+                {uiText("前")} {v2.opening.sampled} {uiText("镜均分")} {v2.opening.avgScore.toFixed(1)}
+                {v2.opening.passed ? ' ✓' : ' ' + uiText("— 完播率主要由开场决定")}
               </span>
             </div>
           )}
@@ -497,9 +502,9 @@ export function PacingChart({ report, styleAuditShots, dialogueCoverage }: Pacin
           {/* 时长节奏 */}
           {v2.durationRhythm && v2.durationRhythm.sampled >= 3 && (
             <div className="cinema-mono text-[11px]">
-              <span className="opacity-60">时长节奏 </span>
+              <span className="opacity-60">{uiText("时长节奏")} </span>
               <span className={v2.durationRhythm.warning ? 'text-[var(--cinema-amber)]' : 'opacity-80'}>
-                变异系数 {v2.durationRhythm.cv.toFixed(2)}
+                {uiText("变异系数")} {v2.durationRhythm.cv.toFixed(2)}
                 {v2.durationRhythm.warning ? ` — ${v2.durationRhythm.warning.replace(/^[^—]*—\s*/, '')}` : ' ✓'}
               </span>
             </div>

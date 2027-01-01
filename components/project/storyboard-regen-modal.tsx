@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v2.23 P0.2 — Storyboard image regen modal.
  *
@@ -37,6 +40,8 @@ export function StoryboardRegenModal({
   projectId, shotNumber, currentImageUrl, currentPrompt, defaultAspectRatio,
   onComplete, onCancel,
 }: StoryboardRegenModalProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [savingCast, setSavingCast] = useState(false);
   const [prompt, setPrompt] = useState(currentPrompt || '');
   const [useStyleBible, setUseStyleBible] = useState(true);
@@ -66,7 +71,7 @@ export function StoryboardRegenModal({
   const handleGenSketch = async () => {
     if (sketchBusy || busy) return;
     const scene = prompt.trim();
-    if (scene.length < 5) { setError('先填画面描述(≥5 字)再生成草图'); return; }
+    if (scene.length < 5) { setError(uiText("先填画面描述(≥5 字)再生成草图")); return; }
     setSketchBusy(true); setError(null);
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/shot-sketch`, {
@@ -77,13 +82,13 @@ export function StoryboardRegenModal({
       if (!res.ok || !b.sketchUrl) { setError(b?.error || `草图生成失败 (${res.status})`); return; }
       setSketchUrl(b.sketchUrl); setSketchLock(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '草图生成失败');
+      setError(e instanceof Error ? e.message : uiText("草图生成失败"));
     } finally { setSketchBusy(false); }
   };
 
   const handleUploadSketch = async (file: File) => {
     if (sketchBusy || busy) return;
-    if (file.size > 10 * 1024 * 1024) { setError('草图过大 (上限 10MB)'); return; }
+    if (file.size > 10 * 1024 * 1024) { setError(uiText("草图过大 (上限 10MB)")); return; }
     setSketchBusy(true); setError(null);
     try {
       const form = new FormData(); form.append('file', file);
@@ -99,7 +104,7 @@ export function StoryboardRegenModal({
       if (!res.ok || !b.sketchUrl) { setError(b?.error || `草图落库失败 (${res.status})`); return; }
       setSketchUrl(b.sketchUrl); setSketchLock(true);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '草图上传失败');
+      setError(e instanceof Error ? e.message : uiText("草图上传失败"));
     } finally { setSketchBusy(false); }
   };
 
@@ -109,7 +114,7 @@ export function StoryboardRegenModal({
   const handleUploadFile = async (file: File) => {
     if (uploading || busy) return;
     if (file.size > 10 * 1024 * 1024) {
-      setError('参考图过大 (上限 10MB)');
+      setError(uiText("参考图过大 (上限 10MB)"));
       return;
     }
     setUploading(true);
@@ -128,7 +133,7 @@ export function StoryboardRegenModal({
       }
       setRefImageUrl(body.url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '上传失败');
+      setError(e instanceof Error ? e.message : uiText("上传失败"));
     } finally {
       setUploading(false);
     }
@@ -147,7 +152,7 @@ export function StoryboardRegenModal({
     if (busy || uploading || sketchBusy || savingCast || !review.report || !textAllowed) return;
     const trimmed = prompt.trim();
     if (trimmed.length < 5) {
-      setError('prompt 不能短于 5 字');
+      setError(uiText("prompt 不能短于 5 字"));
       return;
     }
     setBusy(true);
@@ -168,7 +173,7 @@ export function StoryboardRegenModal({
       );
       if (!res.ok) {
         if (res.status === 409) {
-          setError('参考图可用情况已变，未发起生成。请重新核对角色、参考图和草图后再提交。');
+          setError(uiText("参考图可用情况已变，未发起生成。请重新核对角色、参考图和草图后再提交。"));
           review.retry();
         } else {
           if (res.status === 402) setError('本次重生超出预算，未调用引擎。请先检查预算。');
@@ -178,7 +183,7 @@ export function StoryboardRegenModal({
       }
       const reader = res.body?.getReader();
       if (!reader) {
-        setError('无法读取响应流');
+        setError(uiText("无法读取响应流"));
         return;
       }
       const decoder = new TextDecoder();
@@ -201,16 +206,16 @@ export function StoryboardRegenModal({
                 onComplete(newUrl, evt.data?.prompt || trimmed);
                 return; // close 流程交给父组件
               } else {
-                setError('上游未返新图');
+                setError(uiText("上游未返新图"));
               }
             } else if (evt.type === 'error') {
-              setError(evt.data?.message || '重生失败');
+              setError(evt.data?.message || uiText("重生失败"));
             }
           } catch { /* skip malformed */ }
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '重生失败');
+      setError(e instanceof Error ? e.message : uiText("重生失败"));
     } finally {
       setBusy(false);
     }
@@ -222,7 +227,7 @@ export function StoryboardRegenModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 outline-none"
       role="dialog"
       aria-modal="true"
-      aria-label={`改 prompt 重生 · Shot ${shotNumber}`}
+      aria-label={uiFormat('regenerate', { shot: shotNumber })}
       tabIndex={-1}
     >
       <div className="w-full max-w-2xl max-h-[90vh] rounded-2xl bg-[var(--cinema-surface)] border border-[var(--cinema-border-hi)] shadow-2xl flex flex-col overflow-hidden">
@@ -231,7 +236,7 @@ export function StoryboardRegenModal({
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--cinema-amber)]" />
             <h3 className="text-sm font-semibold text-[var(--cinema-text)]">
-              改 prompt 重生 · Shot {shotNumber}
+              {uiText("改 prompt 重生 · Shot")} {shotNumber}
             </h3>
           </div>
           <button
@@ -273,7 +278,7 @@ export function StoryboardRegenModal({
               rows={6}
               maxLength={2000}
               disabled={busy}
-              placeholder="改写镜头描述... 例: 把主角换成俯拍角度, 加强情绪冲击"
+              placeholder={uiText("改写镜头描述... 例: 把主角换成俯拍角度, 加强情绪冲击")}
               className="w-full px-3 py-2 cinema-mono text-[12px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded focus:outline-none focus:border-[var(--cinema-amber)] resize-y disabled:opacity-50"
             />
           </div>
@@ -290,7 +295,7 @@ export function StoryboardRegenModal({
             <div className="flex items-center justify-between mb-1">
               <div className="cinema-eyebrow flex items-center gap-1.5">
                 <ImagePlus className="w-3 h-3" />
-                参考图 (可选, 优先于 Style Bible)
+                {uiText("参考图 (可选, 优先于 Style Bible)")}
               </div>
               {refImageUrl && (
                 <button
@@ -298,7 +303,7 @@ export function StoryboardRegenModal({
                   disabled={busy || uploading}
                   className="cinema-mono text-[10px] opacity-60 hover:text-red-300 disabled:opacity-30"
                 >
-                  ✕ 移除
+                  {uiText("✕ 移除")}
                 </button>
               )}
             </div>
@@ -310,9 +315,9 @@ export function StoryboardRegenModal({
                   alt="reference"
                   className="w-24 h-16 object-contain bg-black rounded border border-[var(--cinema-amber)]/40" />
                 <div className="flex-1 min-w-0">
-                  <div className="cinema-mono text-[10px] opacity-80">✓ 已上传参考图</div>
+                  <div className="cinema-mono text-[10px] opacity-80">{uiText("✓ 已上传参考图")}</div>
                   <div className="cinema-mono text-[9px] opacity-60 mt-1">
-                    优先用这张图作风格参考。勾选画风锁定时，项目画风图也会加入参考列表。
+                    {uiText("优先用这张图作风格参考。勾选画风锁定时，项目画风图也会加入参考列表。")}
                   </div>
                 </div>
               </div>
@@ -327,13 +332,13 @@ export function StoryboardRegenModal({
                 {uploading ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin opacity-60" />
-                    <span className="cinema-mono text-[11px] opacity-60">上传中...</span>
+                    <span className="cinema-mono text-[11px] opacity-60">{uiText("上传中...")}</span>
                   </>
                 ) : (
                   <>
                     <Upload className="w-4 h-4 opacity-60" />
                     <span className="cinema-mono text-[11px] opacity-60">
-                      拖一张参考图到此 (或点击选择) — 模型会按这张图风格出
+                      {uiText("拖一张参考图到此 (或点击选择) — 模型会按这张图风格出")}
                     </span>
                   </>
                 )}
@@ -363,7 +368,7 @@ export function StoryboardRegenModal({
                 disabled={busy}
               />
               <span className="cinema-mono text-[11px]">
-                锁 Style Bible 画风 (推荐, 防画风跳脱)
+                {uiText("锁 Style Bible 画风 (推荐, 防画风跳脱)")}
               </span>
             </label>
             <label className="flex items-center gap-2 cursor-pointer">
@@ -374,11 +379,11 @@ export function StoryboardRegenModal({
                 disabled={busy}
               />
               <span className="cinema-mono text-[11px]">
-                使用本镜出场角色的参考图（最多 3 张）
+                {uiText("使用本镜出场角色的参考图（最多 3 张）")}
               </span>
             </label>
             <div className="flex items-center gap-2 pt-1">
-              <span className="cinema-mono text-[11px] opacity-60">画幅:</span>
+              <span className="cinema-mono text-[11px] opacity-60">{uiText("画幅:")}</span>
               {PROJECT_ASPECTS.map((a) => (
                 <button
                   key={a}
@@ -398,7 +403,7 @@ export function StoryboardRegenModal({
             {/* v12.137 issue #2:镜头语言草图锁(可选)— AI 生成 / 上传草图 → 锁构图重生 */}
             <div className="pt-2 mt-1 border-t border-[var(--cinema-border)]">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="cinema-mono text-[11px] opacity-70">🎬 镜头语言草图锁 <span className="opacity-40">(可选 · 用草图锁构图/机位)</span></span>
+                <span className="cinema-mono text-[11px] opacity-70">{uiText("🎬 镜头语言草图锁")} <span className="opacity-40">{uiText("(可选 · 用草图锁构图/机位)")}</span></span>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
                 <button
@@ -406,27 +411,27 @@ export function StoryboardRegenModal({
                   onClick={handleGenSketch}
                   disabled={sketchBusy || busy}
                   className="cinema-btn-ghost !text-[10px] !py-1 disabled:opacity-40"
-                  title="AI 按上方画面描述出一张粗线稿构图草图"
+                  title={uiText("AI 按上方画面描述出一张粗线稿构图草图")}
                 >
-                  {sketchBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} AI 生成草图
+                  {sketchBusy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} {uiText("AI 生成草图")}
                 </button>
                 <label className="cinema-btn-ghost !text-[10px] !py-1 cursor-pointer disabled:opacity-40">
-                  <Upload className="w-3 h-3" /> 上传草图
+                  <Upload className="w-3 h-3" /> {uiText("上传草图")}
                   <input type="file" accept="image/*" className="hidden" disabled={sketchBusy || busy}
                     onChange={(e) => { const f = e.target.files?.[0]; if (f) handleUploadSketch(f); }} />
                 </label>
                 {sketchUrl && (
                   <label className="inline-flex items-center gap-1.5 cursor-pointer">
                     <input type="checkbox" checked={sketchLock} onChange={(e) => setSketchLock(e.target.checked)} disabled={busy} />
-                    <span className="cinema-mono text-[10px]">重生时用草图锁构图</span>
+                    <span className="cinema-mono text-[10px]">{uiText("重生时用草图锁构图")}</span>
                   </label>
                 )}
               </div>
               {sketchUrl && (
                 <div className="mt-2">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={sketchUrl} alt="构图草图" className="max-h-24 rounded border border-[var(--cinema-border)]" />
-                  <div className="cinema-mono text-[9px] opacity-40 mt-1">软构图约束:草图定布局/机位,细节配色仍按 prompt(非默认,勾选生效)</div>
+                  <img src={sketchUrl} alt={uiText("构图草图")} className="max-h-24 rounded border border-[var(--cinema-border)]" />
+                  <div className="cinema-mono text-[9px] opacity-40 mt-1">{uiText("软构图约束:草图定布局/机位,细节配色仍按 prompt(非默认,勾选生效)")}</div>
                 </div>
               )}
             </div>
@@ -451,7 +456,7 @@ export function StoryboardRegenModal({
         {/* footer */}
         <div className="px-5 py-3 border-t border-[var(--cinema-border)] bg-[var(--cinema-surface-2)] flex flex-wrap items-center justify-between gap-2">
           <span className="cinema-mono text-[10px] opacity-50">
-            核对不消耗额度，重生可能收费。
+            {uiText("核对不消耗额度，重生可能收费。")}
           </span>
           <div className="flex items-center gap-2 ml-auto shrink-0 whitespace-nowrap">
             <button
@@ -459,7 +464,7 @@ export function StoryboardRegenModal({
               disabled={busy}
               className="cinema-btn !px-3 !py-1.5 !text-[11px] disabled:opacity-40"
             >
-              取消
+              {uiText("取消")}
             </button>
             <button
               onClick={handleRegen}
@@ -471,7 +476,7 @@ export function StoryboardRegenModal({
               ) : (
                 <RefreshCw className="w-3.5 h-3.5" />
               )}
-              {busy ? '重生中...' : '重生这一镜'}
+              {busy ? uiText("重生中...") : uiText("重生这一镜")}
             </button>
           </div>
         </div>

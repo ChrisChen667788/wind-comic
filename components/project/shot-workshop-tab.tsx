@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/shot-workshop-tab (v2.16 P1.4)
  *
@@ -66,6 +68,7 @@ export function ShotWorkshopTab({
   aspect,
   onShotRegenerated,
 }: ShotWorkshopTabProps) {
+  const uiText = useWorkbenchText();
   const [busyShot, setBusyShot] = useState<number | null>(null);
   const [progress, setProgress] = useState<{ shotNumber: number; pct: number; msg: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -110,7 +113,7 @@ export function ShotWorkshopTab({
         body: JSON.stringify({ shotNumber, duration: 5 }),
       });
       if (res.status === 402) {
-        setError('4K 重渲需 pro 档及以上');
+        setError(uiText("4K 重渲需 pro 档及以上"));
         window.location.href = '/dashboard/billing';
         return;
       }
@@ -122,7 +125,7 @@ export function ShotWorkshopTab({
       // SSE 流
       const reader = res.body?.getReader();
       if (!reader) {
-        setError('无法读取响应流');
+        setError(uiText("无法读取响应流"));
         return;
       }
       const decoder = new TextDecoder();
@@ -143,13 +146,13 @@ export function ShotWorkshopTab({
               }));
               onShotRegenerated?.(shotNumber, evt.data.videoUrl);
             } else if (evt.type === 'error') {
-              setError(evt.data.error || '4K 重渲失败');
+              setError(evt.data.error || uiText("4K 重渲失败"));
             }
           } catch { /* skip malformed */ }
         }
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '4K 重渲失败');
+      setError(e instanceof Error ? e.message : uiText("4K 重渲失败"));
     } finally {
       setBusyShot(null);
       setProgress(null);
@@ -170,11 +173,11 @@ export function ShotWorkshopTab({
         <div>
           <div className="flex items-center gap-2">
             <Film className="w-4 h-4 text-[var(--cinema-amber)]" />
-            <h3 className="cinema-headline text-base">镜头工坊</h3>
+            <h3 className="cinema-headline text-base">{uiText("镜头工坊")}</h3>
             <span className="cinema-mono text-[10px] opacity-50">SHOT WORKSHOP · v2.16</span>
           </div>
           <p className="cinema-subhead text-[12px] mt-1 opacity-75">
-            单镜操作集中地: 4K 重渲 / 首尾帧融合 / 镜头语言定向调整 / 多分辨率导出。
+            {uiText("单镜操作集中地: 4K 重渲 / 首尾帧融合 / 镜头语言定向调整 / 多分辨率导出。")}
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -182,10 +185,10 @@ export function ShotWorkshopTab({
           <a
             href="/dashboard/u2v"
             className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5"
-            title="独立 U2V 工具 (单图变视频, 镜头语言可选)"
+            title={uiText("独立 U2V 工具 (单图变视频, 镜头语言可选)")}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            U2V 工具
+            {uiText("U2V 工具")}
             <ExternalLink className="w-3 h-3 opacity-60" />
           </a>
         </div>
@@ -201,7 +204,7 @@ export function ShotWorkshopTab({
       {/* per-shot 列表 */}
       {sortedShots.length === 0 ? (
         <div className="cinema-card">
-          <EmptyState icon={Film} title="还没有视频镜头" hint="完成主管线创作后回来看这里" />
+          <EmptyState icon={Film} title={uiText("还没有视频镜头")} hint={uiText("完成主管线创作后回来看这里")} />
         </div>
       ) : (
         <div className="space-y-2">
@@ -236,9 +239,9 @@ export function ShotWorkshopTab({
                     ) : (
                       <span className="cinema-chip !px-1.5 !py-0.5 !text-[9px] opacity-70">{currentQuality}</span>
                     )}
-                    {overridden && <span className="cinema-mono text-[9px] text-[var(--cinema-green)]">✓ 4K 已重渲</span>}
-                    {sbRegenerated && <span className="cinema-mono text-[9px] text-[var(--cinema-amber)] inline-flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />分镜图已重生</span>}
-                    {refVideos[v.shotNumber] && <span data-ref-video-chip className="cinema-mono text-[9px] text-[var(--cinema-amber)] inline-flex items-center gap-1"><FilmSlate className="w-2.5 h-2.5" />动作参考</span>}
+                    {overridden && <span className="cinema-mono text-[9px] text-[var(--cinema-green)]">{uiText("✓ 4K 已重渲")}</span>}
+                    {sbRegenerated && <span className="cinema-mono text-[9px] text-[var(--cinema-amber)] inline-flex items-center gap-1"><Sparkles className="w-2.5 h-2.5" />{uiText("分镜图已重生")}</span>}
+                    {refVideos[v.shotNumber] && <span data-ref-video-chip className="cinema-mono text-[9px] text-[var(--cinema-amber)] inline-flex items-center gap-1"><FilmSlate className="w-2.5 h-2.5" />{uiText("动作参考")}</span>}
                   </div>
                   {isBusy && progress && progress.shotNumber === v.shotNumber && (
                     <div className="flex items-center gap-2 mt-1">
@@ -264,37 +267,37 @@ export function ShotWorkshopTab({
                   <button
                     onClick={() => setRegenModalShot(v.shotNumber)}
                     disabled={busyShot !== null}
-                    title="改 prompt 重生这一镜的分镜图 (走 image 路由, 不重生视频)"
+                    title={uiText("改 prompt 重生这一镜的分镜图 (走 image 路由, 不重生视频)")}
                     className="cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
                   >
                     <Pencil className="w-3 h-3" />
-                    改 prompt 重生
+                    {uiText("改 prompt 重生")}
                   </button>
                   {/* v12.448: 动作参考视频 — 出片时交给 MiniMax H3 照着动作与运镜生成 */}
                   <button
                     onClick={() => setRefModalShot(v.shotNumber)}
                     disabled={busyShot !== null}
                     data-ref-video-open={v.shotNumber}
-                    title="给这一镜挂一段动作参考视频(只有 MiniMax H3 能用,H3 只能按量付费)"
+                    title={uiText("给这一镜挂一段动作参考视频(只有 MiniMax H3 能用,H3 只能按量付费)")}
                     className="cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
                   >
                     <FilmSlate className="w-3 h-3" />
-                    动作参考
+                    {uiText("动作参考")}
                   </button>
                   {/* v12.35.0: 九宫格候选帧 — 一镜出 N 构图候选,挑最优作首帧 */}
                   <button
                     onClick={() => setGridModalShot(v.shotNumber)}
                     disabled={busyShot !== null}
-                    title="一镜出 4/6/9 个构图各异的候选帧,挑最优作首帧 seed(走 image 路由)"
+                    title={uiText("一镜出 4/6/9 个构图各异的候选帧,挑最优作首帧 seed(走 image 路由)")}
                     className="cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
                   >
                     <Grid className="w-3 h-3" />
-                    九宫格选帧
+                    {uiText("九宫格选帧")}
                   </button>
                   <button
                     onClick={() => regenAt4K(v.shotNumber)}
                     disabled={isBusy || busyShot !== null}
-                    title={canDo4K ? '4K 重新渲染这一镜(配了 Seedance 会带上这一镜的角色图,要几分钟)' : '需要 pro 档及以上'}
+                    title={canDo4K ? uiText("4K 重新渲染这一镜(配了 Seedance 会带上这一镜的角色图,要几分钟)") : uiText("需要 pro 档及以上")}
                     className={`cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40 ${
                       canDo4K ? '' : 'opacity-60'
                     }`}
@@ -306,7 +309,7 @@ export function ShotWorkshopTab({
                     ) : (
                       <Lock className="w-3 h-3 text-[var(--cinema-amber)]" />
                     )}
-                    4K 重渲
+                    {uiText("4K 重渲")}
                   </button>
                 </div>
               </div>
@@ -368,9 +371,9 @@ export function ShotWorkshopTab({
       )}
 
       <div className="cinema-mono text-[10px] opacity-50 leading-relaxed">
-        4K 重渲:配了方舟 Seedance 就用它(分镜图 + 这一镜每个人的图),否则用可灵(只带分镜图),单镜要几分钟 · plan-gate: pro+
+        {uiText("4K 重渲:配了方舟 Seedance 就用它(分镜图 + 这一镜每个人的图),否则用可灵(只带分镜图),单镜要几分钟 · plan-gate: pro+")}
         <br />
-        镜头工坊只列出已生成的视频镜头; 想新加镜头请回到剧本 tab 编辑。
+        {uiText("镜头工坊只列出已生成的视频镜头; 想新加镜头请回到剧本 tab 编辑。")}
       </div>
     </div>
   );

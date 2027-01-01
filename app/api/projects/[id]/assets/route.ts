@@ -1,3 +1,4 @@
+import { generalAssetFilter, isGeneralAssetType, privateAssetTypes } from '@/lib/asset-visibility';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { nanoid } from 'nanoid';
@@ -18,8 +19,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
   try {
     const assets = await getDbDriver().query(
-      'SELECT * FROM project_assets WHERE project_id = ? ORDER BY type, shot_number',
-      [projectId]);
+      `SELECT * FROM project_assets WHERE project_id = ? AND ${generalAssetFilter} ORDER BY type, shot_number`,
+      [projectId, ...privateAssetTypes]);
 
     const parsed = (assets as any[]).map(a => {
       const { mediaUrls, persistentUrl } = normalizeAssetRow(a);
@@ -49,7 +50,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const _g = await requireProjectAccess(request, projectId, 'edit');
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
-  const body = await request.json();
+  const body = await request.json().catch(() => null);
+  if (!isGeneralAssetType(body?.type)) {
+    return NextResponse.json({ error: '不支持的素材类型' }, { status: 400 });
+  }
   if (String(body?.type) === 'video-capabilities') {
     return NextResponse.json({ message: '开机参数由系统保存' }, { status: 400 });
   }

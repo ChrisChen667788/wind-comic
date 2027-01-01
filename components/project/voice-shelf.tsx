@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 // Project-scoped voice selection. Only explicit audition and cloning may contact an engine.
 import { useCallback, useEffect, useState, useRef } from 'react';
 import {
@@ -18,6 +20,7 @@ import { SUPPORTED_LANGUAGES, ttsReliable } from '@/lib/language-detect';
 
 const own = (map: VoiceChoices, name: string) => Object.prototype.hasOwnProperty.call(map, name);
 export function VoiceShelf({ projectId }: { projectId: string; characters: string[] }) {
+  const uiText = useWorkbenchText();
   return <ProjectVoices key={projectId} projectId={projectId} />;
 }
 

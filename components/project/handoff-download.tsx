@@ -1,9 +1,12 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useState, useRef, useEffect } from 'react';
 import { LocalHandoffCheck } from './handoff-check';
 import { getToken } from '@/lib/auth';
 
 export function HandoffDownload({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [includeSubtitles, setIncludeSubtitles] = useState(false);
   const [media, setMedia] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -86,8 +89,8 @@ export function HandoffDownload({ projectId }: { projectId: string }) {
   }
   return (
     <details className="border-t border-white/10 mt-2 pt-2 px-1 text-xs leading-relaxed">
-      <summary className="py-1 cursor-pointer">只读交接包</summary>
-      <p>包含主稿对白、画面和缺件清单。不会上传或发给其他人。</p>
+      <summary className="py-1 cursor-pointer">{uiText("只读交接包")}</summary>
+      <p>{uiText("包含主稿对白、画面和缺件清单。不会上传或发给其他人。")}</p>
       <label className="flex gap-2 items-start py-2">
         <input
           className="mt-0.5"
@@ -100,10 +103,10 @@ export function HandoffDownload({ projectId }: { projectId: string }) {
             setInfo('');
           }}
         />
-        附可用本地媒体（单份 48 MiB，合计 96 MiB）
+        {uiText("附可用本地媒体（单份 48 MiB，合计 96 MiB）")}
       </label>
       <label className="my-2 block">
-        字幕交接
+        {uiText("字幕交接")}
         <select
           className="mt-1 w-full rounded border border-white/20 bg-neutral-800 p-1.5"
           value={includeSubtitles ? '2' : '1'}
@@ -114,14 +117,14 @@ export function HandoffDownload({ projectId }: { projectId: string }) {
             setInfo('');
           }}
         >
-          <option value="1">只带主稿对白（v1）</option>
-          <option value="2">附时间线字幕修订（v2）</option>
+          <option value="1">{uiText("只带主稿对白（v1）")}</option>
+          <option value="2">{uiText("附时间线字幕修订（v2）")}</option>
         </select>
       </label>
       {includeSubtitles && (
-        <p className="text-amber-200">含修订文字、起始偏移、时长和静音。请确认接收端支持 v2。</p>
+        <p className="text-amber-200">{uiText("含修订文字、起始偏移、时长和静音。请确认接收端支持 v2。")}</p>
       )}
-      <p className="opacity-75">外链不会下载。请在分享前人工检查剧本、画面、声音和版权。</p>
+      <p className="opacity-75">{uiText("外链不会下载。请在分享前人工检查剧本、画面、声音和版权。")}</p>
       <div className="flex flex-wrap gap-x-3">
         {busy ? (
           <button
@@ -133,20 +136,20 @@ export function HandoffDownload({ projectId }: { projectId: string }) {
               setInfo('已取消，项目未更改。');
             }}
           >
-            取消打包
+            {uiText("取消打包")}
           </button>
         ) : (
           <button type="button" className="py-2 underline" onClick={() => void prepare()}>
-            准备交接包
+            {uiText("准备交接包")}
           </button>
         )}
         {bundle && (
           <button type="button" className="py-2 text-amber-300 underline" onClick={save}>
-            下载 ZIP
+            {uiText("下载 ZIP")}
           </button>
         )}
       </div>
-      <p role="status">{busy ? '正在打包…' : info}</p>
+      <p role="status">{busy ? uiText("正在打包…") : info}</p>
       <LocalHandoffCheck />
     </details>
   );

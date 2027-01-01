@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * AudioPlayerModal — 配乐资产专用播放器。
  *
@@ -38,6 +40,7 @@ function formatTime(sec: number): string {
 }
 
 export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: Props) {
+  const uiText = useWorkbenchText();
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [mounted, setMounted] = useState(false);
   const [playing, setPlaying] = useState(false);
@@ -107,7 +110,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
     if (!a) return;
     if (a.paused) {
       a.play().then(() => setPlaying(true)).catch((e) => {
-        setError(e?.message || '播放失败');
+        setError(e?.message || uiText("播放失败"));
       });
     } else {
       a.pause();
@@ -150,7 +153,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title || '配乐试听'}
+        aria-label={title || uiText("配乐试听")}
         tabIndex={-1}
         className="relative w-[92vw] max-w-md rounded-2xl overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-2xl outline-none"
         style={{ animation: 'zoomIn 0.2s ease' }}
@@ -163,7 +166,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
               <Music className="w-5 h-5" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-sm font-medium text-white truncate">{title || '配乐'}</h3>
+              <h3 className="text-sm font-medium text-white truncate">{title || uiText("配乐")}</h3>
               {subtitle ? (
                 <p className="text-[11px] text-[var(--muted)] truncate">{subtitle}</p>
               ) : null}
@@ -172,7 +175,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
           <button
             onClick={handleClose}
             className="p-1.5 rounded-lg hover:bg-white/10 transition-colors shrink-0"
-            title="关闭 (ESC)"
+            title={uiText("关闭 (ESC)")}
           >
             <X className="w-4 h-4 text-white/70" />
           </button>
@@ -185,7 +188,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
             <button
               onClick={togglePlay}
               className="w-16 h-16 rounded-full bg-[#E8C547]/90 hover:bg-[#E8C547] text-black grid place-items-center transition-all hover:scale-105 active:scale-95"
-              aria-label={playing ? '暂停' : '播放'}
+              aria-label={playing ? uiText("暂停") : uiText("播放")}
             >
               {playing ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7 ml-0.5" />}
             </button>
@@ -223,7 +226,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
           ) : null}
 
           <p className="text-[10px] text-center text-[var(--muted)] tracking-wider">
-            SPACE 播放 / 暂停 · ESC 关闭
+            {uiText("SPACE 播放 / 暂停 · ESC 关闭")}
           </p>
         </div>
 
@@ -233,7 +236,7 @@ export function AudioPlayerModal({ open, onOpenChange, src, title, subtitle }: P
           onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
           onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
           onEnded={() => setPlaying(false)}
-          onError={() => setError('音频加载失败,可能是链接已过期或格式不支持')}
+          onError={() => setError(uiText("音频加载失败,可能是链接已过期或格式不支持"))}
           preload="metadata"
         />
       </div>

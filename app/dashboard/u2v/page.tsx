@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /dashboard/u2v · Sprint C.1 — 单图 → 视频独立工具页
  *
@@ -40,6 +42,7 @@ const DURATION_OPTIONS: Array<{ value: DurationOption; label: string; engineHint
 ];
 
 export default function U2VPage() {
+  const uiText = useWorkbenchText();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const tailFileRef = useRef<HTMLInputElement | null>(null);
   const [imageUrl, setImageUrl] = useState('');
@@ -103,7 +106,7 @@ export default function U2VPage() {
    */
   const uploadFile = async (file: File, slot: 'first' | 'tail' = 'first') => {
     if (!file.type.startsWith('image/')) {
-      showToast({ title: '只能上传图片', type: 'error' });
+      showToast({ title: uiText("只能上传图片"), type: 'error' });
       return;
     }
     if (file.size > U2V_MAX) {
@@ -115,7 +118,7 @@ export default function U2VPage() {
     const res = await fetch('/api/upload/character-face', { method: 'POST', body: form });
     const body = await res.json();
     if (!res.ok) {
-      showToast({ title: body.error || '上传失败', type: 'error' });
+      showToast({ title: body.error || uiText("上传失败"), type: 'error' });
       return;
     }
     if (slot === 'first') {
@@ -153,7 +156,7 @@ export default function U2VPage() {
     });
     const body = await res.json();
     if (!res.ok) {
-      showToast({ title: body.error || 'URL 抓取失败', type: 'error' });
+      showToast({ title: body.error || uiText("URL 抓取失败"), type: 'error' });
       return;
     }
     setImageUrl(body.url);
@@ -164,7 +167,7 @@ export default function U2VPage() {
 
   const generate = async () => {
     if (!imageUrl || !prompt.trim()) {
-      showToast({ title: '需要先上传图片 + 写一句描述', type: 'error' });
+      showToast({ title: uiText("需要先上传图片 + 写一句描述"), type: 'error' });
       return;
     }
     setGenerating(true);
@@ -264,10 +267,10 @@ export default function U2VPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <Sparkles className="w-6 h-6 text-[#E8C547]" />
-          单图变视频(I2V)
+          {uiText("单图变视频(I2V)")}
         </h1>
         <p className="text-sm text-[var(--soft)] mt-1">
-          上传一张图,写一句描述 — AI 给你 5-15s 视频(Minimax / Kling / Vidu 按时长自动选)。独立工具,不进项目管线。
+          {uiText("上传一张图,写一句描述 — AI 给你 5-15s 视频(Minimax / Kling / Vidu 按时长自动选)。独立工具,不进项目管线。")}
         </p>
       </div>
 
@@ -275,7 +278,7 @@ export default function U2VPage() {
         {/* 输入区 */}
         <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
           <div>
-            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">输入图片</label>
+            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("输入图片")}</label>
             <div
               {...firstDrop.dropProps}
               onClick={() => !imagePreview && fileRef.current?.click()}
@@ -288,7 +291,7 @@ export default function U2VPage() {
               ) : (
                 <div className="text-center text-[var(--soft)]">
                   <Upload className="w-7 h-7 mx-auto mb-1 opacity-50" />
-                  <div className="text-xs">{firstDrop.isDragging ? '放开即上传' : '点击 / 拖入图片 或 用 URL'}</div>
+                  <div className="text-xs">{firstDrop.isDragging ? uiText("放开即上传") : uiText("点击 / 拖入图片 或 用 URL")}</div>
                 </div>
               )}
             </div>
@@ -309,14 +312,14 @@ export default function U2VPage() {
                 className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs inline-flex items-center justify-center gap-1.5"
               >
                 <Upload className="w-3.5 h-3.5" />
-                上传文件
+                {uiText("上传文件")}
               </button>
               <button
                 onClick={() => setShowUrlInput(v => !v)}
                 className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs inline-flex items-center justify-center gap-1.5"
               >
                 <LinkIcon className="w-3.5 h-3.5" />
-                用 URL
+                {uiText("用 URL")}
               </button>
             </div>
             {showUrlInput && (
@@ -334,7 +337,7 @@ export default function U2VPage() {
                   disabled={!urlDraft.trim()}
                   className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40"
                 >
-                  抓取
+                  {uiText("抓取")}
                 </button>
               </div>
             )}
@@ -344,13 +347,13 @@ export default function U2VPage() {
           {imageUrl && (
             <div>
               <label className="text-xs text-[var(--soft)] uppercase tracking-wider flex items-center justify-between">
-                <span>尾帧 (可选 · 启用首尾帧融合)</span>
+                <span>{uiText("尾帧 (可选 · 启用首尾帧融合)")}</span>
                 {isFlfMode && (
                   <button
                     onClick={() => { setTailImageUrl(''); setTailImagePreview(''); }}
                     className="text-[10px] text-[#E8C547] hover:underline"
                   >
-                    清空
+                    {uiText("清空")}
                   </button>
                 )}
               </label>
@@ -366,7 +369,7 @@ export default function U2VPage() {
                 ) : (
                   <div className="text-center text-[var(--soft)]">
                     <Upload className="w-5 h-5 mx-auto mb-1 opacity-40" />
-                    <div className="text-[11px]">{tailDrop.isDragging ? '放开即上传尾帧' : '点击 / 拖入尾帧 · Kling 自动补中间运动'}</div>
+                    <div className="text-[11px]">{tailDrop.isDragging ? uiText("放开即上传尾帧") : uiText("点击 / 拖入尾帧 · Kling 自动补中间运动")}</div>
                   </div>
                 )}
               </div>
@@ -383,18 +386,18 @@ export default function U2VPage() {
               />
               {isFlfMode && (
                 <div className="mt-1 text-[10px] text-[#E8C547]/80">
-                  ✦ 模式: 首尾帧融合 · 引擎: Kling Master (失败回退 Minimax 单图)
+                  {uiText("✦ 模式: 首尾帧融合 · 引擎: Kling Master (失败回退 Minimax 单图)")}
                 </div>
               )}
             </div>
           )}
 
           <div>
-            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">描述如何动</label>
+            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("描述如何动")}</label>
             <textarea
               value={prompt}
               onChange={e => setPrompt(e.target.value)}
-              placeholder="例如:人物缓缓抬头,风吹动头发,背景虚化"
+              placeholder={uiText("例如:人物缓缓抬头,风吹动头发,背景虚化")}
               maxLength={500}
               rows={3}
               className="mt-2 w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-[#E8C547]/50 text-sm resize-none"
@@ -406,14 +409,14 @@ export default function U2VPage() {
           <CameraLanguagePicker value={cameraPreset} onChange={setCameraPreset} disabled={generating} />
 
           <div>
-            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">时长</label>
+            <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("时长")}</label>
             <div className="mt-2 flex gap-2">
               {DURATION_OPTIONS.map(opt => (
                 <button
                   key={opt.value}
                   onClick={() => setDuration(opt.value)}
                   disabled={generating}
-                  title={`${opt.label} · 后端走 ${opt.engineHint}`}
+                  title={`${opt.label} · ${opt.engineHint}`}
                   className={`flex-1 px-3 py-1.5 rounded-lg text-sm transition ${
                     duration === opt.value
                       ? 'bg-[#E8C547] text-black font-semibold'
@@ -437,12 +440,12 @@ export default function U2VPage() {
             {generating ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                生成中 {Math.round(progress)}% · {fmtMMSS(elapsed)}
+                {uiText("生成中")} {Math.round(progress)}% · {fmtMMSS(elapsed)}
               </>
             ) : (
               <>
                 <Play className="w-4 h-4" />
-                生成视频
+                {uiText("生成视频")}
               </>
             )}
           </button>
@@ -450,7 +453,7 @@ export default function U2VPage() {
 
         {/* 结果区 */}
         <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5">
-          <label className="text-xs text-[var(--soft)] uppercase tracking-wider">结果预览</label>
+          <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("结果预览")}</label>
           <div className="mt-2 aspect-video rounded-xl overflow-hidden bg-black/40 flex items-center justify-center">
             {resultUrl ? (
               <video src={resultUrl} controls autoPlay loop className="w-full h-full object-contain" />
@@ -459,29 +462,29 @@ export default function U2VPage() {
               <div className="flex flex-col items-center justify-center gap-3">
                 <CircularProgress
                   value={progress}
-                  sublabel={`已等待 ${fmtMMSS(elapsed)}`}
+                  sublabel={`${uiText("已等待")} ${fmtMMSS(elapsed)}`}
                 />
                 <div className="text-center text-[var(--soft)] text-xs">
-                  {DURATION_OPTIONS.find(o => o.value === duration)?.engineHint} 正在生成 — 通常 1-3 分钟
-                  <div className="text-[10px] opacity-50 mt-0.5">进度为时间估算,出片瞬间跳到 100%</div>
+                  {DURATION_OPTIONS.find(o => o.value === duration)?.engineHint} {uiText("正在生成 — 通常 1-3 分钟")}
+                  <div className="text-[10px] opacity-50 mt-0.5">{uiText("进度为时间估算,出片瞬间跳到 100%")}</div>
                 </div>
               </div>
             ) : errorMsg ? (
               // v5.0.2: 失败不再静默转圈, 面板内明示 + 重试
               <div className="text-center px-6">
                 <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-rose-400" />
-                <div className="text-sm text-rose-300 mb-1">生成失败</div>
+                <div className="text-sm text-rose-300 mb-1">{uiText("生成失败")}</div>
                 <div className="text-[11px] text-white/50 mb-3">{errorMsg}</div>
                 <button
                   onClick={generate}
                   className="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs inline-flex items-center gap-1.5"
                 >
-                  <RotateCcw className="w-3.5 h-3.5" /> 重试
+                  <RotateCcw className="w-3.5 h-3.5" /> {uiText("重试")}
                 </button>
               </div>
             ) : (
               <div className="text-center text-[var(--soft)] text-sm opacity-60">
-                结果将出现在这里
+                {uiText("结果将出现在这里")}
               </div>
             )}
           </div>
@@ -495,16 +498,16 @@ export default function U2VPage() {
                 className="flex-1 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-sm inline-flex items-center justify-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />
-                下载 MP4
+                {uiText("下载 MP4")}
               </a>
               {/* v12.255:一键把这段成片送进 MV 卡点台当真片段(免手动复制链接) */}
               <a
                 href={`/dashboard/mv?clip=${encodeURIComponent(resultUrl)}`}
                 className="flex-1 px-4 py-2 rounded-xl bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 text-sm inline-flex items-center justify-center gap-1.5"
-                title="把这段视频作为真片段加入 MV 卡点台"
+                title={uiText("把这段视频作为真片段加入 MV 卡点台")}
               >
                 <FilmSlate className="w-3.5 h-3.5" weight="bold" />
-                加入 MV 片段
+                {uiText("加入 MV 片段")}
               </a>
             </div>
           )}

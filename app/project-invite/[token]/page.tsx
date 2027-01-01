@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /project-invite/[token] · v3.x — 项目邀请落地页.
  *
@@ -31,6 +33,7 @@ const ROLE_LABEL: Record<ProjectRole, { text: string; desc: string }> = {
 };
 
 export default function ProjectInvitePage({ params }: { params: Promise<{ token: string }> }) {
+  const uiText = useWorkbenchText();
   const { token } = use(params);
   const router = useRouter();
   const [data, setData] = useState<InviteData | null>(null);
@@ -45,12 +48,12 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
         const res = await fetch(`/api/project-invite/${encodeURIComponent(token)}`);
         const body = await res.json();
         if (!res.ok) {
-          setError(body?.error || '邀请无效');
+          setError(body?.error || uiText("邀请无效"));
           return;
         }
         setData(body);
       } catch (e) {
-        setError(e instanceof Error ? e.message : '加载失败');
+        setError(e instanceof Error ? e.message : uiText("加载失败"));
       } finally {
         setLoading(false);
       }
@@ -72,13 +75,13 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
         return;
       }
       if (!res.ok) {
-        setError(body?.error || '接受失败');
+        setError(body?.error || uiText("接受失败"));
         return;
       }
       // 跳到项目页
       router.push(`/projects/${encodeURIComponent(body.projectId)}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '接受失败');
+      setError(e instanceof Error ? e.message : uiText("接受失败"));
     } finally {
       setAccepting(false);
     }
@@ -89,7 +92,7 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
       <div className="cinema-page min-h-screen flex items-center justify-center text-white">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-8 h-8 animate-spin text-[var(--cinema-amber)]" />
-          <p className="cinema-mono text-[11px] opacity-70">加载邀请...</p>
+          <p className="cinema-mono text-[11px] opacity-70">{uiText("加载邀请...")}</p>
         </div>
       </div>
     );
@@ -100,12 +103,12 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
       <div className="cinema-page min-h-screen flex items-center justify-center text-white px-4">
         <div className="cinema-card-hi p-8 max-w-md w-full text-center">
           <AlertTriangle className="w-10 h-10 text-[var(--cinema-amber)] mx-auto mb-3" />
-          <h1 className="cinema-headline text-lg mb-2">邀请无效</h1>
+          <h1 className="cinema-headline text-lg mb-2">{uiText("邀请无效")}</h1>
           <p className="cinema-mono text-[11px] opacity-70 mb-4">
-            {error || '此邀请链接已过期 / 已被吊销 / 项目已删除'}
+            {error || uiText("此邀请链接已过期 / 已被吊销 / 项目已删除")}
           </p>
           <Link href="/dashboard/projects" className="cinema-btn cinema-btn-primary !text-[12px]">
-            返回我的项目
+            {uiText("返回我的项目")}
           </Link>
         </div>
       </div>
@@ -123,7 +126,7 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
         <div className="max-w-2xl mx-auto px-6 py-3 flex items-center justify-between">
           <Link href="/dashboard/projects" className="cinema-btn-ghost cinema-btn !p-2 inline-flex items-center gap-1 !text-[11px]">
             <ArrowLeft className="w-3.5 h-3.5" />
-            我的项目
+            {uiText("我的项目")}
           </Link>
           <span className="cinema-eyebrow">PROJECT INVITE</span>
         </div>
@@ -164,7 +167,7 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
                 </div>
               )}
               <span className="cinema-mono text-[11px]">
-                <span className="opacity-60">由</span> {data.owner.name} <span className="opacity-60">邀请你</span>
+                <span className="opacity-60">{uiText("由")}</span> {data.owner.name} <span className="opacity-60">{uiText("邀请你")}</span>
               </span>
             </div>
           )}
@@ -184,13 +187,13 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
           {authNeeded ? (
             <div className="space-y-2">
               <div className="cinema-mono text-[11px] opacity-75">
-                需要先登录才能接受邀请.
+                {uiText("需要先登录才能接受邀请.")}
               </div>
               <Link
                 href={`/auth?next=${encodeURIComponent(`/project-invite/${token}`)}`}
                 className="cinema-btn cinema-btn-primary w-full !text-[12px] inline-flex items-center justify-center gap-1.5"
               >
-                登录后接受邀请 →
+                {uiText("登录后接受邀请 →")}
               </Link>
             </div>
           ) : (
@@ -204,7 +207,7 @@ export default function ProjectInvitePage({ params }: { params: Promise<{ token:
               ) : (
                 <CheckCircle2 className="w-3.5 h-3.5" />
               )}
-              {accepting ? '接受中...' : '接受邀请, 加入协作'}
+              {accepting ? uiText("接受中...") : uiText("接受邀请, 加入协作")}
             </button>
           )}
 

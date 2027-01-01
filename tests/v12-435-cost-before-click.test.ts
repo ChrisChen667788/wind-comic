@@ -126,7 +126,7 @@ describe('v12.435 · 接线:价要摆在按下去之前', () => {
   });
 
   it('重试镜头的按钮文字里带价', () => {
-    expect(code).toMatch(/label: `重试镜头 \$\{shotNumber\} · \$\{previewCost\(/);
+    expect(code).toContain("label: `${studioText('重试镜头 {0}', shotNumber)} · ${previewCost(");
   });
 
   it('重试之前先确认,而且确认必须排在真正花钱的请求之前', () => {
@@ -137,7 +137,7 @@ describe('v12.435 · 接线:价要摆在按下去之前', () => {
     const seg = code.slice(at, end);
     // 正向自证:窗口里确实是那个 handler
     expect(seg).toContain('confirmSpendText(');
-    expect(seg).toMatch(/if \(!window\.confirm\(confirmSpendText\(spend\)\)\) return;/);
+    expect(seg).toMatch(/if \(!window\.confirm\(confirmSpendText\(spend, studioLocale\)\)\) return;/);
   });
 
   it('角色库/素材库标题栏走 countText,项目列表总数在读挂时不渲染数字', () => {
@@ -147,4 +147,21 @@ describe('v12.435 · 接线:价要摆在按下去之前', () => {
     expect(proj).toMatch(/\{loadError \? '—' : <NumberTicker value=\{projects\.length\} \/>\}/);
     expect(proj).not.toMatch(/^\s*<NumberTicker value=\{projects\.length\} \/> titles/m);
   });
+});
+
+it('uses the same CNY math and distinguishes estimates from upper limits in every interface language', () => {
+  for (const locale of ['zh-CN','zh-TW','en','ja','ko','ru'] as const) {
+    for (const kind of ['pipeline','shot-video'] as const) {
+      const a = { kind, videoProvider: 'kling', secondsPerShot: 5, mode: '4k' };
+      const unknown = { ...a, videoProvider: null };
+      const estimate = previewCost(a, locale);
+      const limit = previewCost(unknown, locale);
+      expect(estimate.cny).toBe(previewCost(a).cny);
+      expect(limit.cny).toBe(previewCost(unknown).cny);
+      expect(limit.label.split('¥')[0]).not.toBe(estimate.label.split('¥')[0]);
+      expect(confirmSpendText(a, locale)).toContain(estimate.detail);
+      expect(confirmSpendText(unknown, locale)).toContain(limit.detail);
+      if (['en','ko','ru'].includes(locale)) expect(confirmSpendText(a, locale)).not.toMatch(/\p{Script=Han}/u);
+    }
+  }
 });

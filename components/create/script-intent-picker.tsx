@@ -1,6 +1,7 @@
 'use client';
 
-import { placeLabel } from '@/lib/script-document';
+import { useWorkbenchLocale } from '@/hooks/use-workbench-text';
+import { creationGuideLabels, scriptPreviewLine, scriptPreviewReason } from '@/lib/creation-guide-labels';
 import { intentNames, lockedIntent, type Breakdown, type ScriptIntent } from '@/lib/script-intent';
 
 type Props = {
@@ -11,9 +12,11 @@ type Props = {
   drafts: number;
 };
 export function ScriptIntentPicker({ mode, change, preview, seconds, drafts }: Props) {
+  const locale = useWorkbenchLocale();
+  const t = creationGuideLabels(locale);
   return (
     <fieldset className="my-3 min-w-0 rounded-lg border border-white/10 p-3 text-xs leading-relaxed">
-      <legend className="px-1">原稿怎么处理？</legend>
+      <legend className="px-1">{t('intent')}</legend>
       <div className="flex flex-wrap gap-2">
         {(Object.keys(intentNames) as ScriptIntent[]).map((value) => (
           <label
@@ -31,7 +34,7 @@ export function ScriptIntentPicker({ mode, change, preview, seconds, drafts }: P
               onChange={() => change(value)}
               className="accent-amber-300"
             />
-            {intentNames[value]}
+            {t(value)}
           </label>
         ))}
       </div>
@@ -39,41 +42,37 @@ export function ScriptIntentPicker({ mode, change, preview, seconds, drafts }: P
         {lockedIntent(mode) ? (
           <>
             <p>
-              {mode === 'preserve'
-                ? '逐行保留内容，没有角色的行按旁白处理。场景和动作也锁定。'
-                : '逐行拆镜，锁定对白、说话人和顺序，可调整动作。'}{' '}
-              场景用「场景：车站」，对白用「小雨：我到了」，动作另起一行加 △。
+              {t(mode === 'preserve' ? 'preserveHint' : 'splitHint')} {t('syntax')}
             </p>
             {preview?.ok ? (
               <>
                 <p className="mt-1 text-amber-200">
-                  {preview.shots.length} 镜 · {preview.spoken} 段台词 · 预计{' '}
-                  {Math.round(preview.shots.length * seconds)} 秒
+                  {t('estimate', {
+                    shots: preview.shots.length,
+                    spoken: preview.spoken,
+                    seconds: Math.round(preview.shots.length * seconds),
+                  })}
                 </p>
-                <p>
-                  跳过创意扩写、导演和编剧。预计分镜图与视频各 {preview.shots.length}{' '}
-                  镜。模型价格、复用与重试会影响实际费用。
-                </p>
+                <p>{t('lockedCost', { shots: preview.shots.length })}</p>
                 <details className="mt-1">
-                  <summary className="cursor-pointer underline">核对逐镜文本</summary>
+                  <summary className="cursor-pointer underline">{t('review')}</summary>
                   <ol className="max-h-48 overflow-y-auto">
                     {preview.shots.map((s) => (
                       <li key={s.shotNumber} className="border-t border-white/10 py-1">
-                        镜 {s.shotNumber} · {placeLabel(s.place)} · {s.sceneDescription} ·{' '}
-                        {s.dialogue ? s.characters[0] + '：' + s.dialogue : s.action}
+                        {scriptPreviewLine(locale, s)}
                       </li>
                     ))}
                   </ol>
                 </details>
               </>
             ) : (
-              <p className="text-amber-200">{preview?.reason}</p>
+              <p className="text-amber-200">{preview && scriptPreviewReason(locale, preview.reason)}</p>
             )}
           </>
         ) : (
           <p>
-            {mode === 'auto' ? '从想法起步，自动识别长剧本。' : '按原稿创作，允许改编对白、动作与场景。'}{' '}
-            预计导演和编剧各一轮{drafts > 1 ? '，另比选 ' + drafts + ' 份草稿' : ''}。镜数与费用待拆镜后核对。
+            {t(mode === 'auto' ? 'autoHint' : 'adaptHint')}{' '}
+            {t('creativeCost', { drafts: drafts > 1 ? t('compareDrafts', { count: drafts }) : '' })}
           </p>
         )}
       </div>

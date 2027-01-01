@@ -1,4 +1,5 @@
 'use client';
+import { useSeriesCopy } from '@/components/series/messages';
 
 /**
  * 我的系列(阶段二十六 · v12.20.0)—— 列出本人所有系列剧,进各系列批量生成面板。
@@ -17,6 +18,7 @@ function seriesName(sampleTitle: string, seriesId: string): string {
 }
 
 export default function MySeriesPage() {
+  const ui = useSeriesCopy();
   const [series, setSeries] = useState<SeriesSummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -36,20 +38,20 @@ export default function MySeriesPage() {
       <div className="flex items-center gap-3 mb-6">
         <div className="w-10 h-10 rounded-xl bg-cyan-500/15 grid place-items-center"><FilmSlate className="w-6 h-6 text-cyan-400" /></div>
         <div className="flex-1">
-          <h1 className="text-xl font-bold text-white">我的系列</h1>
-          <p className="text-xs text-gray-500">系列剧 · 跨集一致 · 一键批量出片</p>
+          <h1 className="text-xl font-bold text-white">{ui('mySeries')}</h1>
+          <p className="text-xs text-gray-500">{ui('seriesIntro')}</p>
         </div>
         <Link href="/dashboard/series/new" className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-500 text-white text-sm font-medium">
-          <Plus className="w-4 h-4" /> 新建系列
+          <Plus className="w-4 h-4" /> {ui('newSeries')}
         </Link>
       </div>
 
       {loading ? (
-        <div className="text-center py-12 text-gray-500 text-sm"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />加载中…</div>
+        <div className="text-center py-12 text-gray-500 text-sm"><Loader2 className="w-5 h-5 animate-spin inline mr-2" />{ui('loading')}</div>
       ) : series.length === 0 ? (
         <div className="text-center py-16 text-gray-500 text-sm">
-          还没有系列剧。<br />
-          <span className="text-gray-600 text-xs">在任一项目里「设为系列锚点」,后续集数将自动继承它的角色、画风与锁脸设定,保持整季一致。</span>
+          {ui('empty')}<br />
+          <span className="text-gray-600 text-xs">{ui('anchorHelp')}</span>
         </div>
       ) : (
         <div className="space-y-2">
@@ -58,7 +60,7 @@ export default function MySeriesPage() {
               className="flex items-center gap-3 bg-white/5 border border-white/10 rounded-xl px-4 py-3 hover:border-cyan-500/30 transition-colors group">
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-white truncate">{seriesName(s.sampleTitle, s.seriesId)}</div>
-                <div className="text-[11px] text-gray-500 mt-0.5">{s.episodeCount} 集 · 已完成 {s.doneCount}/{s.episodeCount}</div>
+                <div className="text-[11px] text-gray-500 mt-0.5">{ui('progress', { count: s.episodeCount, done: s.doneCount })}</div>
               </div>
               <div className="h-1.5 w-24 bg-white/5 rounded-full overflow-hidden shrink-0">
                 <div className="h-full bg-gradient-to-r from-cyan-500 to-blue-400" style={{ width: `${s.episodeCount ? Math.round((s.doneCount / s.episodeCount) * 100) : 0}%` }} />

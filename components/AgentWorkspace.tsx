@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
@@ -11,6 +13,7 @@ interface AgentWorkspaceProps {
 }
 
 export function AgentWorkspace({ agents }: AgentWorkspaceProps) {
+  const uiText = useWorkbenchText();
   const reduce = useReducedMotion();
   return (
     <div className="space-y-4">
@@ -104,7 +107,7 @@ export function AgentWorkspace({ agents }: AgentWorkspaceProps) {
                 {agent.status !== 'idle' && agent.status !== 'error' && (
                   <div className="space-y-2">
                     <div className="flex items-center justify-between text-sm">
-                      <span className="text-gray-400">进度</span>
+                      <span className="text-gray-400">{uiText("进度")}</span>
                       <span className="text-white font-medium">{agent.progress}%</span>
                     </div>
                     <Progress value={agent.progress} className="h-2" />
@@ -121,7 +124,7 @@ export function AgentWorkspace({ agents }: AgentWorkspaceProps) {
                     <div className="flex items-start gap-3">
                       <AlertCircle className="w-5 h-5 text-red-400 flex-shrink-0 mt-0.5" />
                       <div>
-                        <p className="text-sm font-medium text-red-300 mb-1">出错了</p>
+                        <p className="text-sm font-medium text-red-300 mb-1">{uiText("出错了")}</p>
                         <p className="text-sm text-red-200/80">{agent.error}</p>
                       </div>
                     </div>

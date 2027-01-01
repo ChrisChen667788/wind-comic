@@ -3,6 +3,10 @@
 import { useAuth } from '@/components/auth-provider';
 import { CreationStylePreview } from '@/components/create/creation-style-preview';
 import { receiveTemplate } from '@/lib/template-inputs';
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+import { useLocale as useStudioLocale } from '@/hooks/use-locale';
+import { scriptPreviewReason } from '@/lib/creation-guide-labels';
+import { enginePreview, studioLabels } from '@/lib/studio-labels';
 import { shotDurations, defaultShotDuration, shotChainPreview, hasShotSubject, shotSelection, type VideoReadiness } from '@/lib/shot-video-capabilities';
 import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
@@ -93,6 +97,9 @@ const exampleIdeas = [
 ];
 
 export default function DashboardCreatePage() {
+  const uiText = useWorkbenchText();
+  const { locale: studioLocale } = useStudioLocale();
+  const studioText = studioLabels(studioLocale);
   const searchParams = useSearchParams();
   const [idea, setIdea] = useState('');
   const scriptField=useRef<HTMLTextAreaElement>(null);
@@ -107,6 +114,7 @@ export default function DashboardCreatePage() {
   }
   const breakdown=useMemo(()=>lockedIntent(scriptIntent)?breakDown(idea,scriptIntent):undefined,[idea,scriptIntent]);
   const scriptError=breakdown && !breakdown.ok ? breakdown.reason : undefined;
+  const scriptErrorLabel = scriptError && scriptPreviewReason(studioLocale, scriptError);
   const [creativeBrief, setCreativeBrief] = useState<CreativeBrief>();
   const briefInvalid = !validBriefTime(creativeBrief?.fields.seconds || '');
   const [urlInput, setUrlInput] = useState('');
@@ -310,7 +318,7 @@ export default function DashboardCreatePage() {
     if (briefInvalid || scriptError) return;
     const validation = validateIdea(idea);
     if (!validation.valid) {
-      showToast({ title: validation.error || '输入无效', type: 'error' });
+      showToast({ title: studioText(validation.error || '输入无效'), type: 'error' });
       return;
     }
 
@@ -344,7 +352,7 @@ export default function DashboardCreatePage() {
     }
     const adapted = lines.join('\n');
     setIdea(adapted);
-    showToast({ title: `已采用草稿 #${draft.draftId.slice(-4)}, 进入完整创作流程`, type: 'success' });
+    showToast({ title: studioText('已采用草稿 #{0}, 进入完整创作流程', draft.draftId.slice(-4)), type: 'success' });
     // 立刻提交完整 pipeline (用 adapted 而非 setIdea 的异步值)
     runFullPipeline(adapted);
   };
@@ -378,9 +386,9 @@ export default function DashboardCreatePage() {
           : !previous ? '此前未能核对视频引擎，真实生成可能收费。'
           : selection !== previous ? '视频引擎配置已变更，真实生成可能收费。'
           : '';
-        if ((reason || preview.confirm) && !window.confirm(reason + preview.text + ' 确认继续创作吗？')) return;
+        if ((reason || preview.confirm) && !window.confirm([studioText(reason), enginePreview(preview.text, studioText), studioText('确认继续创作吗？')].filter(Boolean).join(' '))) return;
       } catch {
-        showToast({title:'无法核对视频引擎，请稍后重试。尚未提交创作。',type:'error'});
+        showToast({title:studioText('无法核对视频引擎，请稍后重试。尚未提交创作。'),type:'error'});
         return;
       } finally { checking.current = false; setReviewing(false); }
     }
@@ -410,7 +418,7 @@ export default function DashboardCreatePage() {
 
     addChatMessage(AgentRole.WRITER, {
       id: `msg-sys-${Date.now()}`, projectId, agentRole: AgentRole.WRITER, role: 'assistant',
-      content: `收到创意：「${sanitizedIdea}」\n\n正在为你构思剧本、角色和分镜...`, createdAt: new Date().toISOString(),
+      content: [studioText('收到创意「{0}」', sanitizedIdea), studioText('正在构思剧本、角色和分镜…')].join('\n\n'), createdAt: new Date().toISOString(),
     });
 
     try {
@@ -452,7 +460,7 @@ export default function DashboardCreatePage() {
 
       const reader = response.body?.getReader();
       const decoder = new TextDecoder();
-      if (!reader) throw new Error('无法读取响应流');
+      if (!reader) throw new Error(studioText('无法读取响应流'));
 
       while (true) {
         const { done, value } = await reader.read();
@@ -468,7 +476,7 @@ export default function DashboardCreatePage() {
       }
 
     } catch (error) {
-      showToast({ title: error instanceof Error ? error.message : '创作失败', type: 'error' });
+      showToast({ title: error instanceof Error ? error.message : studioText('创作失败'), type: 'error' });
     } finally {
       setIsProducing(false);
       useActiveGenerationStore.getState().finish(); // v12.5.0(#4):任务结束,清全局指示
@@ -483,7 +491,7 @@ export default function DashboardCreatePage() {
 
     // v12.5.0(#4):里程碑事件 → 更新全局指示条阶段名(切模块也能看到进度)
     const phase = SSE_PHASE[type];
-    if (phase) useActiveGenerationStore.getState().setPhase(phase);
+    if (phase) useActiveGenerationStore.getState().setPhase(studioText(phase));
 
     switch (type) {
       case 'agents':
@@ -525,7 +533,7 @@ export default function DashboardCreatePage() {
           if (runningNode) {
             s.updateNodeData(runningNode.id, {
               imageProgress: parseInt(pctMatch[1]),
-              imageProgressLabel: data.label || '当前图像',
+              imageProgressLabel: data.label || studioText('当前图像'),
             } as any);
           }
         }
@@ -600,7 +608,7 @@ export default function DashboardCreatePage() {
           s.addAsset({ id: `asset-scene-${Date.now()}-${i}`, projectId, type: 'scene', name: sc.name || sc.location || `场景${i + 1}`, data: { description: sc.description, location: sc.location }, mediaUrls: [], version: 1, createdAt: ts, updatedAt: ts });
         });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.WRITER, { id: `msg-plan-${Date.now()}`, projectId, agentRole: AgentRole.WRITER, role: 'assistant', content: `导演已制定计划：${data.genre}风格，${data.characters?.length || 0}个角色，${data.scenes?.length || 0}个场景。`, createdAt: ts });
+        s.addChatMessage(AgentRole.WRITER, { id: `msg-plan-${Date.now()}`, projectId, agentRole: AgentRole.WRITER, role: 'assistant', content: studioText('导演规划完成 · {0} · 角色 {1} · 场景 {2}', data.genre, data.characters?.length || 0, data.scenes?.length || 0), createdAt: ts });
         break;
       }
 
@@ -609,7 +617,7 @@ export default function DashboardCreatePage() {
         if (sa) s.updateAsset(sa.id, { data: { ...sa.data, synopsis: data.synopsis, title: data.title, shots: data.shots } });
         s.updateNodeData('node-writer', { status: 'completed', progress: 100 });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.WRITER, { id: `msg-script-${Date.now()}`, projectId, agentRole: AgentRole.WRITER, role: 'assistant', content: `剧本「${data.title}」创作完成！\n\n${data.synopsis}\n\n共 ${data.shots?.length || 0} 个镜头。`, createdAt: ts });
+        s.addChatMessage(AgentRole.WRITER, { id: `msg-script-${Date.now()}`, projectId, agentRole: AgentRole.WRITER, role: 'assistant', content: [studioText('剧本「{0}」已完成 · 镜头数 {1}', data.title, data.shots?.length || 0), data.synopsis].join('\n\n'), createdAt: ts });
         break;
       }
 
@@ -623,7 +631,7 @@ export default function DashboardCreatePage() {
         });
         s.updateNodeData('node-character', { status: 'completed', progress: 100 });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.CHARACTER_DESIGNER, { id: `msg-chars-${Date.now()}`, projectId, agentRole: AgentRole.CHARACTER_DESIGNER, role: 'assistant', content: `${data?.length || 0}个角色设计完成！`, createdAt: ts });
+        s.addChatMessage(AgentRole.CHARACTER_DESIGNER, { id: `msg-chars-${Date.now()}`, projectId, agentRole: AgentRole.CHARACTER_DESIGNER, role: 'assistant', content: studioText('已设计角色 · {0}', data?.length || 0), createdAt: ts });
         break;
       }
 
@@ -635,7 +643,7 @@ export default function DashboardCreatePage() {
         });
         s.updateNodeData('node-scene', { status: 'completed', progress: 100 });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.SCENE_DESIGNER, { id: `msg-scenes-${Date.now()}`, projectId, agentRole: AgentRole.SCENE_DESIGNER, role: 'assistant', content: `${data?.length || 0}个场景概念图设计完成！`, createdAt: ts });
+        s.addChatMessage(AgentRole.SCENE_DESIGNER, { id: `msg-scenes-${Date.now()}`, projectId, agentRole: AgentRole.SCENE_DESIGNER, role: 'assistant', content: studioText('场景概念图已完成 · {0}', data?.length || 0), createdAt: ts });
         break;
       }
 
@@ -647,7 +655,7 @@ export default function DashboardCreatePage() {
         });
         s.updateNodeData('node-storyboard', { status: 'running', progress: 50 });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.STORYBOARD, { id: `msg-sbplan-${ts}`, projectId, agentRole: AgentRole.STORYBOARD, role: 'assistant', content: `${data?.length || 0}个分镜描述规划完成，正在统一渲染分镜图...`, createdAt: ts });
+        s.addChatMessage(AgentRole.STORYBOARD, { id: `msg-sbplan-${ts}`, projectId, agentRole: AgentRole.STORYBOARD, role: 'assistant', content: studioText('已规划 {0} 个分镜，正在渲染…', data?.length || 0), createdAt: ts });
         break;
       }
 
@@ -673,7 +681,7 @@ export default function DashboardCreatePage() {
         });
         s.updateNodeData('node-storyboard', { status: 'completed', progress: 100 });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.STORYBOARD, { id: `msg-sb-${ts}-${Math.random()}`, projectId, agentRole: AgentRole.STORYBOARD, role: 'assistant', content: `${data?.length || 0}个分镜图渲染完成！角色/场景/画风一致性已确保 ✅`, createdAt: ts });
+        s.addChatMessage(AgentRole.STORYBOARD, { id: `msg-sb-${ts}-${Math.random()}`, projectId, agentRole: AgentRole.STORYBOARD, role: 'assistant', content: studioText('分镜图已渲染 · {0}', data?.length || 0), createdAt: ts });
         break;
       }
 
@@ -702,7 +710,7 @@ export default function DashboardCreatePage() {
         });
         s.updateNodeData('node-video', { status: 'completed', progress: 100 });
         refreshNodeAssets();
-        s.addChatMessage(AgentRole.VIDEO_PRODUCER, { id: `msg-vid-${ts}-${Math.random()}`, projectId, agentRole: AgentRole.VIDEO_PRODUCER, role: 'assistant', content: `${data?.length || 0}个视频片段全部生成完成！如需重新生成，请告诉我镜头编号和时长。`, createdAt: ts });
+        s.addChatMessage(AgentRole.VIDEO_PRODUCER, { id: `msg-vid-${ts}-${Math.random()}`, projectId, agentRole: AgentRole.VIDEO_PRODUCER, role: 'assistant', content: studioText('已生成 {0} 个视频片段。重做时请指定镜号和时长。', data?.length || 0), createdAt: ts });
         break;
       }
 
@@ -724,7 +732,7 @@ export default function DashboardCreatePage() {
         if (issues.length) {
           s.addChatMessage(AgentRole.EDITOR, {
             id: `msg-cont-${Date.now()}`, projectId, agentRole: AgentRole.EDITOR,
-            role: 'agent', content: `连续性主表:${issues.length} 处隐患 —— ${issues.slice(0, 3).join(';')}${issues.length > 3 ? ` 等 ${issues.length} 处` : ''}`,
+            role: 'agent', content: [studioText('连贯性问题 · {0}', issues.length), ...issues.slice(0, 3)].join('\n'),
             timestamp: new Date().toISOString(),
           } as any);
         }
@@ -734,7 +742,7 @@ export default function DashboardCreatePage() {
         s.updateNodeData('node-editor', { status: 'completed', progress: 100, editResult: data } as any);
         refreshNodeAssets();
         s.addChatMessage(AgentRole.EDITOR, { id: `msg-edit-${Date.now()}`, projectId, agentRole: AgentRole.EDITOR, role: 'assistant',
-          content: `剪辑完成！${data.videoCount}个镜头，总时长${data.totalDuration}秒 ✂️`, createdAt: ts });
+          content: studioText('剪辑完成 · {0} 镜 · {1} 秒', data.videoCount, data.totalDuration), createdAt: ts });
         break;
       }
 
@@ -746,7 +754,7 @@ export default function DashboardCreatePage() {
         const score = data.overallScore || 0;
         const emoji = score >= 80 ? '👍' : score >= 70 ? '🤔' : '😤';
         s.addChatMessage(AgentRole.PRODUCER, { id: `msg-rev-${ts}-${Math.random()}`, projectId, agentRole: AgentRole.PRODUCER, role: 'assistant',
-          content: `审核完成！综合评分：${score}/100 ${emoji}\n\n${data.summary}\n\n${data.items?.length ? `发现 ${data.items.length} 个改进建议。` : '没有需要改进的地方。'}${data.passed ? '\n\n✅ 审核通过！' : '\n\n⚠️ 未通过，正在自动优化...'}`, createdAt: ts });
+          content: [`${studioText('审核完成 · 综合评分')} ${score}/100 ${emoji}`, data.summary, studioText('改进建议 · {0}', data.items?.length || 0), data.passed ? studioText('审核通过') : studioText('未通过，正在自动优化…')].join('\n\n'), createdAt: ts });
         break;
       }
 
@@ -754,7 +762,7 @@ export default function DashboardCreatePage() {
         s.updateNodeData('node-producer', { status: 'completed', progress: 100 });
         refreshNodeAssets();
         s.addChatMessage(AgentRole.PRODUCER, { id: `msg-done-${Date.now()}`, projectId, agentRole: AgentRole.PRODUCER, role: 'assistant',
-          content: '创作流程全部完成！所有资产已保存到项目中。\n\n你可以在「我的资产」中查看已确认的数字资产，或继续和各 Agent 对话进行调整。', createdAt: ts });
+          content: studioText('创作完成。资产已存入项目，可在「我的资产」中查看或继续对话调整。'), createdAt: ts });
         break;
       }
 
@@ -763,13 +771,13 @@ export default function DashboardCreatePage() {
         const { code, userMsg, retryable, stage, details } = data || {};
         const shotNumber = details?.shotNumber;
         showToast({
-          title: userMsg || '步骤失败',
-          description: `[${code || 'UNKNOWN'}] 阶段:${stage || '-'}`,
+          title: userMsg || studioText('步骤失败'),
+          description: `[${code || 'UNKNOWN'}] ${studioText('阶段')} · ${stage || '-'}`,
           type: 'warning',
           duration: 8000,
           action: retryable && shotNumber && projectId ? {
             // v12.435:重生是**追加**花费(这镜已经付过一次),按钮上要带价
-            label: `重试镜头 ${shotNumber} · ${previewCost({ kind: 'shot-video', videoProvider, secondsPerShot: parseInt(String(duration), 10) || 5 }).label}`,
+            label: `${studioText('重试镜头 {0}', shotNumber)} · ${previewCost({ kind: 'shot-video', videoProvider, secondsPerShot: parseInt(String(duration), 10) || 5 }, studioLocale).label}`,
             /**
              * v12.432:以前是 `fetch(...).catch(() => {})`,而且点完 toast 立刻关闭 ——
              * 请求发没发出去、镜头重生成没成,用户一概看不到;失败时就只是「按钮消失了,
@@ -780,8 +788,8 @@ export default function DashboardCreatePage() {
               // v12.435:花钱前先问一句。价已经写在按钮上了,但「再花一次」这件事
               // 要说出口 —— 用户已经为这镜付过一次,重生是追加不是首次。
               const spend = { kind: 'shot-video' as const, videoProvider, secondsPerShot: parseInt(String(duration), 10) || 5 };
-              if (!window.confirm(confirmSpendText(spend))) return;
-              showToast({ title: `正在重试镜头 ${shotNumber}…`, type: 'info', duration: 4000 });
+              if (!window.confirm(confirmSpendText(spend, studioLocale))) return;
+              showToast({ title: studioText('正在重试镜头 {0}…', shotNumber), type: 'info', duration: 4000 });
               try {
                 const res = await fetch(`/api/projects/${projectId}/regenerate-shot`, {
                   method: 'POST',
@@ -789,16 +797,16 @@ export default function DashboardCreatePage() {
                   body: JSON.stringify({ shotNumber }),
                 });
                 if (!res.ok) {
-                  showToast({ title: `重试没发出去(${res.status})`, description: '稍后再点一次重试', type: 'error', duration: 8000 });
+                  showToast({ title: studioText('重试没发出去({0})', res.status), description: studioText('稍后再点一次重试'), type: 'error', duration: 8000 });
                   return;
                 }
                 const body = await res.text();
                 const failed = /"type"\s*:\s*"error"/.test(body);
                 showToast(failed
-                  ? { title: `镜头 ${shotNumber} 重试失败`, description: '引擎那边没出图,可以再试或换引擎', type: 'error', duration: 8000 }
-                  : { title: `镜头 ${shotNumber} 已重生`, description: '刷新页面看新画面', type: 'success', duration: 6000 });
+                  ? { title: studioText('镜头 {0} 重试失败', shotNumber), description: studioText('引擎那边没出图,可以再试或换引擎'), type: 'error', duration: 8000 }
+                  : { title: studioText('镜头 {0} 已重生', shotNumber), description: studioText('刷新页面看新画面'), type: 'success', duration: 6000 });
               } catch (e) {
-                showToast({ title: '重试请求失败', description: e instanceof Error ? e.message : '网络不通', type: 'error', duration: 8000 });
+                showToast({ title: studioText('重试请求失败'), description: e instanceof Error ? e.message : studioText('网络不通'), type: 'error', duration: 8000 });
               }
             },
           } : undefined,
@@ -807,14 +815,14 @@ export default function DashboardCreatePage() {
       }
 
       case 'error': {
-        const title = data.userMsg || data.message || '创作出错';
+        const title = data.userMsg || data.message || studioText('创作出错');
         // v12.454:同上 —— 浮层之外,把中断留在界面上
         markPipelineFailed(s as any, { projectId, agentRole: AgentRole.WRITER, reason: String(title).slice(0, 120), at: ts });
         const desc = data.code ? `[${data.code}] ${data.stage || ''}` : undefined;
         showToast({
           title, description: desc, type: 'error', duration: 8000,
           action: data.retryable ? {
-            label: '重新开始当前步骤',
+            label: studioText('重新开始当前步骤'),
             onClick: () => window.location.reload(),
           } : undefined,
         });
@@ -878,7 +886,7 @@ export default function DashboardCreatePage() {
           onAccept={(seed) => {
             setShowPreview(false);
             if (seed?.imageUrl) {
-              showToast({ title: `已复用试拍图作为第 1 镜首帧, 进入完整创作`, type: 'success' });
+              showToast({ title: studioText('已复用试拍图作为第 1 镜首帧, 进入完整创作'), type: 'success' });
               runFullPipeline(idea, { previewSeedImage: seed.imageUrl });
             } else {
               handleStartCreation();
@@ -896,15 +904,15 @@ export default function DashboardCreatePage() {
       {/* ── 顶部:场记板 (Slate) 形式标题 + Action — 替代单调 h2 ── */}
       <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-4 items-start mb-6">
         <SlateCard
-          title="创作工坊"
+          title={uiText("创作工坊")}
           scene="01"
           take={ideaCharCount > 0 ? String(Math.floor(ideaCharCount / 50) + 1).padStart(2, '0') : '—'}
           director="ChrisChen667788"
-          notes="从一句创意到完整短剧 — 设定文本 · 角色 · 风格 · 时长后开机"
+          notes={uiText("从一句创意到完整短剧 — 设定文本 · 角色 · 风格 · 时长后开机")}
         />
         <div className="flex flex-col gap-2 items-stretch sm:items-end">
           {/* v10.5.3: 简易/专业开关 —— 简易只留「创意→风格→时长画幅→ROLL」主干 */}
-          <div className="inline-flex self-stretch sm:self-end rounded-lg border border-[var(--cinema-border-hi)] overflow-hidden" role="group" aria-label="创作模式">
+          <div className="inline-flex self-stretch sm:self-end rounded-lg border border-[var(--cinema-border-hi)] overflow-hidden" role="group" aria-label={uiText("创作模式")}>
             {([['simple', '简易'], ['pro', '专业']] as const).map(([m, label]) => (
               <button
                 key={m}
@@ -917,7 +925,7 @@ export default function DashboardCreatePage() {
                     : 'text-[var(--cinema-text-2)] hover:text-[var(--cinema-text)]'
                 }`}
               >
-                {label}
+                {studioText(label)}
               </button>
             ))}
           </div>
@@ -926,10 +934,10 @@ export default function DashboardCreatePage() {
             onClick={() => setShowPreview(true)}
             disabled={!isReady || briefInvalid || !!scriptError}
             className="cinema-btn !px-4 !py-2 !text-[12px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40 whitespace-nowrap"
-            title={scriptError ?? (briefInvalid ? '请检查简报时长' : isReady ? '生成 1 张图 + 5s 视频, 30-60s, 不消耗完整 pipeline 算力' : '至少输入 10 个字符')}
+            title={scriptErrorLabel ?? (briefInvalid ? uiText("请检查简报时长") : isReady ? uiText("生成 1 张图 + 5s 视频, 30-60s, 不消耗完整 pipeline 算力") : uiText("至少输入 10 个字符"))}
           >
             <FilmSlate className="w-3.5 h-3.5" weight="duotone" />
-            试拍 1 镜
+            {uiText("试拍 1 镜")}
           </button>
           {/* v12.435:把代价摆到按下去之前。估算逻辑 v12.172 就有了,一直只用于服务端
               超预算拦截 —— 没超就一声不吭,于是用户点完才知道花了多少。 */}
@@ -943,7 +951,7 @@ export default function DashboardCreatePage() {
                 // 开机时剧本还没出,镜数未知 —— 交给估算器的保守默认(8 镜),
                 // 并在 title 里说清这一点,不假装精确
               }}
-              prefix="本次"
+              prefix={uiText("本次")}
               className="self-center"
             />
           )}
@@ -960,24 +968,24 @@ export default function DashboardCreatePage() {
             className={`cinema-btn cinema-btn-primary !px-6 !py-3 !text-[13px] whitespace-nowrap ${
               !isReady ? 'opacity-100' : ''
             }`}
-            title={scriptError ?? (briefInvalid ? '请检查简报时长' : isReady ? '进入创作工坊' : '至少输入 10 个字符')}
+            title={scriptErrorLabel ?? (briefInvalid ? uiText("请检查简报时长") : isReady ? uiText("进入创作工坊") : uiText("至少输入 10 个字符"))}
           >
             <span className="inline-flex items-center gap-1.5">
-              {scriptError && idea.trim() ? '请检查原稿' : briefInvalid ? '请检查简报时长' : reviewing ? '核对引擎中…' : isReady ? <><Play size={13} weight="fill" /> 开机 · ROLL</> : <><Pencil size={13} /> 待输入创意</>}
+              {scriptError && idea.trim() ? uiText("请检查原稿") : briefInvalid ? uiText("请检查简报时长") : reviewing ? uiText("核对引擎中…") : isReady ? <><Play size={13} weight="fill" /> {uiText("开机 · ROLL")}</> : <><Pencil size={13} /> {uiText("待输入创意")}</>}
             </span>
           </MovingBorderButton>
           {/* v8.3 P5: 创意生成器并入此处 (不再独立 nav 模块) — 结构化导演级提示词 + 影片/LUT/导演预设 */}
           <Link
             href="/dashboard/master-prompt"
             className="text-[11px] text-[var(--cinema-text-2)] hover:text-[var(--cinema-amber)] transition-colors inline-flex items-center justify-end gap-1 whitespace-nowrap"
-            title="结构化导演级提示词 · 影片 look / LUT / 导演运镜预设 · 专业术语表"
+            title={uiText("结构化导演级提示词 · 影片 look / LUT / 导演运镜预设 · 专业术语表")}
           >
-            <Sparkles size={12} weight="duotone" /> 没灵感?用创意生成器搭一段导演级提示词 →
+            <Sparkles size={12} weight="duotone" /> {uiText("没灵感?用创意生成器搭一段导演级提示词 →")}
           </Link>
         </div>
       </div>
 
-      <FilmStripDivider label="ACT 1 · 创意 + 设定" />
+      <FilmStripDivider label={uiText("ACT 1 · 创意 + 设定")} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="cinema-card p-5 flex flex-col gap-5">
@@ -991,7 +999,7 @@ export default function DashboardCreatePage() {
                 value={urlInput}
                 onChange={(e) => { setUrlInput(e.target.value); setUrlHint(null); }}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleExtractUrl(); } }}
-                placeholder="贴商品/品牌页链接,自动提取创意"
+                placeholder={uiText("贴商品/品牌页链接,自动提取创意")}
                 className="cinema-input flex-1 text-sm"
                 disabled={urlExtracting}
               />
@@ -1001,17 +1009,17 @@ export default function DashboardCreatePage() {
                 disabled={urlExtracting || !urlInput.trim()}
                 className="cinema-btn-ghost text-sm px-3 shrink-0 disabled:opacity-40"
               >
-                {urlExtracting ? '提取中…' : '提取'}
+                {urlExtracting ? uiText("提取中…") : uiText("提取")}
               </button>
             </div>
             {urlHint && (
-              <p className="mt-1 text-xs opacity-60">{urlHint}</p>
+              <p className="mt-1 text-xs opacity-60">{studioText(urlHint)}</p>
             )}
           </div>
 
           <label className="block">
             <div className="flex items-center justify-between mb-2">
-              <Eyebrow>Script · 创意 / 剧本</Eyebrow>
+              <Eyebrow>{uiText("Script · 创意 / 剧本")}</Eyebrow>
               <span className="cinema-mono text-[10px] opacity-60 tabular-nums">
                 {ideaCharCount} chars
               </span>
@@ -1021,7 +1029,7 @@ export default function DashboardCreatePage() {
               value={idea}
               onChange={(e) => setIdea(e.target.value)}
               rows={10}
-              placeholder={"支持两种输入:\n1. 简短创意:暮色城市中的旅人,霓虹雨夜...\n2. 完整剧本:直接粘贴含场景、角色对白、△画面描述的剧本文本"}
+              placeholder={uiText("支持两种输入: 1. 简短创意:暮色城市中的旅人,霓虹雨夜... 2. 完整剧本:直接粘贴含场景、角色对白、△画面描述的剧本文本")}
               data-guide="idea"
               className="cinema-textarea"
             />
@@ -1049,10 +1057,10 @@ export default function DashboardCreatePage() {
             onSaveCurrentAsTemplate={async () => {
               const trimmedIdea = idea.trim();
               if (!trimmedIdea || trimmedIdea.length < 10) {
-                showToast({ title: '至少输入 10 字 idea 后才能存为模板', type: 'error' });
+                showToast({ title: studioText('至少输入 10 字 idea 后才能存为模板'), type: 'error' });
                 return;
               }
-              const name = window.prompt('给这个模板起个名字 (≤40 字)', '我的模板');
+              const name = window.prompt(studioText('给这个模板起个名字 (≤40 字)'), studioText('我的模板'));
               if (!name?.trim()) return;
               try {
                 const res = await fetch('/api/global-assets', {
@@ -1081,12 +1089,12 @@ export default function DashboardCreatePage() {
                 });
                 if (!res.ok) {
                   const body = await res.json().catch(() => ({}));
-                  showToast({ title: '保存失败: ' + (body.error || res.status), type: 'error' });
+                  showToast({ title: studioText('保存失败') + ' · ' + (body.error || res.status), type: 'error' });
                   return;
                 }
-                showToast({ title: `已保存模板「${name.trim()}」, 下次创作直接选`, type: 'success' });
+                showToast({ title: studioText('已保存模板「{0}」, 下次创作直接选', name.trim()), type: 'success' });
               } catch (e) {
-                showToast({ title: e instanceof Error ? e.message : '保存失败', type: 'error' });
+                showToast({ title: e instanceof Error ? e.message : studioText('保存失败'), type: 'error' });
               }
             }}
           />}
@@ -1094,7 +1102,7 @@ export default function DashboardCreatePage() {
           {/* Style preset shelf — cinema redesign */}
           <div data-guide="style">
             <div className="flex items-center justify-between mb-2">
-              <Eyebrow>Look · 画风预设</Eyebrow>
+              <Eyebrow>{uiText("Look · 画风预设")}</Eyebrow>
               <span className="cinema-mono text-[10px] opacity-50">{stylePresets.length} looks</span>
             </div>
             <div className="flex gap-1.5 overflow-x-auto pb-2 custom-scrollbar -mx-1 px-1">
@@ -1113,7 +1121,7 @@ export default function DashboardCreatePage() {
                   >
                     <div className="aspect-[4/3] relative overflow-hidden">
                       <CreationStylePreview id={preset.id} preferred={stylePreviews[preset.id]}
-                        label={preset.label} icon={preset.icon} />
+                        label={studioText(preset.label)} icon={preset.icon} />
                       {/* 顶部胶片孔暗化 */}
                       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
                       {/* 选中态:左上 LOOK NN */}
@@ -1127,8 +1135,8 @@ export default function DashboardCreatePage() {
                       )}
                     </div>
                     <div className="px-2 py-1.5 bg-[var(--cinema-surface)]">
-                      <div className="cinema-headline text-[11px] truncate">{preset.label}</div>
-                      <div className="cinema-mono text-[9px] opacity-55 truncate mt-0.5">{preset.desc}</div>
+                      <div className="cinema-headline text-[11px] truncate">{studioText(preset.label)}</div>
+                      <div className="cinema-mono text-[9px] opacity-55 truncate mt-0.5">{studioText(preset.desc)}</div>
                     </div>
                   </button>
                 );
@@ -1150,11 +1158,11 @@ export default function DashboardCreatePage() {
             </>
           )}
 
-          <FilmStripDivider label="ACT 2 · 镜头规格" />
+          <FilmStripDivider label={uiText("ACT 2 · 镜头规格")} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <div>
-              <Eyebrow>Duration · 单镜时长</Eyebrow>
+              <Eyebrow>{uiText("Duration · 单镜时长")}</Eyebrow>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {durationOptions.map((d) => (
                   <button
@@ -1169,7 +1177,7 @@ export default function DashboardCreatePage() {
             </div>
 
             <div>
-              <Eyebrow>Aspect · 画幅</Eyebrow>
+              <Eyebrow>{uiText("Aspect · 画幅")}</Eyebrow>
               <div className="flex flex-wrap gap-1.5 mt-2">
                 {aspectOptions.map((a) => (
                   <button
@@ -1185,11 +1193,11 @@ export default function DashboardCreatePage() {
           </div>
 
           {createMode === 'pro' && <div>
-            <Eyebrow>Engine · 视频引擎</Eyebrow>
+            <Eyebrow>{uiText("Engine · 视频引擎")}</Eyebrow>
             <p className="mt-2 text-xs leading-relaxed opacity-80" role="status">
-              {chain.text}
+              {enginePreview(chain.text, studioText)}
               {endOrder && (
-                <span className="block">若指定首尾帧，候选为 {endOrder.join(' → ') || '暂无匹配插件'}。</span>
+                <span className="block">{studioText('若指定首尾帧，候选为 {0}。', endOrder.map((item) => studioText(item)).join(' → ') || studioText('暂无匹配插件'))}</span>
               )}
             </p>
             <div className="grid grid-cols-3 gap-2 mt-2">
@@ -1209,8 +1217,8 @@ export default function DashboardCreatePage() {
                   style={videoProvider === v.id ? { borderColor: 'var(--cinema-amber)' } : undefined}
                 >
                   <div className="cinema-mono text-[10px] opacity-50 mb-0.5 tracking-wider">{v.id.toUpperCase()}</div>
-                  <div className="cinema-headline text-sm">{v.label}</div>
-                  <div className="cinema-mono text-[9px] mt-0.5 opacity-60">{v.sub}</div>
+                  <div className="cinema-headline text-sm">{studioText(v.label)}</div>
+                  <div className="cinema-mono text-[9px] mt-0.5 opacity-60">{studioText(v.sub)}</div>
                 </button>
               ))}
             </div>
@@ -1223,7 +1231,7 @@ export default function DashboardCreatePage() {
 
           {/* v12.0.4: 一句指令调剪辑风格 — 喂智能剪辑管线(情绪压缩力度 + 转场软硬) */}
           {createMode === 'pro' && <div className="cinema-card-hi p-3" data-testid="edit-style-picker">
-            <div className="cinema-mono text-[10px] opacity-50 mb-1.5 tracking-wider">剪辑风格 · 一句话调节奏</div>
+            <div className="cinema-mono text-[10px] opacity-50 mb-1.5 tracking-wider">{uiText("剪辑风格 · 一句话调节奏")}</div>
             <div className="flex flex-wrap gap-1.5 mb-2">
               {[
                 { v: '', label: '默认中速' },
@@ -1236,7 +1244,7 @@ export default function DashboardCreatePage() {
                   onClick={() => setEditStyle(p.v)}
                   className={`cinema-btn !px-3 !py-1 cinema-mono !text-[11px] ${editStyle === p.v ? 'cinema-btn-primary' : ''}`}
                 >
-                  {p.label}
+                  {studioText(p.label)}
                 </button>
               ))}
             </div>
@@ -1244,14 +1252,14 @@ export default function DashboardCreatePage() {
               type="text"
               value={editStyle}
               onChange={(e) => setEditStyle(e.target.value)}
-              placeholder="或自定义:「抖音爆款卡点」「王家卫式留白」(配 LLM key 智能解析)"
+              placeholder={uiText("或自定义:「抖音爆款卡点」「王家卫式留白」(配 LLM key 智能解析)")}
               className="w-full bg-black/40 border border-white/10 rounded-lg px-3 py-2 text-[12px] text-white placeholder:text-gray-500 focus:outline-none focus:border-[var(--cinema-amber)] transition-colors"
             />
           </div>}
 
           {/* v12.165:制作语言(共享 LanguagePicker;⭐可设系统默认,各制作入口继承) */}
           <div data-testid="script-language-picker">
-            <LanguagePicker value={scriptLanguage} onChange={setScriptLanguage} label="剧本语言 · 台词/旁白/配音语种" />
+            <LanguagePicker value={scriptLanguage} onChange={setScriptLanguage} label={uiText("剧本语言 · 台词/旁白/配音语种")} />
           </div>
 
           {/* v12.143: 分镜草图锁(对标阅文分镜面板)—— 生成前约束构图/镜头语言 */}
@@ -1264,8 +1272,8 @@ export default function DashboardCreatePage() {
                 className="mt-0.5"
               />
               <div>
-                <div className="cinema-mono text-[11px]">🎬 分镜草图锁 <span className="opacity-40">(实验 · 构图更可控)</span></div>
-                <div className="cinema-mono text-[9px] opacity-40 mt-0.5">每镜先出黑白构图草图,再按草图锁构图/机位渲染分镜 —— 输出更贴镜头语言设计;代价:每镜多一次出图。草图会保存,可在镜头工坊逐镜查看/替换。</div>
+                <div className="cinema-mono text-[11px]">{uiText("🎬 分镜草图锁")} <span className="opacity-40">{uiText("(实验 · 构图更可控)")}</span></div>
+                <div className="cinema-mono text-[9px] opacity-40 mt-0.5">{uiText("每镜先出黑白构图草图,再按草图锁构图/机位渲染分镜 —— 输出更贴镜头语言设计;代价:每镜多一次出图。草图会保存,可在镜头工坊逐镜查看/替换。")}</div>
               </div>
             </label>
           </div>
@@ -1278,36 +1286,36 @@ export default function DashboardCreatePage() {
               onApply={(applied) => {
                 if (applied.stylePreset) setStyle(applied.stylePreset);
                 setCameraDefault(applied.cameraDefault);
-                showToast({ title: `已应用风格: ${applied.stylePreset || ''}`, type: 'success' });
+                showToast({ title: studioText('已应用风格: {0}', applied.stylePreset || ''), type: 'success' });
               }}
             />
           </div>}
 
           {/* v2.15 G9: 草稿数 — 1=直跑, 2/3=先弹对比卡 */}
           {createMode === 'pro' && !breakdown && <div>
-            <Eyebrow>Drafts · 草稿对比</Eyebrow>
+            <Eyebrow>{uiText("Drafts · 草稿对比")}</Eyebrow>
             <div className="flex flex-wrap gap-1.5 mt-2">
               {([1, 2, 3] as const).map((n) => (
                 <button
                   key={n}
                   onClick={() => setDraftCount(n)}
-                  title={n === 1 ? '直接生成 1 个剧本' : `先生成 ${n} 个版本对比, 选完再走完整流程`}
+                  title={n === 1 ? uiText("直接生成 1 个剧本") : studioText('先生成 {0} 个版本对比, 选完再走完整流程', n)}
                   className={`cinema-btn !px-3 !py-1 cinema-mono !text-[11px] ${draftCount === n ? 'cinema-btn-primary' : ''}`}
                 >
-                  {n === 1 ? '直跑 ×1' : `对比 ×${n}`}
+                  {n === 1 ? uiText("直跑 ×1") : studioText('对比 ×{0}', n)}
                 </button>
               ))}
             </div>
             {draftCount > 1 && (
               <div className="cinema-mono text-[10px] opacity-60 mt-1">
-                ↑ 点 ROLL 后会先弹 {draftCount} 个剧本草稿对比, 选完再走完整流程 (额外 +30-60s)
+                {uiText("↑ 点 ROLL 后会先弹")} {draftCount} {uiText("个剧本草稿对比, 选完再走完整流程 (额外 +30-60s)")}
               </div>
             )}
           </div>}
 
           {/* 技术读数面板 — 当前选择的实时反馈 */}
           <div className="cinema-card-hi p-3">
-            <Eyebrow>Readout · 设定预览</Eyebrow>
+            <Eyebrow>{uiText("Readout · 设定预览")}</Eyebrow>
             <div className="mt-2">
               <TechReadout pairs={[
                 ['fps', '24'],
@@ -1327,7 +1335,7 @@ export default function DashboardCreatePage() {
           {/* 预览区:Eyebrow + 比例 chip + 时码 chip — 仪表盘信息密度 */}
           <div className="cinema-card-hi p-3">
             <div className="flex items-center justify-between mb-2">
-              <Eyebrow>Live Preview · 实时预览</Eyebrow>
+              <Eyebrow>{uiText("Live Preview · 实时预览")}</Eyebrow>
               <div className="flex items-center gap-1">
                 <AspectChip ratio={aspect} />
                 <TimecodeChip seconds={parseFloat(duration.replace(/[^\d.]/g, ''))} variant="amber" />
@@ -1354,11 +1362,11 @@ export default function DashboardCreatePage() {
             </div>
           </div>
 
-          <FilmStripDivider label="ACT 3 · 灵感库" />
+          <FilmStripDivider label={uiText("ACT 3 · 灵感库")} />
 
           <div className="flex flex-col gap-2">
             <div className="flex items-center justify-between">
-              <Eyebrow>Inspiration · 灵感库</Eyebrow>
+              <Eyebrow>{uiText("Inspiration · 灵感库")}</Eyebrow>
               <span className="cinema-mono text-[10px] opacity-50">{exampleIdeas.length} cues</span>
             </div>
             {exampleIdeas.map((ex, i) => (
@@ -1372,7 +1380,7 @@ export default function DashboardCreatePage() {
                 </div>
                 <ex.icon className="w-4 h-4 text-[var(--cinema-amber)] mt-0.5 shrink-0" />
                 <div className="min-w-0 flex-1">
-                  <div className="cinema-subhead text-sm leading-tight">{ex.title}</div>
+                  <div className="cinema-subhead text-sm leading-tight">{studioText(ex.title)}</div>
                   <div className="text-[11px] opacity-60 line-clamp-2 mt-1 leading-relaxed">{ex.content}</div>
                 </div>
               </button>
@@ -1388,7 +1396,7 @@ export default function DashboardCreatePage() {
             { label: 'STATUS', value: isReady ? 'READY' : 'AWAITING IDEA', status: isReady ? 'green' : 'amber' },
             { label: 'CHARS', value: <span className="cinema-mono">{ideaCharCount}</span> },
             { label: 'TEMPLATE', value: selectedTemplate?.name || '—' },
-            { label: 'STYLE', value: style },
+            { label: 'STYLE', value: studioText(stylePresets.find((preset) => preset.en === style)?.label ?? style) },
             { label: 'SHOT', value: <span className="cinema-mono">{duration}</span> },
             { label: 'ASPECT', value: <span className="cinema-mono">{aspect}</span> },
             { label: 'ENGINE', value: videoProvider.toUpperCase() },

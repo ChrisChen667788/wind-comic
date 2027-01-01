@@ -1,3 +1,4 @@
+import { generalAssetFilter, isGeneralAssetType, privateAssetTypes } from '@/lib/asset-visibility';
 import { scriptAssetRevision } from '@/lib/polish-revision';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
@@ -32,8 +33,8 @@ export async function GET(request: NextRequest) {
     if (mine.length === 0) return NextResponse.json([]);
     const ids = mine.map((p) => p.id);
     const ph = ids.map(() => '?').join(',');
-    const params: unknown[] = [...ids];
-    let q = `SELECT * FROM project_assets WHERE project_id IN (${ph})`;
+    const params: unknown[] = [...ids, ...privateAssetTypes];
+    let q = `SELECT * FROM project_assets WHERE project_id IN (${ph}) AND ${generalAssetFilter}`;
     if (confirmed === 'true') q += ' AND confirmed = 1';
     if (type) { q += ' AND type = ?'; params.push(type); }
     q += ' ORDER BY created_at DESC';
@@ -52,8 +53,8 @@ export async function GET(request: NextRequest) {
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
 
   try {
-    let query = 'SELECT * FROM project_assets WHERE 1=1';
-    const params: any[] = [];
+    let query = `SELECT * FROM project_assets WHERE ${generalAssetFilter}`;
+    const params: unknown[] = [...privateAssetTypes];
 
     if (projectId) {
       query += ' AND project_id = ?';
@@ -106,7 +107,7 @@ export async function DELETE(request: NextRequest) {
   const id = request.nextUrl.searchParams.get('id') || '';
   if (!id) return NextResponse.json({ message: '缺 id' }, { status: 400 });
   const asset = await getAsset(id);
-  if (!asset) return NextResponse.json({ message: '资产不存在' }, { status: 404 });
+  if (!asset || !isGeneralAssetType(asset.type)) return NextResponse.json({ message: '资产不存在' }, { status: 404 });
   if (!(await getOwnedProject(asset.project_id, payload.sub))) {
     return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
   }

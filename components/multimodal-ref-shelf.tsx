@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v6.1.2 — 多模态参考货架. 让用户在创作前挂 图/音/视频 参考 (文件或 URL).
  * v9.4.6 (对标可灵 Elements): 升级成「多参元素货架」—— 每个参考可标结构化元素角色
@@ -31,6 +34,8 @@ export function MultimodalRefShelf({
   refs: ReferenceAsset[];
   onChange: (refs: ReferenceAsset[]) => void;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const fileRef = useRef<HTMLInputElement>(null);
   const [urlInput, setUrlInput] = useState('');
   const [err, setErr] = useState('');
@@ -76,7 +81,7 @@ export function MultimodalRefShelf({
     const url = urlInput.trim();
     if (!url) return;
     const kind = classifyRef({ url });
-    if (!kind) { setErr('无法识别该 URL 的媒体类型(需 图 / 音 / 视频)'); return; }
+    if (!kind) { setErr(uiText("无法识别该 URL 的媒体类型(需 图 / 音 / 视频)")); return; }
     apply([...refs, { id: nanoid(), kind, url, name: url.split('/').pop()?.split('?')[0] || url }]);
     setUrlInput('');
   };
@@ -93,10 +98,10 @@ export function MultimodalRefShelf({
       <div className="flex items-center justify-between mb-2">
         <label className="text-sm font-medium text-gray-300 flex items-center gap-2">
           <Paperclip className="w-4 h-4 text-[#E8C547]" />
-          多参元素(可选)
-          <span className="px-2 py-0.5 bg-[#E8C547]/10 text-[#E8C547] text-xs rounded-full">按角色锁一致性</span>
+          {uiText("多参元素(可选)")}
+          <span className="px-2 py-0.5 bg-[#E8C547]/10 text-[#E8C547] text-xs rounded-full">{uiText("按角色锁一致性")}</span>
         </label>
-        <span className="text-xs text-gray-400">图 {MAX_PER_KIND.image} · 音 {MAX_PER_KIND.audio} · 视频 {MAX_PER_KIND.video}</span>
+        <span className="text-xs text-gray-400">{uiText("图")} {MAX_PER_KIND.image} {uiText("· 音")} {MAX_PER_KIND.audio} {uiText("· 视频")} {MAX_PER_KIND.video}</span>
       </div>
 
       <div className="flex gap-2">
@@ -105,7 +110,7 @@ export function MultimodalRefShelf({
           onClick={() => fileRef.current?.click()}
           className="px-3 py-2 rounded-xl bg-white/5 border border-white/10 text-xs text-gray-300 hover:bg-white/10 transition-all inline-flex items-center gap-1.5"
         >
-          <Plus className="w-4 h-4" /> 上传文件
+          <Plus className="w-4 h-4" /> {uiText("上传文件")}
         </button>
         <input ref={fileRef} type="file" accept={ACCEPT_ATTR} multiple className="hidden" onChange={(e) => addFromFiles(e.target.files)} />
         <input
@@ -113,7 +118,7 @@ export function MultimodalRefShelf({
           value={urlInput}
           onChange={(e) => setUrlInput(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addFromUrl())}
-          placeholder="或粘贴 图/音/视频 链接后回车"
+          placeholder={uiText("或粘贴 图/音/视频 链接后回车")}
           className="flex-1 bg-black/50 border border-white/10 rounded-xl px-3 py-2 text-xs text-white placeholder:text-gray-600 focus:outline-none focus:border-[#E8C547]/40 transition-all"
         />
       </div>
@@ -129,7 +134,7 @@ export function MultimodalRefShelf({
               <div key={r.id} className="relative group w-20">
                 <div className="w-20 h-20 rounded-lg border border-white/10 bg-black/40 overflow-hidden flex items-center justify-center">
                   {r.kind === 'image' ? (
-                    <MediaThumb src={r.url} alt={r.name} className="w-full h-full object-contain bg-black" note="参考图已失效" />
+                    <MediaThumb src={r.url} alt={r.name} className="w-full h-full object-contain bg-black" note={uiText("参考图已失效")} />
                   ) : (
                     <Icon className="w-7 h-7 text-gray-400" />
                   )}
@@ -138,7 +143,7 @@ export function MultimodalRefShelf({
                   type="button"
                   onClick={() => remove(r.id)}
                   className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-500/90 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity"
-                  aria-label="移除参考"
+                  aria-label={uiText("移除参考")}
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -146,7 +151,7 @@ export function MultimodalRefShelf({
                 <select
                   value={role}
                   onChange={(e) => setRole(r.id, e.target.value as ElementRole)}
-                  title={`元素角色 · ${r.name}`}
+                  title={uiFormat('referenceCharacter', { name: r.name ?? '' })}
                   className="mt-1 w-20 bg-black/60 border border-white/10 rounded text-[10px] text-gray-200 px-1 py-0.5 focus:outline-none focus:border-[#E8C547]/40 cursor-pointer"
                 >
                   {ELEMENT_ROLES.map((er) => (
@@ -155,7 +160,7 @@ export function MultimodalRefShelf({
                 </select>
                 {/* v9.4.9: 角色元素强度 (cref cw, 越大越锁脸) */}
                 {role === 'character' && (
-                  <div className="mt-1 flex items-center gap-1" title="角色强度 cw(25-125,越大越锁脸)">
+                  <div className="mt-1 flex items-center gap-1" title={uiText("角色强度 cw(25-125,越大越锁脸)")}>
                     <span className="text-[9px] text-gray-500 shrink-0">cw</span>
                     <input
                       type="range" min={ELEMENT_WEIGHT_MIN} max={ELEMENT_WEIGHT_MAX} step={5}
@@ -176,7 +181,7 @@ export function MultimodalRefShelf({
       {completeness && (
         <div className="mt-2.5 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-[11px] text-gray-400">元素完整度</span>
+            <span className="text-[11px] text-gray-400">{uiText("元素完整度")}</span>
             <span className="text-[11px] font-medium text-gray-300 tabular-nums">{completeness.score}%</span>
           </div>
           <div className="h-1 rounded-full bg-white/10 overflow-hidden">

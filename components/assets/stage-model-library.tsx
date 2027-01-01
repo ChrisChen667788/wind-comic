@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * components/assets/stage-model-library (v13.35) — 3D 模型素材库。
  *
@@ -34,7 +37,6 @@ const CATEGORY_TABS = [['all', '全部'], ...Object.entries(MODEL_CATEGORIES)] a
 const field = 'bg-transparent border border-[var(--cinema-border)] rounded px-1.5 py-1 text-[11px]';
 const pill = (on: boolean) => `px-2 py-0.5 rounded border text-[11px] ${on ? 'border-[var(--cinema-amber)]' : 'border-[var(--cinema-border)] opacity-60 hover:opacity-100'}`;
 const meters = (n: number) => (n >= 10 ? n.toFixed(0) : n.toFixed(n < 1 ? 2 : 1));
-const faces = (n: number) => (n >= 10_000 ? `${(n / 10_000).toFixed(1)} 万面` : `${n} 面`);
 
 export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint }: {
   mode?: 'manage' | 'pick';
@@ -43,6 +45,8 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   shotText?: string;
   busyHint?: string;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [mine, setMine] = useState<StageModel[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -181,31 +185,31 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
   return (
     <div data-stage-model-library={mode} className="space-y-2">
       <div className="flex flex-wrap items-center gap-1.5">
-        <div role="group" aria-label="分类" className="flex gap-1">
+        <div role="group" aria-label={uiText("分类")} className="flex gap-1">
           {CATEGORY_TABS.map(([id, label]) => (
             <button key={id} type="button" aria-pressed={category === id} onClick={() => setCategory(id)} className={pill(category === id)}>{label}</button>
           ))}
         </div>
-        <select aria-label="精细度" value={grade} onChange={(e) => setGrade(e.target.value as ModelGrade | '')} className={field}>
-          <option value="">全部精细度</option>
+        <select aria-label={uiText("精细度")} value={grade} onChange={(e) => setGrade(e.target.value as ModelGrade | '')} className={field}>
+          <option value="">{uiText("全部精细度")}</option>
           {(Object.keys(MODEL_GRADES) as ModelGrade[]).map((g) => <option key={g} value={g}>{MODEL_GRADES[g]}</option>)}
         </select>
-        <input type="search" aria-label="搜索模型" placeholder="搜名字、标签" value={q} onChange={(e) => setQ(e.target.value)} className={`${field} min-w-0 flex-1 max-w-56`} />
-        <input aria-label="同时包含标签" value={tagText} onChange={e => setTagText(e.target.value)}
-          placeholder="同时包含标签，用顿号分隔" maxLength={260} className={`${field} min-w-0 w-44`} />
+        <input type="search" aria-label={uiText("搜索模型")} placeholder={uiText("搜名字、标签")} value={q} onChange={(e) => setQ(e.target.value)} className={`${field} min-w-0 flex-1 max-w-56`} />
+        <input aria-label={uiText("同时包含标签")} value={tagText} onChange={e => setTagText(e.target.value)}
+          placeholder={uiText("同时包含标签，用顿号分隔")} maxLength={260} className={`${field} min-w-0 w-44`} />
         {(q || grade || tagText || category !== 'all') && <button type="button" className={pill(false)}
-          onClick={() => { setQ(''); setGrade(''); setTagText(''); setCategory('all'); }}>清空筛选</button>}
+          onClick={() => { setQ(''); setGrade(''); setTagText(''); setCategory('all'); }}>{uiText("清空筛选")}</button>}
         <button type="button" aria-expanded={generating !== null} onClick={() => setGenerating((g) => (g === null ? q.trim() : null))}
-          title="用 Tripo 生成一件;先在库里找,找到就不花钱"
+          title={uiText("用 Tripo 生成一件;先在库里找,找到就不花钱")}
           className="ml-auto flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px]">
-          <MagicWand size={12} /> 生成模型
+          <MagicWand size={12} /> {uiText("生成模型")}
         </button>
         <button type="button" disabled={uploading} onClick={() => fileRef.current?.click()}
           title={`上传 GLB 模型(≤ ${MODEL_FILE_MAX_MB}MB),先预览尺寸和朝向，确认后才上传入库`}
           className="flex items-center gap-1 px-2 py-1 rounded border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[11px] disabled:opacity-50">
-          {uploading ? <CircleNotch size={12} className="animate-spin" /> : <UploadSimple size={12} />} 上传模型
+          {uploading ? <CircleNotch size={12} className="animate-spin" /> : <UploadSimple size={12} />} {uiText("上传模型")}
         </button>
-        <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden aria-label="选择 GLB 文件"
+        <input ref={fileRef} type="file" accept=".glb,model/gltf-binary" hidden aria-label={uiText("选择 GLB 文件")}
           onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) inspect(f); }} />
       </div>
 
@@ -214,7 +218,7 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
       {msg && <p role={msg.bad ? 'alert' : 'status'} className={`text-[11px] ${msg.bad ? 'text-[var(--cinema-amber)]' : 'opacity-75'}`}>{msg.text}</p>}
       {loadError && (
         <p role="alert" className="text-[11px] text-[var(--cinema-amber)]">
-          你自己的模型没读出来({loadError}),下面只有自带的白模。<button type="button" onClick={load} className="underline">重试</button>
+          {uiText("你自己的模型没读出来(")}{loadError}{uiText("),下面只有自带的白模。")}<button type="button" onClick={load} className="underline">{uiText("重试")}</button>
         </p>
       )}
       <StageModelGenerator open={generating !== null} seed={generating ?? ''} request={authInit} category={category === 'all' ? 'prop' : category}
@@ -248,17 +252,17 @@ export function StageModelLibrary({ mode = 'manage', onPick, shotText, busyHint 
 
       {source && <ModelNeighbors key={source.id} source={source} models={all} onPick={mode === 'pick' ? onPick : undefined} onClose={() => setSimilar(null)} />}
       {suggested.length > 0 && (
-        <section data-suggested aria-label="这一镜用得上">
-          <p className="mb-1 text-[11px] opacity-70">这一镜的描述里提到的,库里已经有:</p>
+        <section data-suggested aria-label={uiText("这一镜用得上")}>
+          <p className="mb-1 text-[11px] opacity-70">{uiText("这一镜的描述里提到的,库里已经有:")}</p>
           <div className={grid}>{suggested.map(card)}</div>
-          <p className="mt-2 mb-1 text-[11px] opacity-70">全部</p>
+          <p className="mt-2 mb-1 text-[11px] opacity-70">{uiText("全部")}</p>
         </section>
       )}
-      {loading && !mine.length && <p className="text-[11px] opacity-60">正在读你的模型…</p>}
+      {loading && !mine.length && <p className="text-[11px] opacity-60">{uiText("正在读你的模型…")}</p>}
       {shown.length ? <div className={grid} data-model-grid>{shown.map(card)}</div> : (
         <div className="py-8 text-center text-[12px] opacity-60">
           <CubeFocus size={28} className="mx-auto mb-2 opacity-50" />
-          {tags.length ? '没有同时带这些标签的模型，请调整筛选条件。' : q.trim() ? <>没有找到「{q.trim()}」<button type="button" onClick={() => setGenerating(q.trim())} className="ml-2 underline">生成一件</button></> : category === 'character' ? '还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶' : '这一类还没有模型'}
+          {tags.length ? uiText("没有同时带这些标签的模型，请调整筛选条件。") : q.trim() ? <>{uiText("没有找到「")}{q.trim()}」<button type="button" onClick={() => setGenerating(q.trim())} className="ml-2 underline">{uiText("生成一件")}</button></> : category === 'character' ? uiText("还没有角色模型 —— 上传一个 GLB,可以在导演台里替换人偶") : uiText("这一类还没有模型")}
         </div>
       )}
     </div>
@@ -269,32 +273,38 @@ function ModelCard({ model: m, mode, onPick, onEdit, onRemove, onSimilar }: {
   onSimilar?: () => void;
   model: StageModel; mode: 'manage' | 'pick'; onPick?: (m: StageModel) => void; onEdit?: () => void; onRemove?: () => void;
 }) {
+  const locale = useWorkbenchLocale();
+  const uiFormat = workbenchFormatter(locale);
+  const faces = (locale === 'zh-CN' || locale === 'zh-TW') && m.triangles >= 10_000
+    ? (m.triangles / 10_000).toFixed(1) + (locale === 'zh-CN' ? ' 万面' : ' 萬面')
+    : uiFormat('faces', { count: m.triangles });
+  const uiText = useWorkbenchText();
   const picture = (
     <>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={m.thumbnail} alt="" loading="lazy" className="aspect-square w-full object-contain bg-[#f8f8f8]" />
       <span className="absolute top-1 left-1 rounded bg-black/65 px-1 py-0.5 text-[10px] text-white">{MODEL_CATEGORIES[m.category]} · {MODEL_GRADES[m.grade]}</span>
-      {m.usedCount > 0 && <span className="absolute top-1 right-1 rounded bg-[var(--cinema-amber)] px-1 py-0.5 text-[10px] text-black">用过 {m.usedCount} 镜</span>}
+      {m.usedCount > 0 && <span className="absolute top-1 right-1 rounded bg-[var(--cinema-amber)] px-1 py-0.5 text-[10px] text-black">{uiText("用过")} {m.usedCount} {uiText("镜")}</span>}
     </>
   );
   return (
     <div data-model-card={m.id} className="overflow-hidden rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)]">
       {mode === 'pick' ? (
-        <button type="button" onClick={() => onPick?.(m)} aria-label={`把${m.name}摆上台`} className="relative block w-full">{picture}</button>
+        <button type="button" onClick={() => onPick?.(m)} aria-label={uiFormat('placeModel', { name: m.name })} className="relative block w-full">{picture}</button>
       ) : <div className="relative">{picture}</div>}
       <div className="p-1.5 text-[11px]">
         <div className="flex items-center gap-1">
           <span className="truncate font-medium" title={m.name}>{m.name}</span>
           {m.modelGroup && <span className="truncate text-[10px] opacity-70" title={m.modelGroup}>组 · {m.modelGroup}</span>}
-          {m.builtin ? <span className="ml-auto shrink-0 text-[10px] opacity-50">自带</span> : (
+          {m.builtin ? <span className="ml-auto shrink-0 text-[10px] opacity-50">{uiText("自带")}</span> : (
             <span className="ml-auto flex shrink-0 gap-1">
-              {onEdit && <button type="button" onClick={onEdit} aria-label={`编辑${m.name}`} className="opacity-60 hover:opacity-100"><PencilSimple size={12} /></button>}
-              {onRemove && <button type="button" onClick={onRemove} aria-label={`移除${m.name}`} className="opacity-60 hover:opacity-100"><Trash size={12} /></button>}
+              {onEdit && <button type="button" onClick={onEdit} aria-label={uiFormat('editModel', { name: m.name })} className="opacity-60 hover:opacity-100"><PencilSimple size={12} /></button>}
+              {onRemove && <button type="button" onClick={onRemove} aria-label={uiFormat('removeModel', { name: m.name })} className="opacity-60 hover:opacity-100"><Trash size={12} /></button>}
             </span>
           )}
         </div>
-        <p className="mt-0.5 truncate text-[10px] opacity-60" title={`宽 × 高 × 深,${faces(m.triangles)}`}>
-          {meters(m.size.w)}×{meters(m.size.h)}×{meters(m.size.d)} 米 · {faces(m.triangles)}
+        <p className="mt-0.5 truncate text-[10px] opacity-60" title={uiFormat('modelDimensions', { faces })}>
+          {meters(m.size.w)}×{meters(m.size.h)}×{meters(m.size.d)} {uiText("米 ·")} {faces}
         </p>
         {onSimilar && <button type="button" aria-label={`查找与${m.name}相似的模型`} onClick={onSimilar} className="mt-1 underline">找相似</button>}
       </div>
@@ -303,6 +313,7 @@ function ModelCard({ model: m, mode, onPick, onEdit, onRemove, onSimilar }: {
 }
 
 function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave: (p: Record<string, unknown>) => Promise<string | null>; onClose: () => void }) {
+  const uiText = useWorkbenchText();
   const axis = measureAxis(m.size);
   const [name, setName] = useState(m.name);
   const [category, setCategory] = useState(m.category);
@@ -337,32 +348,32 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={m.thumbnail} alt={m.name} className="h-24 w-24 shrink-0 rounded bg-[#f8f8f8] object-contain" />
       <div className="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-2">
-        <label className="flex items-center gap-1">名字<input value={name} maxLength={MODEL_NAME_MAX} onChange={(e) => setName(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <label className="flex items-center gap-1">{uiText("名字")}<input value={name} maxLength={MODEL_NAME_MAX} onChange={(e) => setName(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
         <div className="flex gap-1">
-          <select aria-label="分类" value={category} onChange={(e) => setCategory(e.target.value as ModelCategory)} className={`${field} flex-1`}>
+          <select aria-label={uiText("分类")} value={category} onChange={(e) => setCategory(e.target.value as ModelCategory)} className={`${field} flex-1`}>
             {(Object.keys(MODEL_CATEGORIES) as ModelCategory[]).map((c) => <option key={c} value={c}>{MODEL_CATEGORIES[c]}</option>)}
           </select>
-          <select aria-label="模型精细度" value={grade} title={GRADE_HINT[grade]} onChange={(e) => setGrade(e.target.value as ModelGrade)} className={`${field} flex-1`}>
+          <select aria-label={uiText("模型精细度")} value={grade} title={GRADE_HINT[grade]} onChange={(e) => setGrade(e.target.value as ModelGrade)} className={`${field} flex-1`}>
             {(Object.keys(MODEL_GRADES) as ModelGrade[]).map((g) => <option key={g} value={g}>{MODEL_GRADES[g]}</option>)}
           </select>
         </div>
-        <label className="flex items-center gap-1" title="会进提示词,例如 red wooden chair;不填就不进">英文名<input value={promptEn} maxLength={60} placeholder="进提示词,不填就不进" onChange={(e) => setPromptEn(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <label className="flex items-center gap-1" title={uiText("会进提示词,例如 red wooden chair;不填就不进")}>{uiText("英文名")}<input value={promptEn} maxLength={60} placeholder={uiText("进提示词,不填就不进")} onChange={(e) => setPromptEn(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
         <label className="flex items-center gap-1">模型组<input value={group} maxLength={40} placeholder="同一物件的各档填写相同组名" onChange={e => setGroup(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
         <p className="text-[11px] opacity-70">同类别、同组的模型可在导演台切换档位。清空组名即可退出。</p>
-        <label className="flex items-center gap-1" title="镜头描述里出现这些词时,会推荐这件模型">标签<input value={tags} placeholder="用顿号分开" onChange={(e) => setTags(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
-        <label className="flex items-center gap-1" title="3D 软件导出的单位常常不准,按实物填">
-          实际{AXIS_CN[axis]}<input type="number" min={measureM === m.size[axis] ? undefined : 0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />米
+        <label className="flex items-center gap-1" title={uiText("镜头描述里出现这些词时,会推荐这件模型")}>{uiText("标签")}<input value={tags} placeholder={uiText("用顿号分开")} onChange={(e) => setTags(e.target.value)} className={`${field} min-w-0 flex-1`} /></label>
+        <label className="flex items-center gap-1" title={uiText("3D 软件导出的单位常常不准,按实物填")}>
+          {uiText("实际")}{AXIS_CN[axis]}<input type="number" min={measureM === m.size[axis] ? undefined : 0.01} max={300} step="any" value={measure} onChange={(e) => setMeasure(e.target.value)} className={`${field} w-20`} />{uiText("米")}
         </label>
-        <output aria-label="校准尺寸" className="text-[11px] text-[var(--muted)]">
+        <output aria-label={uiText("校准尺寸")} className="text-[11px] text-[var(--muted)]">
           {preview ? `宽 ${preview.w} × 高 ${preview.h} × 深 ${preview.d} 米` : sizeError}
         </output>
         <div className="flex items-center gap-1">
-          <button type="button" onClick={() => setYaw((yaw + 90) % 360)} title="缩略图里看到的不是正面时,转到正面朝前再保存" className={pill(false)}>正面转 90°</button>
-          <span className="opacity-60">{yaw ? `已转 ${yaw}°` : '未转'}</span>
+          <button type="button" onClick={() => setYaw((yaw + 90) % 360)} title={uiText("缩略图里看到的不是正面时,转到正面朝前再保存")} className={pill(false)}>{uiText("正面转 90°")}</button>
+          <span className="opacity-60">{yaw ? `已转 ${yaw}°` : uiText("未转")}</span>
         </div>
         <div className="flex items-center gap-2 sm:col-span-2">
-          <button type="submit" disabled={saving} className="rounded border border-[var(--cinema-amber)] px-2.5 py-1 disabled:opacity-50">{saving ? '保存中…' : '保存'}</button>
-          <button type="button" onClick={onClose} className="opacity-60 hover:opacity-100">取消</button>
+          <button type="submit" disabled={saving} className="rounded border border-[var(--cinema-amber)] px-2.5 py-1 disabled:opacity-50">{saving ? uiText("保存中…") : uiText("保存")}</button>
+          <button type="button" onClick={onClose} className="opacity-60 hover:opacity-100">{uiText("取消")}</button>
           {error && <span role="alert" className="text-[var(--cinema-amber)]">{error}</span>}
         </div>
       </div>
@@ -372,10 +383,11 @@ function ModelEditor({ model: m, onSave, onClose }: { model: StageModel; onSave:
 
 /** 「加一件」按钮:导演台里用,样式与「添加人物」一致 */
 export function AddModelButton({ open, onClick, disabled, title }: { open: boolean; onClick: () => void; disabled?: boolean; title?: string }) {
+  const uiText = useWorkbenchText();
   return (
     <button type="button" aria-expanded={open} onClick={onClick} disabled={disabled} title={title}
       className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--cinema-border)] text-[10px] disabled:opacity-40">
-      <Plus size={10} /> {open ? '收起素材库' : '从素材库加模型'}
+      <Plus size={10} /> {open ? uiText("收起素材库") : uiText("从素材库加模型")}
     </button>
   );
 }

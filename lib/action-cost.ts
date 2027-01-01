@@ -22,6 +22,7 @@
  * 「0 是一个结论,只有真读到才配写出来」是同一条规矩,只是换到了钱上。
  */
 
+import type { Locale } from './i18n';
 import { estimatePipelineCostCny, videoRatePerSec } from './budget-estimate';
 
 /** 单价表里认识的引擎(与 budget-estimate 的 VIDEO_CNY_PER_SEC 对齐)。 */
@@ -69,46 +70,38 @@ function modeLabel(mode?: string | null): string {
   return m === '4k' ? ' 4K' : m === 'pro' ? ' Pro' : '';
 }
 
-export function previewCost(a: SpendAction): CostPreview {
-  switch (a.kind) {
-    case 'pipeline': {
-      const shots = Math.max(1, a.shotCount ?? 8);
-      const sec = Math.max(3, a.secondsPerShot ?? 6);
-      const known = providerKnown(a.videoProvider);
-      const cny = estimatePipelineCostCny({
-        shotCount: shots, videoProvider: a.videoProvider, secondsPerShot: sec, mode: a.mode,
-      });
-      return {
-        cny,
-        label: known ? `约 ${YUAN(cny)}` : `最多 ${YUAN(cny)}`,
-        detail: `${shots} 镜 × ${sec} 秒 × ${YUAN(videoRatePerSec(a.videoProvider, a.mode))}/秒${modeLabel(a.mode)}`
-          + `,另含出图与配音约 ${YUAN(round1(shots * (IMAGE_CNY_PER_SHOT + 0.1)))}`
-          + (known ? '' : ' —— 引擎未指定,按最贵档估'),
-        confident: known,
-      };
-    }
-    case 'shot-video': {
-      const sec = Math.max(3, a.secondsPerShot ?? 6);
-      const rate = videoRatePerSec(a.videoProvider, a.mode);
-      const known = providerKnown(a.videoProvider);
-      const cny = round1(sec * rate);
-      return {
-        cny,
-        label: known ? `约 ${YUAN(cny)}` : `最多 ${YUAN(cny)}`,
-        detail: `${sec} 秒 × ${YUAN(rate)}/秒${modeLabel(a.mode)}`
-          + (known ? '' : ' —— 引擎未指定,按最贵档估'),
-        confident: known,
-      };
-    }
+// Every locale displays the same CNY amounts. Only the wording changes.
+const wording = {
+  'zh-CN': ['约', '最多', '镜', '秒', '另含出图与配音约', '引擎未指定,按最贵档估', '这一步预计再花', '这一步最多再花', '继续吗?'],
+  'zh-TW': ['約', '最多', '鏡', '秒', '另含出圖與配音約', '引擎未指定，按最高費率估算', '這一步預計再花', '這一步最多再花', '繼續嗎？'],
+  en: ['Est.', 'Up to', 'shots', 's', 'including images and dubbing estimated at', 'Unknown engine, highest rate used', 'Estimated additional cost', 'Maximum additional cost', 'Continue?'],
+  ja: ['約', '最大', 'カット', '秒', '画像と吹替の概算を含む', 'エンジン不明のため最高単価で計算', '追加費用の見込み', '追加費用の上限', '続けますか？'],
+  ko: ['약', '최대', '컷', '초', '이미지와 더빙 예상 비용 포함', '엔진 미지정으로 최고 단가 적용', '예상 추가 비용', '최대 추가 비용', '계속할까요?'],
+  ru: ['Около', 'До', 'кадр.', 'с', 'включая изображения и озвучку примерно на', 'Движок неизвестен, взята максимальная ставка', 'Оценка доплаты', 'Максимальная доплата', 'Продолжить?'],
+} satisfies Record<Locale, [string, string, string, string, string, string, string, string, string]>;
+
+export function previewCost(a: SpendAction, locale: Locale = 'zh-CN'): CostPreview {
+  const [approx, maximum, shotUnit, timeUnit, extras, conservative] = wording[locale];
+  const sec = Math.max(3, a.secondsPerShot ?? 6);
+  const rate = videoRatePerSec(a.videoProvider, a.mode);
+  const known = providerKnown(a.videoProvider);
+  const shots = a.kind === 'pipeline' ? Math.max(1, a.shotCount ?? 8) : 0;
+  const cny = a.kind === 'pipeline'
+    ? estimatePipelineCostCny({ shotCount: shots, videoProvider: a.videoProvider, secondsPerShot: sec, mode: a.mode })
+    : round1(sec * rate);
+  let detail = `${sec} ${timeUnit} × ${YUAN(rate)}/${timeUnit}${modeLabel(a.mode)}`;
+  if (a.kind === 'pipeline') {
+    const additional = YUAN(round1(shots * (IMAGE_CNY_PER_SHOT + 0.1)));
+    detail = `${shots} ${shotUnit} × ${detail}, ${extras} ${additional}`;
   }
+  if (!known) detail += ` — ${conservative}`;
+  return { cny, label: `${known ? approx : maximum} ${YUAN(cny)}`, detail, confident: known };
 }
 
-/**
- * 重生前那句确认话。和 label 分开,因为**确认要说清「再花一次」** ——
- * 用户已经为这镜付过一次钱了,重生是**追加**不是首次。
- */
-export function confirmSpendText(a: SpendAction): string {
-  const p = previewCost(a);
-  const head = p.confident ? `这一步预计再花 ${YUAN(p.cny)}` : `这一步最多再花 ${YUAN(p.cny)}`;
-  return `${head}(${p.detail})。继续吗?`;
+/** A retake is an additional charge. Always show the estimate before submitting. */
+export function confirmSpendText(a: SpendAction, locale: Locale = 'zh-CN'): string {
+  const p = previewCost(a, locale);
+  const [, , , , , , estimate, maximum, proceed] = wording[locale];
+  return `${p.confident ? estimate : maximum} ${YUAN(p.cny)} (${p.detail})
+${proceed}`;
 }

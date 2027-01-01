@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * ConsistencyPanel (v2.11 #1)
  *
@@ -31,6 +34,8 @@ interface Props {
 }
 
 export function ConsistencyPanel({ fallbackTotal = 0, compact = false }: Props) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const events = useAgentStore((s) => s.consistencyEvents);
   const totalShots = useAgentStore((s) => s.totalShots);
 
@@ -42,7 +47,7 @@ export function ConsistencyPanel({ fallbackTotal = 0, compact = false }: Props) 
       <div className={`${compact ? 'p-3' : 'p-4'} bg-white/5 border border-white/10 rounded-xl`}>
         <div className="flex items-center gap-2 text-xs text-gray-500">
           <Sparkles className="w-3.5 h-3.5" />
-          连续性检测将在镜头生成中逐条上报…
+          {uiText("连续性检测将在镜头生成中逐条上报…")}
         </div>
       </div>
     );
@@ -55,40 +60,40 @@ export function ConsistencyPanel({ fallbackTotal = 0, compact = false }: Props) 
     <div className={`${compact ? 'p-3' : 'p-4'} bg-gradient-to-br from-[#E8C547]/5 to-white/5 border border-[#E8C547]/20 rounded-xl space-y-3`}>
       <div className="flex items-center gap-2">
         <Sparkles className="w-4 h-4 text-[#E8C547]" />
-        <h4 className="text-sm font-semibold text-[#E8C547]">连续性监控</h4>
+        <h4 className="text-sm font-semibold text-[#E8C547]">{uiText("连续性监控")}</h4>
       </div>
 
       {/* Cameo 锁脸 */}
       <StatRow
         icon={<UserCircle2 className="w-3.5 h-3.5" />}
-        label="主角脸锁定"
+        label={uiText("主角脸锁定")}
         value={cameoShots}
         total={total}
         pct={cameoPct}
         color="from-[#E8C547] to-[#D4A830]"
-        tooltip={cameoShots === 0 ? '本次未使用 Cameo(可在项目详情页上传主角脸锁死全片 IP)' : `${cameoShots} 个镜头使用了同一张主角脸参考`}
+        tooltip={cameoShots === 0 ? uiText("本次未使用 Cameo(可在项目详情页上传主角脸锁死全片 IP)") : uiFormat('sameFace', { count: cameoShots })}
       />
 
       {/* Keyframe 衔接 */}
       <StatRow
         icon={<Link2 className="w-3.5 h-3.5" />}
-        label="镜头间衔接"
+        label={uiText("镜头间衔接")}
         value={keyframeShots}
         total={Math.max(1, total - 1)}  // 第一个 shot 没有前帧,分母扣 1
         pct={total > 1 ? Math.round((keyframeShots / (total - 1)) * 100) : 0}
         color="from-blue-400 to-cyan-400"
-        tooltip={`${keyframeShots} 个镜头从上一条 clip 末帧做了视觉锚定`}
+        tooltip={uiFormat('previousFrame', { count: keyframeShots })}
       />
 
       {/* v2.11 #3 智能插帧:全局风格锚点 */}
       <StatRow
         icon={<Anchor className="w-3.5 h-3.5" />}
-        label="全局风格锚"
+        label={uiText("全局风格锚")}
         value={globalAnchorShots}
         total={Math.max(1, total - 1)}
         pct={total > 1 ? Math.round((globalAnchorShots / (total - 1)) * 100) : 0}
         color="from-purple-400 to-pink-400"
-        tooltip={`${globalAnchorShots} 个镜头引用了全局风格锚点,抗链式漂移`}
+        tooltip={uiFormat('globalStyle', { count: globalAnchorShots })}
       />
     </div>
   );

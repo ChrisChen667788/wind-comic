@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
@@ -51,6 +53,7 @@ function SaveCharacterModal({
   onSaved: (character: CharacterItem) => void;
   onExisting: (id:string)=>boolean;
 }) {
+  const uiText = useWorkbenchText();
   const [name, setName] = useState('');
   const [aliasText,setAliasText]=useState('');
   const aliases=aliasText.split(/[,，、\n]/u).map(x=>x.trim()).filter(Boolean);
@@ -181,7 +184,7 @@ function SaveCharacterModal({
   },[matchKey]);
   const handleSave = async () => {
     if (!name.trim()) {
-      setError('请填写角色名称');
+      setError(uiText("请填写角色名称"));
       return;
     }
     if (saving || autoFilling) return;
@@ -225,7 +228,7 @@ function SaveCharacterModal({
       onSaved(character);
       onClose();
     } catch (e: any) {
-      setError(e.message || '保存失败');
+      setError(e.message || uiText("保存失败"));
     } finally {
       setSaving(false);
     }
@@ -242,7 +245,7 @@ function SaveCharacterModal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label="保存角色"
+        aria-label={uiText("保存角色")}
         tabIndex={-1}
         className="relative w-full max-w-lg mx-4 rounded-2xl border border-[var(--border)] overflow-hidden flex flex-col outline-none"
         style={{ background: 'rgba(18,18,20,0.98)', maxHeight: '90vh' }}
@@ -251,7 +254,7 @@ function SaveCharacterModal({
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-[var(--border)]">
           <div className="flex items-center gap-2">
             <Users className="w-5 h-5 text-amber-400" />
-            <h3 className="text-base font-semibold text-white">保存角色</h3>
+            <h3 className="text-base font-semibold text-white">{uiText("保存角色")}</h3>
           </div>
           <button
             onClick={onClose}
@@ -266,29 +269,29 @@ function SaveCharacterModal({
           {/* Name */}
           <div>
             <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">
-              角色名称 <span className="text-rose-400">*</span>
+              {uiText("角色名称")} <span className="text-rose-400">*</span>
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="例：青枫侠客"
+              placeholder={uiText("例：青枫侠客")}
               className="w-full bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors"
             />
           </div>
 
           <label className="block text-xs text-[var(--muted)]">
-            别名（选填，用逗号分隔）
-            <input value={aliasText} onChange={e=>setAliasText(e.target.value)} placeholder="小宁，宁姐" className="mt-1.5 block w-full rounded-xl border border-[var(--border)] bg-white/5 px-3 py-2 text-sm text-white"/>
+            {uiText("别名（选填，用逗号分隔）")}
+            <input value={aliasText} onChange={e=>setAliasText(e.target.value)} placeholder={uiText("小宁，宁姐")} className="mt-1.5 block w-full rounded-xl border border-[var(--border)] bg-white/5 px-3 py-2 text-sm text-white"/>
           </label>
 
           {/* Description */}
           <div>
-            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">角色描述</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">{uiText("角色描述")}</label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="角色背景、性格、故事等..."
+              placeholder={uiText("角色背景、性格、故事等...")}
               rows={3}
               className="w-full bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors resize-none"
             />
@@ -296,11 +299,11 @@ function SaveCharacterModal({
 
           {/* Appearance */}
           <div>
-            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">外貌描述</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">{uiText("外貌描述")}</label>
             <textarea
               value={appearance}
               onChange={(e) => setAppearance(e.target.value)}
-              placeholder="头发颜色、服饰、体型、面部特征..."
+              placeholder={uiText("头发颜色、服饰、体型、面部特征...")}
               rows={3}
               className="w-full bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors resize-none"
             />
@@ -308,26 +311,26 @@ function SaveCharacterModal({
 
           {/* Style Keywords */}
           <div>
-            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">风格关键词</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">{uiText("风格关键词")}</label>
             <input
               type="text"
               value={styleKeywords}
               onChange={(e) => setStyleKeywords(e.target.value)}
-              placeholder="例：古风、赛博朋克、水墨、写实"
+              placeholder={uiText("例：古风、赛博朋克、水墨、写实")}
               className="w-full bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors"
             />
           </div>
 
           {/* Visual Tags */}
           <div>
-            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">视觉标签</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">{uiText("视觉标签")}</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={tagInput}
                 onChange={(e) => setTagInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTag())}
-                placeholder="输入标签后按 Enter"
+                placeholder={uiText("输入标签后按 Enter")}
                 className="flex-1 bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors"
               />
               <button
@@ -356,14 +359,14 @@ function SaveCharacterModal({
 
           {/* Image URLs */}
           <div>
-            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">参考图片 URL</label>
+            <label className="block text-xs text-[var(--muted)] mb-1.5 font-medium">{uiText("参考图片 URL")}</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={imageUrlInput}
                 onChange={(e) => setImageUrlInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addImageUrl())}
-                placeholder="粘贴图片链接后按 Enter"
+                placeholder={uiText("粘贴图片链接后按 Enter")}
                 className="flex-1 bg-white/5 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/50 transition-colors"
               />
               <button
@@ -377,7 +380,7 @@ function SaveCharacterModal({
               <div className="flex flex-wrap gap-2 mt-2">
                 {imageUrls.map((url) => (
                   <div key={url} className="relative w-16 h-16 rounded-lg overflow-hidden border border-[var(--border)] group">
-                    <MediaThumb src={url} alt="" className="w-full h-full object-cover" note="预览不可用" />
+                    <MediaThumb src={url} alt="" className="w-full h-full object-cover" note={uiText("预览不可用")} />
                     <button
                       onClick={() => removeImageUrl(url)}
                       className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center"
@@ -399,12 +402,12 @@ function SaveCharacterModal({
                       ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-200'
                       : 'bg-violet-500/15 border-violet-500/30 text-violet-200 hover:bg-violet-500/25'
                   } ${autoFilling ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  title="用 GPT-4o Vision 从第一张参考图自动识别角色档案 (性别/年龄/肤色/体型/外观/服饰/气质)"
+                  title={uiText("用 GPT-4o Vision 从第一张参考图自动识别角色档案 (性别/年龄/肤色/体型/外观/服饰/气质)")}
                 >
                   {autoFilling ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : autoFilledFlag ? <Check className="w-3.5 h-3.5" /> : <Sparkles className="w-3.5 h-3.5" />}
-                  {autoFilling ? '识别中...' : autoFilledFlag ? '已识别 (再点重做)' : '从图自动识别 6 维档案'}
+                  {autoFilling ? uiText("识别中...") : autoFilledFlag ? uiText("已识别 (再点重做)") : uiText("从图自动识别 6 维档案")}
                 </button>
-                <span className="text-[10.5px] text-[var(--muted)]">仅会填到空字段, 不覆盖你已经写的</span>
+                <span className="text-[10.5px] text-[var(--muted)]">{uiText("仅会填到空字段, 不覆盖你已经写的")}</span>
               </div>
             )}
             {autoFillMsg && (
@@ -419,7 +422,7 @@ function SaveCharacterModal({
             }}/>
             <label className="flex items-center gap-2 text-xs">
               <input type="checkbox" checked={independent} onChange={e=>setIndependent(e.target.checked)}/>
-              已核对，是独立角色
+              {uiText("已核对，是独立角色")}
             </label>
           </div>}
           {error && (
@@ -433,14 +436,14 @@ function SaveCharacterModal({
             onClick={onClose}
             className="px-4 py-2 rounded-xl text-sm text-[var(--muted)] hover:text-white hover:bg-white/10 transition-all"
           >
-            取消
+            {uiText("取消")}
           </button>
           <button
             onClick={handleSave}
             disabled={saving||autoFilling||(needsReview&&!independent)}
             className="px-5 py-2 rounded-xl text-sm font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 hover:text-amber-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {saving ? '处理中…' : needsReview ? '另存新角色' : '保存角色'}
+            {saving ? '处理中…' : needsReview ? '另存新角色' : uiText("保存角色")}
           </button>
         </div>
       </div>
@@ -460,6 +463,7 @@ function CharacterDetailModal({
   onAppearance: (text: string) => void;
   onClose: () => void;
 }) {
+  const uiText = useWorkbenchText();
   const [editions,setEditions] = useState<Editions>();
   const visualGeneration = useRef(0);
   const character = editions ? { ...base, appearance: latestEdition(editions,'appearance').value } : base;
@@ -592,31 +596,31 @@ function CharacterDetailModal({
             </div>
           )}
 
-          {!!character.aliases?.length && <p className="break-words text-xs text-gray-400">别名 · {character.aliases.join('、')}</p>}
+          {!!character.aliases?.length && <p className="break-words text-xs text-gray-400">{uiText("别名 ·")} {character.aliases.join('、')}</p>}
           {character.description && (
             <div>
-              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">角色描述</p>
+              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">{uiText("角色描述")}</p>
               <p className="text-sm text-[var(--soft)] leading-relaxed">{character.description}</p>
             </div>
           )}
 
           {character.appearance && (
             <div>
-              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">外貌特征</p>
+              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">{uiText("外貌特征")}</p>
               <p className="text-sm text-[var(--soft)] leading-relaxed">{character.appearance}</p>
             </div>
           )}
 
           {character.styleKeywords && (
             <div>
-              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">风格关键词</p>
+              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1">{uiText("风格关键词")}</p>
               <p className="text-sm text-amber-300/80">{character.styleKeywords}</p>
             </div>
           )}
 
           {character.visualTags.length > 0 && (
             <div>
-              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1.5">视觉标签</p>
+              <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-1.5">{uiText("视觉标签")}</p>
               <div className="flex flex-wrap gap-1.5">
                 {character.visualTags.map((tag) => (
                   <span
@@ -631,7 +635,7 @@ function CharacterDetailModal({
           )}
 
           <div className="flex items-center gap-3 text-[11px] text-[var(--muted)] pt-1">
-            <span>使用 {character.usageCount} 次</span>
+            <span>{uiText("使用")} {character.usageCount} {uiText("次")}</span>
             <span>·</span>
             <span>{new Date(character.createdAt).toLocaleDateString('zh-CN')}</span>
           </div>
@@ -651,26 +655,26 @@ function CharacterDetailModal({
           <div className="border-t border-[var(--border)] pt-4">
             <p className="text-[10px] font-medium text-[var(--muted)] uppercase tracking-wider mb-2 flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-amber-400" />
-              角色档案 · 设定图 / 小传 / 音色
+              {uiText("角色档案 · 设定图 / 小传 / 音色")}
             </p>
 
             {profile ? (
               <div className="flex flex-col gap-3">
                 {/* 小传 */}
                 <div>
-                  <p className="text-[10px] text-[var(--muted)] mb-0.5">自动小传</p>
+                  <p className="text-[10px] text-[var(--muted)] mb-0.5">{uiText("自动小传")}</p>
                   <p className="text-[13px] text-[var(--soft)] leading-relaxed">{profile.bio}</p>
                 </div>
                 {/* 绑定音色 */}
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-[var(--muted)]">绑定音色</span>
+                  <span className="text-[10px] text-[var(--muted)]">{uiText("绑定音色")}</span>
                   <span className="px-2 py-0.5 rounded-full bg-violet-500/15 text-violet-200 text-[11px] border border-violet-500/25">
-                    {profile.voiceLabel}{!profile.voiceMatched && ' · 默认'}
+                    {profile.voiceLabel}{!profile.voiceMatched && ' ' + uiText("· 默认")}
                   </span>
                 </div>
                 {/* 多视角设定图 */}
                 <div>
-                  <p className="text-[10px] text-[var(--muted)] mb-1.5">多视角设定图 (turnaround)</p>
+                  <p className="text-[10px] text-[var(--muted)] mb-1.5">{uiText("多视角设定图 (turnaround)")}</p>
                   <div className="grid grid-cols-4 gap-2">
                     {profile.turnaround.map((v) => (
                       <div key={v.id} className="flex flex-col items-center gap-1">
@@ -678,7 +682,7 @@ function CharacterDetailModal({
                           {v.imageUrl ? (
                             <img loading="lazy" decoding="async" src={v.imageUrl} alt={v.label} className="w-full h-full object-contain" />
                           ) : (
-                            <span className="text-[8.5px] text-[var(--muted)] text-center px-1 leading-tight">prompt 就绪<br />未出图</span>
+                            <span className="text-[8.5px] text-[var(--muted)] text-center px-1 leading-tight">{uiText("prompt 就绪")}<br />{uiText("未出图")}</span>
                           )}
                         </div>
                         <span className="text-[10px] text-[var(--soft)]">{v.label}</span>
@@ -689,7 +693,7 @@ function CharacterDetailModal({
               </div>
             ) : (
               <p className="text-[11px] text-[var(--muted)] leading-relaxed">
-                还没生成档案。点「生成角色档案」从外观自动出 小传 + 绑定音色 + 多视角设定图 prompt(零成本即时);需要真出图再点「生成设定图」。
+                {uiText("还没生成档案。点「生成角色档案」从外观自动出 小传 + 绑定音色 + 多视角设定图 prompt(零成本即时);需要真出图再点「生成设定图」。")}
               </p>
             )}
 
@@ -702,16 +706,16 @@ function CharacterDetailModal({
                 className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25 hover:bg-amber-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {genMode === 'profile' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Wand2 className="w-3.5 h-3.5" />}
-                {profile ? '刷新档案' : '生成角色档案'}
+                {profile ? uiText("刷新档案") : uiText("生成角色档案")}
               </button>
               <button
                 onClick={() => generateProfile(true)}
                 disabled={genMode !== null}
-                title="逐视角真出图 (需配置图像引擎, 可能产生费用)"
+                title={uiText("逐视角真出图 (需配置图像引擎, 可能产生费用)")}
                 className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-medium bg-violet-500/15 text-violet-200 border border-violet-500/25 hover:bg-violet-500/25 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {genMode === 'images' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                生成设定图
+                {uiText("生成设定图")}
               </button>
             </div>
           </div>
@@ -725,12 +729,12 @@ function CharacterDetailModal({
             {copied ? (
               <>
                 <Check className="w-4 h-4" />
-                已复制到剪贴板
+                {uiText("已复制到剪贴板")}
               </>
             ) : (
               <>
                 <Clipboard className="w-4 h-4" />
-                使用角色（复制提示词）
+                {uiText("使用角色（复制提示词）")}
               </>
             )}
           </button>
@@ -744,6 +748,7 @@ function CharacterDetailModal({
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 export default function CharactersPage() {
+  const uiText = useWorkbenchText();
   const [characters, setCharacters] = useState<CharacterItem[]>([]);
   const [loading, setLoading] = useState(true);
   // v12.434:读不到 ≠ 没有。修前两者都塌成 [],页面对一个有 137 条角色的账号说「暂无角色」。
@@ -779,7 +784,7 @@ export default function CharactersPage() {
 
   const handleDelete = async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
-    if (!confirm('确定删除该角色？')) return;
+    if (!confirm(uiText("确定删除该角色？"))) return;
     setDeletingId(id);
     try {
       await fetch(`/api/characters/${id}`, { method: 'DELETE' });
@@ -809,10 +814,10 @@ export default function CharactersPage() {
         <div>
           <h2 className="text-2xl font-bold flex items-center gap-2">
             <Users className="w-6 h-6 text-amber-400" />
-            角色库
+            {uiText("角色库")}
           </h2>
           <p className="text-sm text-[var(--muted)] mt-1">
-            跨项目角色资产 · 共 {countText(characters.length, loadError)} 个
+            {uiText("跨项目角色资产 · 共")} {countText(characters.length, loadError)} {uiText("个")}
           </p>
         </div>
 
@@ -821,7 +826,7 @@ export default function CharactersPage() {
           className="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium bg-amber-500/15 text-amber-300 border border-amber-500/25 hover:bg-amber-500/25 transition-all shrink-0"
         >
           <Plus className="w-4 h-4" />
-          保存角色
+          {uiText("保存角色")}
         </button>
       </div>
 
@@ -832,7 +837,7 @@ export default function CharactersPage() {
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          placeholder="搜索角色名称、标签、风格..."
+          placeholder={uiText("搜索角色名称、标签、风格...")}
           className="w-full bg-[rgba(255,255,255,0.04)] border border-[var(--border)] rounded-xl pl-10 pr-4 py-2.5 text-sm text-white placeholder-[var(--muted)] outline-none focus:border-amber-500/40 transition-colors"
         />
       </div>
@@ -841,19 +846,19 @@ export default function CharactersPage() {
       {loading ? (
         <div className="text-center py-20 text-gray-500">
           <div className="w-8 h-8 border-2 border-amber-400 border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          加载中...
+          {uiText("加载中...")}
         </div>
       ) : loadError ? (
-        <LoadErrorState what="角色库" reason={loadError} onRetry={fetchCharacters} />
+        <LoadErrorState what={uiText("角色库")} reason={loadError} onRetry={fetchCharacters} />
       ) : filtered.length === 0 ? (
         <div className="text-center py-20 text-gray-500">
           <Users className="w-12 h-12 mx-auto mb-3 opacity-20" />
           <p className="text-sm">
-            {search.trim() ? '没有匹配的角色' : '暂无角色'}
+            {search.trim() ? uiText("没有匹配的角色") : uiText("暂无角色")}
           </p>
           {!search.trim() && (
             <p className="text-xs mt-1 text-gray-600">
-              点击「保存角色」添加你的第一个角色资产
+              {uiText("点击「保存角色」添加你的第一个角色资产")}
             </p>
           )}
         </div>
@@ -882,7 +887,7 @@ export default function CharactersPage() {
                 {/* Usage badge */}
                 {character.usageCount > 0 && (
                   <div className="absolute top-2 right-2 px-1.5 py-0.5 rounded-full bg-black/60 text-[9px] text-amber-300">
-                    用 {character.usageCount} 次
+                    {uiText("用")} {character.usageCount} {uiText("次")}
                   </div>
                 )}
 
@@ -891,7 +896,7 @@ export default function CharactersPage() {
                   <button
                     onClick={(e) => { e.stopPropagation(); setSelectedCharacter(character); }}
                     className="p-2 rounded-full bg-white/20 text-white hover:bg-white/30 transition-all"
-                    title="查看详情"
+                    title={uiText("查看详情")}
                   >
                     <Eye className="w-4 h-4" />
                   </button>
@@ -899,7 +904,7 @@ export default function CharactersPage() {
                     onClick={(e) => handleDelete(character.id, e)}
                     disabled={deletingId === character.id}
                     className="p-2 rounded-full bg-rose-500/30 text-rose-300 hover:bg-rose-500/50 transition-all disabled:opacity-50"
-                    title="删除角色"
+                    title={uiText("删除角色")}
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>

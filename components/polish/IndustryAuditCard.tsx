@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * IndustryAuditCard — Pro 模式润色结果的"行业诊断体检单"
  *
@@ -167,6 +170,7 @@ function ActionButtons({
   actions?: AuditActions;
   className?: string;
 }) {
+  const uiText = useWorkbenchText();
   if (!actions || (!actions.onSearch && !actions.onAddToFocus)) return null;
   return (
     <span className={`inline-flex items-center gap-1 ${className ?? ''}`}>
@@ -174,7 +178,7 @@ function ActionButtons({
         <button
           onClick={(e) => { e.stopPropagation(); actions.onSearch!(text); }}
           className="p-0.5 rounded hover:bg-white/10 text-white/40 hover:text-white/80 transition-colors"
-          title="在润色结果正文中高亮这段内容"
+          title={uiText("在润色结果正文中高亮这段内容")}
         >
           <Search className="w-3 h-3" />
         </button>
@@ -183,7 +187,7 @@ function ActionButtons({
         <button
           onClick={(e) => { e.stopPropagation(); actions.onAddToFocus!(text); }}
           className="p-0.5 rounded hover:bg-white/10 text-white/40 hover:text-white/80 transition-colors"
-          title="加入下一轮润色的「特别要求」, 让 LLM 重点处理"
+          title={uiText("加入下一轮润色的「特别要求」, 让 LLM 重点处理")}
         >
           <PlusCircle className="w-3 h-3" />
         </button>
@@ -214,12 +218,13 @@ function SectionCard({
 }
 
 function ReadinessBlock({ r }: { r: NonNullable<PolishAudit['aigcReadiness']> }) {
+  const uiText = useWorkbenchText();
   const lvl = readinessLevel(r.score);
   const palette = READINESS_BAR[lvl.level];
   return (
     <SectionCard
       icon={<Activity className={`w-4 h-4 ${palette.label}`} />}
-      title="AIGC 管线就绪度"
+      title={uiText("AIGC 管线就绪度")}
       accent={palette.ring.replace('ring-', 'border-')}
     >
       <div className="flex items-end gap-3 mb-2">
@@ -241,6 +246,7 @@ function ReadinessBlock({ r }: { r: NonNullable<PolishAudit['aigcReadiness']> })
 }
 
 function StyleProfileBlock({ s }: { s: NonNullable<PolishAudit['styleProfile']> }) {
+  const uiText = useWorkbenchText();
   const fields: Array<[string, string, string]> = [
     ['类型', s.genre, 'text-[#E8C547]'],
     ['基调', s.tone, 'text-pink-300'],
@@ -248,7 +254,7 @@ function StyleProfileBlock({ s }: { s: NonNullable<PolishAudit['styleProfile']> 
     ['美术', s.artDirection, 'text-violet-300'],
   ];
   return (
-    <SectionCard icon={<Palette className="w-4 h-4 text-pink-300" />} title="风格画像">
+    <SectionCard icon={<Palette className="w-4 h-4 text-pink-300" />} title={uiText("风格画像")}>
       <dl className="space-y-1.5 text-[12px]">
         {fields
           .filter(([, v]) => !!v)
@@ -264,18 +270,19 @@ function StyleProfileBlock({ s }: { s: NonNullable<PolishAudit['styleProfile']> 
 }
 
 function HookBlock({ h }: { h: NonNullable<PolishAudit['hook']> }) {
+  const uiText = useWorkbenchText();
   const p = HOOK_COLOR[h.strength];
   return (
     <SectionCard
       icon={<Zap className={`w-4 h-4 ${p.text}`} />}
-      title="前 3 秒 Hook"
+      title={uiText("前 3 秒 Hook")}
       accent={p.border}
     >
       <div className="flex items-start gap-3 flex-wrap">
         <span
           className={`px-2.5 py-1 rounded-md text-[11px] font-semibold ${p.bg} ${p.text} border ${p.border} shrink-0`}
         >
-          强度: {p.label}
+          {uiText("强度:")} {p.label}
         </span>
         <div className="flex-1 min-w-[200px] space-y-1.5">
           {h.at3s ? (
@@ -293,12 +300,16 @@ function HookBlock({ h }: { h: NonNullable<PolishAudit['hook']> }) {
   );
 }
 
+// Passed to search and the next model request. Changing the UI language must not change the instruction.
+const missingBeatInstruction = (beat: string) => `补上${beat}`;
+
 function ActStructureBlock({
   a, actions,
 }: {
   a: NonNullable<PolishAudit['actStructure']>;
   actions?: AuditActions;
 }) {
+  const uiText = useWorkbenchText();
   const beats: Array<[string, string, string]> = [
     ['激励事件', a.incitingIncident, 'bg-blue-500/10 text-blue-200 border-blue-500/30'],
     ['中点反转', a.midpoint,         'bg-purple-500/10 text-purple-200 border-purple-500/30'],
@@ -306,7 +317,7 @@ function ActStructureBlock({
     ['收尾',     a.resolution,       'bg-emerald-500/10 text-emerald-200 border-emerald-500/30'],
   ];
   return (
-    <SectionCard icon={<LayoutList className="w-4 h-4 text-cyan-300" />} title="三幕结构 · Save the Cat 节拍">
+    <SectionCard icon={<LayoutList className="w-4 h-4 text-cyan-300" />} title={uiText("三幕结构 · Save the Cat 节拍")}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 mb-3">
         {beats
           .filter(([, v]) => !!v)
@@ -324,8 +335,8 @@ function ActStructureBlock({
         <div>
           <p className="text-[10px] text-amber-300/80 tracking-wider uppercase mb-1.5 flex items-center gap-1">
             <AlertTriangle className="w-3 h-3" />
-            缺失节拍 ({a.missingBeats.length})
-            <span className="opacity-60 ml-1 normal-case tracking-normal">· 可 ＋ 到下轮 focus</span>
+            {uiText("缺失节拍 (")}{a.missingBeats.length})
+            <span className="opacity-60 ml-1 normal-case tracking-normal">{uiText("· 可 ＋ 到下轮 focus")}</span>
           </p>
           <div className="flex gap-1.5 flex-wrap">
             {a.missingBeats.map((b, i) => (
@@ -334,7 +345,7 @@ function ActStructureBlock({
                 className="px-2 py-0.5 rounded-md text-[11px] bg-amber-500/10 text-amber-200 border border-amber-500/30 flex items-center gap-1"
               >
                 {b}
-                <ActionButtons text={`补上${b}`} actions={actions} />
+                <ActionButtons text={missingBeatInstruction(b)} actions={actions} />
               </span>
             ))}
           </div>
@@ -350,13 +361,14 @@ function DialogueBlock({
   d: NonNullable<PolishAudit['dialogueIssues']>;
   actions?: AuditActions;
 }) {
+  const uiText = useWorkbenchText();
   return (
-    <SectionCard icon={<MessageSquareQuote className="w-4 h-4 text-rose-300" />} title="对白问题 · 反直抒 & 情绪可视化">
+    <SectionCard icon={<MessageSquareQuote className="w-4 h-4 text-rose-300" />} title={uiText("对白问题 · 反直抒 & 情绪可视化")}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {d.onTheNoseLines.length > 0 ? (
           <div>
             <p className="text-[10px] text-rose-300/80 tracking-wider uppercase mb-1.5">
-              直抒胸臆 (建议改 subtext) · {d.onTheNoseLines.length}
+              {uiText("直抒胸臆 (建议改 subtext) ·")} {d.onTheNoseLines.length}
             </p>
             <ul className="space-y-1.5 text-[12px] text-white/80">
               {d.onTheNoseLines.map((l, i) => (
@@ -372,7 +384,7 @@ function DialogueBlock({
         {d.abstractEmotionLines.length > 0 ? (
           <div>
             <p className="text-[10px] text-orange-300/80 tracking-wider uppercase mb-1.5">
-              抽象情绪 (建议画面化) · {d.abstractEmotionLines.length}
+              {uiText("抽象情绪 (建议画面化) ·")} {d.abstractEmotionLines.length}
             </p>
             <ul className="space-y-1.5 text-[12px] text-white/80">
               {d.abstractEmotionLines.map((l, i) => (
@@ -391,8 +403,9 @@ function DialogueBlock({
 }
 
 function CharacterAnchorsBlock({ anchors }: { anchors: PolishAudit['characterAnchors'] }) {
+  const uiText = useWorkbenchText();
   return (
-    <SectionCard icon={<Users className="w-4 h-4 text-violet-300" />} title="角色 Identity 锚点 · Cameo/Seedance 对齐">
+    <SectionCard icon={<Users className="w-4 h-4 text-violet-300" />} title={uiText("角色 Identity 锚点 · Cameo/Seedance 对齐")}>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
         {anchors.map((c) => (
           <div
@@ -405,19 +418,19 @@ function CharacterAnchorsBlock({ anchors }: { anchors: PolishAudit['characterAnc
             <dl className="space-y-1 text-[11.5px]">
               {c.visualLock ? (
                 <div className="flex gap-1.5">
-                  <dt className="text-[10px] text-violet-300/70 shrink-0 w-10">锁脸</dt>
+                  <dt className="text-[10px] text-violet-300/70 shrink-0 w-10">{uiText("锁脸")}</dt>
                   <dd className="text-white/80 leading-relaxed">{c.visualLock}</dd>
                 </div>
               ) : null}
               {c.speechStyle ? (
                 <div className="flex gap-1.5">
-                  <dt className="text-[10px] text-violet-300/70 shrink-0 w-10">话风</dt>
+                  <dt className="text-[10px] text-violet-300/70 shrink-0 w-10">{uiText("话风")}</dt>
                   <dd className="text-white/80 leading-relaxed">{c.speechStyle}</dd>
                 </div>
               ) : null}
               {c.arc ? (
                 <div className="flex gap-1.5">
-                  <dt className="text-[10px] text-violet-300/70 shrink-0 w-10">弧光</dt>
+                  <dt className="text-[10px] text-violet-300/70 shrink-0 w-10">{uiText("弧光")}</dt>
                   <dd className="text-white/80 leading-relaxed">{c.arc}</dd>
                 </div>
               ) : null}
@@ -430,17 +443,18 @@ function CharacterAnchorsBlock({ anchors }: { anchors: PolishAudit['characterAnc
 }
 
 function SceneLightingBlock({ scenes }: { scenes: PolishAudit['sceneLighting'] }) {
+  const uiText = useWorkbenchText();
   return (
-    <SectionCard icon={<Lightbulb className="w-4 h-4 text-yellow-300" />} title="场景光影表 · Prompt-ready">
+    <SectionCard icon={<Lightbulb className="w-4 h-4 text-yellow-300" />} title={uiText("场景光影表 · Prompt-ready")}>
       <div className="overflow-x-auto -mx-1">
         <table className="w-full text-[11.5px] min-w-[520px]">
           <thead>
             <tr className="text-[10px] text-white/45 tracking-wider uppercase text-left">
-              <th className="py-1.5 px-2 font-normal">场景</th>
-              <th className="py-1.5 px-2 font-normal">光向</th>
-              <th className="py-1.5 px-2 font-normal">光质</th>
-              <th className="py-1.5 px-2 font-normal">色温</th>
-              <th className="py-1.5 px-2 font-normal">氛围</th>
+              <th className="py-1.5 px-2 font-normal">{uiText("场景")}</th>
+              <th className="py-1.5 px-2 font-normal">{uiText("光向")}</th>
+              <th className="py-1.5 px-2 font-normal">{uiText("光质")}</th>
+              <th className="py-1.5 px-2 font-normal">{uiText("色温")}</th>
+              <th className="py-1.5 px-2 font-normal">{uiText("氛围")}</th>
             </tr>
           </thead>
           <tbody>
@@ -461,8 +475,9 @@ function SceneLightingBlock({ scenes }: { scenes: PolishAudit['sceneLighting'] }
 }
 
 function ContinuityBlock({ anchors }: { anchors: string[] }) {
+  const uiText = useWorkbenchText();
   return (
-    <SectionCard icon={<Anchor className="w-4 h-4 text-teal-300" />} title="跨镜一致性钩子 · Keyframes 首尾帧衔接">
+    <SectionCard icon={<Anchor className="w-4 h-4 text-teal-300" />} title={uiText("跨镜一致性钩子 · Keyframes 首尾帧衔接")}>
       <ul className="space-y-1.5 text-[12px] text-white/80">
         {anchors.map((a, i) => (
           <li key={i} className="flex gap-2 leading-relaxed">
@@ -483,11 +498,12 @@ function IssuesBlock({
   issues: PolishAudit['issues'];
   actions?: AuditActions;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
   // 按严重度排序: critical > major > minor
   const order = { critical: 0, major: 1, minor: 2 } as const;
   const sorted = [...issues].sort((a, b) => (order[a.severity] ?? 9) - (order[b.severity] ?? 9));
   return (
-    <SectionCard icon={<Drama className="w-4 h-4 text-orange-300" />} title={`问题清单 (${issues.length})`}>
+    <SectionCard icon={<Drama className="w-4 h-4 text-orange-300" />} title={uiFormat('issues', { count: issues.length })}>
       <ul className="space-y-2">
         {sorted.map((it, i) => (
           <li

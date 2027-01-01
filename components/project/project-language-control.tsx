@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 项目页顶部信息栏里的「剧本语言」一项(issue #2):看、改项目记着的剧本语言。
  *
@@ -28,6 +30,7 @@ interface Props {
 }
 
 export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }: Props) {
+  const uiText = useWorkbenchText();
   const current = isSupportedLanguage(language) ? language : null;
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<TargetLanguage>(current ?? 'zh');
@@ -61,7 +64,7 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d?.ok) {
-        setError(typeof d?.message === 'string' ? d.message : '没保存成,请稍后再试');
+        setError(typeof d?.message === 'string' ? d.message : uiText("没保存成,请稍后再试"));
         return;
       }
       setEditing(false);
@@ -69,7 +72,7 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
       setSavedNote(true);
       onSaved?.(lang);
     } catch {
-      setError('没保存成,请检查网络后再试');
+      setError(uiText("没保存成,请检查网络后再试"));
     } finally {
       setSaving(false);
     }
@@ -77,12 +80,12 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
 
   return (
     <div data-testid="project-language" className="col-span-2 lg:col-span-1">
-      <dt className="cinema-eyebrow !text-[9px] opacity-50">剧本语言</dt>
+      <dt className="cinema-eyebrow !text-[9px] opacity-50">{uiText("剧本语言")}</dt>
       <dd className="mt-0.5">
         {editing ? (
           <div className="flex items-center gap-1.5">
             <select
-              aria-label="剧本语言"
+              aria-label={uiText("剧本语言")}
               value={draft}
               disabled={saving}
               onChange={(e) => setDraft(e.target.value as TargetLanguage)}
@@ -98,7 +101,7 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
               onClick={() => save(draft)}
               className="cinema-mono text-[10px] px-2 py-1 rounded bg-[var(--cinema-amber)] text-black whitespace-nowrap disabled:opacity-40"
             >
-              {saving ? '保存中…' : '保存'}
+              {saving ? uiText("保存中…") : uiText("保存")}
             </button>
             <button
               type="button"
@@ -106,13 +109,13 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
               onClick={() => { setEditing(false); setError(null); setDraft(current ?? 'zh'); }}
               className="cinema-mono text-[10px] whitespace-nowrap opacity-60 hover:opacity-100"
             >
-              取消
+              {uiText("取消")}
             </button>
           </div>
         ) : (
           <div className="flex items-baseline gap-2">
             <span className="cinema-mono text-base" data-testid="project-language-value">
-              {current ? languageDisplayName(current) : '未记录'}
+              {current ? languageDisplayName(current) : uiText("未记录")}
             </span>
             {canEdit && (
               <button
@@ -120,7 +123,7 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
                 onClick={() => { setEditing(true); setSavedNote(false); setDraft(current ?? suggestion?.language ?? 'zh'); }}
                 className="cinema-mono text-[10px] opacity-50 hover:opacity-100 underline underline-offset-2"
               >
-                修改
+                {uiText("修改")}
               </button>
             )}
           </div>
@@ -128,22 +131,22 @@ export function ProjectLanguageControl({ projectId, language, canEdit, onSaved }
 
         {!current && !editing && suggestion && (
           <div className="mt-1 text-[11px] text-[var(--cinema-text-3)] lg:max-w-[180px] leading-snug" data-testid="project-language-suggestion">
-            按台词看像是 {languageDisplayName(suggestion.language)}
-            {!suggestion.confident && '(西 / 法 / 德 / 葡文也会被认成英文,请确认)'}
+            {uiText("按台词看像是")} {languageDisplayName(suggestion.language)}
+            {!suggestion.confident && uiText("(西 / 法 / 德 / 葡文也会被认成英文,请确认)")}
             <button
               type="button"
               disabled={saving}
               onClick={() => save(suggestion.language)}
               className="ml-1.5 cinema-mono text-[10px] text-[var(--cinema-amber)] hover:underline disabled:opacity-40"
             >
-              采用
+              {uiText("采用")}
             </button>
           </div>
         )}
 
         {savedNote && (
           <div className="mt-1 text-[11px] text-[var(--cinema-text-3)] lg:max-w-[180px] leading-snug" data-testid="project-language-note">
-            下次生成剧本、出文案时按这个语言。已有的剧本和成片不会被翻译,配音仍按台词本身的语言念;要出别的语言的版本,用「交付 → 出海多语版」。
+            {uiText("下次生成剧本、出文案时按这个语言。已有的剧本和成片不会被翻译,配音仍按台词本身的语言念;要出别的语言的版本,用「交付 → 出海多语版」。")}
           </div>
         )}
 

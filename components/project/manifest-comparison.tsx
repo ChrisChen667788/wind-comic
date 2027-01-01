@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import {
@@ -70,6 +72,7 @@ const pageSize = 25;
 const important = (r: DiffRow) => r.flags.some((f) => f !== 'same' && f !== 'noFiles');
 
 function Results({ report }: { report: ManifestReport }) {
+  const uiText = useWorkbenchText();
   const [filter, setFilter] = useState('attention');
   const [shown, setShown] = useState(pageSize);
   const { captions, counts, rows } = report;
@@ -93,25 +96,25 @@ function Results({ report }: { report: ManifestReport }) {
       </div>
       <div className="my-3 space-y-1 text-sm leading-relaxed" role="status">
         <p>
-          文件相同 {counts.same} 条 · 无文件引用 {counts.noFiles} 条
+          {uiText("文件相同")} {counts.same} {uiText("条 · 无文件引用")} {counts.noFiles} {uiText("条")}
         </p>
         {captions ? (
           <p className="text-amber-200">
-            时间线字幕 {captions.before} → {captions.after} 段 ·{' '}
-            {captions.textChanged ? '文字有变化' : '文字相同'} ·{' '}
-            {captions.timingChanged ? '时间或静音有变化' : '时间和静音相同'}
+            {uiText("时间线字幕")} {captions.before} → {captions.after} {uiText("段 ·")}{' '}
+            {captions.textChanged ? uiText("文字有变化") : uiText("文字相同")} ·{' '}
+            {captions.timingChanged ? uiText("时间或静音有变化") : uiText("时间和静音相同")}
           </p>
         ) : (
-          <p className="text-amber-200">字幕无法核对。请使用两份含时间线摘要的 v2 清单。</p>
+          <p className="text-amber-200">{uiText("字幕无法核对。请使用两份含时间线摘要的 v2 清单。")}</p>
         )}
-        {report.legacy && <p className="text-amber-200">旧清单缺少项目标记，请自行确认来源一致。</p>}
+        {report.legacy && <p className="text-amber-200">{uiText("旧清单缺少项目标记，请自行确认来源一致。")}</p>}
         <p className="text-xs text-neutral-400">
-          按素材条目计数，同一条可能有多种变化。只比较文件摘要，无法判断生成次数或费用。
+          {uiText("按素材条目计数，同一条可能有多种变化。只比较文件摘要，无法判断生成次数或费用。")}
         </p>
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <select
-          aria-label="筛选变化"
+          aria-label={uiText("筛选变化")}
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value);
@@ -119,8 +122,8 @@ function Results({ report }: { report: ManifestReport }) {
           }}
           className="rounded-md border border-white/20 bg-neutral-800 p-2 text-sm"
         >
-          <option value="attention">变化和待核对</option>
-          <option value="all">全部条目</option>
+          <option value="attention">{uiText("变化和待核对")}</option>
+          <option value="all">{uiText("全部条目")}</option>
           {(Object.keys(labels) as DiffFlag[])
             .filter((k) => counts[k] > 0)
             .map((k) => (
@@ -130,23 +133,23 @@ function Results({ report }: { report: ManifestReport }) {
             ))}
         </select>
         <button type="button" className="cinema-btn cinema-btn-primary" onClick={() => save(report)}>
-          下载完整报告
+          {uiText("下载完整报告")}
         </button>
       </div>
       {items.length === 0 ? (
-        <p className="mt-3 py-2 text-neutral-300">当前筛选没有素材条目。</p>
+        <p className="mt-3 py-2 text-neutral-300">{uiText("当前筛选没有素材条目。")}</p>
       ) : (
         <>
-          <p className="mt-3 text-xs text-neutral-400">共 {items.length} 条 · 序号对应下载清单中的位置</p>
-          <ul className="mt-2 max-h-72 divide-y divide-white/10 overflow-auto" aria-label="素材对照">
+          <p className="mt-3 text-xs text-neutral-400">{uiText("共")} {items.length} {uiText("条 · 序号对应下载清单中的位置")}</p>
+          <ul className="mt-2 max-h-72 divide-y divide-white/10 overflow-auto" aria-label={uiText("素材对照")}>
             {items.slice(0, shown).map((r) => (
               <li
                 key={(r.before?.row ?? '-') + '/' + (r.after?.row ?? '-')}
                 className="py-3 text-sm leading-relaxed"
               >
                 <p className="text-amber-200">{r.flags.map((f) => labels[f]).join(' · ')}</p>
-                <p>旧　{describe(r.before)}</p>
-                <p>新　{describe(r.after)}</p>
+                <p>{uiText("旧")}　{describe(r.before)}</p>
+                <p>{uiText("新")}　{describe(r.after)}</p>
               </li>
             ))}
             {shown < items.length && (
@@ -156,7 +159,7 @@ function Results({ report }: { report: ManifestReport }) {
                   type="button"
                   onClick={() => setShown((n) => n + pageSize)}
                 >
-                  显示更多
+                  {uiText("显示更多")}
                 </button>
               </li>
             )}
@@ -168,6 +171,7 @@ function Results({ report }: { report: ManifestReport }) {
 }
 
 export function ManifestComparison({ close }: { close: () => void }) {
+  const uiText = useWorkbenchText();
   const [comparison, setComparison] = useState(0);
   const [slots, setSlots] = useState<(Selected | undefined)[]>([]);
   const revisions = useRef([0, 0]);
@@ -215,9 +219,9 @@ export function ManifestComparison({ close }: { close: () => void }) {
     >
       <DialogContent className="w-[calc(100%-2rem)] max-w-2xl p-5 text-sm text-neutral-100">
         <DialogHeader>
-          <DialogTitle>比较交接清单</DialogTitle>
+          <DialogTitle>{uiText("比较交接清单")}</DialogTitle>
           <DialogDescription>
-            选择同一项目的两份 JSON 清单，每份最多 4 MiB。只在浏览器内比较，不上传文件或修改项目。
+            {uiText("选择同一项目的两份 JSON 清单，每份最多 4 MiB。只在浏览器内比较，不上传文件或修改项目。")}
           </DialogDescription>
         </DialogHeader>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -226,7 +230,7 @@ export function ManifestComparison({ close }: { close: () => void }) {
             return (
               <div key={name} className="min-w-0 rounded-lg border border-white/15 p-3">
                 <label className="inline-flex cursor-pointer rounded border border-white/20 px-3 py-1.5 focus-within:outline">
-                  选择{name}
+                  {uiText("选择")}{name}
                   <input
                     type="file"
                     className="sr-only"
@@ -240,16 +244,16 @@ export function ManifestComparison({ close }: { close: () => void }) {
                 </label>
                 <p className="mt-2 break-all text-xs leading-relaxed text-neutral-300" aria-live="polite">
                   {!selected ? (
-                    '尚未选择'
+                    uiText("尚未选择")
                   ) : 'problem' in selected ? (
                     <span role="alert" className="text-rose-300">
                       {selected.problem}
                     </span>
                   ) : 'loading' in selected ? (
-                    '正在读取…'
+                    uiText("正在读取…")
                   ) : (
                     <>
-                      {selected.name} · v{selected.manifest.version} · {selected.manifest.assets.length} 条
+                      {selected.name} · v{selected.manifest.version} · {selected.manifest.assets.length} {uiText("条")}
                     </>
                   )}
                 </p>
@@ -267,7 +271,7 @@ export function ManifestComparison({ close }: { close: () => void }) {
               setSlots(([a, b]) => [b, a]);
             }}
           >
-            交换新旧
+            {uiText("交换新旧")}
           </button>
           <button
             className="py-1 underline disabled:opacity-40"
@@ -279,7 +283,7 @@ export function ManifestComparison({ close }: { close: () => void }) {
               setSlots([]);
             }}
           >
-            清空选择
+            {uiText("清空选择")}
           </button>
         </div>
         {typeof result === 'string' ? (

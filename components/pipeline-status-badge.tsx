@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 创作工坊顶栏的状态行。v12.454。
  *
@@ -15,6 +17,7 @@ import { useRef } from 'react';
 import { useProjectWorkspaceStore } from '@/lib/store';
 
 export function PipelineStatusBadge() {
+  const uiText = useWorkbenchText();
   const dialog = useRef<HTMLDialogElement>(null);
   const pipelineError = useProjectWorkspaceStore(s => s.pipelineError);
   const isProducing = useProjectWorkspaceStore(s => s.isProducing);
@@ -25,7 +28,7 @@ export function PipelineStatusBadge() {
         <button type="button" data-pipeline-status="error" aria-haspopup="dialog"
           title={pipelineError.message} onClick={() => dialog.current?.showModal()}
           className="block max-w-[min(42ch,42vw)] truncate text-left text-xs font-medium text-amber-300 underline decoration-dotted underline-offset-4">
-          已中断 · {pipelineError.message}
+          {uiText("已中断 ·")} {pipelineError.message}
         </button>
         <dialog aria-label="查看中断原因" ref={dialog} className="fixed inset-0 m-auto w-[min(24rem,90vw)] rounded-xl border border-white/15 bg-neutral-950 p-5 text-white shadow-2xl backdrop:bg-black/70">
           <h2 className="font-semibold text-amber-300">创作已中断</h2>
@@ -42,7 +45,7 @@ export function PipelineStatusBadge() {
       data-pipeline-status={isProducing ? 'running' : 'idle'}
       className="text-[10px] text-white/25 font-medium tracking-wider uppercase"
     >
-      创作中
+      {uiText("创作中")}
     </div>
   );
 }

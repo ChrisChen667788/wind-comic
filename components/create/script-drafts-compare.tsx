@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/create/script-drafts-compare (v2.15 G9)
  *
@@ -37,6 +39,7 @@ export interface ScriptDraftsCompareProps {
 export function ScriptDraftsCompare({
   idea, creativeBrief, style, language, count, onPick, onCancel,
 }: ScriptDraftsCompareProps) {
+  const uiText = useWorkbenchText();
   const [loading, setLoading] = useState(true);
   const [drafts, setDrafts] = useState<ScriptDraft[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -54,13 +57,13 @@ export function ScriptDraftsCompare({
       });
       const body = await res.json();
       if (!res.ok) {
-        setError(body.error || '草稿生成失败');
+        setError(body.error || uiText("草稿生成失败"));
         return;
       }
       setDrafts(body.drafts || []);
       setStats(body.stats || null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '草稿生成失败');
+      setError(e instanceof Error ? e.message : uiText("草稿生成失败"));
     } finally {
       setLoading(false);
     }
@@ -86,11 +89,11 @@ export function ScriptDraftsCompare({
           <div className="flex items-center gap-2">
             <Sparkles className="w-4 h-4 text-[var(--cinema-amber)]" />
             <h3 className="text-sm font-semibold text-[var(--cinema-text)]">
-              剧本草稿对比 · {count} 版本
+              {uiText("剧本草稿对比 ·")} {count} {uiText("版本")}
             </h3>
             {stats && !loading && (
               <span className="cinema-mono text-[10px] opacity-50">
-                {stats.succeeded}/{stats.requested} 成功 · {(stats.elapsedMs / 1000).toFixed(1)}s
+                {stats.succeeded}/{stats.requested} {uiText("成功 ·")} {(stats.elapsedMs / 1000).toFixed(1)}s
               </span>
             )}
           </div>
@@ -99,14 +102,14 @@ export function ScriptDraftsCompare({
               onClick={load}
               disabled={loading}
               className="p-1.5 rounded-md hover:bg-white/10 text-white/60 hover:text-white disabled:opacity-30"
-              title="重新生成"
+              title={uiText("重新生成")}
             >
               <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             </button>
             <button
               onClick={onCancel}
               className="p-1.5 rounded-md hover:bg-white/10 text-white/60 hover:text-white"
-              title="取消"
+              title={uiText("取消")}
             >
               <X className="w-4 h-4" />
             </button>
@@ -123,7 +126,7 @@ export function ScriptDraftsCompare({
             <div className="py-16 flex flex-col items-center gap-3 text-[var(--cinema-text-2)]">
               <Loader2 className="w-8 h-8 animate-spin text-[var(--cinema-amber)]" />
               <p className="cinema-mono text-[11px] opacity-70">
-                LLM 并行生成 {count} 个版本中, 通常 30-60s ...
+                {uiText("LLM 并行生成")} {count} {uiText("个版本中, 通常 30-60s ...")}
               </p>
             </div>
           ) : (
@@ -137,7 +140,7 @@ export function ScriptDraftsCompare({
 
         {/* footer hint */}
         <div className="px-5 py-2.5 border-t border-[var(--cinema-border)] bg-[var(--cinema-surface-2)] cinema-mono text-[10.5px] text-[var(--cinema-text-3)] leading-relaxed">
-          每个版本的温度 (T) 不同 — 数字越大风格越激进。点 <strong className="text-[var(--cinema-amber)]">采用此版</strong> 进入完整创作流程, 编剧 agent 会基于它做高质量改编。
+          {uiText("每个版本的温度 (T) 不同 — 数字越大风格越激进。点")} <strong className="text-[var(--cinema-amber)]">{uiText("采用此版")}</strong> {uiText("进入完整创作流程, 编剧 agent 会基于它做高质量改编。")}
         </div>
       </div>
     </div>
@@ -145,6 +148,7 @@ export function ScriptDraftsCompare({
 }
 
 function DraftCard({ draft, index, onPick }: { draft: ScriptDraft; index: number; onPick: () => void }) {
+  const uiText = useWorkbenchText();
   const isError = !!draft.errorMessage;
   const tempLabel = draft.temperatureUsed >= 1.1 ? '激进' : draft.temperatureUsed >= 0.9 ? '中等' : '稳健';
 
@@ -165,13 +169,13 @@ function DraftCard({ draft, index, onPick }: { draft: ScriptDraft; index: number
 
       {isError ? (
         <div className="py-8 text-center cinema-mono text-[11px] text-[var(--cinema-red)] opacity-70">
-          ✗ 生成失败<br />
+          {uiText("✗ 生成失败")}<br />
           <span className="opacity-60 text-[10px]">{draft.errorMessage?.slice(0, 80)}</span>
         </div>
       ) : draft.script ? (
         <>
           <h4 className="cinema-headline text-base text-[var(--cinema-text)] leading-tight">
-            {draft.script.title || '(未命名)'}
+            {draft.script.title || uiText("(未命名)")}
           </h4>
           {draft.script.synopsis && (
             <p className="text-[12.5px] text-[var(--cinema-text-2)] line-clamp-3 leading-relaxed">
@@ -179,8 +183,8 @@ function DraftCard({ draft, index, onPick }: { draft: ScriptDraft; index: number
             </p>
           )}
           <div className="flex items-center gap-2 cinema-mono text-[10px] text-[var(--cinema-text-3)] mt-1">
-            <span>{draft.script.shots?.length || 0} 镜</span>
-            {draft.estimatedWords ? <span>· ~{draft.estimatedWords} 字</span> : null}
+            <span>{draft.script.shots?.length || 0} {uiText("镜")}</span>
+            {draft.estimatedWords ? <span>· ~{draft.estimatedWords} {uiText("字")}</span> : null}
             <span>· {draft.styleUsed}</span>
           </div>
 
@@ -205,7 +209,7 @@ function DraftCard({ draft, index, onPick }: { draft: ScriptDraft; index: number
             className="cinema-btn cinema-btn-primary !text-[12px] !py-2 mt-auto inline-flex items-center justify-center gap-1.5"
           >
             <Check className="w-3.5 h-3.5" />
-            采用此版
+            {uiText("采用此版")}
           </button>
         </>
       ) : null}

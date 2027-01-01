@@ -71,7 +71,7 @@ describe('v5.0.1 · 关键词条真翻译 (非简中占位)', () => {
     expect(t('zh-TW', 'dashboard.statusDraft')).toBe('草稿');
     expect(t('ja', 'dashboard.statusDraft')).toBe('下書き');
     expect(t('en', 'projects.shotsUnit')).toBe('shots');
-    expect(t('en', 'brand.studio')).toBe('AI Comic Studio');
+    expect(t('en', 'brand.studio')).toBe('Wind Comic');
   });
 
   it('简繁有别: zh-TW 用繁体字形', () => {

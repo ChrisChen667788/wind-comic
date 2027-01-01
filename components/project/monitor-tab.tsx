@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * components/project/monitor-tab (v8.0) — 技术监看台 (对标 CineFlow 底部监视器 + EDL/AAF 导出)
  *
@@ -33,6 +36,8 @@ function firstMedia(sb: any): string | undefined {
  * 按需触发,不自动加载 —— 它要对每张分镜图做一次 embedding,开销和费用都不小。
  */
 function DriftPanel({ projectId }: { projectId: string }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [busy, setBusy] = useState(false);
   const [data, setData] = useState<null | {
     available: boolean; reason?: string;
@@ -54,7 +59,7 @@ function DriftPanel({ projectId }: { projectId: string }) {
       }
       setData(await res.json());
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '检测失败');
+      setErr(e instanceof Error ? e.message : uiText("检测失败"));
     } finally {
       setBusy(false);
     }
@@ -67,7 +72,7 @@ function DriftPanel({ projectId }: { projectId: string }) {
     <div className="cinema-card !p-4">
       <div className="flex items-center justify-between mb-3">
         <span className="cinema-eyebrow flex items-center gap-1.5">
-          <Activity size={13} className="text-[var(--monitor-blue)]" /> 画风漂移检测
+          <Activity size={13} className="text-[var(--monitor-blue)]" /> {uiText("画风漂移检测")}
         </span>
         <button
           onClick={run}
@@ -75,13 +80,13 @@ function DriftPanel({ projectId }: { projectId: string }) {
           data-testid="drift-check-run"
           className="cinema-btn-ghost !text-[11px] disabled:opacity-50"
         >
-          {busy ? '检测中…' : '开始检测'}
+          {busy ? uiText("检测中…") : uiText("开始检测")}
         </button>
       </div>
 
       {!data && !err && !busy && (
         <p className="cinema-mono text-[10px] opacity-50 leading-relaxed">
-          逐镜比对视觉特征,找出与全片风格偏离最大的镜头。开销较大,按需运行。
+          {uiText("逐镜比对视觉特征,找出与全片风格偏离最大的镜头。开销较大,按需运行。")}
         </p>
       )}
 
@@ -90,26 +95,26 @@ function DriftPanel({ projectId }: { projectId: string }) {
       {/* 诚实降级:没配 embedding 就说清楚,不假装算过 */}
       {data && !data.available && (
         <p role="status" className="cinema-mono text-[10px] opacity-70 leading-relaxed">
-          暂不可用 —— {data.reason || '未知原因'}
+          {uiText("暂不可用 ——")} {data.reason || uiText("未知原因")}
         </p>
       )}
 
       {data?.available && (
         <div data-testid="drift-result">
           <div className="cinema-mono text-[10px] opacity-70 mb-2 flex flex-wrap gap-x-3 gap-y-1">
-            <span>平均漂移 <b className="opacity-100">{data.meanDrift}</b></span>
-            <span>已比对 {data.embeddedCount}/{data.totalShots} 镜</span>
+            <span>{uiText("平均漂移")} <b className="opacity-100">{data.meanDrift}</b></span>
+            <span>{uiText("已比对")} {data.embeddedCount}/{data.totalShots} {uiText("镜")}</span>
             <span className={outlierSet.size ? 'text-amber-400' : 'opacity-70'}>
-              {outlierSet.size ? `偏离最大:第 ${data.outliers!.join('、')} 镜` : '未发现明显偏离'}
+              {outlierSet.size ? `偏离最大:第 ${data.outliers!.join('、')} 镜` : uiText("未发现明显偏离")}
             </span>
           </div>
-          <div className="flex items-end gap-1 h-16" role="img" aria-label="逐镜漂移分值">
+          <div className="flex items-end gap-1 h-16" role="img" aria-label={uiText("逐镜漂移分值")}>
             {(data.scores || []).map((x) => (
               <div key={x.shotNumber} className="flex-1 flex flex-col items-center gap-0.5 min-w-0">
                 <div
                   className={`w-full rounded-sm ${outlierSet.has(x.shotNumber) ? 'bg-amber-400' : 'bg-white/25'}`}
                   style={{ height: `${Math.max(3, (x.driftScore / maxDrift) * 52)}px` }}
-                  title={`第 ${x.shotNumber} 镜 · 漂移 ${x.driftScore}`}
+                  title={uiFormat('drift', { shot: x.shotNumber, score: x.driftScore })}
                 />
                 <span className="cinema-mono text-[8px] opacity-40 truncate w-full text-center">{x.shotNumber}</span>
               </div>
@@ -120,12 +125,12 @@ function DriftPanel({ projectId }: { projectId: string }) {
               用户会把「没报警」当成「人物一致性没问题」。 */}
           {data.methodNote && (
             <p className="cinema-mono text-[10px] opacity-55 mt-2 leading-relaxed">
-              测量方式:{data.methodNote}
+              {uiText("测量方式:")}{data.methodNote}
             </p>
           )}
           {outlierSet.size > 0 && (
             <p className="cinema-mono text-[10px] opacity-50 mt-1">
-              偏离大的镜可在分镜面板重生;漂移是相对值,只在同一部片内可比。
+              {uiText("偏离大的镜可在分镜面板重生;漂移是相对值,只在同一部片内可比。")}
             </p>
           )}
         </div>
@@ -135,6 +140,7 @@ function DriftPanel({ projectId }: { projectId: string }) {
 }
 
 export function MonitorTab({ projectId, storyboards = [] }: { projectId: string; storyboards?: any[] }) {
+  const uiText = useWorkbenchText();
   const withImg = storyboards.filter((s) => firstMedia(s));
   const [sel, setSel] = useState<string | undefined>(() => firstMedia(withImg[0]));
   const [stats, setStats] = useState<ScopeStats | null>(null);
@@ -166,11 +172,11 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
         drawParade(paradeRef.current, data, w, h);
         setErr('');
       } catch {
-        setErr('该素材为跨域外链, 浏览器禁止读取像素 — 示波器需同源/已落盘素材');
+        setErr(uiText("该素材为跨域外链, 浏览器禁止读取像素 — 示波器需同源/已落盘素材"));
         setStats(null);
       }
     };
-    img.onerror = () => { if (!cancelled) { setErr('图片加载失败'); setStats(null); } };
+    img.onerror = () => { if (!cancelled) { setErr(uiText("图片加载失败")); setStats(null); } };
     img.src = sel;
     return () => { cancelled = true; };
   }, [sel]);
@@ -226,12 +232,12 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
 
       {/* 出片对接 */}
       <div className="cinema-card !p-4">
-        <div className="cinema-eyebrow mb-2 flex items-center gap-1.5"><FileDown size={13} className="text-[var(--monitor-blue)]" /> 专业出片对接 · DaVinci / Premiere / Avid</div>
+        <div className="cinema-eyebrow mb-2 flex items-center gap-1.5"><FileDown size={13} className="text-[var(--monitor-blue)]" /> {uiText("专业出片对接 · DaVinci / Premiere / Avid")}</div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => download('edl')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> 导出 EDL (CMX3600)</button>
-          <button onClick={() => download('fcpxml')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> 导出 FCP7 XML</button>
-          <button onClick={() => download('aaf')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> 导出 AAF (Avid)</button>
-          <span className="cinema-mono text-[10px] opacity-50 self-center">含镜头时长 + 素材路径, 按项目帧率生成时间码</span>
+          <button onClick={() => download('edl')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 EDL (CMX3600)")}</button>
+          <button onClick={() => download('fcpxml')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 FCP7 XML")}</button>
+          <button onClick={() => download('aaf')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 AAF (Avid)")}</button>
+          <span className="cinema-mono text-[10px] opacity-50 self-center">{uiText("含镜头时长 + 素材路径, 按项目帧率生成时间码")}</span>
         </div>
 
         {/* v12.349:剪映(国内二剪主力)。单独一行 —— 它产出两个文件、且有版本限制,
@@ -243,10 +249,10 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
             data-testid="export-jianying"
             className="cinema-btn-ghost !text-[11px] disabled:opacity-50"
           >
-            <FileDown size={13} /> {jyBusy ? '生成中…' : '导出剪映草稿(2 个文件)'}
+            <FileDown size={13} /> {jyBusy ? uiText("生成中…") : uiText("导出剪映草稿(2 个文件)")}
           </button>
           <span className="cinema-mono text-[10px] opacity-50">
-            两个 json 放进剪映草稿目录同一文件夹 · 仅剪映 5.9 及以下可读(6.0 起草稿加密)
+            {uiText("两个 json 放进剪映草稿目录同一文件夹 · 仅剪映 5.9 及以下可读(6.0 起草稿加密)")}
           </span>
         </div>
         {jyNote && (
@@ -265,15 +271,15 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
       {/* 示波器 */}
       <div className="cinema-card !p-4">
         <div className="flex items-center justify-between mb-3">
-          <span className="cinema-eyebrow flex items-center gap-1.5"><Activity size={13} className="text-[var(--scope-green)]" /> 视频示波器</span>
+          <span className="cinema-eyebrow flex items-center gap-1.5"><Activity size={13} className="text-[var(--scope-green)]" /> {uiText("视频示波器")}</span>
           {stats && (
             <span className="cinema-mono text-[10px] opacity-70 flex items-center gap-2">
-              <Gauge size={11} /> 均亮 {stats.avgLuma} · 高光裁切 {(stats.clippedHighlights * 100).toFixed(1)}% · 暗部 {(stats.clippedShadows * 100).toFixed(1)}%
+              <Gauge size={11} /> {uiText("均亮")} {stats.avgLuma} {uiText("· 高光裁切")} {(stats.clippedHighlights * 100).toFixed(1)}{uiText("% · 暗部")} {(stats.clippedShadows * 100).toFixed(1)}%
             </span>
           )}
         </div>
 
-        {withImg.length === 0 && <div className="cinema-mono text-[11px] opacity-50">暂无分镜图可分析</div>}
+        {withImg.length === 0 && <div className="cinema-mono text-[11px] opacity-50">{uiText("暂无分镜图可分析")}</div>}
 
         {withImg.length > 0 && (
           <>
@@ -294,8 +300,8 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
             {err && <div className="flex items-center gap-1.5 text-[var(--secondary)] text-xs mb-2"><AlertCircle size={13} />{err}</div>}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <Scope label="直方图 HISTOGRAM"><canvas ref={histRef} width={256} height={90} className="w-full" style={{ imageRendering: 'pixelated' }} /></Scope>
-              <Scope label="亮度波形 WAVEFORM"><canvas ref={waveRef} width={256} height={90} className="w-full" /></Scope>
+              <Scope label={uiText("直方图 HISTOGRAM")}><canvas ref={histRef} width={256} height={90} className="w-full" style={{ imageRendering: 'pixelated' }} /></Scope>
+              <Scope label={uiText("亮度波形 WAVEFORM")}><canvas ref={waveRef} width={256} height={90} className="w-full" /></Scope>
               <Scope label="RGB PARADE"><canvas ref={paradeRef} width={256} height={90} className="w-full" /></Scope>
             </div>
           </>
@@ -307,6 +313,7 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
 
 /** v9.2.1 渲染循环 — 初始拉一次快照, 再开 SSE 实时回填; done 即停 (防 EventSource 重连风暴)。 */
 function RenderLoopPanel({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [data, setData] = useState<{ summary: RenderLoopSummary; shots: ShotRenderState[] } | null>(null);
   const [live, setLive] = useState(false);
 
@@ -334,8 +341,8 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
   if (!data || data.summary.total === 0) {
     return (
       <div className="cinema-card !p-4">
-        <div className="cinema-eyebrow mb-1 flex items-center gap-1.5"><FilmStrip size={13} className="text-[var(--monitor-blue)]" /> 渲染循环 · RENDER LOOP</div>
-        <div className="cinema-mono text-[11px] opacity-50">剧本 / 分镜尚未生成 — 开始创作后这里实时显示每镜渲染进度。</div>
+        <div className="cinema-eyebrow mb-1 flex items-center gap-1.5"><FilmStrip size={13} className="text-[var(--monitor-blue)]" /> {uiText("渲染循环 · RENDER LOOP")}</div>
+        <div className="cinema-mono text-[11px] opacity-50">{uiText("剧本 / 分镜尚未生成 — 开始创作后这里实时显示每镜渲染进度。")}</div>
       </div>
     );
   }
@@ -345,8 +352,7 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
     <div className="cinema-card !p-4">
       <div className="flex items-center justify-between mb-2">
         <span className="cinema-eyebrow flex items-center gap-1.5">
-          <FilmStrip size={13} className="text-[var(--monitor-blue)]" /> 渲染循环 · RENDER LOOP
-          {live && <span className="inline-flex items-center gap-1 text-[9px] text-[var(--monitor-blue)]"><span className="w-1.5 h-1.5 rounded-full bg-[var(--monitor-blue)] animate-pulse" /> LIVE</span>}
+          <FilmStrip size={13} className="text-[var(--monitor-blue)]" /> {uiText("渲染循环 · RENDER LOOP")}{live && <span className="inline-flex items-center gap-1 text-[9px] text-[var(--monitor-blue)]"><span className="w-1.5 h-1.5 rounded-full bg-[var(--monitor-blue)] animate-pulse" /> LIVE</span>}
         </span>
         <span className="cinema-mono text-[10px] opacity-70 flex items-center gap-1.5">
           <Clock size={11} /> ETA {formatEta(s.etaMs)}{s.avgShotMs != null ? ` · 均 ${Math.round(s.avgShotMs / 1000)}s/镜` : ''}
@@ -359,7 +365,7 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
         </div>
         <span className="cinema-mono text-[11px] tabular-nums">{s.done}/{s.total}</span>
         <span className="cinema-mono text-[11px] opacity-60 tabular-nums">{s.percent}%</span>
-        {s.failed > 0 && <span className="cinema-mono text-[10px] text-[var(--secondary)]">{s.failed} 失败</span>}
+        {s.failed > 0 && <span className="cinema-mono text-[10px] text-[var(--secondary)]">{s.failed} {uiText("失败")}</span>}
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
@@ -368,7 +374,7 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
             <ShotStatusIcon status={sh.status} />
             <span className="cinema-mono text-[10px] opacity-50 shrink-0">#{String(sh.shotNumber).padStart(2, '0')}</span>
             <span className="text-[11px] truncate flex-1" title={sh.name}>{sh.name}</span>
-            <span className="cinema-mono text-[9px] opacity-50 shrink-0">{sh.stage === 'video' ? '视频' : '分镜'}</span>
+            <span className="cinema-mono text-[9px] opacity-50 shrink-0">{sh.stage === 'video' ? uiText("视频") : uiText("分镜")}</span>
             {sh.attempts > 1 && <span className="cinema-mono text-[9px] text-[var(--secondary)] flex items-center gap-0.5 shrink-0"><ArrowsClockwise size={9} />{sh.attempts}</span>}
             {sh.durationMs != null && <span className="cinema-mono text-[9px] opacity-40 shrink-0">{Math.round(sh.durationMs / 1000)}s</span>}
           </div>

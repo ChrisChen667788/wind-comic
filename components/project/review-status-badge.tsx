@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v3.x P0.3 E.3 — ReviewStatusBadge
  *
@@ -39,6 +42,8 @@ const STATUS_CONFIG: Record<ReviewStatus, { label: string; color: string; icon: 
 };
 
 export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadgeProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [data, setData] = useState<ReviewStatusData | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState('');
@@ -71,7 +76,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
       setData(body);
       setNote('');
     } catch (e) {
-      setError(e instanceof Error ? e.message : '请求失败');
+      setError(e instanceof Error ? e.message : uiText("请求失败"));
     } finally {
       setBusy(false);
     }
@@ -90,7 +95,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
     <Popover>
       <PopoverTrigger
         className={`cinema-chip inline-flex items-center gap-1 cursor-pointer hover:bg-white/5 ${cfg.color}`}
-        title={`审批状态: ${cfg.label} (点击操作)`}
+        title={uiFormat('reviewStatus', { status: cfg.label })}
       >
         <Icon className="w-3 h-3" />
         <span className="cinema-mono text-[10px]">{cfg.label}</span>
@@ -101,16 +106,16 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
           REVIEW STATE
         </div>
         <div className="cinema-mono text-[10px] opacity-70 space-y-0.5">
-          <div>当前: <span className={cfg.color}>{cfg.label}</span></div>
+          <div>{uiText("当前:")} <span className={cfg.color}>{cfg.label}</span></div>
           {data.submittedAt && (
-            <div>提交: {new Date(data.submittedAt).toLocaleString()}</div>
+            <div>{uiText("提交:")} {new Date(data.submittedAt).toLocaleString()}</div>
           )}
           {data.reviewedAt && (
-            <div>审阅: {new Date(data.reviewedAt).toLocaleString()}</div>
+            <div>{uiText("审阅:")} {new Date(data.reviewedAt).toLocaleString()}</div>
           )}
           {data.reviewNote && (
             <div className="mt-1 p-1.5 bg-white/5 rounded">
-              <div className="opacity-60">审阅留言:</div>
+              <div className="opacity-60">{uiText("审阅留言:")}</div>
               <div className="text-white/80">{data.reviewNote}</div>
             </div>
           )}
@@ -144,7 +149,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
               className="cinema-btn cinema-btn-primary !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-40"
             >
               {busy ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <Send className="w-2.5 h-2.5" />}
-              提交评审
+              {uiText("提交评审")}
             </button>
           )}
           {canApprove && (
@@ -154,7 +159,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
               className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-40 text-[var(--cinema-green)]"
             >
               <CheckCircle2 className="w-2.5 h-2.5" />
-              通过
+              {uiText("通过")}
             </button>
           )}
           {canRequestChanges && (
@@ -164,7 +169,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
               className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-40 text-[var(--cinema-red)]"
             >
               <AlertTriangle className="w-2.5 h-2.5" />
-              请改
+              {uiText("请改")}
             </button>
           )}
           {canWithdraw && (
@@ -174,7 +179,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
               className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-40"
             >
               <XIcon className="w-2.5 h-2.5" />
-              撤回
+              {uiText("撤回")}
             </button>
           )}
         </div>

@@ -1,8 +1,10 @@
 'use client';
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useEffect, useRef, useState } from 'react';
 import type { Screening } from '@/lib/screening';
 import { ScreeningView } from '@/components/project/ScreeningView';
 export default function ScreeningPage() {
+  const uiText = useWorkbenchText();
   const secret = useRef('');
   const [data, setData] = useState<Screening>();
   const [message, setMessage] = useState('正在核对审片邀请…');
@@ -44,7 +46,7 @@ export default function ScreeningPage() {
   return (
     <main className="min-h-screen bg-neutral-950 px-4 py-10 text-white">
       <div className="mx-auto max-w-2xl space-y-5">
-        <h1 className="text-xs tracking-widest text-amber-300">WIND COMIC · 邀请审片</h1>
+        <h1 className="text-xs tracking-widest text-amber-300">{uiText("WIND COMIC · 邀请审片")}</h1>
         {data ? <ScreeningView screening={data} /> : <p role="status">{message}</p>}
       </div>
     </main>

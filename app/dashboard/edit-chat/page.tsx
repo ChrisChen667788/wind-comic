@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /dashboard/edit-chat · 对话式编辑台(v12.251:解析 → 真执行闭环)
  *
@@ -35,6 +37,7 @@ const EXAMPLES = [
 ];
 
 export default function EditChatPage() {
+  const uiText = useWorkbenchText();
   const [text, setText] = useState('');
   const [parsing, setParsing] = useState(false);
   const [result, setResult] = useState<ParseResult | null>(null);
@@ -76,7 +79,7 @@ export default function EditChatPage() {
 
   const parse = async (override?: string) => {
     const q = (override ?? text).trim();
-    if (!q) { showToast({ title: '先说一句要改什么', type: 'error' }); return; }
+    if (!q) { showToast({ title: uiText("先说一句要改什么"), type: 'error' }); return; }
     if (override) setText(override);
     setParsing(true);
     setErrorMsg('');
@@ -126,7 +129,7 @@ export default function EditChatPage() {
    */
   const executeShots = async () => {
     if (!plan || plan.regenShots.length === 0) return;
-    if (!projectId) { showToast({ title: '先选一个要修改的项目', type: 'error' }); return; }
+    if (!projectId) { showToast({ title: uiText("先选一个要修改的项目"), type: 'error' }); return; }
     if (cooldown) return;
     if (!shotArmed) {           // 与组合级同一套两步确认:第一次点只亮红
       setShotArmed(true);
@@ -187,7 +190,7 @@ export default function EditChatPage() {
   /** 执行组合级编辑(recompose)。破坏性操作需先 armed(第一次点只亮红,第二次才真跑)。 */
   const execute = async () => {
     if (!plan || !plan.recompose) return;
-    if (!projectId) { showToast({ title: '先选一个要修改的项目', type: 'error' }); return; }
+    if (!projectId) { showToast({ title: uiText("先选一个要修改的项目"), type: 'error' }); return; }
     if (cooldown) return; // 冷却期(刚 arm)内的点击一律忽略 —— 挡双击直冲执行。
     // 两步确认:破坏性但未 armed → 只亮红 + 进冷却,不执行。第二次(冷却结束后)刻意点击才真跑。
     if (plan.destructive && !armed) {
@@ -214,7 +217,7 @@ export default function EditChatPage() {
       }
       setResultVideoUrl(body.finalVideoUrl || '');
       setArmed(false);
-      showToast({ title: '已重合成成片', type: 'success' });
+      showToast({ title: uiText("已重合成成片"), type: 'success' });
     } catch (e) {
       const msg = e instanceof Error ? e.message : '网络错误,重合成失败';
       setExecError(msg); showToast({ title: msg, type: 'error' });
@@ -228,11 +231,11 @@ export default function EditChatPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <ChatText className="w-6 h-6 text-[#E8C547]" weight="duotone" />
-          对话式编辑台
+          {uiText("对话式编辑台")}
         </h1>
         <p className="text-sm text-[var(--soft)] mt-1">
-          对成片用大白话说要改什么 → 解析成一组编辑意图,确认后调既有 recompose / regenerate-shot。
-          <span className="text-[var(--soft)]"> 解析只读,破坏性操作(删镜/重配音)必须二次确认。</span>
+          {uiText("对成片用大白话说要改什么 → 解析成一组编辑意图,确认后调既有 recompose / regenerate-shot。")}
+          <span className="text-[var(--soft)]"> {uiText("解析只读,破坏性操作(删镜/重配音)必须二次确认。")}</span>
         </p>
       </div>
 
@@ -242,7 +245,7 @@ export default function EditChatPage() {
           value={text}
           onChange={e => setText(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) parse(); }}
-          placeholder="例如:删掉第3镜,改成竖屏卡点字幕,节奏快一点"
+          placeholder={uiText("例如:删掉第3镜,改成竖屏卡点字幕,节奏快一点")}
           maxLength={2000}
           rows={3}
           className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-[#E8C547]/50 text-sm resize-none"
@@ -256,13 +259,13 @@ export default function EditChatPage() {
           ))}
         </div>
         <div className="flex items-center justify-between">
-          <span className="text-[10px] text-[var(--soft)] opacity-60">⌘/Ctrl + Enter 解析 · {text.length}/2000</span>
+          <span className="text-[10px] text-[var(--soft)] opacity-60">{uiText("⌘/Ctrl + Enter 解析 ·")} {text.length}/2000</span>
           <button
             onClick={() => parse()}
             disabled={parsing || !text.trim()}
             className="px-4 py-2 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center gap-2 text-sm"
           >
-            {parsing ? (<><Loader2 className="w-4 h-4 animate-spin" /> 解析中…</>) : (<><PaperPlaneRight className="w-4 h-4" weight="bold" /> 解析</>)}
+            {parsing ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("解析中…")}</>) : (<><PaperPlaneRight className="w-4 h-4" weight="bold" /> {uiText("解析")}</>)}
           </button>
         </div>
       </div>
@@ -272,19 +275,19 @@ export default function EditChatPage() {
         {errorMsg ? (
           <div className="bg-[rgba(255,255,255,0.04)] border border-rose-500/20 rounded-2xl p-6 text-center">
             <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-rose-400" />
-            <div className="text-sm text-rose-300 mb-1">解析失败</div>
+            <div className="text-sm text-rose-300 mb-1">{uiText("解析失败")}</div>
             <div className="text-[11px] text-white/50">{errorMsg}</div>
           </div>
         ) : result ? (
           result.unmatched || (result.describe?.length ?? 0) === 0 ? (
             <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5 text-[13px] text-[var(--muted)]">
-              {result.hint || '没听懂这句 —— 换个说法试试(如「删掉第3镜」「改成竖屏卡点字幕」)。'}
+              {result.hint || uiText("没听懂这句 —— 换个说法试试(如「删掉第3镜」「改成竖屏卡点字幕」)。")}
             </div>
           ) : (
             <div className="bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5">
               <div className="flex items-center gap-2 mb-3">
                 <CheckCircle className="w-4 h-4 text-emerald-400" weight="duotone" />
-                <span className="text-sm text-white font-medium">我将执行以下 {result.describe.length} 项修改:</span>
+                <span className="text-sm text-white font-medium">{uiText("我将执行以下")} {result.describe.length} {uiText("项修改:")}</span>
               </div>
               <ol className="space-y-2 mb-4">
                 {result.describe.map((d, i) => (
@@ -299,7 +302,7 @@ export default function EditChatPage() {
                 <div className="flex items-start gap-2 rounded-lg bg-rose-500/10 border border-rose-500/25 px-3 py-2 mb-4">
                   <ShieldWarning className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" weight="duotone" />
                   <span className="text-[12px] text-rose-200/90">
-                    含删镜 / 重生 / 重配音等**花钱或不可逆**操作 —— 需点两次确认才执行。
+                    {uiText("含删镜 / 重生 / 重配音等**花钱或不可逆**操作 —— 需点两次确认才执行。")}
                   </span>
                 </div>
               )}
@@ -308,8 +311,7 @@ export default function EditChatPage() {
               {plan && plan.regenShots.length > 0 && (
                 <div className="rounded-lg bg-amber-500/8 border border-amber-500/20 px-3 py-2 mb-4 text-[11px] text-amber-200/85 leading-relaxed">
                   <div className="mb-2">
-                    · 第 {plan.regenShots.map(r => r.shotNumber).join('、')} 镜将<b>重生画面</b> —— 逐镜串行,每镜都是一次真实的付费视频生成。
-                    你的说明会<b>合并进原镜描述</b>(不是替换),其余保持不变。
+                    {uiText("· 第")} {plan.regenShots.map(r => r.shotNumber).join('、')} {uiText("镜将")}<b>{uiText("重生画面")}</b> {uiText("—— 逐镜串行,每镜都是一次真实的付费视频生成。 你的说明会")}<b>{uiText("合并进原镜描述")}</b>{uiText("(不是替换),其余保持不变。")}
                   </div>
                   <button
                     type="button"
@@ -326,7 +328,7 @@ export default function EditChatPage() {
                     <div className="mt-2 space-y-0.5">
                       {shotLog.map((l) => (
                         <div key={l.shotNumber} className={l.status === 'fail' ? 'text-red-300' : l.status === 'ok' ? 'text-emerald-300' : ''}>
-                          第 {l.shotNumber} 镜:{l.msg}
+                          {uiText("第")} {l.shotNumber} {uiText("镜:")}{l.msg}
                         </div>
                       ))}
                     </div>
@@ -336,7 +338,7 @@ export default function EditChatPage() {
 
               {plan?.paceHint && (
                 <div className="rounded-lg bg-amber-500/8 border border-amber-500/20 px-3 py-2 mb-4 text-[11px] text-amber-200/85 leading-relaxed">
-                  · 「节奏{plan.paceHint === 'fast' ? '快' : '慢'}一点」需整片重跑(recompose 不改节奏),本页不执行。
+                  {uiText("· 「节奏")}{plan.paceHint === 'fast' ? uiText("快") : uiText("慢")}{uiText("一点」需整片重跑(recompose 不改节奏),本页不执行。")}
                 </div>
               )}
 
@@ -345,19 +347,19 @@ export default function EditChatPage() {
                 <div className="space-y-3">
                   <div>
                     <label className="text-[11px] text-[var(--soft)] uppercase tracking-wider flex items-center gap-1.5 mb-1.5">
-                      <FilmSlate className="w-3.5 h-3.5" /> 对哪个项目的成片执行
+                      <FilmSlate className="w-3.5 h-3.5" /> {uiText("对哪个项目的成片执行")}
                     </label>
                     <select
                       value={projectId}
                       onChange={e => { setProjectId(e.target.value); disarm(); }}
                       className="w-full px-3 py-2 bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-[#E8C547]/50 text-sm"
                     >
-                      <option value="">— 选择项目 —</option>
+                      <option value="">{uiText("— 选择项目 —")}</option>
                       {projects.map(p => (
                         <option key={p.id} value={p.id}>{p.title}{p.status ? ` · ${p.status}` : ''}</option>
                       ))}
                     </select>
-                    {projects.length === 0 && <div className="text-[10px] text-[var(--soft)] mt-1 opacity-60">还没有项目 —— 先去创作工坊出一片。</div>}
+                    {projects.length === 0 && <div className="text-[10px] text-[var(--soft)] mt-1 opacity-60">{uiText("还没有项目 —— 先去创作工坊出一片。")}</div>}
                   </div>
 
                   <button
@@ -368,33 +370,33 @@ export default function EditChatPage() {
                     }`}
                   >
                     {executing
-                      ? (<><Loader2 className="w-4 h-4 animate-spin" /> 重合成中…</>)
+                      ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("重合成中…")}</>)
                       : cooldown
-                        ? (<><ShieldWarning className="w-4 h-4" weight="bold" /> 确认删改?稍候…</>)
+                        ? (<><ShieldWarning className="w-4 h-4" weight="bold" /> {uiText("确认删改?稍候…")}</>)
                         : armed
-                          ? (<><ShieldWarning className="w-4 h-4" weight="bold" /> 确认执行(含不可逆操作)</>)
-                          : (<><CheckCircle className="w-4 h-4" weight="bold" /> {plan.destructive ? '执行(将二次确认)' : '确认执行'}</>)}
+                          ? (<><ShieldWarning className="w-4 h-4" weight="bold" /> {uiText("确认执行(含不可逆操作)")}</>)
+                          : (<><CheckCircle className="w-4 h-4" weight="bold" /> {plan.destructive ? uiText("执行(将二次确认)") : uiText("确认执行")}</>)}
                   </button>
                   {armed && !executing && (
                     <div className="text-[11px] text-rose-300/80 text-center">
-                      {cooldown ? '请稍候,确认按钮即将就绪…' : '这条含不可逆操作,再刻意点一次确认;或'}
-                      {!cooldown && <button onClick={disarm} className="underline ml-1 hover:text-rose-200">取消</button>}
+                      {cooldown ? uiText("请稍候,确认按钮即将就绪…") : uiText("这条含不可逆操作,再刻意点一次确认;或")}
+                      {!cooldown && <button onClick={disarm} className="underline ml-1 hover:text-rose-200">{uiText("取消")}</button>}
                     </div>
                   )}
                 </div>
               ) : (
-                <p className="text-[11px] text-[var(--soft)] mt-1 opacity-70">本条指令没有可在此直接执行的组合级编辑(见上方指路)。</p>
+                <p className="text-[11px] text-[var(--soft)] mt-1 opacity-70">{uiText("本条指令没有可在此直接执行的组合级编辑(见上方指路)。")}</p>
               )}
 
               {/* 执行结果 */}
               {execError && <div className="mt-3 text-[12px] text-rose-300">✕ {execError}</div>}
               {resultVideoUrl && (
                 <div className="mt-4">
-                  <div className="text-[12px] text-emerald-400 mb-2 inline-flex items-center gap-1.5"><CheckCircle className="w-4 h-4" weight="duotone" /> 重合成完成</div>
+                  <div className="text-[12px] text-emerald-400 mb-2 inline-flex items-center gap-1.5"><CheckCircle className="w-4 h-4" weight="duotone" /> {uiText("重合成完成")}</div>
                   <video src={resultVideoUrl} controls className="w-full rounded-xl bg-black/40 max-h-[420px]" />
                   <a href={resultVideoUrl} target="_blank" rel="noopener"
                     className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-white">
-                    <Download className="w-3.5 h-3.5" /> 打开 / 下载成片
+                    <Download className="w-3.5 h-3.5" /> {uiText("打开 / 下载成片")}
                   </a>
                 </div>
               )}
@@ -402,7 +404,7 @@ export default function EditChatPage() {
           )
         ) : (
           <div className="text-center text-[var(--soft)] text-sm opacity-60 py-10">
-            说一句要改什么,或点上面的示例 —— 解析出的意图会以确认卡形式出现在这里。
+            {uiText("说一句要改什么,或点上面的示例 —— 解析出的意图会以确认卡形式出现在这里。")}
           </div>
         )}
       </div>

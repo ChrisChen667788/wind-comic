@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/export-resolution-dropdown (v2.16 P0.2)
  *
@@ -63,6 +65,7 @@ const OPTIONS: Array<Omit<ResOption, 'likelyLocked'>> = [
 export function ExportResolutionDropdown({
   projectId, canHandoff = false, userTier, className = '',
 }: ExportResolutionDropdownProps) {
+  const uiText = useWorkbenchText();
   const [open, setOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
   const [rights, setRights] = useState<string | null>(null);
@@ -99,10 +102,10 @@ export function ExportResolutionDropdown({
         <button
           type="button"
           className={`cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 ${className}`}
-          title="导出成片或核对项目交接清单"
+          title={uiText("导出成片或核对项目交接清单")}
         >
           <Download className="w-3.5 h-3.5" />
-          导出与交接
+          {uiText("导出与交接")}
           <ChevronDown className="w-3 h-3 opacity-60" />
         </button>
       </PopoverTrigger>
@@ -146,20 +149,20 @@ export function ExportResolutionDropdown({
             className="accent-[var(--cinema-amber)]"
           />
           <span className="flex flex-col">
-            <span className="text-[12px] text-[var(--cinema-text)]">含片头片尾</span>
-            <span className="text-[10px] text-[var(--cinema-text-3)]">封面+标题片头 · 角色 roster 片尾(Wind Comic 品牌)</span>
+            <span className="text-[12px] text-[var(--cinema-text)]">{uiText("含片头片尾")}</span>
+            <span className="text-[10px] text-[var(--cinema-text-3)]">{uiText("封面+标题片头 · 角色 roster 片尾(Wind Comic 品牌)")}</span>
           </span>
         </label>
         <div className="cinema-mono text-[9px] opacity-40 mt-2 px-1 tracking-wide">
-          锁标项 → 跳转账户升级页
+          {uiText("锁标项 → 跳转账户升级页")}
         </div>
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
           onClick={() => { setOpen(false); setRights(''); }}>素材授权与到期日</button>
         <ProjectManifestPanel key={projectId} projectId={projectId} />
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
-          onClick={() => { setOpen(false); setComparing(true); }}>比较交接清单</button>
+          onClick={() => { setOpen(false); setComparing(true); }}>{uiText("比较交接清单")}</button>
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
-          onClick={() => { setOpen(false); setRelink(true); }}>找回本地媒体</button>
+          onClick={() => { setOpen(false); setRelink(true); }}>{uiText("找回本地媒体")}</button>
         {canHandoff && <HandoffDownload key={'handoff-' + projectId} projectId={projectId} />}
       </PopoverContent>
     </Popover>

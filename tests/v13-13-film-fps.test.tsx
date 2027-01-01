@@ -235,7 +235,7 @@ describe.skipIf(!HAS_FFMPEG)('v13.13 · 有一镜被调速时,25 / 30fps 也走�
       const { composeVideo } = await import('@/services/video-composer');
       const r = await composeVideo({ clips: speedClips(), aspect: '16:9', outputDir: fs.mkdtempSync(path.join(dir, 'spd-out-')), fps });
       // 滤镜图起不来时 composeVideo 直接 reject(concat 兜底在 editor-agent 那层),走到这里就是完整合成出的片
-      expect(path.basename(r.outputPath)).toMatch(/^final-\d+\.mp4$/);
+      expect(path.basename(r.outputPath)).toMatch(/^final-\d+-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.mp4$/i);
       // 窗口自证:必须真的经过了变速分支,否则这条证明不了任何事
       const changed = (r.renderedDurations || []).filter((d) => Math.abs(d.durationS - 4) > 0.2);
       expect(changed.length, '没有任何一镜被调速 —— 夹具没触发变速分支').toBeGreaterThan(0);

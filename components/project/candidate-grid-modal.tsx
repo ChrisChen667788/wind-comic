@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * 阶段二十九 v12.35.0(九宫格 3/3)— 候选帧九宫格工作台 modal。
  *
@@ -34,6 +37,8 @@ interface Batch {
 interface Cell { id: string; index: number; variantLabel: string; imageUrl?: string; error?: string }
 
 export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultAspectRatio, onPick, onCancel }: CandidateGridModalProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [count, setCount] = useState<CandidateCount>(9);
   // v12.468:默认取项目画幅(修前没有调用方传它,9:16 项目也默认 16:9);只给引擎出得了的三种
   const [aspectRatio, setAspectRatio] = useState<string>(normalizeVideoAspect(defaultAspectRatio));
@@ -62,7 +67,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
   const handleGenerate = async () => {
     if (busy || picking || receipt) return;
     const trimmed = (basePrompt || '').trim();
-    if (trimmed.length < 5) { setError('该镜基础 prompt 太短(<5 字),先在分镜里补全描述'); return; }
+    if (trimmed.length < 5) { setError(uiText("该镜基础 prompt 太短(<5 字),先在分镜里补全描述")); return; }
     setBatch(null); setConflict(''); select('');
     setBusy(true); setError(null); setCells([]); setStatus(`生成 ${count} 个候选…`);
     try {
@@ -74,7 +79,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
         setError(res.status === 402 ? '预算不足，本次未生成。' : `请求失败 (${res.status})`); return;
       }
       const reader = res.body?.getReader();
-      if (!reader) { setError('无法读取响应流'); return; }
+      if (!reader) { setError(uiText("无法读取响应流")); return; }
       const decoder = new TextDecoder();
       let buf = '';
       let terminated = false;
@@ -103,7 +108,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
                 terminated = true;
               }
             } else if (evt.type === 'error') {
-              setError(evt.data?.message || '生成失败');
+              setError(evt.data?.message || uiText("生成失败"));
               terminated = true;
             }
           } catch { /* skip malformed */ }
@@ -154,14 +159,14 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
     <div
       ref={dialogRef}
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 outline-none"
-      role="dialog" aria-modal="true" aria-label={`九宫格候选帧 · Shot ${shotNumber}`} tabIndex={-1}
+      role="dialog" aria-modal="true" aria-label={uiFormat('candidateGrid', { shot: shotNumber })} tabIndex={-1}
     >
       <div className="w-full max-w-3xl max-h-[92vh] rounded-2xl bg-[var(--cinema-surface)] border border-[var(--cinema-border-hi)] shadow-2xl flex flex-col overflow-hidden">
         {/* header */}
         <div className="px-5 py-3 border-b border-[var(--cinema-border)] bg-[var(--cinema-surface-2)] flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Grid className="w-4 h-4 text-[var(--cinema-amber)]" />
-            <h3 className="text-sm font-semibold text-[var(--cinema-text)]">九宫格候选帧 · Shot {shotNumber}</h3>
+            <h3 className="text-sm font-semibold text-[var(--cinema-text)]">{uiText("九宫格候选帧 · Shot")} {shotNumber}</h3>
           </div>
           <button onClick={onCancel} disabled={busy || !!picking} className="p-1.5 rounded hover:bg-white/10 text-white/60 hover:text-white disabled:opacity-40"><X className="w-4 h-4" /></button>
         </div>
@@ -169,14 +174,14 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
         {/* controls */}
         <div className="px-5 py-3 border-b border-[var(--cinema-border)] flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
-            <span className="cinema-mono text-[11px] opacity-60">候选数:</span>
+            <span className="cinema-mono text-[11px] opacity-60">{uiText("候选数:")}</span>
             {([4, 6, 9] as const).map((c) => (
               <button key={c} onClick={() => setCount(c)} disabled={busy || !!picking || !!receipt}
                 className={`cinema-mono text-[10px] px-2 py-0.5 rounded border ${count === c ? 'bg-[var(--cinema-amber)]/20 border-[var(--cinema-amber)] text-[var(--cinema-amber)]' : 'border-[var(--cinema-border)] opacity-60 hover:opacity-100'} disabled:opacity-30`}>{c}</button>
             ))}
           </div>
           <div className="flex items-center gap-1.5">
-            <span className="cinema-mono text-[11px] opacity-60">画幅:</span>
+            <span className="cinema-mono text-[11px] opacity-60">{uiText("画幅:")}</span>
             {PROJECT_ASPECTS.map((a) => (
               <button key={a} onClick={() => setAspectRatio(a)} disabled={busy || !!picking || !!receipt}
                 className={`cinema-mono text-[10px] px-2 py-0.5 rounded border ${aspectRatio === a ? 'bg-[var(--cinema-amber)]/20 border-[var(--cinema-amber)] text-[var(--cinema-amber)]' : 'border-[var(--cinema-border)] opacity-60 hover:opacity-100'} disabled:opacity-30`}>{a}</button>
@@ -185,7 +190,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
           <button onClick={handleGenerate} disabled={busy || !!picking || !!receipt}
             className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40 ml-auto">
             {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-            {busy ? '生成中…' : cells.length > 0 ? '重出一批' : '生成候选'}
+            {busy ? uiText("生成中…") : cells.length > 0 ? uiText("重出一批") : uiText("生成候选")}
           </button>
         </div>
 
@@ -238,7 +243,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
             className="cinema-btn cinema-btn-primary !px-3 !py-1.5 disabled:opacity-40">
             {picking ? '处理中…' : receipt ? '撤回采用' : '采用选中帧'}
           </button>}
-          <button onClick={onCancel} disabled={busy || !!picking} className="cinema-btn !px-3 !py-1.5 !text-[11px] disabled:opacity-40">关闭</button>
+          <button onClick={onCancel} disabled={busy || !!picking} className="cinema-btn !px-3 !py-1.5 !text-[11px] disabled:opacity-40">{uiText("关闭")}</button>
         </div>
       </div>
     </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * InviteGate (v2.0 Sprint 0 D6)
  *
@@ -51,6 +53,7 @@ export function InviteCodeField({
   onInvalid,
   className,
 }: InviteCodeFieldProps) {
+  const uiText = useWorkbenchText();
   const [state, setState] = React.useState<ValidationState>({ status: 'idle' });
 
   // debounced validate
@@ -99,8 +102,8 @@ export function InviteCodeField({
   return (
     <div className={cn('flex flex-col gap-1.5', className)}>
       <label htmlFor="invite-code" className="text-sm font-medium text-white">
-        邀请码
-        <span className="ml-1 text-xs text-neutral-400">(Beta 版必填)</span>
+        {uiText("邀请码")}
+        <span className="ml-1 text-xs text-neutral-400">{uiText("(Beta 版必填)")}</span>
       </label>
       <div className="relative">
         <input
@@ -122,7 +125,7 @@ export function InviteCodeField({
         />
         <div className="absolute right-3 top-1/2 -translate-y-1/2">
           {state.status === 'checking' && (
-            <span className="text-xs text-neutral-400">校验中...</span>
+            <span className="text-xs text-neutral-400">{uiText("校验中...")}</span>
           )}
           {state.status === 'ok' && (
             <span className="text-green-400" aria-label="valid">
@@ -142,14 +145,14 @@ export function InviteCodeField({
         data-testid="invite-code-feedback"
       >
         {state.status === 'ok' && (
-          <span className="text-green-400">✓ 邀请码有效 {state.source ? `· ${state.source}` : ''}</span>
+          <span className="text-green-400">{uiText("✓ 邀请码有效")} {state.source ? `· ${state.source}` : ''}</span>
         )}
         {state.status === 'error' && <span className="text-red-400">{state.message}</span>}
         {state.status === 'idle' && !value && (
           <span className="text-neutral-500">
-            没有邀请码？
+            {uiText("没有邀请码？")}
             <a href="#waitlist" className="ml-1 text-[#E8C547] underline">
-              申请内测
+              {uiText("申请内测")}
             </a>
           </span>
         )}
@@ -174,6 +177,7 @@ export interface WaitlistFormProps {
 }
 
 export function WaitlistForm({ source, className }: WaitlistFormProps) {
+  const uiText = useWorkbenchText();
   const [email, setEmail] = React.useState('');
   const [purpose, setPurpose] = React.useState('');
   const [state, setState] = React.useState<WaitlistState>({ status: 'idle' });
@@ -224,15 +228,15 @@ export function WaitlistForm({ source, className }: WaitlistFormProps) {
       data-testid="waitlist-form"
     >
       <div>
-        <h3 className="text-base font-semibold text-white">申请内测</h3>
+        <h3 className="text-base font-semibold text-white">{uiText("申请内测")}</h3>
         <p className="mt-1 text-xs text-neutral-400">
-          留下邮箱，我们会在审核通过后发送邀请码
+          {uiText("留下邮箱，我们会在审核通过后发送邀请码")}
         </p>
       </div>
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="waitlist-email" className="text-xs text-neutral-300">
-          邮箱
+          {uiText("邮箱")}
         </label>
         <input
           id="waitlist-email"
@@ -248,14 +252,14 @@ export function WaitlistForm({ source, className }: WaitlistFormProps) {
 
       <div className="flex flex-col gap-1.5">
         <label htmlFor="waitlist-purpose" className="text-xs text-neutral-300">
-          使用场景 (可选)
+          {uiText("使用场景 (可选)")}
         </label>
         <textarea
           id="waitlist-purpose"
           rows={3}
           value={purpose}
           onChange={e => setPurpose(e.target.value)}
-          placeholder="例如：想做自己的连载漫剧 / 用来给客户做广告片 / 学习 AI 视频..."
+          placeholder={uiText("例如：想做自己的连载漫剧 / 用来给客户做广告片 / 学习 AI 视频...")}
           className="resize-none rounded-lg border border-white/10 bg-black/20 px-3 py-2 text-sm text-white placeholder:text-neutral-500 focus:border-[#E8C547]/60 focus:outline-none"
           data-testid="waitlist-purpose"
         />
@@ -270,7 +274,7 @@ export function WaitlistForm({ source, className }: WaitlistFormProps) {
         )}
         data-testid="waitlist-submit"
       >
-        {state.status === 'submitting' ? '提交中...' : '加入 Waitlist'}
+        {state.status === 'submitting' ? uiText("提交中...") : uiText("加入 Waitlist")}
       </button>
 
       {state.status === 'success' && (

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/distribution-panel (v9.1.2) — 分发 / 变现 tab.
  *
@@ -23,6 +25,7 @@ interface PreflightRow { platform: string; label: string; pass: boolean; issues:
 type PublishResult = { kind: 'ok' | 'plan' | 'blocked' | 'err'; msg: string; shareUrl?: string; externalUrl?: string };
 
 export function DistributionPanel({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [selected, setSelected] = useState<PlatformId[]>(DEFAULT_PLATFORMS);
   const [pack, setPack] = useState<DistributionPack | null>(null);
   const [loading, setLoading] = useState(false);
@@ -80,7 +83,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
   }
 
   async function generate() {
-    if (selected.length === 0) { setErr('至少选一个平台'); return; }
+    if (selected.length === 0) { setErr(uiText("至少选一个平台")); return; }
     setLoading(true); setErr('');
     try {
       const r = await fetch(`/api/projects/${projectId}/distribution`, {
@@ -90,7 +93,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j?.error || `生成失败 (${r.status})`); }
       else { setPack(j.pack); }
-    } catch (e: any) { setErr(e?.message || '网络错误'); }
+    } catch (e: any) { setErr(e?.message || uiText("网络错误")); }
     finally { setLoading(false); }
   }
 
@@ -201,7 +204,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-4">
       {/* 平台选择 + 生成 */}
       <div className="cinema-card !p-4">
-        <div className="cinema-eyebrow mb-3 flex items-center gap-1.5"><Megaphone size={13} className="text-[var(--cinema-amber)]" /> 多平台分发 · DISTRIBUTION</div>
+        <div className="cinema-eyebrow mb-3 flex items-center gap-1.5"><Megaphone size={13} className="text-[var(--cinema-amber)]" /> {uiText("多平台分发 · DISTRIBUTION")}</div>
         <div className="flex flex-wrap gap-2 mb-3">
           {PLATFORM_SPECS.map((s) => {
             const on = selected.includes(s.id);
@@ -216,24 +219,24 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
         <div className="flex items-center gap-2">
           <button onClick={generate} disabled={loading || selected.length === 0}
             className="cinema-btn-primary !text-[12px] disabled:opacity-50">
-            {loading ? <Loader2 size={13} className="animate-spin" /> : <Sparkle size={13} />} {pack ? '重新生成' : '一键生成分发包'}
+            {loading ? <Loader2 size={13} className="animate-spin" /> : <Sparkle size={13} />} {pack ? uiText("重新生成") : uiText("一键生成分发包")}
           </button>
           {pack && (
-            <button onClick={exportTxt} className="cinema-btn-ghost !text-[12px]"><DownloadSimple size={13} /> 导出 .txt</button>
+            <button onClick={exportTxt} className="cinema-btn-ghost !text-[12px]"><DownloadSimple size={13} /> {uiText("导出 .txt")}</button>
           )}
-          {pack?.degraded && <span className="cinema-mono text-[10px] text-[var(--secondary)]">LLM 输出已尽力解析 (部分降级)</span>}
+          {pack?.degraded && <span className="cinema-mono text-[10px] text-[var(--secondary)]">{uiText("LLM 输出已尽力解析 (部分降级)")}</span>}
         </div>
         {pack && (
           <div className="mt-3 flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--cinema-border)]">
             <label className="cinema-mono text-[10px] opacity-70 flex items-center gap-1.5">
-              定时发布(可选)
+              {uiText("定时发布(可选)")}
               <input type="datetime-local" value={scheduleAt} onChange={(e) => setScheduleAt(e.target.value)}
                 className="bg-transparent border border-[var(--cinema-border)] rounded px-1.5 py-0.5 text-[11px]" />
             </label>
-            {scheduleAt && <button onClick={() => setScheduleAt('')} className="cinema-mono text-[10px] opacity-50 hover:opacity-100 underline">清除(改立即)</button>}
+            {scheduleAt && <button onClick={() => setScheduleAt('')} className="cinema-mono text-[10px] opacity-50 hover:opacity-100 underline">{uiText("清除(改立即)")}</button>}
             <label className="cinema-mono text-[10px] opacity-70 flex items-center gap-1.5">
               <input type="checkbox" checked={ytReal} onChange={(e) => setYtReal(e.target.checked)} />
-              真上传到 YouTube(需已配 token,会公开到你频道)
+              {uiText("真上传到 YouTube(需已配 token,会公开到你频道)")}
             </label>
           </div>
         )}
@@ -253,7 +256,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
 
       {!pack && !loading && (
         <div className="cinema-card !p-6 text-center cinema-mono text-[11px] opacity-50">
-          选好平台 → 一键生成。基于本片剧本/钩子, 为每个平台产出标题候选 · 标签 · 封面钩子 · 简介 · 发布建议。
+          {uiText("选好平台 → 一键生成。基于本片剧本/钩子, 为每个平台产出标题候选 · 标签 · 封面钩子 · 简介 · 发布建议。")}
         </div>
       )}
 
@@ -261,7 +264,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
       <div className="cinema-card !p-4">
         <div className="flex items-center justify-between mb-2 gap-2">
           <span className="cinema-eyebrow flex items-center gap-1.5">
-            <Megaphone size={13} className="text-[var(--cinema-amber)]" /> 开场钩子 · 前 3 秒
+            <Megaphone size={13} className="text-[var(--cinema-amber)]" /> {uiText("开场钩子 · 前 3 秒")}
           </span>
           <button
             onClick={loadHooks}
@@ -269,11 +272,11 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
             data-testid="hook-ideas"
             className="cinema-btn-ghost !text-[11px] disabled:opacity-50"
           >
-            {hooksBusy ? '生成中…' : hooks.length ? '换一批' : '生成 5 条'}
+            {hooksBusy ? uiText("生成中…") : hooks.length ? uiText("换一批") : uiText("生成 5 条")}
           </button>
         </div>
         <p className="cinema-mono text-[10px] opacity-50 mb-2 leading-relaxed">
-          基于本片剧本产出开场文案,可直接作 A/B 变体投放对比。
+          {uiText("基于本片剧本产出开场文案,可直接作 A/B 变体投放对比。")}
         </p>
         {hooksErr && <p role="alert" className="cinema-mono text-[10px] text-red-400">{hooksErr}</p>}
         {hooks.length > 0 && (
@@ -286,7 +289,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
                   onClick={() => copy(h, `hook-${i}`)}
                   className="shrink-0 text-[10px] opacity-60 hover:opacity-100 underline"
                 >
-                  {copiedKey === `hook-${i}` ? '已复制' : '复制'}
+                  {copiedKey === `hook-${i}` ? uiText("已复制") : uiText("复制")}
                 </button>
               </li>
             ))}
@@ -297,10 +300,10 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
       {/* v12.353:改画幅 —— 一次成片,两个平台都能投 */}
       <div className="cinema-card !p-4">
         <div className="cinema-eyebrow mb-2 flex items-center gap-1.5">
-          <Megaphone size={13} className="text-[var(--cinema-amber)]" /> 改画幅 · 一片两投
+          <Megaphone size={13} className="text-[var(--cinema-amber)]" /> {uiText("改画幅 · 一片两投")}
         </div>
         <p className="cinema-mono text-[10px] opacity-50 mb-3 leading-relaxed">
-          直接把已合成的成片重构图,**不重新生成每一镜** —— 竖屏短剧一键出横屏版投 B站/YouTube,反之亦然。
+          {uiText("直接把已合成的成片重构图,**不重新生成每一镜** —— 竖屏短剧一键出横屏版投 B站/YouTube,反之亦然。")}
         </p>
         <div className="flex flex-wrap items-center gap-2 mb-2">
           <button
@@ -309,7 +312,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
             data-testid="reframe-169"
             className="cinema-btn-ghost !text-[11px] disabled:opacity-50"
           >
-            {reframing === '16:9' ? '生成中…' : '导出 16:9 横屏版'}
+            {reframing === '16:9' ? uiText("生成中…") : uiText("导出 16:9 横屏版")}
           </button>
           <button
             onClick={() => doReframe('9:16')}
@@ -317,7 +320,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
             data-testid="reframe-916"
             className="cinema-btn-ghost !text-[11px] disabled:opacity-50"
           >
-            {reframing === '9:16' ? '生成中…' : '导出 9:16 竖屏版'}
+            {reframing === '9:16' ? uiText("生成中…") : uiText("导出 9:16 竖屏版")}
           </button>
           <label className="cinema-mono text-[10px] opacity-70 flex items-center gap-1.5 ml-1">
             <select
@@ -327,8 +330,8 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
               data-testid="reframe-mode"
               className="bg-black/30 border border-white/10 rounded px-1.5 py-0.5 text-[10px]"
             >
-              <option value="blur-pad">模糊填边(画面完整)</option>
-              <option value="crop">裁切填满(会切掉边缘)</option>
+              <option value="blur-pad">{uiText("模糊填边(画面完整)")}</option>
+              <option value="crop">{uiText("裁切填满(会切掉边缘)")}</option>
             </select>
           </label>
         </div>
@@ -337,7 +340,7 @@ export function DistributionPanel({ projectId }: { projectId: string }) {
             {reframeNote}
             {reframeUrl && (
               <a href={reframeUrl} target="_blank" rel="noreferrer" className="underline inline-flex items-center gap-0.5">
-                <LinkSimple size={10} /> 查看
+                <LinkSimple size={10} /> {uiText("查看")}
               </a>
             )}
           </div>
@@ -353,11 +356,12 @@ function PlatformCard({ p, copiedKey, onCopy, onPublish, publishing, result, pf 
   /** v12.340:本平台的预检结论(父层已按 platform 取好,子组件不再自己找) */
   pf?: PreflightRow;
 }) {
+  const uiText = useWorkbenchText();
   const Row = ({ k, label, value }: { k: string; label: string; value: string }) => (
     <div className="flex items-start gap-2 py-1.5 border-b border-[var(--cinema-border)] last:border-0">
       <span className="cinema-mono text-[9px] opacity-50 w-10 shrink-0 pt-0.5">{label}</span>
       <span className="text-[12px] flex-1 leading-relaxed">{value}</span>
-      <button onClick={() => onCopy(value, k)} className="opacity-50 hover:opacity-100 shrink-0" title="复制">
+      <button onClick={() => onCopy(value, k)} className="opacity-50 hover:opacity-100 shrink-0" title={uiText("复制")}>
         {copiedKey === k ? <Check size={12} className="text-[var(--cinema-green)]" /> : <Copy size={12} />}
       </button>
     </div>
@@ -375,9 +379,9 @@ function PlatformCard({ p, copiedKey, onCopy, onPublish, publishing, result, pf 
               className={`px-1.5 py-0.5 rounded text-[10px] ${pf.pass
                 ? 'bg-[var(--cinema-green)]/15 text-[var(--cinema-green)]'
                 : 'bg-[var(--cinema-red)]/15 text-[var(--cinema-red)]'}`}
-              title={[...pf.issues, ...pf.warnings].join('\n') || '预检通过'}
+              title={[...pf.issues, ...pf.warnings].join('\n') || uiText("预检通过")}
             >
-              {pf.pass ? (pf.warnings.length ? `预检通过 · ${pf.warnings.length} 条建议` : '预检通过') : `预检未过 · ${pf.issues.length} 项`}
+              {pf.pass ? (pf.warnings.length ? `预检通过 · ${pf.warnings.length} 条建议` : uiText("预检通过")) : `预检未过 · ${pf.issues.length} 项`}
             </span>
           );
         })()}
@@ -391,23 +395,23 @@ function PlatformCard({ p, copiedKey, onCopy, onPublish, publishing, result, pf 
           </ul>
         );
       })()}
-      <Row k={`${p.platform}-title`} label="标题" value={p.titles[0] || ''} />
-      {p.titles.slice(1).map((t, i) => <Row key={i} k={`${p.platform}-t${i}`} label="备选" value={t} />)}
-      {p.tags.length > 0 && <Row k={`${p.platform}-tags`} label="标签" value={p.tags.map((t) => '#' + t).join(' ')} />}
-      {p.hook && <Row k={`${p.platform}-hook`} label="钩子" value={p.hook} />}
-      {p.description && <Row k={`${p.platform}-desc`} label="简介" value={p.description} />}
-      {p.tips && <Row k={`${p.platform}-tips`} label="建议" value={p.tips} />}
+      <Row k={`${p.platform}-title`} label={uiText("标题")} value={p.titles[0] || ''} />
+      {p.titles.slice(1).map((t, i) => <Row key={i} k={`${p.platform}-t${i}`} label={uiText("备选")} value={t} />)}
+      {p.tags.length > 0 && <Row k={`${p.platform}-tags`} label={uiText("标签")} value={p.tags.map((t) => '#' + t).join(' ')} />}
+      {p.hook && <Row k={`${p.platform}-hook`} label={uiText("钩子")} value={p.hook} />}
+      {p.description && <Row k={`${p.platform}-desc`} label={uiText("简介")} value={p.description} />}
+      {p.tips && <Row k={`${p.platform}-tips`} label={uiText("建议")} value={p.tips} />}
       {/* v12.3.1 发布动作:打包 + 硬门禁 + 分享链接(诚实标注非真上传) */}
       <div className="mt-3 pt-2 border-t border-[var(--cinema-border)] flex items-center gap-2">
         <button onClick={onPublish} disabled={publishing} data-testid={`publish-${p.platform}`}
           className="cinema-btn-primary !text-[11px] disabled:opacity-50">
-          {publishing ? <Loader2 size={12} className="animate-spin" /> : <PaperPlaneTilt size={12} />} 发布 / 打包
+          {publishing ? <Loader2 size={12} className="animate-spin" /> : <PaperPlaneTilt size={12} />} {uiText("发布 / 打包")}
         </button>
         {result && (
           <span className={`cinema-mono text-[10px] flex items-center gap-1 ${result.kind === 'ok' ? 'text-[var(--cinema-green)]' : result.kind === 'plan' ? 'text-[var(--cinema-amber)]' : 'text-[var(--secondary)]'}`}>
             {result.msg}
-            {result.shareUrl && <a href={result.shareUrl} target="_blank" rel="noreferrer" className="underline inline-flex items-center gap-0.5"><LinkSimple size={10} /> 分享页</a>}
-            {result.externalUrl && <a href={result.externalUrl} target="_blank" rel="noreferrer" className="underline inline-flex items-center gap-0.5"><LinkSimple size={10} /> 平台链接</a>}
+            {result.shareUrl && <a href={result.shareUrl} target="_blank" rel="noreferrer" className="underline inline-flex items-center gap-0.5"><LinkSimple size={10} /> {uiText("分享页")}</a>}
+            {result.externalUrl && <a href={result.externalUrl} target="_blank" rel="noreferrer" className="underline inline-flex items-center gap-0.5"><LinkSimple size={10} /> {uiText("平台链接")}</a>}
           </span>
         )}
       </div>

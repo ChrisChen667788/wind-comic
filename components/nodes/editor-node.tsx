@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { memo, useState, useEffect } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { PipelineNodeData, AgentRole } from '@/types/agents';
@@ -10,6 +12,7 @@ import { useProjectWorkspaceStore } from '@/lib/store';
 import { confirmAssetsToServer } from '@/lib/confirm-assets-client';
 
 function EditorNodeComponent({ data }: NodeProps) {
+  const uiText = useWorkbenchText();
   const d = data as unknown as PipelineNodeData & {
     editResult?: {
       timeline: any[];
@@ -217,13 +220,12 @@ function EditorNodeComponent({ data }: NodeProps) {
         </div>
         <div className="flex-1">
           <div className="text-sm font-semibold text-white flex items-center gap-2">
-            剪辑师
-            {d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
+            {uiText("剪辑师")}{d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
             {d.status === 'completed' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />}
             {d.status === 'pending' && <Clock className="w-3.5 h-3.5 text-gray-500" />}
             {d.status === 'error' && <AlertCircle className="w-3.5 h-3.5 text-red-400" weight="fill" />}
           </div>
-          <div className="text-[11px] text-gray-400">剪辑 · 配乐 · 合成</div>
+          <div className="text-[11px] text-gray-400">{uiText("剪辑 · 配乐 · 合成")}</div>
         </div>
         {d.status === 'running' && <span className="text-[10px] text-green-400 font-medium">{d.progress}%</span>}
       </div>
@@ -239,11 +241,11 @@ function EditorNodeComponent({ data }: NodeProps) {
               <Play className="w-5 h-5 text-blue-400" />
             </div>
             <div className="flex-1">
-              <div className="text-xs text-white font-medium">{editResult.videoCount} 个镜头</div>
-              <div className="text-[10px] text-gray-400">总时长 {editResult.totalDuration}s</div>
+              <div className="text-xs text-white font-medium">{editResult.videoCount} {uiText("个镜头")}</div>
+              <div className="text-[10px] text-gray-400">{uiText("总时长")} {editResult.totalDuration}s</div>
             </div>
             <div className="text-[10px] text-blue-400 opacity-0 group-hover:opacity-100 transition-opacity">
-              播放成片
+              {uiText("播放成片")}
             </div>
           </div>
 
@@ -258,8 +260,8 @@ function EditorNodeComponent({ data }: NodeProps) {
               ) : (
                 <Music className="w-3.5 h-3.5 text-purple-400" />
               )}
-              <span className="text-[11px] text-gray-300">背景配乐</span>
-              <span className="text-[9px] text-gray-500 ml-auto">{musicPlaying ? '播放中' : '点击试听'}</span>
+              <span className="text-[11px] text-gray-300">{uiText("背景配乐")}</span>
+              <span className="text-[9px] text-gray-500 ml-auto">{musicPlaying ? uiText("播放中") : uiText("点击试听")}</span>
             </div>
           )}
 
@@ -292,7 +294,7 @@ function EditorNodeComponent({ data }: NodeProps) {
                         onClick={(e) => { e.stopPropagation(); moveShot(i, i - 1); }}
                         disabled={i === 0}
                         className="p-0.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
-                        title="上移"
+                        title={uiText("上移")}
                       >
                         <ArrowUp className="w-2.5 h-2.5 text-gray-400" />
                       </button>
@@ -300,14 +302,14 @@ function EditorNodeComponent({ data }: NodeProps) {
                         onClick={(e) => { e.stopPropagation(); moveShot(i, i + 1); }}
                         disabled={i === activeTimeline.length - 1}
                         className="p-0.5 rounded hover:bg-white/10 disabled:opacity-30 disabled:hover:bg-transparent"
-                        title="下移"
+                        title={uiText("下移")}
                       >
                         <ArrowDown className="w-2.5 h-2.5 text-gray-400" />
                       </button>
                       <button
                         onClick={(e) => { e.stopPropagation(); removeShot(i); }}
                         className="p-0.5 rounded hover:bg-red-500/20"
-                        title="删除"
+                        title={uiText("删除")}
                       >
                         <Trash2 className="w-2.5 h-2.5 text-red-400" />
                       </button>
@@ -320,12 +322,12 @@ function EditorNodeComponent({ data }: NodeProps) {
           {/* 时间线变更提示 */}
           {isDirty && (
             <div className="flex items-center justify-between mt-2 px-2 py-1 rounded-lg bg-orange-500/10 border border-orange-500/30 text-[10px]">
-              <span className="text-orange-300">时间线已修改（{activeTimeline.length} 镜头）</span>
+              <span className="text-orange-300">{uiText("时间线已修改（")}{activeTimeline.length} {uiText("镜头）")}</span>
               <button
                 onClick={resetTimeline}
                 className="flex items-center gap-1 text-orange-400 hover:text-orange-300 transition-colors"
               >
-                <Undo2 className="w-3 h-3" /> 撤销
+                <Undo2 className="w-3 h-3" /> {uiText("撤销")}
               </button>
             </div>
           )}
@@ -333,7 +335,7 @@ function EditorNodeComponent({ data }: NodeProps) {
           {/* ═══ 保存/重新生成 操作栏 ═══ */}
           {saveErr && (
             <div className="mt-2 text-[10px] text-red-300 bg-red-500/10 border border-red-500/25 rounded-lg px-2 py-1.5 leading-snug">
-              {saveErr} —— 再点一次「保存到项目」
+              {saveErr} {uiText("—— 再点一次「保存到项目」")}
             </div>
           )}
           {d.status === 'completed' && (
@@ -350,7 +352,7 @@ function EditorNodeComponent({ data }: NodeProps) {
                 }`}
               >
                 {saved ? <CheckCircle2 className="w-3.5 h-3.5" /> : saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />}
-                {saved ? (savedLocalOnly ? '已保存(未入库)' : '已保存') : saving ? '保存中…' : '保存到项目'}
+                {saved ? (savedLocalOnly ? uiText("已保存(未入库)") : uiText("已保存")) : saving ? uiText("保存中…") : uiText("保存到项目")}
               </button>
               <button
                 onClick={handleRegenerate}
@@ -362,7 +364,7 @@ function EditorNodeComponent({ data }: NodeProps) {
                 }`}
               >
                 <RefreshCw className={`w-3.5 h-3.5 ${isRegenerating ? 'animate-spin' : ''}`} />
-                {isRegenerating ? '重做中...' : '重新剪辑'}
+                {isRegenerating ? uiText("重做中...") : uiText("重新剪辑")}
               </button>
             </div>
           )}
@@ -370,8 +372,8 @@ function EditorNodeComponent({ data }: NodeProps) {
       ) : (
         <div className="text-center py-6 text-xs">
           {d.status === 'error'
-            ? <span className="text-red-400">重新剪辑失败,已保留原剪辑结果{regenError ? `:${regenError}` : ''}</span>
-            : <span className="text-gray-500">{d.status === 'pending' ? '等待视频生成完成...' : d.status === 'running' ? '剪辑中...' : ''}</span>}
+            ? <span className="text-red-400">{uiText("重新剪辑失败,已保留原剪辑结果")}{regenError ? `:${regenError}` : ''}</span>
+            : <span className="text-gray-500">{d.status === 'pending' ? uiText("等待视频生成完成...") : d.status === 'running' ? uiText("剪辑中...") : ''}</span>}
         </div>
       )}
 

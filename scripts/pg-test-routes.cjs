@@ -785,6 +785,83 @@ async function main() {
   }
   {
     const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
+    const { createAsset, listAssetsByType, listProjectAssets } = requireLocal('./lib/repos/asset-repo.ts');
+    const { saveEdition, readEditions } = requireLocal('./lib/repos/editions.ts');
+    const { saveFilmDraft, listFilmVersions } = requireLocal('./lib/repos/film-version-repo.ts');
+    const { id } = await createProject({ userId: u.id, title: 'Private film vs shared translation' });
+    const line = (dialogue) => ({ shots: [{ shotNumber: 1, dialogue }] });
+    const original = line('开始吧。');
+    const shared = line('Let us begin.');
+    const readShared = async () => {
+      const aliases = (await listAssetsByType(id, 'script')).filter((r) => r.name === 'script-en');
+      assert.equal(aliases.length, 1);
+      assert.deepEqual(JSON.parse(aliases[0].data).shots[0].dialogue, shared.shots[0].dialogue);
+      return aliases[0];
+    };
+    try {
+      await createAsset({ projectId: id, type: 'script', name: 'script', data: original });
+      const [entry] = await Promise.all([
+        saveEdition(id, u.id, 'en', { kind: 'generate', original, translated: shared, apply: false }),
+        saveFilmDraft(id, 'en', original, line('First private render')),
+      ]);
+      await readShared();
+      const draft = await readEditions(id, u.id);
+      await Promise.all([
+        saveFilmDraft(id, 'en', original, line('Second private render')),
+        saveEdition(id, u.id, 'en', { kind: 'finalize', revision: draft.revision, edition: entry.edition }),
+      ]);
+      const locked = await readShared();
+      const approved = await readEditions(id, u.id);
+      await Promise.all(['Third', 'Fourth'].map((text) => saveFilmDraft(id, 'en', original, line(text))));
+      assert.deepEqual(await readShared(), locked);
+      assert.deepEqual(await readEditions(id, u.id), approved);
+      assert.equal((await listFilmVersions(id, original)).length, 4);
+      assert.equal((await listProjectAssets(id)).some((r) => ['localized_film', 'language-editions'].includes(r.type)), false);
+      console.log('OK concurrent private film drafts preserve shared language approval and alias');
+    } finally {
+      await deleteProjectCascade(id, u.id);
+    }
+  }
+  {
+    const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
+    const { createAsset, updateAssetBySelector, listAssetsByType } = requireLocal('./lib/repos/asset-repo.ts');
+    const { saveEdition } = requireLocal('./lib/repos/editions.ts');
+    const { GET, PATCH } = requireLocal('./app/api/projects/[id]/localize/route.ts');
+    const { id } = await createProject({ userId: u.id, title: 'language history' });
+    const ctx={params:Promise.resolve({id})};
+    try {
+      const original={shots:[{shotId:'start',shotNumber:1,dialogue:'停下。',narration:'下雨了。'}]};
+      await createAsset({projectId:id,type:'script',name:'script',data:original});
+      const save=async (lang,dialogue,narration)=>saveEdition(id,u.id,lang,{kind:'generate',original,
+        translated:{shots:[{shotId:'start',shotNumber:1,dialogue,narration}]},apply:false});
+      const [en,ja]=await Promise.all([save('en','Stop.','It begins to rain.'),save('ja','止まって。','雨が降り始めた。')]);
+      const read=async()=> (await GET(req(),ctx)).json();
+      const approve=(language,edition,revision)=>PATCH(req('PATCH',{action:'finalize',language,edition,revision}),ctx);
+      const first=await read();
+      assert.equal(first.editions.length,2);
+      const { listProjectAssets } = requireLocal('./lib/repos/asset-repo.ts');
+      const assetsRoute = requireLocal('./app/api/projects/[id]/assets/route.ts');
+      assert.equal((await listAssetsByType(id,'language-editions')).length,2);
+      assert.deepEqual((await listProjectAssets(id)).map(r=>r.type),['script','script','script']);
+      const visible = await (await assetsRoute.GET(req(),ctx)).json();
+      assert.deepEqual(visible.map(r=>r.type),['script','script','script']);
+      assert.equal((await assetsRoute.POST(req('POST',{type:' LANGUAGE-EDITIONS ',name:'ignored'}),ctx)).status,400);
+      console.log('OK private translation history remains separate from project assets');
+      const race=await Promise.all([approve('en',en.edition,first.revision),approve('en',en.edition,first.revision)]);
+      assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+      assert.equal((await approve('ja',ja.edition,(await read()).revision)).status,200);
+      await save('en','Wait.','It starts to rain.');
+      const work=(await listAssetsByType(id,'script')).find(r=>r.name==='script-en');
+      assert.equal(JSON.parse(work.data).shots[0].dialogue,'Stop.');
+      await updateAssetBySelector(id,{type:'script',name:'script'},{data:{shots:[{...original.shots[0],dialogue:'快走。'}]}});
+      const updated=await read();
+      assert.equal(updated.editions.filter(e=>e.active).length,2);
+      assert(updated.editions.every(e=>e.lines.filter(l=>l.issue).length===1));
+      console.log('OK language editions isolate approvals and revision conflicts across two languages');
+    } finally { await deleteProjectCascade(id,u.id); }
+  }
+  {
+    const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
     const copy = await createProject({ userId: u.id, title: 'visual cast' });
     const timeline = requireLocal('./app/api/projects/[id]/timeline/route.ts');
     const context = { params: Promise.resolve({ id: copy.id }) };

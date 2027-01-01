@@ -1,5 +1,7 @@
 # AI Comic Studio — 开发路线图 V4
 
+> [影视国际化专项与验收计划](docs/film-internationalization.md) 覆盖六语工作台、译制版本、跨集术语、声画同步及分市场交付。
+
 > **Historical plan / 历史规划**　下方内容记录早期开发阶段。查看 [当前制作流程](docs/creator-guide.md)、[正式版本记录](VERSIONS.md) 和 [公开问题](https://github.com/ChrisChen667788/wind-comic/issues)。以正式标签和对应版本说明判断是否已交付。
 
 > 更新时间:2026-04-25

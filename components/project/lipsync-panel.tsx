@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v9.6.2 — 配音口型面板(阶段十六 T1)。拉 /api/projects/[id]/lipsync(lib/lipsync-plan 聚合),
  * 展示:整片口型就绪度(pass/warn/block)+ 每句可对齐度 + 问题提示,并把所选对白句的 viseme
@@ -49,6 +52,8 @@ function mouthOpenAt(frames: VisemeKeyframe[], t: number): number {
 }
 
 export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: string; onJumpToWorkshop?: (shotNumbers: number[]) => void }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [plan, setPlan] = useState<LipSyncPlan | null>(null);
   const [selShot, setSelShot] = useState<number | null>(null);
   const [open, setOpen] = useState(0);      // 当前张口量(动画驱动)
@@ -198,16 +203,16 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
     <div className="rounded-xl border border-white/10 bg-white/[0.03] p-4">
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2 text-white/80 text-sm font-medium">
-          <Microphone className="w-4 h-4" /> 配音口型 · {plan.lines} 句对白
+          <Microphone className="w-4 h-4" /> {uiText("配音口型 ·")} {plan.lines} {uiText("句对白")}
         </div>
         <div className="flex items-center gap-2">
           {engine && (
             <span className={`text-[10px] px-1.5 py-0.5 rounded-full border ${engine.configured ? 'text-sky-300 border-sky-400/30 bg-sky-400/10' : 'text-white/35 border-white/10'}`} title={engine.hint || ''}>
-              引擎{engine.configured ? '已配置' : '未配置'}
+              {uiText("引擎")}{engine.configured ? uiText("已配置") : uiText("未配置")}
             </span>
           )}
           <span className={`text-[11px] px-2 py-0.5 rounded-full border ${lv.cls}`}>
-            {lv.label} · 就绪度 {plan.readiness}
+            {lv.label} {uiText("· 就绪度")} {plan.readiness}
           </span>
         </div>
       </div>
@@ -220,7 +225,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
           className="cinema-btn !px-2.5 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
         >
           {synthingAudio ? <CircleNotch className="w-3 h-3 animate-spin" /> : <SpeakerHigh className="w-3 h-3" />}
-          {synthingAudio ? '合成中…' : '合成全片配音'}
+          {synthingAudio ? uiText("合成中…") : uiText("合成全片配音")}
         </button>
         {audioMsg && <span className="text-[10px] text-white/45 truncate">{audioMsg}</span>}
       </div>
@@ -248,51 +253,51 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
             </svg>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2 mb-1">
-                <span className="text-[11px] text-white/50">第 {selected.shotNumber} 镜</span>
+                <span className="text-[11px] text-white/50">{uiText("第")} {selected.shotNumber} {uiText("镜")}</span>
                 {selected.speaker && <span className="text-[11px] text-white/70">{selected.speaker}</span>}
                 <button
                   onClick={playing ? stop : play}
                   className="ml-auto cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1"
                 >
                   {playing ? <Stop className="w-3 h-3" /> : <Play className="w-3 h-3" />}
-                  {playing ? '停止' : '播放口型'}
+                  {playing ? uiText("停止") : uiText("播放口型")}
                 </button>
                 <button
                   onClick={() => renderLipSync()}
                   disabled={rendering || !approval}
-                  title={engine && !engine.configured ? (engine.hint || '') : '调用口型引擎真渲染这一镜'}
+                  title={engine && !engine.configured ? (engine.hint || '') : uiText("调用口型引擎真渲染这一镜")}
                   className="cinema-btn cinema-btn-primary !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
                 >
                   {rendering ? <CircleNotch className="w-3 h-3 animate-spin" /> : <FilmSlate className="w-3 h-3" />}
-                  {rendering ? '渲染中…' : '真渲染口型'}
+                  {rendering ? uiText("渲染中…") : uiText("真渲染口型")}
                 </button>
                 <button
                   onClick={measureAlign}
                   disabled={aligning || !target?.audio || target.view==='旁白或画外音' || target.view==='待确认说话人'}
-                  title="浏览器解码该镜配音 → 测「嘴开合 vs 声音能量」对齐度"
+                  title={uiText("浏览器解码该镜配音 → 测「嘴开合 vs 声音能量」对齐度")}
                   className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
                 >
                   {aligning ? <CircleNotch className="w-3 h-3 animate-spin" /> : <Waveform className="w-3 h-3" />}
-                  {aligning ? '测量中…' : '测音画对齐'}
+                  {aligning ? uiText("测量中…") : uiText("测音画对齐")}
                 </button>
               </div>
               <div className="text-xs text-white/75 truncate mb-1.5">「{selected.text}」</div>
               {alignResult && alignResult.shotNumber === selected.shotNumber && (
                 <div className="text-[11px] mb-1.5 flex items-center gap-2">
-                  <span className="text-white/45">音画对齐</span>
+                  <span className="text-white/45">{uiText("音画对齐")}</span>
                   <span className={`font-medium ${scoreColor(alignResult.score)}`}>{alignResult.score}</span>
                   <span className="text-white/35">
-                    {alignResult.verdict === 'good' ? '口型跟得上声音' : alignResult.verdict === 'fair' ? '基本同步' : '明显对不上'}
-                    {Math.abs(alignResult.lagSec) >= 0.05 ? ` · 音频${alignResult.lagSec > 0 ? '滞后' : '超前'} ${Math.abs(alignResult.lagSec)}s` : ''}
+                    {alignResult.verdict === 'good' ? uiText("口型跟得上声音") : alignResult.verdict === 'fair' ? uiText("基本同步") : uiText("明显对不上")}
+                    {Math.abs(alignResult.lagSec) >= 0.05 ? ' · ' + uiFormat(alignResult.lagSec > 0 ? 'audioBehind' : 'audioAhead', { sec: Math.abs(alignResult.lagSec) }) : ''}
                   </span>
                   {alignResult.corrected && alignResult.corrected.length > 0 && (
                     <button
                       onClick={() => renderLipSync(alignResult.corrected)}
                       disabled={rendering || !approval}
-                      title={`检出漂移,平移补偿后重渲(裸对齐 ${alignResult.before}→${alignResult.after})`}
+                      title={uiFormat('correctDrift', { before: alignResult.before ?? '—', after: alignResult.after ?? '—' })}
                       className="cinema-btn !px-1.5 !py-0.5 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
                     >
-                      <ArrowsClockwise className="w-2.5 h-2.5" /> 校正漂移重渲
+                      <ArrowsClockwise className="w-2.5 h-2.5" /> {uiText("校正漂移重渲")}
                     </button>
                   )}
                 </div>
@@ -304,7 +309,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
                     key={i}
                     className="flex-1 min-w-[2px] rounded-sm bg-gradient-to-t from-rose-500/40 to-rose-300/80"
                     style={{ height: `${Math.max(6, f.mouthOpen * 100)}%` }}
-                    title={`${f.viseme} · 张口 ${Math.round(f.mouthOpen * 100)}%`}
+                    title={uiFormat('mouthOpen', { viseme: f.viseme, percent: Math.round(f.mouthOpen * 100) })}
                   />
                 ))}
               </div>
@@ -312,7 +317,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
                 <div className={`text-[11px] mt-1.5 ${renderMsg.ok ? 'text-emerald-400' : 'text-white/45'}`}>
                   {renderMsg.text}
                   {renderMsg.ok && renderMsg.videoUrl && (
-                    <a href={renderMsg.videoUrl} target="_blank" rel="noreferrer" className="ml-1 underline text-emerald-300">查看视频</a>
+                    <a href={renderMsg.videoUrl} target="_blank" rel="noreferrer" className="ml-1 underline text-emerald-300">{uiText("查看视频")}</a>
                   )}
                 </div>
               )}
@@ -347,13 +352,13 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
       {reshoot.count > 0 && (
         <div className="rounded-lg border border-amber-400/20 bg-amber-400/[0.04] p-2.5 mb-3">
           <div className="flex items-center justify-between mb-1.5">
-            <span className="text-[11px] text-amber-300/90 font-medium">口型重拍建议 · {reshoot.count}</span>
+            <span className="text-[11px] text-amber-300/90 font-medium">{uiText("口型重拍建议 ·")} {reshoot.count}</span>
             {onJumpToWorkshop && (
               <button
                 onClick={() => onJumpToWorkshop(reshoot.shots.map((s) => s.shotNumber))}
                 className="cinema-btn !px-2 !py-0.5 !text-[10px] inline-flex items-center gap-1"
               >
-                <ArrowsClockwise className="w-3 h-3" /> 一键去工坊重拍
+                <ArrowsClockwise className="w-3 h-3" /> {uiText("一键去工坊重拍")}
               </button>
             )}
           </div>

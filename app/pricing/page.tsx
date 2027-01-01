@@ -1,9 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { Check, X, CreditCard, Lightning as Zap, Shield, HeadphonesIcon, Buildings as Building2, ArrowRight, PenNib as PenTool } from '@phosphor-icons/react';
-import { PRICING_TIERS, PricingTier } from '@/lib/pricing';
+import { Check, CreditCard, Lightning as Zap, Shield, HeadphonesIcon, Buildings as Building2, ArrowRight, PenNib as PenTool } from '@phosphor-icons/react';
+import { PRICING_TIERS, localizeTier, type PricingTier } from '@/lib/pricing';
 import { useLocale } from '@/hooks/use-locale';
+import { LocaleSwitcher } from '@/components/locale-switcher';
 
 function TierIcon({ id, color }: { id: string; color: string }) {
   const cls = 'w-5 h-5';
@@ -13,8 +14,9 @@ function TierIcon({ id, color }: { id: string; color: string }) {
   return <Building2 className={cls} style={{ color }} />;
 }
 
-function TierCard({ tier }: { tier: PricingTier }) {
-  const { t } = useLocale();
+function TierCard({ tier: definition }: { tier: PricingTier }) {
+  const { t, locale } = useLocale();
+  const tier = localizeTier(definition, locale);
   const isFree = tier.price === 0;
   const isEnterprise = tier.price === -1;
   const isRecommended = !!tier.recommended;
@@ -44,8 +46,8 @@ function TierCard({ tier }: { tier: PricingTier }) {
         >
           <TierIcon id={tier.id} color={tier.color} />
         </div>
-        <h3 className="text-lg font-bold text-white">{tier.name}</h3>
-        <p className="text-xs text-[var(--muted)] mt-0.5">{tier.nameEn}</p>
+        <h3 className="text-lg font-bold text-white [overflow-wrap:anywhere]">{tier.name}</h3>
+        {tier.name !== tier.nameEn && <p className="text-xs text-[var(--muted)] mt-0.5">{tier.nameEn}</p>}
       </div>
 
       {/* Price */}
@@ -57,7 +59,7 @@ function TierCard({ tier }: { tier: PricingTier }) {
           </div>
         ) : (
           <div className="flex items-end gap-1">
-            {!isFree && <span className="text-lg text-[var(--muted)] mb-1">¥</span>}
+            {!isFree && <span className="text-sm text-[var(--muted)] mb-1">CNY</span>}
             <span
               className="text-4xl font-bold"
               style={{ color: isRecommended ? '#E8C547' : 'white' }}
@@ -66,7 +68,7 @@ function TierCard({ tier }: { tier: PricingTier }) {
             </span>
             {!isFree && (
               <span className="text-sm text-[var(--muted)] mb-1.5">
-                /{tier.priceUnit.replace('元/', '')}
+                {t.billing.perMonth}
               </span>
             )}
           </div>
@@ -84,18 +86,6 @@ function TierCard({ tier }: { tier: PricingTier }) {
             <span className="text-sm text-[var(--text)]">{feature}</span>
           </li>
         ))}
-        {tier.id === 'free' && (
-          <>
-            <li className="flex items-start gap-2.5">
-              <X className="w-4 h-4 mt-0.5 shrink-0 text-[var(--muted)]" />
-              <span className="text-sm text-[var(--muted)] line-through decoration-[var(--muted)]/40">{t.pricing.apiAccess}</span>
-            </li>
-            <li className="flex items-start gap-2.5">
-              <X className="w-4 h-4 mt-0.5 shrink-0 text-[var(--muted)]" />
-              <span className="text-sm text-[var(--muted)] line-through decoration-[var(--muted)]/40">{t.pricing.commercialLicense}</span>
-            </li>
-          </>
-        )}
       </ul>
 
       {/* CTA */}
@@ -143,8 +133,9 @@ export default function PricingPage() {
             <div className="w-7 h-7 rounded-md grid place-items-center bg-gradient-to-br from-[#E8C547] to-[#D4A830]">
               <PenTool className="w-3.5 h-3.5 text-[#0C0C0C]" />
             </div>
-            <span className="text-[15px] font-bold text-white">青枫漫剧</span>
+            <span className="text-[15px] font-bold text-white">{t.brand.studio}</span>
           </Link>
+          <LocaleSwitcher compact />
           <Link
             href="/dashboard"
             className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg bg-[#E8C547] text-[#0C0C0C] text-sm font-bold hover:bg-[#D4A830] transition-colors"

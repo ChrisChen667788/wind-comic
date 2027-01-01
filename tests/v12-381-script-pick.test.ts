@@ -111,7 +111,7 @@ describe('三个消费方都走同一个入口', () => {
 
   it('recompose 把 body.language 真正传给了选稿(而不是只喂给 TTS)', () => {
     const src = read(ROUTES[0]);
-    const i = src.indexOf('pickScriptAsset(');
+    const i = src.indexOf('pickScriptAsset(scriptAssets, body?.language');
     expect(i).toBeGreaterThan(0);
     expect(src.slice(i, i + 120)).toContain('language');
   });

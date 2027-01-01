@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * ScriptViewerModal — 剧本资产专用查看器。
  *
@@ -113,6 +115,7 @@ function scriptToText(name: string, data: ScriptData): string {
 }
 
 export function ScriptViewerModal({ open, onOpenChange, name, data, projectId }: Props) {
+  const uiText = useWorkbenchText();
   const [mounted, setMounted] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -185,7 +188,7 @@ export function ScriptViewerModal({ open, onOpenChange, name, data, projectId }:
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={data.title || name || '剧本查看'}
+        aria-label={data.title || name || uiText("剧本查看")}
         tabIndex={-1}
         className="relative w-[94vw] max-w-4xl h-[86vh] rounded-2xl overflow-hidden bg-[var(--surface)] border border-[var(--border)] shadow-2xl flex flex-col outline-none"
         style={{ animation: 'zoomIn 0.2s ease' }}
@@ -202,8 +205,7 @@ export function ScriptViewerModal({ open, onOpenChange, name, data, projectId }:
                 《{data.title || name}》
               </h3>
               <p className="text-[11px] text-[var(--muted)] truncate">
-                剧本 · {shots.length} 个镜头
-                {data.genre ? ` · ${data.genre}` : ''}
+                {uiText("剧本 ·")} {shots.length} {uiText("个镜头")}{data.genre ? ` · ${data.genre}` : ''}
                 {data.style ? ` · ${data.style}` : ''}
               </p>
             </div>
@@ -214,32 +216,32 @@ export function ScriptViewerModal({ open, onOpenChange, name, data, projectId }:
                 href={`/dashboard/polish?projectId=${encodeURIComponent(projectId)}`}
                 onClick={handleClose}
                 className="px-3 py-1.5 rounded-lg bg-[#E8C547]/15 hover:bg-[#E8C547]/25 transition-colors text-xs text-[#E8C547] flex items-center gap-1.5 border border-[#E8C547]/20"
-                title="打开剧本润色工具, 自动导入本剧本"
+                title={uiText("打开剧本润色工具, 自动导入本剧本")}
               >
                 <Wand2 className="w-3.5 h-3.5" />
-                润色
+                {uiText("润色")}
               </Link>
             ) : null}
             <button
               onClick={handleCopy}
               className="px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors text-xs text-white/70 flex items-center gap-1.5"
-              title="复制全文"
+              title={uiText("复制全文")}
             >
               {copied ? <Check className="w-3.5 h-3.5 text-green-400" /> : <Copy className="w-3.5 h-3.5" />}
-              {copied ? '已复制' : '复制'}
+              {copied ? uiText("已复制") : uiText("复制")}
             </button>
             <button
               onClick={handleDownload}
               className="px-3 py-1.5 rounded-lg hover:bg-white/10 transition-colors text-xs text-white/70 flex items-center gap-1.5"
-              title="下载 .txt"
+              title={uiText("下载 .txt")}
             >
               <Download className="w-3.5 h-3.5" />
-              下载
+              {uiText("下载")}
             </button>
             <button
               onClick={handleClose}
               className="p-2 rounded-lg hover:bg-white/10 transition-colors"
-              title="关闭 (ESC)"
+              title={uiText("关闭 (ESC)")}
             >
               <X className="w-4 h-4 text-white/70" />
             </button>
@@ -262,7 +264,7 @@ export function ScriptViewerModal({ open, onOpenChange, name, data, projectId }:
           {shots.length === 0 ? (
             <div className="text-center py-20 text-[var(--muted)]">
               <FileText className="w-10 h-10 mx-auto mb-3 opacity-30" />
-              <p className="text-sm">剧本尚未生成具体镜头</p>
+              <p className="text-sm">{uiText("剧本尚未生成具体镜头")}</p>
             </div>
           ) : (
             <div className="space-y-5">
@@ -279,6 +281,7 @@ export function ScriptViewerModal({ open, onOpenChange, name, data, projectId }:
 }
 
 function ShotBlock({ shot }: { shot: ScriptShot }) {
+  const uiText = useWorkbenchText();
   const camera = [shot.shotSize, shot.lens, shot.cameraAngle, shot.cameraMovement]
     .filter(Boolean)
     .join(' · ');
@@ -292,7 +295,7 @@ function ShotBlock({ shot }: { shot: ScriptShot }) {
         </span>
         {shot.act ? (
           <span className="px-2 py-0.5 rounded-md bg-purple-500/15 text-purple-300 text-[11px]">
-            第{shot.act}幕
+            {uiText("第")}{shot.act}{uiText("幕")}
           </span>
         ) : null}
         {shot.storyBeat || shot.beat ? (
@@ -315,7 +318,7 @@ function ShotBlock({ shot }: { shot: ScriptShot }) {
       {/* v12.6.0 逐秒时间码 beat sheet —— 精确到第几秒的剧情+镜头(替代单段描写) */}
       {shot.beats && shot.beats.length > 0 ? (
         <div className="mb-3 rounded-lg border border-[#E8C547]/25 bg-black/30 p-3">
-          <p className="text-[10px] text-[#E8C547] tracking-wider uppercase mb-2">⏱ 逐秒分镜 Beat Sheet</p>
+          <p className="text-[10px] text-[#E8C547] tracking-wider uppercase mb-2">{uiText("⏱ 逐秒分镜 Beat Sheet")}</p>
           <div className="flex flex-col gap-2">
             {shot.beats.map((b, i) => (
               <div key={i} className="flex gap-2.5">
@@ -338,21 +341,21 @@ function ShotBlock({ shot }: { shot: ScriptShot }) {
 
       {/* 场景 */}
       {shot.sceneDescription ? (
-        <Row label="场景">
+        <Row label={uiText("场景")}>
           {shot.sceneDescription}
         </Row>
       ) : null}
 
       {/* 人物 */}
       {shot.characters?.length ? (
-        <Row label="人物">
+        <Row label={uiText("人物")}>
           {shot.characters.join('、')}
         </Row>
       ) : null}
 
       {/* 动作 */}
       {shot.action ? (
-        <Row label="动作">
+        <Row label={uiText("动作")}>
           {shot.action}
         </Row>
       ) : null}
@@ -360,7 +363,7 @@ function ShotBlock({ shot }: { shot: ScriptShot }) {
       {/* 对白 — 高亮 */}
       {shot.dialogue ? (
         <div className="mt-3 p-3 rounded-lg bg-[#E8C547]/8 border-l-2 border-[#E8C547]/70">
-          <p className="text-[10px] text-[#E8C547] tracking-wider uppercase mb-1">对白 Dialogue</p>
+          <p className="text-[10px] text-[#E8C547] tracking-wider uppercase mb-1">{uiText("对白 Dialogue")}</p>
           <p className="text-sm text-white/90 leading-relaxed italic whitespace-pre-wrap">
             {shot.dialogue}
           </p>
@@ -369,7 +372,7 @@ function ShotBlock({ shot }: { shot: ScriptShot }) {
 
       {/* 情绪 */}
       {shot.emotion ? (
-        <Row label="情绪">
+        <Row label={uiText("情绪")}>
           {shot.emotion}
           {typeof shot.emotionTemperature === 'number' ? ` (温度 ${shot.emotionTemperature})` : ''}
         </Row>
@@ -377,35 +380,35 @@ function ShotBlock({ shot }: { shot: ScriptShot }) {
 
       {/* 摄影语言 */}
       {camera ? (
-        <Row label="镜头" mono>
+        <Row label={uiText("镜头")} mono>
           {camera}
         </Row>
       ) : null}
 
       {/* 光影 */}
       {shot.lightingIntent ? (
-        <Row label="光影">
+        <Row label={uiText("光影")}>
           {shot.lightingIntent}
         </Row>
       ) : null}
 
       {/* 构图 */}
       {shot.composition ? (
-        <Row label="构图">
+        <Row label={uiText("构图")}>
           {shot.composition}
         </Row>
       ) : null}
 
       {/* 声音 */}
       {shot.diegeticSound || shot.scoreMood || shot.rhythmicSync ? (
-        <Row label="声音">
+        <Row label={uiText("声音")}>
           {[shot.diegeticSound, shot.scoreMood, shot.rhythmicSync].filter(Boolean).join(' · ')}
         </Row>
       ) : null}
 
       {/* 潜台词 */}
       {shot.subtext ? (
-        <Row label="潜台词" italic>
+        <Row label={uiText("潜台词")} italic>
           {shot.subtext}
         </Row>
       ) : null}

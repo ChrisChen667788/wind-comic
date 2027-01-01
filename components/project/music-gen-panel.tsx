@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * MusicGenPanel (v12.203) — 项目配乐入口。
  *
@@ -21,6 +23,7 @@ import { useRef, useState } from 'react';
 type Source = 'ai' | 'upload';
 
 export function MusicGenPanel({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [prompt, setPrompt] = useState('');
   const [busy, setBusy] = useState<Source | null>(null);
   const [url, setUrl] = useState<string | null>(null);
@@ -53,7 +56,7 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
       }
       setUrl(d.musicUrl); setSource('ai');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '生成失败');
+      setErr(e instanceof Error ? e.message : uiText("生成失败"));
     } finally {
       setBusy(null);
     }
@@ -71,7 +74,7 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
       if (!res.ok) throw new Error(d?.message || '上传失败');
       setUrl(d.musicUrl); setSource('upload');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : '上传失败');
+      setErr(e instanceof Error ? e.message : uiText("上传失败"));
     } finally {
       setBusy(null);
       if (fileRef.current) fileRef.current.value = '';
@@ -80,9 +83,9 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
 
   return (
     <div className="cinema-card p-4 mb-4">
-      <h3 className="text-sm font-semibold text-white/90 mb-1">🎵 项目配乐(BGM)</h3>
+      <h3 className="text-sm font-semibold text-white/90 mb-1">{uiText("🎵 项目配乐(BGM)")}</h3>
       <p className="text-[11px] text-white/45 mb-3">
-        两条路都存为项目配乐,重新合成时自动用作背景乐。
+        {uiText("两条路都存为项目配乐,重新合成时自动用作背景乐。")}
       </p>
 
       <div className="flex items-center gap-2 flex-wrap">
@@ -90,7 +93,7 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
           disabled={busy !== null || aiGone}
-          placeholder="例:悬疑 noir,低频大提琴,节奏沉重"
+          placeholder={uiText("例:悬疑 noir,低频大提琴,节奏沉重")}
           className="cinema-input !text-xs !py-1.5 flex-1 min-w-[200px]"
         />
         <button
@@ -98,19 +101,19 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
           disabled={busy !== null || aiGone || prompt.trim().length < 4}
           className="cinema-btn-ghost !text-xs !py-1.5"
         >
-          {busy === 'ai' ? '作曲中…(约1分钟)' : 'AI 作曲'}
+          {busy === 'ai' ? uiText("作曲中…(约1分钟)") : uiText("AI 作曲")}
         </button>
       </div>
 
       {aiGone && (
         <p className="text-[11px] text-amber-400/90 mt-2">
-          AI 作曲接口已对本账号停用,重试和充值都无效 —— 请用下面的「上传自己的音乐」。
+          {uiText("AI 作曲接口已对本账号停用,重试和充值都无效 —— 请用下面的「上传自己的音乐」。")}
         </p>
       )}
 
       <div className="mt-3 pt-3 border-t border-white/10">
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-[11px] text-white/60">上传自己的音乐</span>
+          <span className="text-[11px] text-white/60">{uiText("上传自己的音乐")}</span>
           <input
             ref={fileRef}
             type="file"
@@ -122,9 +125,9 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
             }}
             className="text-[11px] text-white/50 file:mr-2 file:py-1 file:px-2 file:rounded file:border-0 file:text-[11px] file:bg-white/10 file:text-white/80"
           />
-          {busy === 'upload' && <span className="text-[11px] text-white/50">上传中…</span>}
+          {busy === 'upload' && <span className="text-[11px] text-white/50">{uiText("上传中…")}</span>}
         </div>
-        <p className="text-[10px] text-white/35 mt-1">mp3 / wav / m4a 等,上限 20MB。请确认你有该音乐的使用权。</p>
+        <p className="text-[10px] text-white/35 mt-1">{uiText("mp3 / wav / m4a 等,上限 20MB。请确认你有该音乐的使用权。")}</p>
       </div>
 
       {err && <p className="text-[11px] text-red-400 mt-2">{err}</p>}
@@ -132,7 +135,7 @@ export function MusicGenPanel({ projectId }: { projectId: string }) {
         <div className="mt-2">
           <audio src={url} controls className="w-full h-8" />
           <p className="text-[10px] text-emerald-400/80 mt-1">
-            ✓ 已存为项目配乐({source === 'upload' ? '自备' : 'AI 作曲'}),重新合成即用作 BGM。
+            {uiText("✓ 已存为项目配乐(")}{source === 'upload' ? uiText("自备") : uiText("AI 作曲")}{uiText("),重新合成即用作 BGM。")}
           </p>
         </div>
       )}

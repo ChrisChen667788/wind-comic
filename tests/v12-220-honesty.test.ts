@@ -2,8 +2,8 @@
  * v12.220 — 诚实性止血防回潮锁。
  *
  * 尽调最大公关弹药是「承诺跑在能力前面」。本测试锁三条文案红线,防未来改动把过度承诺写回来:
- *   ①i18n 不得再宣称「Pro 商用许可可覆盖广告/品牌/电影发行」——素材版权归各生成引擎,青枫只提供编排工具。
- *   ②alertPayment 不得再写「支付即将上线」这类空承诺(支付尚未接入)。
+ *   ①i18n 不得再宣称「Pro 商用许可可覆盖广告/品牌/电影发行」——源代码许可与素材使用权分开核对。
+ *   ②alertPayment 不得再写「支付即将上线」这类空承诺(支付取决于实例配置)。
  *   ③测试数徽章/CONTRIBUTING 不得停留在早已过时的旧数(2800+ 曾落后真实全量 ~270)。
  *
  * 属内容策略锁(针对交付到用户面前的字符串表 / 门面文档),故扫源文件是正当手段。
@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { getTranslations, LOCALES } from '@/lib/i18n';
 
 const ROOT = join(__dirname, '..');
 const read = (p: string) => readFileSync(join(ROOT, p), 'utf-8');
@@ -31,16 +32,23 @@ describe('v12.220 i18n 无过度商用承诺', () => {
       expect(i18n.includes(s)).toBe(false);
     });
   }
-  it('保留诚实口径「版权归属各生成引擎」(六语齐)', () => {
-    const honest = [
-      '归属各底层生成引擎',
-      'belongs to the underlying engines',
-      '歸屬各底層生成引擎',
-      '各基盤エンジン',
-      '각 기반 엔진',
-      'принадлежат базовым движкам',
-    ];
-    for (const h of honest) expect(i18n.includes(h)).toBe(true);
+  it('六套词典都区分开源代码许可与成片商用权，定价和帮助共用相同说明', () => {
+    const terms = {
+      'zh-CN': '模型服务条款', 'zh-TW': '服務條款', en: 'model provider’s terms',
+      ja: 'モデルの利用規約', ko: '모델별 약관', ru: 'условия поставщиков моделей',
+    };
+    for (const locale of LOCALES) {
+      const { pricing, help } = getTranslations(locale);
+      expect(pricing.faq[2].a).toBe(help.faqs[4].a);
+      expect(pricing.faq[2].a).toContain('MIT');
+      expect(pricing.faq[2].a).toContain(terms[locale]);
+    }
+    for (const claim of [
+      '归属各底层生成引擎', 'belongs to the underlying engines', '歸屬各底層生成引擎',
+      '各基盤エンジンに帰属', '각 기반 엔진(Kling / MiniMax 등)에 귀속', 'принадлежат базовым движкам',
+      'Pro and Enterprise users can use their work commercially', '专业版商业授权允许',
+      '專業版商業授權允許', 'Pro 상업용 라이선스를 통해',
+    ]) expect(i18n).not.toContain(claim);
   });
 });
 

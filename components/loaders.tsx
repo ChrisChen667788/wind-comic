@@ -1,11 +1,15 @@
+'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 // 加载状态组件
 
 export function PageLoader() {
+  const uiText = useWorkbenchText();
   return (
     <div className="min-h-screen bg-black text-white flex items-center justify-center">
       <div className="text-center space-y-4">
         <div className="w-16 h-16 border-4 border-[#E8C547]/30 border-t-rose-500 rounded-full animate-spin mx-auto" />
-        <p className="text-gray-400">加载中...</p>
+        <p className="text-gray-400">{uiText("加载中...")}</p>
       </div>
     </div>
   );

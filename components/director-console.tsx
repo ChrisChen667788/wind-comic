@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v6.4 — 导演台 (Director Console). v12.44 仪表盘化:顶部 KPI 概览(完成度/分镜/视频/成片)
  * + 下一步建议徽章 + cinema-meter 进度 + 创作主流程 4 环节(剧本→资产→分镜→成片)流水线
@@ -42,21 +45,11 @@ import { healthTone } from '@/lib/quality-report';
 import { PROJECT_ASPECTS, parseRequestedAspect, type VideoAspect } from '@/lib/video-aspect';
 
 /** v12.470:广告包装车间可选的出片画幅(就是项目能选的三种)。'' = 跟随项目(不传给服务端,由 recompose 读 projects.aspect)。 */
-const ASPECT_LABEL: Record<VideoAspect, string> = {
-  '9:16': '竖屏 9:16(抖音 / 小红书)',
-  '16:9': '横屏 16:9',
-  '1:1': '方形 1:1',
-};
-
-/**
- * 选的画幅与项目不同时说清后果。合成画布竖屏是放大裁满、横屏 / 方形是缩入补边
- * (lib/video-reframe buildCanvasFit),而包装结果会替换当前正式成片。
- */
-function workshopAspectNote(target: string, project: VideoAspect | null): string | null {
-  if (!target || !project || target === project) return null;
-  const effect = target === '9:16' ? '画面左右会被裁掉' : '画面会缩小并补黑边';
-  return `与项目画幅 ${project} 不同:${effect},并替换当前正式成片`;
-}
+const ASPECT_LABEL = {
+  '9:16': 'portrait',
+  '16:9': 'landscape',
+  '1:1': 'square',
+} as const satisfies Record<VideoAspect, string>;
 
 const STAGE_ICON: Record<StageId, typeof FileText> = {
   script: FileText, assets: Users, storyboard: Clapperboard, final: Film,
@@ -84,6 +77,8 @@ export function DirectorConsole({
   /** v12.470:项目画幅(projects.aspect),广告包装车间「跟随项目」显示用 */
   projectAspect?: string | null;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const stages = derivePipelineStages(assets);
   const prog = pipelineProgress(stages);
   const [impact, setImpact] = useState<StageId | null>(null);
@@ -95,7 +90,9 @@ export function DirectorConsole({
   // v12.470:出片画幅可选,默认跟随项目。原来写死 9:16 —— 16:9 项目点一下,正式成片就被裁成竖屏
   const [workshopAspect, setWorkshopAspect] = useState<VideoAspect | ''>('');
   const projectTier = parseRequestedAspect(projectAspect);
-  const workshopNote = workshopAspectNote(workshopAspect, projectTier);
+  const workshopNote = workshopAspect && projectTier && workshopAspect !== projectTier
+    ? uiFormat(workshopAspect === '9:16' ? 'cropWarning' : 'padWarning', { aspect: projectTier })
+    : null;
   // v12.116:包装结果结构化面板(变体可点/健康分/文案标题),不再只有一行文本
   const [workshopResult, setWorkshopResult] = useState<{
     finalVideoUrl?: string | null;
@@ -275,9 +272,9 @@ export function DirectorConsole({
       <div className="flex items-start justify-between mb-4 gap-3 flex-wrap">
         <div>
           <h3 className="cinema-headline text-base flex items-center gap-2">
-            <Clapperboard className="w-4 h-4 text-[var(--cinema-amber)]" />导演台 · 全链路控片
+            <Clapperboard className="w-4 h-4 text-[var(--cinema-amber)]" />{uiText("导演台 · 全链路控片")}
           </h3>
-          <p className="cinema-subhead text-xs opacity-65 mt-0.5">逐环节查看状态 · 进入任意节点编辑 / 重生 · 了解重跑的下游影响</p>
+          <p className="cinema-subhead text-xs opacity-65 mt-0.5">{uiText("逐环节查看状态 · 进入任意节点编辑 / 重生 · 了解重跑的下游影响")}</p>
         </div>
         <div className="flex items-center gap-2 shrink-0 flex-wrap">
           {/* v12.356:让导演审一遍。有渲染器(review-node)没触发器 —— 这就是那个触发器。 */}
@@ -287,9 +284,9 @@ export function DirectorConsole({
               disabled={reviewing}
               data-testid="director-review-run"
               className="cinema-chip hover:brightness-110 disabled:opacity-50 cursor-pointer"
-              title="让导演 Agent 通读全片资产,给整体评分与逐项问题"
+              title={uiText("让导演 Agent 通读全片资产,给整体评分与逐项问题")}
             >
-              🎬 {reviewing ? '审片中…' : '让导演审一遍'}
+              🎬 {reviewing ? uiText("审片中…") : uiText("让导演审一遍")}
             </button>
           )}
           {cnt('final_video') > 0 && projectId && (
@@ -298,20 +295,20 @@ export function DirectorConsole({
                 value={workshopAspect}
                 onChange={(e) => setWorkshopAspect(e.target.value as VideoAspect | '')}
                 disabled={workshopBusy}
-                aria-label="广告包装出片画幅"
+                aria-label={uiText("广告包装出片画幅")}
                 data-testid="workshop-aspect"
                 className="cinema-mono text-[11px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded px-1.5 py-1 disabled:opacity-50"
               >
-                <option value="">跟随项目{projectTier ? `(${projectTier})` : ''}</option>
-                {PROJECT_ASPECTS.map((a) => <option key={a} value={a}>{ASPECT_LABEL[a]}</option>)}
+                <option value="">{uiFormat('projectAspect')}{projectTier ? `(${projectTier})` : ''}</option>
+                {PROJECT_ASPECTS.map((a) => <option key={a} value={a}>{uiFormat(ASPECT_LABEL[a])}</option>)}
               </select>
               <button
                 onClick={doWorkshop}
                 disabled={workshopBusy}
                 className="cinema-chip cinema-chip-amber hover:brightness-110 disabled:opacity-50 cursor-pointer"
-                title={`一键后期:Hook 弹药 → A/B 变体 + 双卡 → 发布文案 → 发布包。出片画幅:${workshopAspect ? ASPECT_LABEL[workshopAspect] : '跟随项目'}`}
+                title={uiFormat('workshop', { aspect: workshopAspect ? uiFormat(ASPECT_LABEL[workshopAspect]) : uiFormat('projectAspect') })}
               >
-                🎁 {workshopBusy ? '包装中…' : '广告包装车间'}
+                🎁 {workshopBusy ? uiText("包装中…") : uiText("广告包装车间")}
               </button>
             </>
           )}
@@ -332,7 +329,7 @@ export function DirectorConsole({
         <div role="status" className="mb-3 text-xs cinema-subhead px-3 py-2 rounded-lg bg-white/5 border border-white/10">
           <div className="flex items-center gap-2">
             <Loader2 className="w-3 h-3 animate-spin" />
-            {reviewMsg || '导演正在审片…'}
+            {reviewMsg || uiText("导演正在审片…")}
           </div>
           {/* 边收边显示 —— 一分钟的等待里给点真东西看,而不是干转圈 */}
           {reviewStream && (
@@ -355,11 +352,11 @@ export function DirectorConsole({
                 : review.passed
                   ? <CheckCircle2 className="w-3 h-3" weight="fill" />
                   : <AlertTriangle className="w-3 h-3" weight="fill" />}
-              {review.overallScore === null ? '未给出评分' : `导演评分 ${review.overallScore}`}
+              {review.overallScore === null ? uiText("未给出评分") : `导演评分 ${review.overallScore}`}
             </span>
             <span className="cinema-subhead text-[11px] opacity-70">
-              {review.passed === null ? '模型未返回结构化评分,只有下方文字意见' : review.passed ? '达标' : '未达标(< 75)'}
-              {' · '}{review.items.length} 条待改
+              {review.passed === null ? uiText("模型未返回结构化评分,只有下方文字意见") : review.passed ? uiText("达标") : uiText("未达标(< 75)")}
+              {' · '}{review.items.length} {uiText("条待改")}
             </span>
           </div>
           {review.summary && (
@@ -372,7 +369,7 @@ export function DirectorConsole({
                   <span className={`shrink-0 cinema-chip !text-[9px] !px-1.5 !py-0 ${
                     it.severity === 'high' || it.severity === '严重' ? 'cinema-chip-amber' : ''
                   }`}>
-                    {STAGE_LABEL[it.stage || ''] || it.stage || '整体'}
+                    {STAGE_LABEL[it.stage || ''] || it.stage || uiText("整体")}
                   </span>
                   <span className="flex-1">
                     <span className="opacity-85">{it.issue}</span>
@@ -384,7 +381,7 @@ export function DirectorConsole({
           )}
           {/* 评审只是判断,不是事实 —— 说清楚它的定位 */}
           <p className="cinema-subhead text-[10px] opacity-45">
-            这是 LLM 对全片资产的整体判断,供参考;客观测量见监看台的示波器与画风漂移。
+            {uiText("这是 LLM 对全片资产的整体判断,供参考;客观测量见监看台的示波器与画风漂移。")}
           </p>
         </div>
       )}
@@ -403,14 +400,14 @@ export function DirectorConsole({
         <div className="mb-4 rounded-[3px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] p-3 space-y-2">
           <div className="flex items-center gap-2 flex-wrap">
             {workshopResult.finalVideoUrl && (
-              <a href={workshopResult.finalVideoUrl} target="_blank" rel="noreferrer" className="cinema-chip cinema-chip-green hover:brightness-110">▶ 主成片</a>
+              <a href={workshopResult.finalVideoUrl} target="_blank" rel="noreferrer" className="cinema-chip cinema-chip-green hover:brightness-110">{uiText("▶ 主成片")}</a>
             )}
             {workshopResult.variants.filter((v) => v.url).map((v) => (
               <span key={v.variant} className="inline-flex items-center gap-0.5">
                 <a href={v.url as string} target="_blank" rel="noreferrer"
                    className={`cinema-chip hover:brightness-110 ${v.chosen ? 'cinema-chip-amber' : ''}`}
                    title={v.hookTitle || ''}>
-                  {v.chosen ? '★' : '▶'} 变体{v.variant}{v.hookTitle ? ` · ${v.hookTitle.slice(0, 10)}` : ''}
+                  {v.chosen ? '★' : '▶'} {uiText("变体")}{v.variant}{v.hookTitle ? ` · ${v.hookTitle.slice(0, 10)}` : ''}
                 </a>
                 {/* v12.199:选为正片 —— ab-variant/choose API 此前无前端入口 */}
                 {!v.chosen && (
@@ -418,9 +415,9 @@ export function DirectorConsole({
                     onClick={() => chooseVariant(v.variant)}
                     disabled={choosingVariant !== null}
                     className="cinema-chip text-[10px] opacity-70 hover:opacity-100 disabled:opacity-30"
-                    title="把该变体设为正式成片"
+                    title={uiText("把该变体设为正式成片")}
                   >
-                    {choosingVariant === v.variant ? '…' : '选为正片'}
+                    {choosingVariant === v.variant ? '…' : uiText("选为正片")}
                   </button>
                 )}
               </span>
@@ -432,7 +429,7 @@ export function DirectorConsole({
             )}
           </div>
           {workshopResult.title && (
-            <p className="cinema-mono text-[11px] opacity-70">首选标题:{workshopResult.title}</p>
+            <p className="cinema-mono text-[11px] opacity-70">{uiText("首选标题:")}{workshopResult.title}</p>
           )}
         </div>
       )}
@@ -478,34 +475,34 @@ export function DirectorConsole({
 
               <div className="flex items-center gap-2 mb-3">
                 <span className={`${meta.chip} !text-[10px]`}>{meta.label}</span>
-                {s.count > 0 && <span className="cinema-mono text-[10px] opacity-50">{s.count} 项</span>}
+                {s.count > 0 && <span className="cinema-mono text-[10px] opacity-50">{s.count} {uiText("项")}</span>}
                 {s.placeholders > 0 && (
                   <span
                     className="cinema-mono text-[10px] px-1.5 py-0.5 rounded-[2px] border border-[var(--cinema-amber)]/30 text-[var(--cinema-amber)]/90"
                     title={PLACEHOLDER_HINT}
                   >
-                    {s.placeholders} 张{PLACEHOLDER_LABEL}
+                    {s.placeholders} {uiText("张")}{PLACEHOLDER_LABEL}
                   </span>
                 )}
               </div>
 
               {s.status === 'stale' && (
                 <p className="cinema-mono text-[10px] text-[var(--cinema-amber)] opacity-90 flex items-start gap-1 mb-2">
-                  <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />上游已更新,建议重生本环节
+                  <AlertTriangle className="w-3 h-3 mt-0.5 shrink-0" />{uiText("上游已更新,建议重生本环节")}
                 </p>
               )}
 
               <div className="mt-auto flex gap-1.5">
                 <button onClick={() => onEditStage(s.editTab)} className="cinema-btn-ghost !text-[11px] !py-1.5 flex-1">
-                  <Pencil className="w-3 h-3" />{s.status === 'empty' ? '生成' : '编辑'}
+                  <Pencil className="w-3 h-3" />{s.status === 'empty' ? uiText("生成") : uiText("编辑")}
                 </button>
                 {s.status !== 'empty' && (
                   <button
                     onClick={() => setImpact(impact === s.id ? null : s.id)}
-                    title="重跑此环节"
+                    title={uiText("重跑此环节")}
                     className={`cinema-btn-ghost !text-[11px] !py-1.5 ${impact === s.id ? '!text-[var(--cinema-amber)] !border-[var(--cinema-amber-deep)]' : ''}`}
                   >
-                    <RefreshCw className="w-3 h-3" />重跑
+                    <RefreshCw className="w-3 h-3" />{uiText("重跑")}
                   </button>
                 )}
               </div>
@@ -514,8 +511,8 @@ export function DirectorConsole({
                 <div className="mt-2 rounded-[3px] bg-[var(--cinema-amber)]/[0.06] border border-[var(--cinema-amber-deep)] p-2">
                   <p className="cinema-mono text-[10px] text-[var(--cinema-amber)] opacity-90 leading-relaxed">
                     {down.length > 0
-                      ? <>重跑「{s.label}」后,下游需重新生成:{down.map(stageLabel).join(' → ')}</>
-                      : <>重跑「{s.label}」(末环节,无下游影响)</>}
+                      ? <>{uiText("重跑「")}{s.label}{uiText("」后,下游需重新生成:")}{down.map(stageLabel).join(' → ')}</>
+                      : <>{uiText("重跑「")}{s.label}{uiText("」(末环节,无下游影响)")}</>}
                   </p>
                   {projectId && (
                     <button
@@ -524,7 +521,7 @@ export function DirectorConsole({
                       className="cinema-btn-primary !text-[10px] !py-1 mt-1.5 disabled:opacity-50"
                     >
                       {rerunning === s.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                      确认重跑此环节
+                      {uiText("确认重跑此环节")}
                     </button>
                   )}
                 </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v9.4.1 / v9.7.14 — 发布就绪徽章 (PublishReadinessBadge).
  *
@@ -65,6 +67,7 @@ function buildDims(b: ReadinessBody): Array<{ label: string; status: DimStatus; 
 }
 
 export function PublishReadinessBadge({ projectId, refreshKey }: { projectId: string; refreshKey?: number }) {
+  const uiText = useWorkbenchText();
   const [body, setBody] = useState<ReadinessBody | null>(null);
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -95,9 +98,9 @@ export function PublishReadinessBadge({ projectId, refreshKey }: { projectId: st
     <div className={`rounded-lg border px-3 py-2.5 ${cfg.cls}`}>
       <div className="flex items-center gap-2">
         <ShieldCheck className="w-3.5 h-3.5 shrink-0 opacity-70" />
-        <span className="text-[10px] uppercase tracking-wider opacity-60">发布就绪门禁</span>
+        <span className="text-[10px] uppercase tracking-wider opacity-60">{uiText("发布就绪门禁")}</span>
         {!gate.ready && (
-          <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">未达发布线</span>
+          <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">{uiText("未达发布线")}</span>
         )}
       </div>
       <div className="flex items-center gap-2 mt-1.5">
@@ -125,7 +128,7 @@ export function PublishReadinessBadge({ projectId, refreshKey }: { projectId: st
       )}
       {gate.weakestShots.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] text-white/40">最弱镜:</span>
+          <span className="text-[10px] text-white/40">{uiText("最弱镜:")}</span>
           {gate.weakestShots.map((s) => (
             <span key={s.shotNumber} className="text-[10px] tabular-nums px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-white/60">#{s.shotNumber} · {s.score}</span>
           ))}

@@ -1,4 +1,6 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { isPrimaryScript } from '@/lib/script-asset';
 import { reviewFits } from '@/lib/text-diff';
@@ -34,6 +36,7 @@ export default function PolishDraftRecovery({
   restore,
   disabled,
 }: Props) {
+  const uiText = useWorkbenchText();
   const key = polishDraftKey(reader, projectId);
   const [draft, setDraft] = useState<PolishDraft | null>(null);
   const [enabled, setEnabled] = useState(false);
@@ -189,7 +192,7 @@ export default function PolishDraftRecovery({
   }
   return (
     <section
-      aria-label="本页原文暂存"
+      aria-label={uiText("本页原文暂存")}
       className="mb-4 rounded-lg border border-white/10 p-3 text-xs leading-relaxed"
     >
       <label className="flex items-center gap-2">
@@ -202,14 +205,13 @@ export default function PolishDraftRecovery({
             setMessage('');
           }}
         />
-        本标签页暂存原文（选填）
+        {uiText("本标签页暂存原文（选填）")}
       </label>
       <p className="mt-1 text-white/70">
-        只暂存左侧正文，明文保存在当前浏览器标签页，会话结束或 24
-        小时后过期。共用设备请勿开启。清空编辑区不会清除暂存。
+        {uiText("只暂存左侧正文，明文保存在当前浏览器标签页，会话结束或 24 小时后过期。共用设备请勿开启。清空编辑区不会清除暂存。")}
       </p>
-      {pending && <p>正在核对服务器，核对期间暂停更新暂存。</p>}
-      {stale && !draft && <p>服务器已更新，请先复制编辑区内容并刷新页面。</p>}
+      {pending && <p>{uiText("正在核对服务器，核对期间暂停更新暂存。")}</p>}
+      {stale && !draft && <p>{uiText("服务器已更新，请先复制编辑区内容并刷新页面。")}</p>}
       {message && (
         <p role="status" className="text-amber-200">
           {message}
@@ -218,15 +220,15 @@ export default function PolishDraftRecovery({
       {draft && ready && (
         <>
           <p className="mt-1">
-            暂存 {draft.text.length} 字 · {new Date(draft.at).toLocaleString()}
+            {uiText("暂存")} {draft.text.length} {uiText("字 ·")} {new Date(draft.at).toLocaleString()}
           </p>
           {conflict && (
             <p role="alert" className="text-amber-200">
-              服务器版本已变化。两份内容均已保留，请对比或将暂存另存为文件。
+              {uiText("服务器版本已变化。两份内容均已保留，请对比或将暂存另存为文件。")}
             </p>
           )}
-          {!verified && !pending && <p>未核对服务器最新状态。</p>}
-          {different && !enabled && <p>编辑区也有改动，为保留两份内容，请先下载暂存。</p>}
+          {!verified && !pending && <p>{uiText("未核对服务器最新状态。")}</p>}
+          {different && !enabled && <p>{uiText("编辑区也有改动，为保留两份内容，请先下载暂存。")}</p>}
           <div className="flex flex-wrap gap-x-3">
             <button
               type="button"
@@ -234,7 +236,7 @@ export default function PolishDraftRecovery({
               disabled={pending}
               onClick={() => void check()}
             >
-              {pending ? '正在核对…' : '核对服务器'}
+              {pending ? uiText("正在核对…") : uiText("核对服务器")}
             </button>
             <button
               type="button"
@@ -242,10 +244,10 @@ export default function PolishDraftRecovery({
               aria-expanded={compare}
               onClick={() => setCompare(!compare)}
             >
-              {compare ? '收起对比' : '对比服务器与暂存'}
+              {compare ? uiText("收起对比") : uiText("对比服务器与暂存")}
             </button>
             <button type="button" className="min-h-9 underline" onClick={download}>
-              另存暂存稿
+              {uiText("另存暂存稿")}
             </button>
             {text !== draft.text && (
               <button
@@ -254,22 +256,22 @@ export default function PolishDraftRecovery({
                 disabled={!!conflict || !verified || different || pending || disabled}
                 onClick={() => restore(draft.text)}
               >
-                恢复到编辑区
+                {uiText("恢复到编辑区")}
               </button>
             )}
             <button
               type="button"
               className="min-h-9 underline"
               onClick={() => {
-                if (window.confirm('只清除本页暂存？编辑区和项目内容不变。')) remove();
+                if (window.confirm(uiText("只清除本页暂存？编辑区和项目内容不变。"))) remove();
               }}
             >
-              清除暂存
+              {uiText("清除暂存")}
             </button>
           </div>
           {compare && (
             <>
-              <p>左侧为最近读取的服务器原文，右侧为本页暂存。润色历史或其他项目字段更新也会触发版本差异。</p>
+              <p>{uiText("左侧为最近读取的服务器原文，右侧为本页暂存。润色历史或其他项目字段更新也会触发版本差异。")}</p>
               {reviewFits(remote.text, draft.text) ? (
                 <DiffPanel
                   before={remote.text}
@@ -279,14 +281,14 @@ export default function PolishDraftRecovery({
                 />
               ) : (
                 <>
-                  <p>行数过多，改为并排展示全文。</p>
+                  <p>{uiText("行数过多，改为并排展示全文。")}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <label>
-                      服务器原文
+                      {uiText("服务器原文")}
                       <textarea className="w-full h-48" readOnly value={remote.text} />
                     </label>
                     <label>
-                      本页暂存
+                      {uiText("本页暂存")}
                       <textarea className="w-full h-48" readOnly value={draft.text} />
                     </label>
                   </div>

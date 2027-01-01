@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { X, WarningCircle as AlertCircle, ArrowsOutSimple as Maximize2, SpeakerHigh as Volume2, SpeakerSlash as VolumeX } from '@phosphor-icons/react';
@@ -28,6 +30,7 @@ function isVideoUrl(url: string): boolean {
 }
 
 export function VideoModal({ open, onOpenChange, src, title }: Props) {
+  const uiText = useWorkbenchText();
   const [videoError, setVideoError] = useState(false);
   const [mounted, setMounted] = useState(false);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -97,7 +100,7 @@ export function VideoModal({ open, onOpenChange, src, title }: Props) {
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title || '视频预览'}
+        aria-label={title || uiText("视频预览")}
         tabIndex={-1}
         className="relative w-[90vw] max-w-5xl rounded-2xl overflow-hidden bg-black border border-white/8 shadow-2xl outline-none"
         style={{ animation: 'zoomIn 0.2s ease' }}
@@ -115,7 +118,7 @@ export function VideoModal({ open, onOpenChange, src, title }: Props) {
                 target="_blank"
                 rel="noopener noreferrer"
                 className="p-2 rounded-lg hover:bg-white/10 transition-colors"
-                title="在新窗口中打开"
+                title={uiText("在新窗口中打开")}
               >
                 <Maximize2 className="w-3.5 h-3.5 text-white/70" />
               </a>
@@ -123,7 +126,7 @@ export function VideoModal({ open, onOpenChange, src, title }: Props) {
             <button
               onClick={handleClose}
               className="p-2 rounded-lg hover:bg-white/20 transition-colors"
-              title="关闭"
+              title={uiText("关闭")}
             >
               <X className="w-4 h-4 text-white" />
             </button>
@@ -145,38 +148,36 @@ export function VideoModal({ open, onOpenChange, src, title }: Props) {
         ) : isVideo && videoError ? (
           <div className="w-full aspect-video bg-black flex flex-col items-center justify-center gap-3 px-8 text-center">
             <AlertCircle className="w-8 h-8 text-yellow-500/60" />
-            <p className="text-sm text-gray-300 font-medium">视频加载失败</p>
+            <p className="text-sm text-gray-300 font-medium">{uiText("视频加载失败")}</p>
             {/* v2.12 fix: 给具体可操作的指引,不要只甩个失败 */}
             <div className="text-xs text-gray-400 leading-relaxed max-w-md">
               {src.startsWith('/api/serve-file?path=') ? (
                 <>
-                  本地合成视频文件已失效。
-                  {src.includes('/tmp/') || src.includes('/var/folders/') ? (
+                  {uiText("本地合成视频文件已失效。")}{src.includes('/tmp/') || src.includes('/var/folders/') ? (
                     <>
                       <br />
                       <span className="text-yellow-300/70">
-                        这是 v2.18.1 之前的老成片 (写在 /tmp 里, 已被系统清理)。
-                        v2.18.1 起新成片写在持久化 data/composed/ 下, 不再消失。
+                        {uiText("这是 v2.18.1 之前的老成片 (写在 /tmp 里, 已被系统清理)。 v2.18.1 起新成片写在持久化 data/composed/ 下, 不再消失。")}
                       </span>
                     </>
                   ) : null}
                   <br />
-                  <span className="text-yellow-300/70">解决方案:回创作工坊重跑该项目, 新成片会自动持久化。</span>
+                  <span className="text-yellow-300/70">{uiText("解决方案:回创作工坊重跑该项目, 新成片会自动持久化。")}</span>
                 </>
               ) : src.includes('minimax') || src.includes('aliyuncs') ? (
                 <>
-                  上游 CDN URL 已过期(Minimax 视频通常 24h 后失效)。
+                  {uiText("上游 CDN URL 已过期(Minimax 视频通常 24h 后失效)。")}
                   <br />
-                  <span className="text-yellow-300/70">解决方案:点项目页"重新生成此镜"重跑视频环节。</span>
+                  <span className="text-yellow-300/70">{uiText("解决方案:点项目页\"重新生成此镜\"重跑视频环节。")}</span>
                 </>
               ) : !src ? (
                 <>
-                  成片地址为空 — 上游视频 API 全部失败(可能是 quota 不足或网络异常)。
+                  {uiText("成片地址为空 — 上游视频 API 全部失败(可能是 quota 不足或网络异常)。")}
                   <br />
-                  <span className="text-yellow-300/70">解决方案:去 /dashboard/billing 检查 Minimax / Veo / Kling 余额,补充后重跑。</span>
+                  <span className="text-yellow-300/70">{uiText("解决方案:去 /dashboard/billing 检查 Minimax / Veo / Kling 余额,补充后重跑。")}</span>
                 </>
               ) : (
-                <>视频源不可访问。可能是 CORS / 文件不存在 / 网络异常。</>
+                <>{uiText("视频源不可访问。可能是 CORS / 文件不存在 / 网络异常。")}</>
               )}
             </div>
             {src && (
@@ -186,7 +187,7 @@ export function VideoModal({ open, onOpenChange, src, title }: Props) {
                 rel="noopener noreferrer"
                 className="text-xs text-blue-400 hover:text-blue-300 underline"
               >
-                在新窗口中打开视频
+                {uiText("在新窗口中打开视频")}
               </a>
             )}
           </div>

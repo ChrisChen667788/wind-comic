@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState, useEffect, useCallback, ReactNode } from 'react';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { createPortal } from 'react-dom';
@@ -37,6 +39,7 @@ interface LightboxProps {
 export function ImageLightboxModal({
   src, title, onClose, onPrev, onNext, hasPrev, hasNext, extraAction,
 }: LightboxProps) {
+  const uiText = useWorkbenchText();
   // v10.3.5 a11y: 焦点陷阱 + Escape(document 级)+ 焦点归还;箭头翻页仍由下方 effect 处理
   const dialogRef = useFocusTrap<HTMLDivElement>(true, onClose);
 
@@ -71,7 +74,7 @@ export function ImageLightboxModal({
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title || '图片预览'}
+        aria-label={title || uiText("图片预览")}
         tabIndex={-1}
         className="relative max-w-[90vw] max-h-[90vh] flex flex-col items-center outline-none"
       >
@@ -80,7 +83,7 @@ export function ImageLightboxModal({
           <button
             onClick={onClose}
             className="text-white/60 hover:text-white transition-colors p-1"
-            aria-label="关闭"
+            aria-label={uiText("关闭")}
           >
             <X className="w-5 h-5" />
           </button>
@@ -95,7 +98,7 @@ export function ImageLightboxModal({
           <button
             onClick={onPrev}
             className="absolute left-[-50px] top-1/2 -translate-y-1/2 p-2 text-white/50 hover:text-white transition-colors"
-            aria-label="上一张"
+            aria-label={uiText("上一张")}
           >
             <ChevronLeft className="w-6 h-6" />
           </button>
@@ -104,7 +107,7 @@ export function ImageLightboxModal({
           <button
             onClick={onNext}
             className="absolute right-[-50px] top-1/2 -translate-y-1/2 p-2 text-white/50 hover:text-white transition-colors"
-            aria-label="下一张"
+            aria-label={uiText("下一张")}
           >
             <ChevronRight className="w-6 h-6" />
           </button>
@@ -139,6 +142,7 @@ interface ZoomableImageProps {
 export function ZoomableImage({
   src, alt, title, className, imgClassName, showHoverIcon = true, children, disabled = false,
 }: ZoomableImageProps) {
+  const uiText = useWorkbenchText();
   const [open, setOpen] = useState(false);
   // v2.19 P1.1: 图片加载失败兜底 — img onError 后切到 placeholder + 重试按钮.
   // retryNonce 加到 src 后做 cache-buster, 避免浏览器复用上次 404 的缓存.
@@ -187,15 +191,15 @@ export function ZoomableImage({
           <div className="w-full h-full bg-black/40 border border-white/10 flex flex-col items-center justify-center gap-1.5 p-2 rounded-[inherit]">
             <ImageOff className="w-5 h-5 text-white/40" />
             <span className="cinema-mono text-[10px] opacity-50 text-center px-2 leading-tight">
-              图片加载失败
+              {uiText("图片加载失败")}
             </span>
             <button
               onClick={handleRetry}
               className="cinema-mono text-[10px] inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 hover:bg-white/15 transition-colors"
-              title="重试加载"
+              title={uiText("重试加载")}
             >
               <RefreshCw className="w-2.5 h-2.5" />
-              重试
+              {uiText("重试")}
             </button>
           </div>
         ) : (

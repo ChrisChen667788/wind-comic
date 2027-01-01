@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * components/project/director-stage-modal (v12.318) — 导演台。
  *
@@ -155,6 +158,8 @@ export function DirectorStageModal({
   onClose: () => void;
   onSaved?: (scene: StageScene) => void;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const positions = useStagePositions(() =>
     initialScene?.camera
       ? initialScene
@@ -474,47 +479,47 @@ export function DirectorStageModal({
     <Dialog open onOpenChange={(o) => { if (!o) closeStage(); }}>
       <DialogContent className="max-w-5xl">
         <DialogHeader>
-          <DialogTitle>{`导演台 · 第 ${shotNumber} 镜${shotTitle ? ` — ${shotTitle}` : ''}`}</DialogTitle>
+          <DialogTitle>{uiFormat('directorStage', { shot: shotNumber }) + (shotTitle ? ` — ${shotTitle}` : '')}</DialogTitle>
           {/* 关闭按钮由 DialogContent 自带 —— v12.318 这里又画了一个,两个 ✕ 叠在右上角(v12.439 实测) */}
         </DialogHeader>
         {readFailed ? (
-          <p role="alert" className="text-xs text-amber-300">没有读到此镜头的已存站位。当前仅供预览，关闭后重新打开再保存。</p>
+          <p role="alert" className="text-xs text-amber-300">{uiText("没有读到此镜头的已存站位。当前仅供预览，关闭后重新打开再保存。")}</p>
         ) : pending ? (
           <div className="flex flex-wrap gap-2 items-center text-xs">
-            <span>本标签页有未保存的机位与布光。恢复后请核对构图，保存后才会用于出片。</span>
+            <span>{uiText("本标签页有未保存的机位与布光。恢复后请核对构图，保存后才会用于出片。")}</span>
             <button type="button" className="rounded border px-2 py-1" onClick={() => {
               setScene(s => ({ ...s, ...pending }));
               setPending(null);
-            }}>恢复机位与布光</button>
+            }}>{uiText("恢复机位与布光")}</button>
             <button type="button" className="rounded border px-2 py-1" onClick={() => {
               if (draftKey) clearCameraDraft(draftKey);
               setPending(null);
-            }}>丢弃草稿</button>
+            }}>{uiText("丢弃草稿")}</button>
           </div>
         ) : changed && draftKey && (
           <p role="status" className="text-xs text-amber-300">
-            {draftState === 'blocked' ? '浏览器无法暂存，请在关闭前保存站位。'
-              : draftState === 'saved' ? '本标签页已暂存机位与布光，人物和道具需另存站位。' : '正在暂存机位与布光…'}
+            {draftState === 'blocked' ? uiText("浏览器无法暂存，请在关闭前保存站位。")
+              : draftState === 'saved' ? uiText("本标签页已暂存机位与布光，人物和道具需另存站位。") : uiText("正在暂存机位与布光…")}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3 text-xs">
-          <label>布光
-            <select aria-label="布光" className="ml-2 rounded border bg-transparent p-1"
+          <label>{uiText("布光")}
+            <select aria-label={uiText("布光")} className="ml-2 rounded border bg-transparent p-1"
               value={scene.lighting ?? ''}
               onChange={e => {
                 const lighting = e.target.value === 'warm' ? 'warm' : e.target.value === 'cool' ? 'cool' : undefined;
                 setScene(s => ({ ...s, lighting }));
               }}>
-              <option value="">中性光</option><option value="warm">暖光</option><option value="cool">冷光</option>
+              <option value="">{uiText("中性光")}</option><option value="warm">{uiText("暖光")}</option><option value="cool">{uiText("冷光")}</option>
             </select>
           </label>
           {shotNumber > 1 && <button type="button" className="rounded border px-2 py-1 disabled:opacity-50"
             onClick={() => copyPreviousSetup()} disabled={copying || saving || sketching}>
-            {copying ? '正在读取…' : '复用上一镜机位与布光'}
+            {copying ? uiText("正在读取…") : uiText("复用上一镜机位与布光")}
           </button>}
           {shotNumber > 1 && <button type="button" className="rounded border px-2 py-1 disabled:opacity-50"
             onClick={() => copyPreviousSetup(true)} disabled={copying || saving || sketching}>只复用上一镜机位</button>}
-          <span className="opacity-70">布光用于 3D 预览与视频提示词</span>
+          <span className="opacity-70">{uiText("布光用于 3D 预览与视频提示词")}</span>
         </div>
 
         <StageLightPanel scene={scene} saved={baseline} change={patch => setScene(s => ({ ...s, ...patch }))} />
@@ -524,7 +529,7 @@ export function DirectorStageModal({
         <div className="grid gap-4 md:grid-cols-2">
           {/* ── 俯视图:拖人、拖机位 ── */}
           <div>
-            <p className="text-[11px] opacity-70 mb-1">俯视图 · 拖动人物或机位摆位 · 拖人物外圈转朝向,双击外圈清除 · 键盘:Tab 选中后方向键 / Q E</p>
+            <p className="text-[11px] opacity-70 mb-1">{uiText("俯视图 · 拖动人物或机位摆位 · 拖人物外圈转朝向,双击外圈清除 · 键盘:Tab 选中后方向键 / Q E")}</p>
             <svg
               ref={svgRef} viewBox={`0 0 ${PW} ${PH}`} className="w-full rounded-md border border-[var(--cinema-border)] touch-none"
               onPointerMove={onPointerMove}
@@ -588,7 +593,7 @@ export function DirectorStageModal({
                       onPointerDown={(e) => { e.stopPropagation(); startDrag(e, { kind: 'facing', id: a.id }); }}
                       onDoubleClick={(e) => { e.stopPropagation(); patchActor(a.id, { facingDeg: undefined }); }}
                     >
-                      <title>拖动转朝向,双击清除</title>
+                      <title>{uiText("拖动转朝向,双击清除")}</title>
                     </circle>
                     {typeof a.facingDeg === 'number' && Number.isFinite(a.facingDeg) && (() => {
                       const r = (a.facingDeg * Math.PI) / 180;
@@ -606,7 +611,7 @@ export function DirectorStageModal({
                 );
               })}
               <g onPointerDown={(e) => startDrag(e, { kind: 'camera' })} style={{ cursor: 'grab', outline: 'none' }}
-                data-camera tabIndex={0} role="button" aria-label="机位:方向键移动(Shift 大步)"
+                data-camera tabIndex={0} role="button" aria-label={uiText("机位:方向键移动(Shift 大步)")}
                 onKeyDown={(e) => onStageKey(e, { kind: 'camera' })}
                 onFocus={() => setFocusId('__camera')} onBlur={() => setFocusId((f) => (f === '__camera' ? null : f))}>
                 {focusId === '__camera' && (
@@ -614,47 +619,47 @@ export function DirectorStageModal({
                     stroke="var(--cinema-amber, #f5b43c)" strokeWidth={2} pointerEvents="none" />
                 )}
                 <circle cx={camPx} cy={camPy} r={8} fill="rgba(80,160,255,0.9)" />
-                <text x={camPx} y={camPy + 20} textAnchor="middle" fontSize={9} fill="currentColor">机位</text>
+                <text x={camPx} y={camPy + 20} textAnchor="middle" fontSize={9} fill="currentColor">{uiText("机位")}</text>
               </g>
             </svg>
 
             <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
-              <label className="flex items-center gap-1">朝向
+              <label className="flex items-center gap-1">{uiText("朝向")}
                 <input type="range" min={-180} max={180} value={scene.camera.yawDeg}
                   onChange={(e) => patchCamera({ yawDeg: Number(e.target.value) })} className="flex-1" />
                 <span className="cinema-mono w-9 text-right">{scene.camera.yawDeg}°</span>
               </label>
-              <label className="flex items-center gap-1">机高
+              <label className="flex items-center gap-1">{uiText("机高")}
                 <input type="range" min={0.2} max={4} step={0.1} value={scene.camera.heightM ?? 1.6}
                   onChange={(e) => patchCamera({ heightM: Number(e.target.value) })} className="flex-1" />
                 <span className="cinema-mono w-11 text-right">{(scene.camera.heightM ?? 1.6).toFixed(1)}m</span>
               </label>
               {/* v12.465:俯仰。修前相机只能平视 ——「高机位」只是把相机抬高,提示词却写俯拍,预览与草图都是平的 */}
-              <label className="flex items-center gap-1">俯仰
-                <input type="range" aria-label="俯仰" min={-80} max={60} step={1} value={pitch}
+              <label className="flex items-center gap-1">{uiText("俯仰")}
+                <input type="range" aria-label={uiText("俯仰")} min={-80} max={60} step={1} value={pitch}
                   onChange={(e) => patchCamera({ pitchDeg: Number(e.target.value) })} className="flex-1" />
                 <span className="cinema-mono w-9 text-right">{pitch}°</span>
               </label>
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => patchCamera({ pitchDeg: aimPitchDeg(framed) })}
                   disabled={!scene.actors.length}
-                  title="让镜头上下对准人物身体中段(抬高或压低机位后用)"
+                  title={uiText("让镜头上下对准人物身体中段(抬高或压低机位后用)")}
                   className="px-1.5 py-0.5 rounded border border-[var(--cinema-border)] text-[10px] disabled:opacity-40">
-                  对准人物
+                  {uiText("对准人物")}
                 </button>
                 <span data-camera-view className="opacity-70 truncate">{cameraViewOf(framed.camera).cn}</span>
               </div>
               {/* v12.462:不能包在 <label> 里 —— label 会把整行文字当成第一个按钮(18mm)的名字,
                   点「焦距」二字或右边的视角读数都会触发 18mm,焦距被悄悄改掉(真浏览器走查撞到) */}
-              <div role="group" aria-label="焦距" className="col-span-2 flex items-center gap-1">
-                <span>焦距</span>
+              <div role="group" aria-label={uiText("焦距")} className="col-span-2 flex items-center gap-1">
+                <span>{uiText("焦距")}</span>
                 {LENSES.map((l) => (
                   <button key={l} type="button" aria-pressed={scene.camera.lens === l} onClick={() => patchCamera({ lens: l })}
                     className={`px-1.5 py-0.5 rounded border text-[10px] ${scene.camera.lens === l ? 'border-[var(--cinema-amber)]' : 'border-[var(--cinema-border)] opacity-60'}`}>
                     {l}mm
                   </button>
                 ))}
-                <span className="cinema-mono opacity-60 ml-auto">{fov.toFixed(0)}° 视角</span>
+                <span className="cinema-mono opacity-60 ml-auto">{fov.toFixed(0)}{uiText("° 视角")}</span>
               </div>
               <StageCameraPath shotNumber={shotNumber} scene={framed} camera={scene.camera} path={scene.cameraPath}
                 edit={cameraPath=>setScene(s=>({...s,cameraPath}))}
@@ -667,7 +672,7 @@ export function DirectorStageModal({
                 {scene.actors.map((a) => (
                   <div key={a.id} className="flex flex-wrap items-center gap-1" data-pose-row={a.id}>
                     <input
-                      aria-label={`${a.name || a.id} 的名字`}
+                      aria-label={uiFormat('actorName', { name: a.name || a.id })}
                       value={a.name ?? ''}
                       maxLength={STAGE_NAME_MAX}
                       placeholder={a.id}
@@ -675,12 +680,12 @@ export function DirectorStageModal({
                       className="w-[6rem] bg-transparent border border-[var(--cinema-border)] rounded px-1 py-0.5 text-[11px]"
                     />
                     <select
-                      aria-label={`${a.name || a.id} 的姿态`}
+                      aria-label={uiFormat('actorPose', { name: a.name || a.id })}
                       value={a.posePreset ?? ''}
                       onChange={(e) => patchActor(a.id, { posePreset: (e.target.value || undefined) as PosePresetId | undefined })}
                       className="flex-1 bg-transparent border border-[var(--cinema-border)] rounded px-1 py-0.5 text-[11px]"
                     >
-                      <option value="">姿态未设(不进提示词)</option>
+                      <option value="">{uiText("姿态未设(不进提示词)")}</option>
                       {(Object.keys(POSE_PRESETS) as PosePresetId[]).map((id) => (
                         <option key={id} value={id}>{POSE_PRESETS[id].cn}</option>
                       ))}
@@ -691,7 +696,7 @@ export function DirectorStageModal({
                       onRead={(v) => patchActor(a.id, { posePreset: v.posePreset, ...(v.facingDeg !== undefined ? { facingDeg: v.facingDeg } : {}) })}
                     />
                     <button type="button" onClick={() => removeActor(a.id)} disabled={scene.actors.length <= 1 || actorLocked(a.id)}
-                      aria-label={`移除 ${a.name || a.id}`} title={scene.actors.length <= 1 ? '至少留一个人' : '从这一镜的舞台上移除'}
+                      aria-label={uiFormat('removeActor', { name: a.name || a.id })} title={scene.actors.length <= 1 ? uiText("至少留一个人") : uiText("从这一镜的舞台上移除")}
                       className="p-0.5 rounded border border-[var(--cinema-border)] opacity-70 hover:opacity-100 disabled:opacity-30">
                       <X size={11} />
                     </button>
@@ -699,7 +704,7 @@ export function DirectorStageModal({
                 ))}
                 {/* v12.462:加人。剧本里这镜有、台上还没有的角色优先给出来,一点就加 */}
                 <div className="flex flex-wrap items-center gap-1 pt-1" data-cast-add>
-                  {missingCast.length > 0 && <span className="opacity-60">剧本里这镜还有:</span>}
+                  {missingCast.length > 0 && <span className="opacity-60">{uiText("剧本里这镜还有:")}</span>}
                   {missingCast.map((n) => (
                     <button key={n} type="button" onClick={() => addActor(n)} disabled={scene.actors.length >= STAGE_MAX_ACTORS}
                       className="px-1.5 py-0.5 rounded border border-[var(--cinema-amber)] text-[10px] disabled:opacity-40">
@@ -707,9 +712,9 @@ export function DirectorStageModal({
                     </button>
                   ))}
                   <button type="button" onClick={() => addActor()} disabled={scene.actors.length >= STAGE_MAX_ACTORS}
-                    title={scene.actors.length >= STAGE_MAX_ACTORS ? `一镜最多 ${STAGE_MAX_ACTORS} 个人物` : '加一个人物到舞台上'}
+                    title={scene.actors.length >= STAGE_MAX_ACTORS ? `一镜最多 ${STAGE_MAX_ACTORS} 个人物` : uiText("加一个人物到舞台上")}
                     className="flex items-center gap-0.5 px-1.5 py-0.5 rounded border border-[var(--cinema-border)] text-[10px] disabled:opacity-40">
-                    <Plus size={10} /> 添加人物
+                    <Plus size={10} /> {uiText("添加人物")}
                   </button>
                 </div>
               </div>
@@ -718,14 +723,14 @@ export function DirectorStageModal({
 
           {/* ── 相机视角预览 + 体检 ── */}
           <div>
-            <div className="mb-1 flex items-center gap-1 text-[11px]" role="tablist" aria-label="预览方式">
+            <div className="mb-1 flex items-center gap-1 text-[11px]" role="tablist" aria-label={uiText("预览方式")}>
               {PREVIEW_MODES.filter((m) => gl || m.id === '2d').map((m) => (
                 <button key={m.id} role="tab" aria-selected={preview === m.id} onClick={() => setPreview(m.id)}
                   className={`px-1.5 py-0.5 rounded border text-[10px] ${preview === m.id ? 'border-[var(--cinema-amber)]' : 'border-[var(--cinema-border)] opacity-60'}`}>
                   {m.label}
                 </button>
               ))}
-              <span className="ml-auto opacity-60">{preview === 'orbit' ? '拖人物/机位摆位 · 右键平移' : `画幅 ${framed.aspect || '未设'} · 与最终草图同一套几何`}</span>
+              <span className="ml-auto opacity-60">{preview === 'orbit' ? uiText("拖人物/机位摆位 · 右键平移") : `画幅 ${framed.aspect || '未设'} · 与最终草图同一套几何`}</span>
             </div>
             {!gl && <div className="mb-2 flex flex-wrap items-center gap-2 text-xs">
               <button type="button" className="rounded border px-2 py-1" onClick={() => {
@@ -753,7 +758,7 @@ export function DirectorStageModal({
 
             <div className="mt-2 space-y-1 text-[11px]">
               {issues.length === 0 ? (
-                <p className="opacity-60">构图无告警</p>
+                <p className="opacity-60">{uiText("构图无告警")}</p>
               ) : issues.map((i, k) => (
                 <p key={k} className="flex items-start gap-1 text-[var(--cinema-amber)]">
                   <Warning size={12} className="mt-0.5 shrink-0" />{i.message}
@@ -762,7 +767,7 @@ export function DirectorStageModal({
               {description && <p className="opacity-75 leading-snug">{description}</p>}
               {directive && (
                 <details className="opacity-60">
-                  <summary className="cursor-pointer">会进提示词的那句(英文)</summary>
+                  <summary className="cursor-pointer">{uiText("会进提示词的那句(英文)")}</summary>
                   <code className="block mt-1 text-[10px] break-all">{directive}</code>
                 </details>
               )}
@@ -779,7 +784,7 @@ export function DirectorStageModal({
           <figure className="mt-2" data-sketch-mode={sketch.mode}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             {/* v12.439:草图随项目画幅出竖图后,`w-full` 会把 540×960 撑到整屏高 —— 限高、宽度随比例 */}
-            <img src={sketch.url} alt={`第 ${shotNumber} 镜${sketch.mode === 'stage' ? '布局' : '构图'}草图`} className="mx-auto block max-h-[420px] w-auto max-w-full rounded-md border border-[var(--cinema-border)]" />
+            <img src={sketch.url} alt={uiFormat(sketch.mode === 'stage' ? 'stageSketch' : 'compositionSketch', { shot: shotNumber })} className="mx-auto block max-h-[420px] w-auto max-w-full rounded-md border border-[var(--cinema-border)]" />
             <figcaption className="mt-1 text-center text-[10px] opacity-60">{SKETCH_SOURCE[sketch.mode] || SKETCH_SOURCE.set}</figcaption>
           </figure>
         )}
@@ -787,12 +792,12 @@ export function DirectorStageModal({
         <div className="mt-3 flex items-center gap-2">
           <button onClick={save} disabled={saving || sketching || readFailed || !!pending}
             className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[12px] disabled:opacity-50">
-            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} 保存站位
+            {saving ? <Loader2 size={13} className="animate-spin" /> : <Save size={13} />} {uiText("保存站位")}
           </button>
           <button onClick={renderSketch} disabled={saving || sketching || readFailed || !!pending}
             className="flex items-center gap-1 px-3 py-1.5 rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] text-[12px] disabled:opacity-50"
-            title="按当前舞台渲一张布局草图(不调引擎、不花钱)">
-            {sketching ? <Loader2 size={13} className="animate-spin" /> : <ImageIcon size={13} />} 渲布局草图
+            title={uiText("按当前舞台渲一张布局草图(不调引擎、不花钱)")}>
+            {sketching ? <Loader2 size={13} className="animate-spin" /> : <ImageIcon size={13} />} {uiText("渲布局草图")}
           </button>
           {msg && <span className="text-[11px] opacity-75">{msg}</span>}
         </div>

@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * CameoStoryboardWidgets — 分镜 tab 上的 Cameo 一致性可视化套件 (Sprint A.4)
  *
@@ -52,6 +55,8 @@ const PALETTE = {
 // ────────────────────────────────────────────────
 
 export function CameoBadge({ data }: { data: CameoData }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [showPopover, setShowPopover] = useState(false);
   const lvl = classify(data.cameoScore);
   // 没分数也不渲染 (避免空徽章污染卡片)
@@ -64,8 +69,8 @@ export function CameoBadge({ data }: { data: CameoData }) {
       <button
         onClick={(e) => { e.stopPropagation(); e.preventDefault(); setShowPopover((v) => !v); }}
         className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-semibold border backdrop-blur-sm shadow-sm hover:scale-105 transition-transform ${p.bg} ${p.text} ${p.border}`}
-        aria-label={`Cameo 一致性: ${data.cameoScore ?? '—'}/100`}
-        title={`Cameo 一致性: ${data.cameoScore ?? '—'}/100`}
+        aria-label={uiFormat('cameoScore', { score: data.cameoScore ?? '—' })}
+        title={uiFormat('cameoScore', { score: data.cameoScore ?? '—' })}
       >
         <Activity className="w-2.5 h-2.5" />
         {typeof data.cameoScore === 'number' ? data.cameoScore : '—'}
@@ -84,7 +89,7 @@ export function CameoBadge({ data }: { data: CameoData }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-2">
-              <span className={`text-[11px] tracking-widest uppercase ${p.text}`}>Cameo 一致性</span>
+              <span className={`text-[11px] tracking-widest uppercase ${p.text}`}>{uiText("Cameo 一致性")}</span>
               <button
                 onClick={(e) => { e.stopPropagation(); e.preventDefault(); setShowPopover(false); }}
                 className="p-0.5 rounded hover:bg-white/10 text-white/40 hover:text-white"
@@ -140,18 +145,18 @@ export function CameoBadge({ data }: { data: CameoData }) {
               {data.cameoRetried ? (
                 <li className="flex items-center gap-1.5">
                   <Repeat className="w-3 h-3 text-violet-300" />
-                  <span>已自动重生 {data.cameoAttempts ?? 2} 次</span>
+                  <span>{uiText("已自动重生")} {data.cameoAttempts ?? 2} {uiText("次")}</span>
                 </li>
               ) : (
                 <li className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3 h-3 text-white/40" />
-                  <span>首次生成达标</span>
+                  <span>{uiText("首次生成达标")}</span>
                 </li>
               )}
               {typeof data.cameoFinalCw === 'number' ? (
                 <li className="flex items-center gap-1.5">
                   <Activity className="w-3 h-3 text-white/40" />
-                  <span>最终 cw = {data.cameoFinalCw}</span>
+                  <span>{uiText("最终 cw =")} {data.cameoFinalCw}</span>
                 </li>
               ) : null}
             </ul>
@@ -173,6 +178,8 @@ export function CameoSummary({
   onBatchRetry: (lowScoreShotNumbers: number[]) => void;
   batchRetrying: boolean;
 }) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const stats = useMemo(() => {
     const scored = storyboards.filter((sb) => typeof sb.data?.cameoScore === 'number');
     const total = storyboards.length;
@@ -199,7 +206,7 @@ export function CameoSummary({
     if (stats.total > 0) {
       return (
         <div className="mb-3 px-3 py-2 rounded-lg bg-white/3 border border-white/8 text-[11px] text-white/45 leading-relaxed">
-          本项目分镜暂无 Cameo 一致性评分(早于 v2.12 创建 / 未配置 OPENAI_API_KEY)
+          {uiText("本项目分镜暂无 Cameo 一致性评分(早于 v2.12 创建 / 未配置 OPENAI_API_KEY)")}
         </div>
       );
     }
@@ -215,18 +222,18 @@ export function CameoSummary({
       <div className="flex items-center gap-1.5">
         <Activity className="w-3.5 h-3.5 text-violet-300 [.cinema-page_&]:text-[var(--cinema-amber)]" />
         <span className="text-[11px] text-violet-200 tracking-widest uppercase [.cinema-page_&]:cinema-eyebrow [.cinema-page_&]:text-[var(--cinema-amber)] [.cinema-page_&]:opacity-90">
-          <span className="[.cinema-page_&]:hidden">Cameo 一致性</span>
-          <span className="hidden [.cinema-page_&]:inline">CAMEO · 一致性仪表</span>
+          <span className="[.cinema-page_&]:hidden">{uiText("Cameo 一致性")}</span>
+          <span className="hidden [.cinema-page_&]:inline">{uiText("CAMEO · 一致性仪表")}</span>
         </span>
       </div>
       <div className="text-[12px] text-white/85 [.cinema-page_&]:cinema-mono [.cinema-page_&]:text-[var(--cinema-text-2)]">
         <span className="[.cinema-page_&]:opacity-50 [.cinema-page_&]:tracking-widest [.cinema-page_&]:text-[10px] [.cinema-page_&]:mr-1">SHOTS</span>
         <span className="font-semibold tabular-nums [.cinema-page_&]:text-[var(--cinema-text)]">{stats.total}</span>
-        <span className="[.cinema-page_&]:hidden"> 镜</span>
+        <span className="[.cinema-page_&]:hidden"> {uiText("镜")}</span>
       </div>
       <div className="flex items-center gap-1 text-[12px]">
         <span className="text-white/50 [.cinema-page_&]:cinema-eyebrow [.cinema-page_&]:tracking-widest">
-          <span className="[.cinema-page_&]:hidden">平均</span>
+          <span className="[.cinema-page_&]:hidden">{uiText("平均")}</span>
           <span className="hidden [.cinema-page_&]:inline">AVG</span>
         </span>
         <span className={`font-bold tabular-nums ${ap.text} [.cinema-page_&]:cinema-mono`}>{stats.avg}</span>
@@ -237,7 +244,7 @@ export function CameoSummary({
           <AlertTriangle className="w-3.5 h-3.5" />
           <span>
             <span className="font-semibold tabular-nums [.cinema-page_&]:cinema-mono">{stats.lowCount}</span>
-            <span className="[.cinema-page_&]:hidden"> 镜需重生</span>
+            <span className="[.cinema-page_&]:hidden"> {uiText("镜需重生")}</span>
             <span className="hidden [.cinema-page_&]:inline opacity-75 ml-1 cinema-mono text-[10px] tracking-wider">BELOW THRESHOLD</span>
           </span>
         </div>
@@ -246,7 +253,7 @@ export function CameoSummary({
         <div className="flex items-center gap-1 text-[11px] text-violet-200/70 [.cinema-page_&]:text-[var(--cinema-text-2)] [.cinema-page_&]:cinema-mono">
           <Repeat className="w-3 h-3" />
           <span>
-            <span className="[.cinema-page_&]:hidden">本次已自动重生 {stats.retriedCount} 镜</span>
+            <span className="[.cinema-page_&]:hidden">{uiText("本次已自动重生")} {stats.retriedCount} {uiText("镜")}</span>
             <span className="hidden [.cinema-page_&]:inline">RETRIED · {stats.retriedCount}</span>
           </span>
         </div>
@@ -256,25 +263,25 @@ export function CameoSummary({
           onClick={() => onBatchRetry(stats.lowShotNumbers)}
           disabled={batchRetrying}
           className="ml-auto px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 disabled:opacity-40 disabled:cursor-not-allowed text-[11.5px] text-violet-100 border border-violet-500/35 transition-colors flex items-center gap-1.5 [.cinema-page_&]:rounded-none [.cinema-page_&]:bg-[var(--cinema-amber)] [.cinema-page_&]:hover:bg-[#D6B270] [.cinema-page_&]:text-black [.cinema-page_&]:border-[var(--cinema-amber)] [.cinema-page_&]:font-semibold"
-          title={`触发 cameo 自动重生流程, 加强 cw 重画这 ${stats.lowCount} 镜`}
+          title={uiFormat('retryCameo', { count: stats.lowCount })}
         >
           {batchRetrying ? (
             <>
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              <span className="[.cinema-page_&]:hidden">重生中…</span>
+              <span className="[.cinema-page_&]:hidden">{uiText("重生中…")}</span>
               <span className="hidden [.cinema-page_&]:inline cinema-mono tracking-wider">RETRYING…</span>
             </>
           ) : (
             <>
               <Repeat className="w-3.5 h-3.5" />
-              <span className="[.cinema-page_&]:hidden">批量重生 ({stats.lowCount})</span>
+              <span className="[.cinema-page_&]:hidden">{uiText("批量重生 (")}{stats.lowCount})</span>
               <span className="hidden [.cinema-page_&]:inline cinema-mono tracking-wider">▶ BATCH RETRY · {stats.lowCount}</span>
             </>
           )}
         </button>
       ) : (
         <span className="ml-auto text-[10.5px] text-emerald-300/70 [.cinema-page_&]:text-[var(--cinema-green)] [.cinema-page_&]:cinema-mono [.cinema-page_&]:tracking-wider">
-          <span className="[.cinema-page_&]:hidden">✓ 所有镜头已达标</span>
+          <span className="[.cinema-page_&]:hidden">{uiText("✓ 所有镜头已达标")}</span>
           <span className="hidden [.cinema-page_&]:inline">✓ ALL SHOTS PASS</span>
         </span>
       )}
@@ -295,6 +302,7 @@ function CameoDashboard({
   storyboards: Array<{ data?: CameoData; shotNumber?: number }>;
   stats: { evaluated: number; avg: number | null; lowCount: number; retriedCount: number };
 }) {
+  const uiText = useWorkbenchText();
   // 准备 BarList 数据
   const items = useMemo(() => {
     return storyboards
@@ -365,7 +373,7 @@ function CameoDashboard({
       {/* 右:per-shot bar list */}
       <div className="min-w-0">
         <div className="flex items-center justify-between mb-1.5">
-          <span className="cinema-eyebrow tracking-widest">PER-SHOT · 最弱镜头优先</span>
+          <span className="cinema-eyebrow tracking-widest">{uiText("PER-SHOT · 最弱镜头优先")}</span>
           <span className="cinema-mono text-[10px] opacity-50">click → jump</span>
         </div>
         <CameoBarList items={items} threshold={75} onClickShot={scrollToShot} maxRows={12} />

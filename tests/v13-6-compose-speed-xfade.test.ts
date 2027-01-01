@@ -130,7 +130,7 @@ describe('v13.6 · 真跑:四镜、其中一镜被调速,必须走完整合成(�
 
     const r = await composeVideo({ clips, aspect: '16:9' });
     produced.push(r.outputPath);
-    expect(path.basename(r.outputPath)).toMatch(/^final-\d+\.mp4$/);
+    expect(path.basename(r.outputPath)).toMatch(/^final-\d+-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\.mp4$/i);
     expect(fs.statSync(r.outputPath).size, '0 字节 = 合成失败').toBeGreaterThan(10_000);
 
     // 窗口自证:这条用例必须真的经过了变速分支,否则它证明不了任何事

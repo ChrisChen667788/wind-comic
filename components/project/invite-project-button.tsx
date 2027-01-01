@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v3.x — InviteProjectButton: 项目 nav bar 上的邀请按钮 + popover.
  *
@@ -60,6 +63,8 @@ const ROLE_LABEL: Record<ProjectRole, string> = {
 };
 
 export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [data, setData] = useState<InviteData | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,14 +117,14 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
       } catch { /* ignore */ }
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '失败');
+      setError(e instanceof Error ? e.message : uiText("失败"));
     } finally {
       setBusy(false);
     }
   };
 
   const revokeToken = async (token: string) => {
-    if (!confirm('吊销这个邀请链接? 之后此链接将无效.')) return;
+    if (!confirm(uiText("吊销这个邀请链接? 之后此链接将无效."))) return;
     try {
       const res = await fetch(
         `/api/projects/${encodeURIComponent(projectId)}/invite?token=${encodeURIComponent(token)}`,
@@ -154,7 +159,7 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
     <Popover onOpenChange={open=>{if(open)void refresh()}}>
       <PopoverTrigger
         className="cinema-btn-ghost cinema-btn !p-2 inline-flex items-center gap-1.5"
-        title="邀请协作者"
+        title={uiText("邀请协作者")}
       >
         <UserPlus className="w-4 h-4" />
         {data && data.collaborators.length > 0 && (
@@ -187,7 +192,7 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
         {/* 当前协作者 */}
         {data && data.collaborators.length > 0 && (
           <div className="space-y-1">
-            <div className="cinema-mono text-[10px] opacity-60">已加入 ({data.collaborators.length})</div>
+            <div className="cinema-mono text-[10px] opacity-60">{uiText("已加入 (")}{data.collaborators.length})</div>
             {data.collaborators.map((c) => (
               <div key={c.id} className="flex flex-wrap items-center gap-2 px-2 py-1.5 rounded bg-white/5">
                 {c.userAvatarUrl ? (
@@ -217,7 +222,7 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
 
         {/* 创建新邀请 */}
         <div className="space-y-2 pt-2 border-t border-white/5">
-          <div className="cinema-mono text-[10px] opacity-60">生成新邀请链接</div>
+          <div className="cinema-mono text-[10px] opacity-60">{uiText("生成新邀请链接")}</div>
           <div className="flex items-center gap-2">
             <select
               aria-label="邀请角色" value={role}
@@ -233,10 +238,10 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
               onChange={(e) => setExpiresInDays(e.target.value)}
               className="cinema-mono text-[10px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded px-1.5 py-1"
             >
-              <option value="1">1 天</option>
-              <option value="7">7 天</option>
-              <option value="30">30 天</option>
-              <option value="0">永久</option>
+              <option value="1">{uiText("1 天")}</option>
+              <option value="7">{uiText("7 天")}</option>
+              <option value="30">{uiText("30 天")}</option>
+              <option value="0">{uiText("永久")}</option>
             </select>
           </div>
           <button
@@ -245,14 +250,14 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
             className="cinema-btn cinema-btn-primary w-full !text-[11px] inline-flex items-center justify-center gap-1.5 disabled:opacity-40"
           >
             {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <UserPlus className="w-3 h-3" />}
-            生成 + 复制链接
+            {uiText("生成 + 复制链接")}
           </button>
         </div>
 
         {/* 已生成的 token 列表 */}
         {data && data.tokens.length > 0 && (
           <div className="space-y-1 pt-2 border-t border-white/5">
-            <div className="cinema-mono text-[10px] opacity-60">已发的链接 ({data.tokens.length})</div>
+            <div className="cinema-mono text-[10px] opacity-60">{uiText("已发的链接 (")}{data.tokens.length})</div>
             {data.tokens.map((t, index) => {
               const isCopied = copiedToken === t.token;
               return (
@@ -261,20 +266,20 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
                   <span className="cinema-mono text-[10px] opacity-70 flex-1 truncate" title={new Date(t.createdAt).toLocaleString()}>
                     #{data.tokens.length-index} · {new Date(t.createdAt).toLocaleTimeString()}
                   </span>
-                  <span className="cinema-mono text-[9px] opacity-50" title={`${t.viewCount} 次访问, ${t.acceptCount} 次接受`}>
+                  <span className="cinema-mono text-[9px] opacity-50" title={uiFormat('inviteStats', { views: t.viewCount, accepted: t.acceptCount })}>
                     👁{t.viewCount} ✓{t.acceptCount}
                   </span>
                   <button
                     onClick={() => copyUrl(t.url, t.token)}
                     className="opacity-60 hover:opacity-100"
-                    title="复制链接"
+                    title={uiText("复制链接")}
                   >
                     {isCopied ? <Check className="w-3 h-3 text-[var(--cinema-green)]" /> : <Copy className="w-3 h-3" />}
                   </button>
                   <button
                     onClick={() => revokeToken(t.token)}
                     className="opacity-60 hover:opacity-100 hover:text-[var(--cinema-red)]"
-                    title="吊销链接"
+                    title={uiText("吊销链接")}
                   >
                     <Trash2 className="w-3 h-3" />
                   </button>
@@ -290,7 +295,7 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
         {loading && (
           <div className="cinema-mono text-[10px] opacity-50 inline-flex items-center gap-1">
             <Loader2 className="w-2.5 h-2.5 animate-spin" />
-            加载中
+            {uiText("加载中")}
           </div>
         )}
       </PopoverContent>

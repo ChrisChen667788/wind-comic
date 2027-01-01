@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useProjectWorkspaceStore } from '@/lib/store';
 import { useMemo } from 'react';
 import { STAGE_WEIGHTS, calculateOverallProgress, type StageProgress } from '@/lib/progress-calculator';
@@ -34,6 +36,7 @@ const STAGE_LABELS: Record<keyof typeof STAGE_WEIGHTS, string> = {
  * 替代原先"每节点独立进度条"的散乱展示。
  */
 export function OverallProgressBar() {
+  const uiText = useWorkbenchText();
   const nodes = useProjectWorkspaceStore(s => s.nodes);
   const isProducing = useProjectWorkspaceStore(s => s.isProducing);
 
@@ -73,7 +76,7 @@ export function OverallProgressBar() {
         </div>
         {runningStages.length > 1 && (
           <div className="shrink-0 text-[10px] text-white/30">
-            并行 {runningStages.length} 阶段
+            {uiText("并行")} {runningStages.length} {uiText("阶段")}
           </div>
         )}
       </div>

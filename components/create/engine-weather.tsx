@@ -1,6 +1,8 @@
 'use client';
 import { limitAdvice, productionLimit } from '@/lib/production-limit';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * 引擎天气条(v12.149.0)—— 创作前让用户知道哪路引擎不健康,而不是开机后黑箱降级。
  *
@@ -48,6 +50,7 @@ export function weatherSegments(
 }
 
 export function EngineWeather() {
+  const uiText = useWorkbenchText();
   const [segs, setSegs] = useState<string[]>([]);
   const load = useCallback(async () => {
     try {
@@ -71,7 +74,7 @@ export function EngineWeather() {
         <ul className="my-1 space-y-1">{segs.map((seg, i) => <li key={i}>{seg}</li>)}</ul>
         <p>达到预算硬上限时会停止调用。</p>
       </div>
-      <button type="button" onClick={() => void load()} className="ml-auto shrink-0 opacity-60 hover:opacity-100" title="刷新">↻</button>
+      <button type="button" onClick={() => void load()} className="ml-auto shrink-0 opacity-60 hover:opacity-100" title={uiText("刷新")}>↻</button>
     </div>
   );
 }

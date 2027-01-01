@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { PipelineNodeData } from '@/types/agents';
@@ -15,6 +17,7 @@ const CAMERA_ICONS: Record<string, string> = {
 };
 
 function StoryboardNodeComponent({ data }: NodeProps) {
+  const uiText = useWorkbenchText();
   const d = data as unknown as PipelineNodeData;
   const storyboards = latestStoryboardByShot(d.assets); // v13.10:每镜一张(选行口径见 lib/storyboard-latest)
   // v12.144:分镜面板 —— 同镜草图(草图锁模式产出)按 shotNumber 关联,卡内并排展示
@@ -40,12 +43,11 @@ function StoryboardNodeComponent({ data }: NodeProps) {
         </div>
         <div className="flex-1">
           <div className="text-sm font-semibold text-white flex items-center gap-2">
-            分镜师
-            {d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
+            {uiText("分镜师")}{d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
             {d.status === 'completed' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />}
             {d.status === 'pending' && <Clock className="w-3.5 h-3.5 text-gray-500" />}
           </div>
-          <div className="text-[11px] text-gray-400">分镜脚本 · 镜头语言设计</div>
+          <div className="text-[11px] text-gray-400">{uiText("分镜脚本 · 镜头语言设计")}</div>
         </div>
         {d.status === 'running' && <span className="text-[10px] text-green-400 font-medium">{d.progress}%</span>}
       </div>
@@ -90,7 +92,7 @@ function StoryboardNodeComponent({ data }: NodeProps) {
                     )}
                     {sketchByShot.get(sb.shotNumber as number) && (
                       /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={sketchByShot.get(sb.shotNumber as number)} alt="构图草图" title="构图草图(草图锁)" className="h-20 w-14 rounded-lg border border-cyan-500/30 object-contain bg-black shrink-0 opacity-80" />
+                      <img src={sketchByShot.get(sb.shotNumber as number)} alt={uiText("构图草图")} title={uiText("构图草图(草图锁)")} className="h-20 w-14 rounded-lg border border-cyan-500/30 object-contain bg-black shrink-0 opacity-80" />
                     )}
                   </div>
                 )}
@@ -125,7 +127,7 @@ function StoryboardNodeComponent({ data }: NodeProps) {
                       const ms = scriptShots.find((s) => s.shotNumber === sb.shotNumber)?.mustShow;
                       return Array.isArray(ms) && ms.length ? (
                         <div className="flex gap-1.5 text-[10px] leading-snug pt-0.5">
-                          <span className="shrink-0 text-yellow-400/90">必现</span>
+                          <span className="shrink-0 text-yellow-400/90">{uiText("必现")}</span>
                           <span className="text-yellow-200/70 min-w-0">{ms.join(' · ')}</span>
                         </div>
                       ) : null;
@@ -146,7 +148,7 @@ function StoryboardNodeComponent({ data }: NodeProps) {
         </div>
       ) : (
         <div className="text-center py-6 text-gray-500 text-xs">
-          {d.status === 'pending' ? '等待场景设计完成...' : d.status === 'running' ? '分镜脚本编写中...' : ''}
+          {d.status === 'pending' ? uiText("等待场景设计完成...") : d.status === 'running' ? uiText("分镜脚本编写中...") : ''}
         </div>
       )}
 

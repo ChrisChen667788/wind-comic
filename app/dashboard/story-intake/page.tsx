@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v6.2.1 — 长篇拆解工作台 UI.
  * 粘贴长篇小说/剧本 → 自动分集预览 + 叙事模式选择 → 逐集送入创作工坊 (orchestrator).
@@ -22,6 +24,7 @@ import {
 const BATCH_KEY = 'qfmj-season-batch';
 
 export default function StoryIntakePage() {
+  const uiText = useWorkbenchText();
   const router = useRouter();
   const [text, setText] = useState('');
   const [mode, setMode] = useState<NarrationMode>('dialogue');
@@ -120,34 +123,34 @@ export default function StoryIntakePage() {
       <div className="mb-6">
         <h2 className="text-2xl font-bold flex items-center gap-2">
           <ScrollText className="w-6 h-6 text-amber-400" />
-          长篇拆解
+          {uiText("长篇拆解")}
         </h2>
         <p className="text-sm text-[var(--muted)] mt-1">
-          粘贴长篇小说 / 剧本 → 自动分集 + 选叙事模式 → 逐集送入创作工坊
+          {uiText("粘贴长篇小说 / 剧本 → 自动分集 + 选叙事模式 → 逐集送入创作工坊")}
         </p>
         {/* v12.194:AI 问书 */}
         <div className="mt-3 flex items-center gap-3">
           <button onClick={askBook} disabled={analyzing || totalChars < 500} className="px-3 py-1.5 rounded-lg text-[12px] border border-amber-500/30 text-amber-300 hover:bg-amber-500/10 disabled:opacity-40">
-            {analyzing ? '📖 通读中…' : '📖 AI 问书(人物关系/设定/高光)'}
+            {analyzing ? uiText("📖 通读中…") : uiText("📖 AI 问书(人物关系/设定/高光)")}
           </button>
-          {profile?.sampledOnly && <span className="text-[10px] text-gray-500">超长文本已三段采样(开头/中段/结尾)</span>}
+          {profile?.sampledOnly && <span className="text-[10px] text-gray-500">{uiText("超长文本已三段采样(开头/中段/结尾)")}</span>}
         </div>
         {profile && !profile.error && (
           <div className="mt-3 grid md:grid-cols-3 gap-3 text-[11px]">
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-              <div className="font-medium mb-1.5">👤 人物({(profile.characters || []).length})</div>
+              <div className="font-medium mb-1.5">{uiText("👤 人物(")}{(profile.characters || []).length})</div>
               {(profile.characters || []).slice(0, 8).map((c: any) => (
                 <div key={c.name} className="mb-1.5"><span className="text-amber-300">{c.name}</span> <span className="opacity-50">{c.role}</span><div className="opacity-70">{c.traits}</div><div className="opacity-50">{c.relationships}</div></div>
               ))}
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-              <div className="font-medium mb-1.5">🗺 设定({(profile.settings || []).length})</div>
+              <div className="font-medium mb-1.5">{uiText("🗺 设定(")}{(profile.settings || []).length})</div>
               {(profile.settings || []).slice(0, 10).map((x: any) => (
                 <div key={x.term} className="mb-1"><span className="text-cyan-300">{x.term}</span> <span className="opacity-70">{x.definition}</span></div>
               ))}
             </div>
             <div className="bg-white/5 border border-white/10 rounded-xl p-3">
-              <div className="font-medium mb-1.5">✨ 高光({(profile.highlights || []).length})</div>
+              <div className="font-medium mb-1.5">{uiText("✨ 高光(")}{(profile.highlights || []).length})</div>
               {(profile.highlights || []).slice(0, 8).map((h: any, i: number) => (
                 <div key={i} className="mb-1.5"><div className="opacity-90">{h.scene}</div><div className="opacity-50">{h.why} · {h.positionHint}</div></div>
               ))}
@@ -164,20 +167,20 @@ export default function StoryIntakePage() {
         return (
           <div className="mb-5 rounded-2xl border border-amber-500/30 bg-amber-500/[0.06] p-4">
             <div className="flex items-center justify-between mb-2">
-              <p className="text-sm font-medium text-white flex items-center gap-1.5"><ListChecks className="w-4 h-4 text-amber-400" />整季批量 · {batch.modeLabel}</p>
-              <button onClick={() => persistBatch(null)} className="text-[11px] text-[var(--muted)] hover:text-white inline-flex items-center gap-1"><RotateCcw className="w-3 h-3" />重置</button>
+              <p className="text-sm font-medium text-white flex items-center gap-1.5"><ListChecks className="w-4 h-4 text-amber-400" />{uiText("整季批量 ·")} {batch.modeLabel}</p>
+              <button onClick={() => persistBatch(null)} className="text-[11px] text-[var(--muted)] hover:text-white inline-flex items-center gap-1"><RotateCcw className="w-3 h-3" />{uiText("重置")}</button>
             </div>
             <div className="h-1.5 rounded-full bg-white/10 overflow-hidden mb-2">
               <div className="h-full bg-amber-400 transition-all" style={{ width: `${prog.pct}%` }} />
             </div>
             <div className="flex items-center justify-between gap-3">
-              <span className="text-[11px] text-[var(--muted)]">已送 {prog.done} / {prog.total} 集</span>
+              <span className="text-[11px] text-[var(--muted)]">{uiText("已送")} {prog.done} / {prog.total} {uiText("集")}</span>
               {next ? (
                 <button onClick={sendNextBatch} className="px-4 py-1.5 rounded-xl text-[12px] font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 inline-flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5" />送入下一集 (EP{next.episodeIndex} {next.title})<ChevronRight className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5" />{uiText("送入下一集 (EP")}{next.episodeIndex} {next.title})<ChevronRight className="w-3.5 h-3.5" />
                 </button>
               ) : (
-                <span className="text-[12px] text-emerald-400">✓ 全季已送入创作</span>
+                <span className="text-[12px] text-emerald-400">{uiText("✓ 全季已送入创作")}</span>
               )}
             </div>
           </div>
@@ -188,7 +191,7 @@ export default function StoryIntakePage() {
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
-        placeholder={'粘贴整部小说或长剧本…\n\n· 有「第X章 / Chapter N / ## 标题」标记 → 按标记分集\n· 没有标记 → 按目标字数自动分集'}
+        placeholder={uiText("粘贴整部小说或长剧本… · 有「第X章 / Chapter N / ## 标题」标记 → 按标记分集 · 没有标记 → 按目标字数自动分集")}
         rows={10}
         className="w-full bg-black/40 border border-[var(--border)] rounded-2xl p-4 text-sm text-white placeholder:text-[var(--muted)] outline-none focus:border-amber-500/40 transition-colors resize-y"
       />
@@ -197,7 +200,7 @@ export default function StoryIntakePage() {
       <div className="mt-3 flex flex-col gap-3">
         {/* 叙事模式 */}
         <div>
-          <p className="text-xs text-[var(--muted)] mb-1.5 flex items-center gap-1"><Mic className="w-3 h-3" /> 叙事模式</p>
+          <p className="text-xs text-[var(--muted)] mb-1.5 flex items-center gap-1"><Mic className="w-3 h-3" /> {uiText("叙事模式")}</p>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             {NARRATION_MODES.map((m) => (
               <button
@@ -209,7 +212,7 @@ export default function StoryIntakePage() {
               >
                 <div className={`text-sm font-medium ${mode === m.id ? 'text-amber-300' : 'text-white'}`}>{m.label}</div>
                 <div className="text-[11px] text-[var(--muted)] mt-0.5 leading-snug">{m.description}</div>
-                {m.generatesNarrationTrack && <div className="text-[10px] text-violet-300/80 mt-1">+ 解说音轨</div>}
+                {m.generatesNarrationTrack && <div className="text-[10px] text-violet-300/80 mt-1">{uiText("+ 解说音轨")}</div>}
               </button>
             ))}
           </div>
@@ -218,12 +221,12 @@ export default function StoryIntakePage() {
         {/* target + 拆解 */}
         <div className="flex items-end gap-3 flex-wrap">
           <div>
-            <p className="text-xs text-[var(--muted)] mb-1.5">单集目标字数(可选,无章节标记时生效)</p>
+            <p className="text-xs text-[var(--muted)] mb-1.5">{uiText("单集目标字数(可选,无章节标记时生效)")}</p>
             <input
               type="number"
               value={targetChars}
               onChange={(e) => setTargetChars(e.target.value)}
-              placeholder="默认 2000"
+              placeholder={uiText("默认 2000")}
               className="w-40 bg-black/40 border border-[var(--border)] rounded-xl px-3 py-2 text-sm text-white placeholder:text-[var(--muted)] outline-none focus:border-amber-500/40"
             />
           </div>
@@ -232,9 +235,9 @@ export default function StoryIntakePage() {
             disabled={totalChars === 0}
             className="px-5 py-2 rounded-xl text-sm font-medium bg-amber-500/20 text-amber-300 border border-amber-500/30 hover:bg-amber-500/30 transition-all disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-2"
           >
-            <Layers className="w-4 h-4" /> 智能拆解
+            <Layers className="w-4 h-4" /> {uiText("智能拆解")}
           </button>
-          {totalChars > 0 && <span className="text-[11px] text-[var(--muted)] pb-2">共 {totalChars} 字</span>}
+          {totalChars > 0 && <span className="text-[11px] text-[var(--muted)] pb-2">{uiText("共")} {totalChars} {uiText("字")}</span>}
         </div>
       </div>
 
@@ -242,11 +245,11 @@ export default function StoryIntakePage() {
       {episodes && (
         <div className="mt-6">
           {episodes.length === 0 ? (
-            <p className="text-sm text-[var(--muted)] text-center py-10">未识别到可拆解的内容</p>
+            <p className="text-sm text-[var(--muted)] text-center py-10">{uiText("未识别到可拆解的内容")}</p>
           ) : (
             <>
               <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
-                <p className="text-sm font-medium text-white">拆出 {episodes.length} 集 · 叙事:{getNarrationMode(mode).label}</p>
+                <p className="text-sm font-medium text-white">{uiText("拆出")} {episodes.length} {uiText("集 · 叙事:")}{getNarrationMode(mode).label}</p>
                 <div className="flex items-center gap-2">
                   {getNarrationMode(mode).generatesNarrationTrack && (
                     <button
@@ -255,14 +258,14 @@ export default function StoryIntakePage() {
                       className="px-3.5 py-1.5 rounded-xl text-[12px] font-medium bg-sky-500/15 text-sky-200 border border-sky-500/30 hover:bg-sky-500/25 transition-all inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {narrating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <AudioLines className="w-3.5 h-3.5" />}
-                      整季并行解说音轨
+                      {uiText("整季并行解说音轨")}
                     </button>
                   )}
                   <button
                     onClick={startBatch}
                     className="px-3.5 py-1.5 rounded-xl text-[12px] font-medium bg-violet-500/15 text-violet-200 border border-violet-500/30 hover:bg-violet-500/25 transition-all inline-flex items-center gap-1.5"
                   >
-                    <ListChecks className="w-3.5 h-3.5" />整季批量创作
+                    <ListChecks className="w-3.5 h-3.5" />{uiText("整季批量创作")}
                   </button>
                 </div>
               </div>
@@ -278,8 +281,8 @@ export default function StoryIntakePage() {
                     return (
                       <>
                         <div className="flex items-center justify-between mb-2">
-                          <p className="text-sm font-medium text-white flex items-center gap-1.5"><AudioLines className="w-4 h-4 text-sky-300" />解说音轨编排 · 并发 {narrateReport.concurrency}</p>
-                          <span className="text-[11px] text-[var(--muted)]">成功 {r.ok}/{r.total} 集{r.failed ? ` · 失败 ${r.failed}` : ''}</span>
+                          <p className="text-sm font-medium text-white flex items-center gap-1.5"><AudioLines className="w-4 h-4 text-sky-300" />{uiText("解说音轨编排 · 并发")} {narrateReport.concurrency}</p>
+                          <span className="text-[11px] text-[var(--muted)]">{uiText("成功")} {r.ok}/{r.total} {uiText("集")}{r.failed ? ` · 失败 ${r.failed}` : ''}</span>
                         </div>
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                           {r.results.map((x: any) => (
@@ -291,10 +294,10 @@ export default function StoryIntakePage() {
                               </div>
                               {x.output && (
                                 <p className="mt-1 text-[10px] text-[var(--muted)]">
-                                  {x.output.segments} 句 · ~{x.output.durationSec}s · {x.output.voiceLabel}
+                                  {x.output.segments} {uiText("句 · ~")}{x.output.durationSec}s · {x.output.voiceLabel}
                                   {x.output.rendered
-                                    ? <span className="text-emerald-400"> · 已出音频 {x.output.okCount}</span>
-                                    : <span className="text-amber-400"> · 计划就绪 (待配置 TTS)</span>}
+                                    ? <span className="text-emerald-400"> {uiText("· 已出音频")} {x.output.okCount}</span>
+                                    : <span className="text-amber-400"> {uiText("· 计划就绪 (待配置 TTS)")}</span>}
                                 </p>
                               )}
                               {x.error && <p className="mt-1 text-[10px] text-rose-300/90">{x.error}</p>}
@@ -303,7 +306,7 @@ export default function StoryIntakePage() {
                         </div>
                         {!anyRendered && (
                           <p className="mt-2 text-[10px] text-[var(--soft)]">
-                            📌 解说音轨计划已并行编排完成;配置 <code className="text-amber-300">MINIMAX_API_KEY</code> 后将真出 mp3 音频。
+                            {uiText("📌 解说音轨计划已并行编排完成;配置")} <code className="text-amber-300">MINIMAX_API_KEY</code> {uiText("后将真出 mp3 音频。")}
                           </p>
                         )}
                       </>
@@ -318,7 +321,7 @@ export default function StoryIntakePage() {
                       <h4 className="text-sm font-semibold text-white truncate">
                         <span className="text-amber-400 mr-1.5">EP{ep.index}</span>{ep.title}
                       </h4>
-                      <span className="text-[10px] text-[var(--muted)] shrink-0">{ep.charCount} 字</span>
+                      <span className="text-[10px] text-[var(--muted)] shrink-0">{ep.charCount} {uiText("字")}</span>
                     </div>
                     <p className="text-[12px] text-[var(--muted)] leading-relaxed line-clamp-3 flex-1">
                       {ep.text.slice(0, 160)}
@@ -327,7 +330,7 @@ export default function StoryIntakePage() {
                       const nt = buildNarrationTrack({ text: ep.text, mode });
                       return nt.enabled && nt.segments.length > 0 ? (
                         <p className="mt-2 text-[10px] text-violet-300/80 flex items-center gap-1">
-                          <Volume2 className="w-3 h-3" />旁白 {nt.segments.length} 句 · ~{nt.totalDurationSec}s · {nt.voiceLabel}
+                          <Volume2 className="w-3 h-3" />{uiText("旁白")} {nt.segments.length} {uiText("句 · ~")}{nt.totalDurationSec}s · {nt.voiceLabel}
                         </p>
                       ) : null;
                     })()}
@@ -335,7 +338,7 @@ export default function StoryIntakePage() {
                       onClick={() => sendToCreate(ep)}
                       className="mt-3 inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-[12px] font-medium bg-[#E8C547]/15 text-amber-300 border border-amber-500/25 hover:bg-amber-500/25 transition-all"
                     >
-                      <Sparkles className="w-3.5 h-3.5" /> 用此集创作
+                      <Sparkles className="w-3.5 h-3.5" /> {uiText("用此集创作")}
                       <ChevronRight className="w-3.5 h-3.5" />
                     </button>
                   </div>

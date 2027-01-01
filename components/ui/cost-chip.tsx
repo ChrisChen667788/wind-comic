@@ -11,6 +11,7 @@
  */
 
 import { Coins } from '@phosphor-icons/react';
+import { useWorkbenchLocale } from '@/hooks/use-workbench-text';
 import { previewCost, type SpendAction } from '@/lib/action-cost';
 
 export function CostChip({
@@ -23,7 +24,8 @@ export function CostChip({
   prefix?: string;
   className?: string;
 }) {
-  const p = previewCost(action);
+  const locale = useWorkbenchLocale();
+  const p = previewCost(action, locale);
   const tone = p.confident
     ? 'text-[var(--cinema-amber)] border-[var(--cinema-amber)]/25 bg-[var(--cinema-amber)]/8'
     : 'text-amber-300/90 border-amber-400/30 bg-amber-400/8';

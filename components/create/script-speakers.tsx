@@ -1,4 +1,6 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useId, useMemo, useState } from 'react';
 import { speakerGroups, speakerHint, reviewSpeakers } from '@/lib/script-speakers';
 import type { Breakdown, LockedIntent } from '@/lib/script-intent';
@@ -11,6 +13,7 @@ interface Props {
 }
 type Change = { before: string; after: string; mode: LockedIntent };
 export function ScriptSpeakers(props: Props) {
+  const uiText = useWorkbenchText();
   const { text, mode, draft, update } = props;
   const [history, setHistory] = useState<Change[]>([]);
   const [version, setVersion] = useState({ text, mode, id: 0 });
@@ -24,9 +27,9 @@ export function ScriptSpeakers(props: Props) {
   if (!groups.size) return null;
   return (
     <details className="cinema-card min-w-0 p-3 text-xs leading-relaxed">
-      <summary className="cursor-pointer text-sm">核对同名角色与称谓 · {groups.size} 种写法</summary>
+      <summary className="cursor-pointer text-sm">{uiText("核对同名角色与称谓 ·")} {groups.size} {uiText("种写法")}</summary>
       <p className="mt-2">
-        只改勾选行的说话人。台词里的称呼、动作和角色素材保持原样。分开同名角色时，为其中几行填写新名字。
+        {uiText("只改勾选行的说话人。台词里的称呼、动作和角色素材保持原样。分开同名角色时，为其中几行填写新名字。")}
       </p>
       {undo && (
         <button
@@ -37,7 +40,7 @@ export function ScriptSpeakers(props: Props) {
             setHistory(history.slice(0, -1));
           }}
         >
-          撤销上一次角色调整
+          {uiText("撤销上一次角色调整")}
         </button>
       )}
       <SpeakerReview
@@ -53,6 +56,7 @@ export function ScriptSpeakers(props: Props) {
   );
 }
 function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnType<typeof speakerGroups> }) {
+  const uiText = useWorkbenchText();
   const id = useId();
   const [from, setFrom] = useState('');
   const [selected, setSelected] = useState<number[]>([]);
@@ -79,7 +83,7 @@ function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnT
   return (
     <div className="mt-2">
       <label>
-        选择原称呼
+        {uiText("选择原称呼")}
         <select
           className={field}
           value={from}
@@ -90,10 +94,10 @@ function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnT
             setSelected([]);
           }}
         >
-          <option value="">逐角色核对</option>
+          <option value="">{uiText("逐角色核对")}</option>
           {[...groups].map(([n, lines]) => (
             <option key={n} value={n}>
-              {n} · {lines.length} 句
+              {n} · {lines.length} {uiText("句")}
             </option>
           ))}
         </select>
@@ -105,7 +109,7 @@ function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnT
             className="underline"
             onClick={() => setSelected(selected.length === rows.length ? [] : rows.map((s) => s.line))}
           >
-            {selected.length === rows.length ? '取消全选' : '选中该称呼的全部台词'}
+            {selected.length === rows.length ? uiText("取消全选") : uiText("选中该称呼的全部台词")}
           </button>
           <div className="my-2 max-h-48 overflow-y-auto">
             {rows.slice(0, visible).map((s) => (
@@ -124,18 +128,18 @@ function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnT
                   }
                 />
                 <span>
-                  第 {s.scene} 场 · 第 {s.line} 行 · {s.dialogue}
+                  {uiText("第")} {s.scene} {uiText("场 · 第")} {s.line} {uiText("行 ·")} {s.dialogue}
                 </span>
               </label>
             ))}
           </div>
           {rows.length > visible && (
             <button type="button" className="underline mb-2" onClick={() => setVisible((n) => n + 40)}>
-              继续查看（还有 {rows.length - visible} 句）
+              {uiText("继续查看（还有")} {rows.length - visible} {uiText("句）")}
             </button>
           )}
           <label>
-            改为已有角色或新名字
+            {uiText("改为已有角色或新名字")}
             <input
               className={field}
               list={id}
@@ -167,11 +171,11 @@ function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnT
           <div role="status" className="my-2 break-words">
             {choice?.ok ? (
               <p>
-                已选 {choice.count} 句，将「{from}」改为「{to.trim()}」。
-                {choice.merge ? '会并入现有角色。' : '将使用新的说话人。'}
+                {uiText("已选")} {choice.count} {uiText("句，将「")}{from}{uiText("」改为「")}{to.trim()}」。
+                {choice.merge ? uiText("会并入现有角色。") : uiText("将使用新的说话人。")}
               </p>
             ) : (
-              choice?.reason || '勾选台词并指定名字后，可预览改动。'
+              choice?.reason || uiText("勾选台词并指定名字后，可预览改动。")
             )}
           </div>
           {choice?.ok && (
@@ -180,7 +184,7 @@ function SpeakerReview({ text, mode, groups, update }: Props & { groups: ReturnT
               className="min-h-9 rounded border border-amber-300/60 px-3 text-amber-200"
               onClick={() => update(choice.text)}
             >
-              {choice.merge ? '确认合并所选台词' : '确认使用新名字'}
+              {choice.merge ? uiText("确认合并所选台词") : uiText("确认使用新名字")}
             </button>
           )}
         </>

@@ -1,5 +1,8 @@
 'use client';
 
+import { listFailureText } from '@/lib/workbench-strings';
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/create/style-lora-library (v2.15 G8)
  *
@@ -58,6 +61,7 @@ export interface StyleLoraLibraryProps {
 export function StyleLoraLibrary({
   currentStyle, currentCameraDefault, onApply, thumbnailSuggest, className = '',
 }: StyleLoraLibraryProps) {
+  const uiText = useWorkbenchText();
   const { showToast } = useToast();   // v12.300:失败要让用户看见,不能只进 console
   const [items, setItems] = useState<GlobalAssetStyle[]>([]);
   const [loading, setLoading] = useState(false);
@@ -113,7 +117,7 @@ export function StyleLoraLibrary({
         // 用户不知道保存失败,可能反复重试或以为要刷新页面。
         const body = await res.json().catch(() => ({}));
         console.warn('[StyleLora] save failed:', body.error);
-        showToast({ title: '风格保存失败', description: String(body?.error || `HTTP ${res.status}`).slice(0, 120), type: 'error', duration: 4000 });
+        showToast({ title: uiText("风格保存失败"), description: String(body?.error || `HTTP ${res.status}`).slice(0, 120), type: 'error', duration: 4000 });
         return;
       }
       setDraftName('');
@@ -148,7 +152,7 @@ export function StyleLoraLibrary({
       <div className="flex items-center justify-between mb-2">
         <span className="cinema-eyebrow inline-flex items-center gap-1.5">
           <Bookmark className="w-3 h-3" />
-          STYLE LIBRARY · 我的风格库
+          {uiText("STYLE LIBRARY · 我的风格库")}
         </span>
         <Popover open={saveOpen} onOpenChange={setSaveOpen}>
           <PopoverTrigger asChild>
@@ -156,10 +160,10 @@ export function StyleLoraLibrary({
               type="button"
               disabled={!currentStyle}
               className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-30"
-              title={currentStyle ? '把当前风格存进我的库' : '先选个画风再保存'}
+              title={currentStyle ? uiText("把当前风格存进我的库") : uiText("先选个画风再保存")}
             >
               <Plus className="w-3 h-3" />
-              保存当前
+              {uiText("保存当前")}
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-72 space-y-2">
@@ -170,12 +174,12 @@ export function StyleLoraLibrary({
               value={draftName}
               onChange={(e) => setDraftName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSave(); }}
-              placeholder="给风格起个名字"
+              placeholder={uiText("给风格起个名字")}
               maxLength={40}
               className="w-full px-2 py-1.5 bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded text-sm focus:outline-none focus:border-[var(--cinema-amber)]"
             />
             <div className="cinema-mono text-[10px] opacity-50">
-              当前: {currentStyle || '—'}
+              {uiText("当前:")} {currentStyle || '—'}
               {currentCameraDefault ? ` · 镜头 ${currentCameraDefault}` : ''}
             </div>
             <div className="flex gap-2 pt-1">
@@ -183,7 +187,7 @@ export function StyleLoraLibrary({
                 onClick={() => setSaveOpen(false)}
                 className="cinema-btn !px-3 !py-1 !text-[11px] flex-1"
               >
-                取消
+                {uiText("取消")}
               </button>
               <button
                 onClick={handleSave}
@@ -191,7 +195,7 @@ export function StyleLoraLibrary({
                 className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px] flex-1 disabled:opacity-40 inline-flex items-center justify-center gap-1"
               >
                 {saving && <Loader2 className="w-3 h-3 animate-spin" />}
-                保存
+                {uiText("保存")}
               </button>
             </div>
           </PopoverContent>
@@ -199,15 +203,15 @@ export function StyleLoraLibrary({
       </div>
 
       {loading ? (
-        <div className="cinema-mono text-[10px] opacity-75">加载中…</div>
+        <div className="cinema-mono text-[10px] opacity-75">{uiText("加载中…")}</div>
       ) : loadError ? (
         <div className="cinema-mono text-[10px] text-amber-300/90">
-          风格收藏没读到({loadError})—— 不是你没收藏过。
-          <button type="button" onClick={() => void refresh()} className="ml-1.5 underline underline-offset-2 hover:text-amber-200">重试</button>
+          {uiText("风格收藏没读到({reason})—— 不是你没收藏过。").replace('{reason}', () => listFailureText(loadError, uiText))}
+          <button type="button" onClick={() => void refresh()} className="ml-1.5 underline underline-offset-2 hover:text-amber-200">{uiText("重试")}</button>
         </div>
       ) : items.length === 0 ? (
         <div className="cinema-mono text-[10px] opacity-70">
-          暂无收藏。挑个画风 + 镜头, 点 "保存当前" 入库, 下次一键复用。
+          {uiText("暂无收藏。挑个画风 + 镜头, 点 \"保存当前\" 入库, 下次一键复用。")}
         </div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
@@ -229,7 +233,7 @@ export function StyleLoraLibrary({
                 <button
                   type="button"
                   onClick={(e) => { e.stopPropagation(); handleDelete(item.id, item.name); }}
-                  title="删除"
+                  title={uiText("删除")}
                   className="ml-px px-1.5 py-1 cinema-btn !text-[10px] opacity-40 hover:opacity-100 hover:text-[var(--cinema-red)] transition-opacity"
                 >
                   <Trash2 className="w-2.5 h-2.5" />

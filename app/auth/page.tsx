@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -16,6 +18,7 @@ function fmtWait(sec: number): string {
 }
 
 export default function AuthPage() {
+  const uiText = useWorkbenchText();
   const [mode, setMode] = useState<'login' | 'register'>('login');
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -51,7 +54,7 @@ export default function AuthPage() {
       } else {
         await register(email, password, name);
       }
-      showToast({ title: mode === 'login' ? '登录成功' : '注册成功', type: 'success' });
+      showToast({ title: mode === 'login' ? uiText("登录成功") : uiText("注册成功"), type: 'success' });
       router.push('/dashboard');
     } catch (err: any) {
       // 服务端已经算好了「还剩多少秒」,不该在这里被丢掉 —— 如实告诉用户,
@@ -61,9 +64,9 @@ export default function AuthPage() {
         setCooldownSec(sec);
         setError(sec
           ? `登录尝试过于频繁,请 ${fmtWait(sec)} 后再试(密码可能是对的 —— 锁定期内即使输对也会被拒)`
-          : '登录尝试过于频繁,请稍后再试(密码可能是对的 —— 锁定期内即使输对也会被拒)');
+          : uiText("登录尝试过于频繁,请稍后再试(密码可能是对的 —— 锁定期内即使输对也会被拒)"));
       } else if (err?.status === 401) {
-        setError('邮箱或密码不正确');
+        setError(uiText("邮箱或密码不正确"));
       } else if (err?.status === 503 && err?.code === 'server_misconfigured') {
         // v13.11:原样显示服务端给的原因和修法(如「服务端没配置 JWT_SECRET……」)。
         // 用户自己解决不了,得让他知道该转告管理员,而不是对着「登录失败」反复试密码。
@@ -92,54 +95,54 @@ export default function AuthPage() {
               <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
             </div>
             <div>
-              <span className="text-lg font-bold brand-gradient">青枫漫剧</span>
+              <span className="text-lg font-bold brand-gradient">{uiText("青枫漫剧")}</span>
               <div className="text-[10px] text-[var(--soft)] tracking-widest uppercase">AI Studio</div>
             </div>
           </div>
           <h1 className="text-2xl font-bold mb-2">
-            {mode === 'login' ? '欢迎回到青枫漫剧' : '创建账户'}
+            {mode === 'login' ? uiText("欢迎回到青枫漫剧") : uiText("创建账户")}
           </h1>
           <p className="text-sm text-[var(--muted)] mb-6">
-            {mode === 'login' ? '使用账号进入创作工作台' : '注册开始你的创作之旅'}
+            {mode === 'login' ? uiText("使用账号进入创作工作台") : uiText("注册开始你的创作之旅")}
           </p>
 
           <form onSubmit={handleSubmit} className="flex flex-col gap-4">
             {mode === 'register' && (
               <label className="flex flex-col gap-2 text-sm">
-                用户名
+                {uiText("用户名")}
                 <input
                   ref={nameRef} type="text" autoComplete="name" required
                   className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-white focus:border-[#E8C547]/40 focus:outline-none focus:ring-1 focus:ring-[#E8C547]/20 transition-all placeholder:text-[var(--soft)]"
-                  placeholder="输入用户名"
+                  placeholder={uiText("输入用户名")}
                 />
               </label>
             )}
             <label className="flex flex-col gap-2 text-sm">
-              邮箱
+              {uiText("邮箱")}
               <input
                 ref={emailRef} type="email" autoComplete="username" defaultValue="demo@qfmanju.ai" required
                 className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-white focus:border-[#E8C547]/40 focus:outline-none focus:ring-1 focus:ring-[#E8C547]/20 transition-all placeholder:text-[var(--soft)]"
-                placeholder="输入邮箱地址"
+                placeholder={uiText("输入邮箱地址")}
               />
             </label>
             <label className="flex flex-col gap-2 text-sm">
-              密码
+              {uiText("密码")}
               <input
                 ref={passwordRef} type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} required
                 className="bg-[var(--surface)] border border-[var(--border)] rounded-xl px-4 py-3 text-white focus:border-[#E8C547]/40 focus:outline-none focus:ring-1 focus:ring-[#E8C547]/20 transition-all placeholder:text-[var(--soft)]"
-                placeholder="输入密码"
+                placeholder={uiText("输入密码")}
               />
             </label>
 
             {mode === 'login' && (
               <div className="flex justify-between items-center text-xs text-[var(--soft)]">
-                <span>演示账号:demo@qfmanju.ai(密码由部署方 DEMO_PASSWORD 提供)</span>
+                <span>{uiText("演示账号:demo@qfmanju.ai(密码由部署方 DEMO_PASSWORD 提供)")}</span>
               </div>
             )}
 
             {cooldownSec > 0 && (
               <div id="login-cooldown" role="status" className="text-[11px] text-[var(--soft)] -mt-1">
-                这是防爆破限流,不是密码错误。锁定窗口固定,重试既不会延长也不会缩短它。
+                {uiText("这是防爆破限流,不是密码错误。锁定窗口固定,重试既不会延长也不会缩短它。")}
               </div>
             )}
 
@@ -148,7 +151,7 @@ export default function AuthPage() {
                 {error}
                 {serverMisconfigured && (
                   <div className="mt-1.5 text-[11px] text-[var(--soft)]">
-                    这是服务端的部署配置问题,不是你的账号或密码错了 —— 请把上面这段话转给部署这台服务的管理员。
+                    {uiText("这是服务端的部署配置问题,不是你的账号或密码错了 —— 请把上面这段话转给部署这台服务的管理员。")}
                   </div>
                 )}
               </div>
@@ -164,14 +167,14 @@ export default function AuthPage() {
             >
               {cooldownSec > 0
                 ? `${fmtWait(cooldownSec)}后可重试`
-                : loading ? '...' : mode === 'login' ? '登录' : '注册'}
+                : loading ? '...' : mode === 'login' ? uiText("登录") : uiText("注册")}
             </button>
           </form>
 
           <p className="text-sm text-[var(--soft)] text-center mt-6">
-            {mode === 'login' ? '还没有账户？' : '已有账户？'}
+            {mode === 'login' ? uiText("还没有账户？") : uiText("已有账户？")}
             <button onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(''); setServerMisconfigured(false); }} className="ml-1 text-[var(--primary)] hover:underline">
-              {mode === 'login' ? '立即注册' : '立即登录'}
+              {mode === 'login' ? uiText("立即注册") : uiText("立即登录")}
             </button>
           </p>
         </div>

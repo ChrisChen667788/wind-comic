@@ -1,6 +1,7 @@
+import { WorkbenchLabel } from '@/hooks/use-workbench-text';
 import { getDbDriver } from '@/lib/db-driver';
 import { notFound } from 'next/navigation';
-import { toShareShots, shareShotsLabel } from '@/lib/share-shots';
+import { toShareShots, playableShotCount } from '@/lib/share-shots';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -43,14 +44,15 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
    * 分享页是拿给客户看的,这种账不能糊。数出片的,缺的也留一格说明白。
    */
   const shots = toShareShots(videoRows);
+  const playable = playableShotCount(shots);
 
   return (
     <div className="min-h-screen bg-[#0A0A0B] text-white/90 py-10">
       <div className="max-w-4xl mx-auto px-6">
         <div className="text-[11px] text-white/30 mb-2 tracking-widest uppercase">
-          Shared Project · Read Only
+          <WorkbenchLabel label="共享项目 · 只读" />
         </div>
-        <h1 className="text-3xl font-bold mb-3">{project.title || '未命名作品'}</h1>
+        <h1 className="text-3xl font-bold mb-3">{project.title || <WorkbenchLabel label="未命名作品" />}</h1>
         {project.description && (
           <p className="text-white/60 mb-8 leading-relaxed">{project.description}</p>
         )}
@@ -67,7 +69,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
 
         {script?.synopsis && (
           <section className="mb-8 p-5 rounded-xl border border-white/[0.05] bg-white/[0.02]">
-            <h2 className="text-sm font-semibold text-[#E8C547] mb-2">简介</h2>
+            <h2 className="text-sm font-semibold text-[#E8C547] mb-2"><WorkbenchLabel label="简介" /></h2>
             <p className="text-sm text-white/70 leading-relaxed">{script.synopsis}</p>
           </section>
         )}
@@ -75,7 +77,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         {shots.length > 0 && (
           <section className="mb-8">
             <h2 className="text-sm font-semibold text-[#E8C547] mb-3">
-              分镜 ({shareShotsLabel(shots)})
+              <WorkbenchLabel label="分镜" /> ({playable < shots.length && <><WorkbenchLabel label="已出片" /> {playable}/</>}{shots.length})
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               {shots.map(x => (
@@ -84,10 +86,10 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
                     <video src={x.url} controls muted className="w-full aspect-video" />
                   ) : (
                     <div className="w-full aspect-video grid place-items-center text-[10px] text-white/25 bg-white/[0.02]">
-                      这镜还没出片
+                      <WorkbenchLabel label="这镜还没出片" />
                     </div>
                   )}
-                  <div className="text-[10px] text-white/40 px-2 py-1">镜头 {x.shotNumber}</div>
+                  <div className="text-[10px] text-white/40 px-2 py-1"><WorkbenchLabel label="镜头" /> {x.shotNumber}</div>
                 </div>
               ))}
             </div>
@@ -95,7 +97,7 @@ export default async function SharePage({ params }: { params: Promise<{ token: s
         )}
 
         <footer className="text-center text-[11px] text-white/20 pt-8 border-t border-white/[0.04]">
-          由 AI Comic Studio 生成 · 仅作者可编辑
+          <WorkbenchLabel label="由 Wind Comic 生成 · 仅作者可编辑" />
         </footer>
       </div>
     </div>

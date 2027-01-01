@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * Master Prompt Generator · 顶级创意生成器 (v7.7) — 对标 CineMaster Pro
  *
@@ -39,6 +41,7 @@ function PresetRow({ icon: Icon, title, list, value, onPick }: {
 }
 
 export default function MasterPromptPage() {
+  const uiText = useWorkbenchText();
   const router = useRouter();
   const [spec, setSpec] = useState<MasterPromptSpec>(DEFAULT_MASTER_PROMPT);
   const [refined, setRefined] = useState<string | null>(null);
@@ -63,7 +66,7 @@ export default function MasterPromptPage() {
       const j = await r.json();
       if (!r.ok) setErr(j?.error || `优化失败 (${r.status})`);
       else setRefined(j.refined);
-    } catch (e: any) { setErr(e?.message || '网络错误'); }
+    } catch (e: any) { setErr(e?.message || uiText("网络错误")); }
     finally { setRefining(false); }
   }
 
@@ -84,41 +87,41 @@ export default function MasterPromptPage() {
   return (
     <div className="cinema-page min-h-screen px-5 py-5 max-w-[1480px] mx-auto">
       <header className="mb-4">
-        <div className="cinema-headline !text-xl flex items-center gap-2"><Wand2 size={20} className="text-[var(--cinema-amber)]" /> 顶级创意生成器</div>
-        <div className="cinema-eyebrow !mt-1">MASTER PROMPT GENERATOR · 结构化导演级提示词</div>
+        <div className="cinema-headline !text-xl flex items-center gap-2"><Wand2 size={20} className="text-[var(--cinema-amber)]" /> {uiText("顶级创意生成器")}</div>
+        <div className="cinema-eyebrow !mt-1">{uiText("MASTER PROMPT GENERATOR · 结构化导演级提示词")}</div>
       </header>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* 左:输入 + 预设 */}
         <div className="cinema-card !p-4 flex flex-col gap-4">
           <div className="grid grid-cols-1 gap-2">
-            <label className="cinema-eyebrow">Role · 角色设定
+            <label className="cinema-eyebrow">{uiText("Role · 角色设定")}
               <input className="cinema-input w-full mt-1 !text-xs" value={spec.role} onChange={(e) => set({ role: e.target.value })} />
             </label>
-            <label className="cinema-eyebrow">Task · 任务
+            <label className="cinema-eyebrow">{uiText("Task · 任务")}
               <input className="cinema-input w-full mt-1 !text-xs" value={spec.task} onChange={(e) => set({ task: e.target.value })} />
             </label>
-            <label className="cinema-eyebrow">Core Concept · 核心概念
-              <textarea className="cinema-textarea w-full mt-1 !text-xs" rows={3} placeholder="本片的核心创意 / 情绪 / 卖点…"
+            <label className="cinema-eyebrow">{uiText("Core Concept · 核心概念")}
+              <textarea className="cinema-textarea w-full mt-1 !text-xs" rows={3} placeholder={uiText("本片的核心创意 / 情绪 / 卖点…")}
                 value={spec.coreConcept} onChange={(e) => set({ coreConcept: e.target.value })} />
             </label>
           </div>
 
-          <PresetRow icon={Film} title="影片 LOOK · 光影参考" list={FILM_LOOK_PRESETS} value={spec.filmLook} onPick={(id) => set({ filmLook: id })} />
-          <PresetRow icon={Palette} title="色彩 LUT" list={LUT_PRESETS} value={spec.lut} onPick={(id) => set({ lut: id })} />
-          <PresetRow icon={Video} title="导演运镜风格" list={MOVEMENT_STYLE_PRESETS} value={spec.movementStyle} onPick={(id) => set({ movementStyle: id })} />
+          <PresetRow icon={Film} title={uiText("影片 LOOK · 光影参考")} list={FILM_LOOK_PRESETS} value={spec.filmLook} onPick={(id) => set({ filmLook: id })} />
+          <PresetRow icon={Palette} title={uiText("色彩 LUT")} list={LUT_PRESETS} value={spec.lut} onPick={(id) => set({ lut: id })} />
+          <PresetRow icon={Video} title={uiText("导演运镜风格")} list={MOVEMENT_STYLE_PRESETS} value={spec.movementStyle} onPick={(id) => set({ movementStyle: id })} />
 
           <div className="grid grid-cols-2 gap-2">
-            <label className="cinema-eyebrow">画幅
+            <label className="cinema-eyebrow">{uiText("画幅")}
               <input className="cinema-input w-full mt-1 !text-xs" value={spec.aspect} onChange={(e) => set({ aspect: e.target.value })} />
               {!isProjectAspect(spec.aspect.trim()) && (
                 <span data-testid="mp-aspect-hint" className="block mt-1 normal-case tracking-normal text-[10px] text-[var(--cinema-amber)]">
-                  {createAspect ? `「用此创作」按 ${createAspect} 出(视频只出 16:9 / 9:16 / 1:1)` : '「用此创作」时用创建页的画幅设置'}
+                  {createAspect ? `「用此创作」按 ${createAspect} 出(视频只出 16:9 / 9:16 / 1:1)` : uiText("「用此创作」时用创建页的画幅设置")}
                 </span>
               )}
             </label>
-            <label className="cinema-eyebrow">额外参数
-              <input className="cinema-input w-full mt-1 !text-xs" placeholder="可选" value={spec.extra} onChange={(e) => set({ extra: e.target.value })} />
+            <label className="cinema-eyebrow">{uiText("额外参数")}
+              <input className="cinema-input w-full mt-1 !text-xs" placeholder={uiText("可选")} value={spec.extra} onChange={(e) => set({ extra: e.target.value })} />
             </label>
           </div>
         </div>
@@ -127,22 +130,22 @@ export default function MasterPromptPage() {
         <div className="flex flex-col gap-4">
           <div className="cinema-card !p-4">
             <div className="flex items-center justify-between mb-2">
-              <span className="cinema-eyebrow flex items-center gap-1.5"><Clapperboard size={13} className="text-[var(--cinema-amber)]" /> {refined ? '优化后 Prompt' : 'Master Prompt'}</span>
+              <span className="cinema-eyebrow flex items-center gap-1.5"><Clapperboard size={13} className="text-[var(--cinema-amber)]" /> {refined ? uiText("优化后 Prompt") : 'Master Prompt'}</span>
               <span className="cinema-mono text-[10px] opacity-60">{describeMasterPrompt(spec)}</span>
             </div>
             <pre className="cinema-mono text-[10px] leading-relaxed text-[var(--cinema-green)] bg-[var(--cinema-surface)] rounded-md p-3 max-h-[360px] overflow-auto custom-scrollbar whitespace-pre-wrap">{shown}</pre>
             {err && <p className="text-[var(--secondary)] text-xs mt-1.5">{err}</p>}
             <div className="flex items-center gap-2 mt-3 flex-wrap">
-              <button onClick={copy} className="cinema-btn-ghost !text-[11px]">{copied ? <Check size={13} className="text-[var(--cinema-green)]" /> : <Copy size={13} />} 复制</button>
-              <button onClick={refine} disabled={refining} className="cinema-btn-ghost !text-[11px] disabled:opacity-50">{refining ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} 优化 Prompt</button>
-              {refined && <button onClick={() => setRefined(null)} className="cinema-btn-ghost !text-[11px]">还原</button>}
-              <button onClick={sendToCreate} className="cinema-btn-primary !text-[11px] ml-auto"><Sparkles size={13} /> 用此创作 <span className="cinema-cta-island"><ArrowRight size={12} /></span></button>
+              <button onClick={copy} className="cinema-btn-ghost !text-[11px]">{copied ? <Check size={13} className="text-[var(--cinema-green)]" /> : <Copy size={13} />} {uiText("复制")}</button>
+              <button onClick={refine} disabled={refining} className="cinema-btn-ghost !text-[11px] disabled:opacity-50">{refining ? <Loader2 size={13} className="animate-spin" /> : <Sparkles size={13} />} {uiText("优化 Prompt")}</button>
+              {refined && <button onClick={() => setRefined(null)} className="cinema-btn-ghost !text-[11px]">{uiText("还原")}</button>}
+              <button onClick={sendToCreate} className="cinema-btn-primary !text-[11px] ml-auto"><Sparkles size={13} /> {uiText("用此创作")} <span className="cinema-cta-island"><ArrowRight size={12} /></span></button>
             </div>
           </div>
 
           {/* 专业术语对照表 */}
           <div className="cinema-card !p-4">
-            <div className="cinema-eyebrow mb-2 flex items-center gap-1.5"><BookText size={13} /> 专业术语对照表</div>
+            <div className="cinema-eyebrow mb-2 flex items-center gap-1.5"><BookText size={13} /> {uiText("专业术语对照表")}</div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1.5">
               {GLOSSARY.map((g) => (
                 <div key={g.term} className="text-[11px] leading-snug">

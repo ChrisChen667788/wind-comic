@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v9.6.8 — 「存为模板」(阶段十六 T2)。把当前项目沉淀成可复用模板上架市场。
  * POST /api/projects/[id]/save-template(读画风/锁定角色/分镜/质量信号 → extractTemplate → 落库)。
@@ -11,6 +13,7 @@ import type { VersionDefaults } from '@/lib/template-revisions';
 import { Stack, CircleNotch } from '@phosphor-icons/react';
 
 export function SaveTemplateButton({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
   const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
@@ -64,7 +67,7 @@ export function SaveTemplateButton({ projectId }: { projectId: string }) {
           className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 shrink-0 disabled:opacity-50"
         >
           {saving ? <CircleNotch className="w-3.5 h-3.5 animate-spin" /> : <Stack className="w-3.5 h-3.5" />}
-          {preview ? '取消' : '存为模板'}
+          {preview ? uiText("取消") : uiText("存为模板")}
         </button>
       </div>
       {preview && <div className="mt-3 space-y-3 text-xs leading-5" aria-label="模板发布预检">

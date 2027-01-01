@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { studioLabels } from '@/lib/studio-labels';
+
 /**
  * CharacterLockSection (v2.12 Phase 1)
  *
@@ -49,7 +52,13 @@ export interface LockedCharacter {
 
 /** 普通角度图的上限，专用参考可各选一张 */
 export const MAX_ANGLE_REFS = standardSlots;
-const ANGLE_LABELS: Record<string, string> = { ...purposeLabels, side: '侧面', three_quarter: '3/4 侧', detail: '细节', frontal:'正面', primary:'主图' };
+const ANGLE_LABELS = { ...purposeLabels, side: '侧面', three_quarter: '3/4 侧', detail: '细节', frontal:'正面', primary:'主图' } as const;
+function angleLabel(role: unknown) {
+  return typeof role === 'string' && Object.hasOwn(ANGLE_LABELS, role)
+    ? ANGLE_LABELS[role as RefRole]
+    : ANGLE_LABELS.detail;
+}
+
 
 interface Props {
   value: LockedCharacter[];
@@ -88,6 +97,8 @@ export function fillFirstEmptySlot(
 }
 
 export function CharacterLockSection({ value, onChange }: Props) {
+  const uiText = useWorkbenchText();
+  const studioText = studioLabels(useWorkbenchLocale());
   // 始终内部维持 3 个槽位;onChange 时过滤掉空的(name 或 imageUrl 缺失)
   const [slots, setSlots] = useState<LockedCharacter[]>(() => {
     const padded = [...value];
@@ -137,7 +148,7 @@ export function CharacterLockSection({ value, onChange }: Props) {
   };
   const pickFromLibrary = (a: { id: string; name: string; thumbnail: string; metadata?: any }) => {
     const filled = fillFirstEmptySlot(slots, { name: a.name, imageUrl: a.thumbnail, traits: a.metadata?.traits });
-    if (!filled) { setLibHint('3 个槽位已满,先清空一个再带出'); return; }
+    if (!filled) { setLibHint(studioText('3 个槽位已满,先清空一个再带出')); return; }
     setLibHint('');
     setSlots(filled.next);
     onChange(filled.next.filter(s => s.name.trim() && s.imageUrl));
@@ -149,14 +160,14 @@ export function CharacterLockSection({ value, onChange }: Props) {
         <div className="flex items-center gap-2">
           <UserCircle2 className="w-3.5 h-3.5 text-[#E8C547] cinema-page:text-[var(--cinema-amber)]" />
           {/* 同时兼容旧/新主题: cinema-page 内显示 mono eyebrow, 否则显示原 h3 */}
-          <span className="cinema-eyebrow tracking-widest hidden [.cinema-page_&]:inline">CAMEO LOCK · 角色锁脸</span>
+          <span className="cinema-eyebrow tracking-widest hidden [.cinema-page_&]:inline">{uiText("CAMEO LOCK · 角色锁脸")}</span>
           <h3 className="text-sm font-semibold [.cinema-page_&]:hidden">
-            角色锁脸 <span className="text-xs text-gray-400">(可选 · 最多 3 人)</span>
+            {uiText("角色锁脸")} <span className="text-xs text-gray-400">{uiText("(可选 · 最多 3 人)")}</span>
           </h3>
         </div>
         <span className="text-[11px] text-gray-400 [.cinema-page_&]:cinema-mono [.cinema-page_&]:tracking-wider">
-          <span className="[.cinema-page_&]:hidden">🔒 上传后,该角色在全片所有镜头里脸都会锁定</span>
-          <span className="hidden [.cinema-page_&]:inline">UP TO 3 · 全片锁脸</span>
+          <span className="[.cinema-page_&]:hidden">{uiText("🔒 上传后,该角色在全片所有镜头里脸都会锁定")}</span>
+          <span className="hidden [.cinema-page_&]:inline">{uiText("UP TO 3 · 全片锁脸")}</span>
         </span>
       </div>
       {/* v12.147:跨项目角色记忆 —— 一键把历史项目的角色带进锁脸槽 */}
@@ -167,17 +178,17 @@ export function CharacterLockSection({ value, onChange }: Props) {
           className="text-[11px] text-cyan-300/80 hover:text-cyan-200 transition-colors cinema-mono"
           data-testid="char-library-toggle"
         >
-          📚 从角色库带出{libOpen ? ' ▲' : ' ▼'}
+          {uiText("📚 从角色库带出")}{libOpen ? ' ▲' : ' ▼'}
         </button>
         {libOpen && (
           <div className="mt-2 flex gap-2 overflow-x-auto pb-1">
             {libAssets === null ? (
-              <span className="text-[10px] text-gray-500">加载角色库…</span>
+              <span className="text-[10px] text-gray-500">{uiText("加载角色库…")}</span>
             ) : libAssets.length === 0 ? (
-              <span className="text-[10px] text-gray-500">角色库还是空的 —— 在「角色工坊」里保存角色,或完片后手动入库,下次这里一键带出</span>
+              <span className="text-[10px] text-gray-500">{uiText("角色库还是空的 —— 在「角色工坊」里保存角色,或完片后手动入库,下次这里一键带出")}</span>
             ) : (
               libAssets.map((a) => (
-                <button key={a.id} type="button" onClick={() => pickFromLibrary(a)} title={`带出「${a.name}」`} className="shrink-0 text-center group">
+                <button key={a.id} type="button" onClick={() => pickFromLibrary(a)} title={studioText('带出「{0}」', a.name)} className="shrink-0 text-center group">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {/* v12.432:缩略图挂了**不能把整个选项藏掉**。
                       原来 onError 隐藏的是 closest('button') —— 角色直接从「从角色库带出」
@@ -188,7 +199,7 @@ export function CharacterLockSection({ value, onChange }: Props) {
                     src={a.thumbnail}
                     alt={a.name}
                     className="w-12 h-12 rounded-lg object-cover border border-white/10 group-hover:border-cyan-400/60 transition-colors"
-                    note="缩略图失效"
+                    note={studioText('缩略图失效')}
                   />
                   <div className="text-[9px] text-gray-400 mt-0.5 max-w-12 truncate">{a.name}</div>
                 </button>
@@ -226,13 +237,15 @@ interface CardProps {
 }
 
 function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
+  const uiText = useWorkbenchText();
+  const studioText = studioLabels(useWorkbenchLocale());
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [busy, setBusy] = useState(false);
   // v12.447:角度图上传
   const angleInputRef = useRef<HTMLInputElement | null>(null);
   const [angleRole, setAngleRole] = useState<RefRole>('side');
   const refs=slot.refs || [];
-  const availableRoles=Object.keys(ANGLE_LABELS).filter(k=>k!=='primary' && k!=='frontal' && canAddReference(refs,k));
+  const availableRoles=(Object.keys(ANGLE_LABELS) as RefRole[]).filter(k=>k!=='primary' && k!=='frontal' && canAddReference(refs,k));
   const uploadRole=(availableRoles.includes(angleRole)?angleRole:availableRoles[0]) as RefRole;
   const preview=referencePlan(slot.imageUrl,refs,1);
 
@@ -248,14 +261,14 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       form.append('file', file);
       const res = await fetch('/api/upload/character-face', { method: 'POST', body: form });
       const body = await res.json();
-      if (!res.ok) { showToast({ title: body.error || '上传失败', type: 'error' }); return; }
+      if (!res.ok) { showToast({ title: body.error || uiText("上传失败"), type: 'error' }); return; }
       if (body.url === slot.imageUrl || (slot.refs || []).some((r) => r.url === body.url)) {
-        showToast({ title: '这张图已经在了', type: 'error' });
+        showToast({ title: uiText("这张图已经在了"), type: 'error' });
         return;
       }
       onUpdate({ refs: [...(slot.refs || []), { role: uploadRole, url: body.url }] });
     } catch (err) {
-      showToast({ title: err instanceof Error ? err.message : '上传失败', type: 'error' });
+      showToast({ title: err instanceof Error ? err.message : uiText("上传失败"), type: 'error' });
     } finally {
       setBusy(false);
     }
@@ -327,7 +340,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
     if (!hit.bible?.imageUrl) return;
     onUpdate({ role: hit.bible.role || 'supporting', cw: hit.bible.role === 'lead' ? 125 : 100, imageUrl: hit.bible.imageUrl });
     setSimilarHits([]);
-    showToast({ title: `已复用库里相似角色「${hit.name}」的形象`, type: 'success' });
+    showToast({ title: studioText('已复用库里相似角色「{0}」的形象', hit.name), type: 'success' });
   };
 
   const reuseBible = () => {
@@ -339,7 +352,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       traits: bibleHit.bible.traits ?? undefined,
     });
     setBibleHit(null);
-    showToast({ title: `已复用「${slot.name}」的历史档案`, type: 'success' });
+    showToast({ title: studioText('已复用「{0}」的历史档案', slot.name), type: 'success' });
   };
 
   /**
@@ -358,7 +371,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
         const traits: CharacterTraits = await res.json();
         onUpdate({ traits });
         if (traits.confident === false) {
-          showToast({ title: '自动识别置信度低,可手动调整', type: 'info' });
+          showToast({ title: uiText("自动识别置信度低,可手动调整"), type: 'info' });
         }
       }
     } catch {
@@ -370,11 +383,11 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
 
   const handleFile = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      showToast({ title: '只能上传图片', type: 'error' });
+      showToast({ title: uiText("只能上传图片"), type: 'error' });
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      showToast({ title: '图片太大(上限 10MB)', type: 'error' });
+      showToast({ title: uiText("图片太大(上限 10MB)"), type: 'error' });
       return;
     }
     setBusy(true);
@@ -384,13 +397,13 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       const res = await fetch('/api/upload/character-face', { method: 'POST', body: form });
       const body = await res.json();
       if (!res.ok) {
-        showToast({ title: body.error || '上传失败', type: 'error' });
+        showToast({ title: body.error || uiText("上传失败"), type: 'error' });
         return;
       }
       onUpdate({ imageUrl: body.url });
       extractTraits(body.url);
     } catch (e) {
-      showToast({ title: e instanceof Error ? e.message : '上传失败', type: 'error' });
+      showToast({ title: e instanceof Error ? e.message : uiText("上传失败"), type: 'error' });
     } finally {
       setBusy(false);
     }
@@ -400,7 +413,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
     const trimmed = urlDraft.trim();
     if (!trimmed) return;
     if (!/^https?:\/\//i.test(trimmed)) {
-      showToast({ title: 'URL 必须以 http:// 或 https:// 开头', type: 'error' });
+      showToast({ title: studioText('URL 必须以 http:// 或 https:// 开头'), type: 'error' });
       return;
     }
     setBusy(true);
@@ -412,7 +425,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       });
       const body = await res.json();
       if (!res.ok) {
-        showToast({ title: body.error || 'URL 抓取失败', type: 'error' });
+        showToast({ title: body.error || uiText("URL 抓取失败"), type: 'error' });
         return;
       }
       onUpdate({ imageUrl: body.url });
@@ -420,7 +433,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       setUrlDraft('');
       extractTraits(body.url);
     } catch (e) {
-      showToast({ title: e instanceof Error ? e.message : 'URL 抓取失败', type: 'error' });
+      showToast({ title: e instanceof Error ? e.message : uiText("URL 抓取失败"), type: 'error' });
     } finally {
       setBusy(false);
     }
@@ -448,10 +461,10 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             className="w-7 h-7 rounded-md object-cover flex-shrink-0" />
           <div className="flex-1 min-w-0">
             <div className="text-emerald-200 font-semibold truncate">
-              📚 已找到「{slot.name.trim()}」
+              {uiText("📚 已找到「")}{slot.name.trim()}」
             </div>
             <div className="text-emerald-200/60 text-[9.5px]">
-              {bibleHit.usedInProjectsCount} 个历史项目用过
+              {bibleHit.usedInProjectsCount} {uiText("个历史项目用过")}
             </div>
           </div>
           <button
@@ -459,7 +472,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             onClick={reuseBible}
             className="px-2 py-0.5 rounded bg-emerald-500/25 hover:bg-emerald-500/40 text-emerald-100 text-[10px] font-medium flex-shrink-0"
           >
-            一键复用
+            {uiText("一键复用")}
           </button>
           <button
             type="button"
@@ -476,7 +489,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
       {!bibleHit && !hasImage && similarHits.length > 0 && (
         <div className="mb-2 px-2 py-1.5 rounded-lg bg-sky-500/10 border border-sky-500/30 text-[10.5px]" data-testid="similar-character-rec">
           <div className="flex items-center justify-between mb-1">
-            <span className="text-sky-200/80 text-[9.5px]">🔁 你库里有相似角色,复用可保跨集一致</span>
+            <span className="text-sky-200/80 text-[9.5px]">{uiText("🔁 你库里有相似角色,复用可保跨集一致")}</span>
             <button type="button" onClick={() => setSimilarHits([])} className="p-0.5 rounded hover:bg-white/10 text-white/40 hover:text-white" aria-label="dismiss similar"><X className="w-3 h-3" /></button>
           </div>
           <div className="flex flex-col gap-1">
@@ -485,14 +498,14 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
                 <img loading="lazy" decoding="async" src={hit.bible!.imageUrl} alt="" className="w-7 h-7 rounded-md object-cover flex-shrink-0" />
                 <div className="flex-1 min-w-0">
                   <div className="text-sky-100 font-medium truncate">{hit.name}</div>
-                  <div className="text-sky-200/50 text-[9px]">相似度 {Math.round(hit.score * 100)}%{hit.bible!.hasDna ? ' · 带 DNA' : ''}</div>
+                  <div className="text-sky-200/50 text-[9px]">{uiText("相似度")} {Math.round(hit.score * 100)}%{hit.bible!.hasDna ? ' ' + uiText("· 带 DNA") : ''}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => reuseSimilar(hit)}
                   className="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 text-sky-100 text-[10px] font-medium flex-shrink-0"
                 >
-                  复用形象
+                  {uiText("复用形象")}
                 </button>
               </div>
             ))}
@@ -511,7 +524,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
           {busy ? (
             <Loader2 className="w-5 h-5 animate-spin text-gray-400" />
           ) : hasImage ? (
-            <img loading="lazy" decoding="async" src={slot.imageUrl} alt={slot.name || `角色 ${slotLabel}`} className="w-full h-full object-contain bg-black" />
+            <img loading="lazy" decoding="async" src={slot.imageUrl} alt={slot.name || studioText('角色 {0}', slotLabel)} className="w-full h-full object-contain bg-black" />
           ) : (
             <Upload className="w-5 h-5 text-gray-400" />
           )}
@@ -521,19 +534,19 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             type="text"
             value={slot.name}
             onChange={e => onUpdate({ name: e.target.value })}
-            placeholder="角色名(例如 李长安)"
-            aria-label="角色名"
+            placeholder={uiText("角色名(例如 李长安)")}
+            aria-label={uiText("角色名")}
             className="w-full px-2 py-1.5 text-xs bg-black/30 border border-white/10 rounded-md focus:outline-none focus:border-[#E8C547]/50"
           />
           <select
             value={slot.role}
             onChange={e => onUpdate({ role: e.target.value as LockedCharacter['role'] })}
-            aria-label="角色定位"
+            aria-label={uiText("角色定位")}
             className="w-full px-2 py-1.5 text-xs bg-black/30 border border-white/10 rounded-md focus:outline-none focus:border-[#E8C547]/50"
           >
             {ROLE_PRESETS.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.label} · cw={p.cw}
+              <option key={p.id} value={p.id} title={studioText(p.hint)}>
+                {studioText(p.label)} · cw={p.cw}
               </option>
             ))}
           </select>
@@ -553,7 +566,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
                   {Object.entries(ANGLE_LABELS).map(([key,label])=><option key={key} value={key}
                     disabled={((key==='primary'||key==='frontal')&&r.role!==key)||!canAddReference(refs.filter((_,j)=>j!==i),key)}>{label}</option>)}
                 </select>
-                <button type="button" aria-label={`移除第 ${i + 1} 张角度图`}
+                <button type="button" aria-label={studioText('移除第 {0} 张角度图', i + 1)}
                   onClick={() => onUpdate({ refs: (slot.refs || []).filter((x) => x.url !== r.url) })}
                   className="opacity-60 hover:opacity-100">×</button>
               </span>
@@ -561,7 +574,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             {availableRoles.length > 0 && (
               <>
                 <select
-                  aria-label="角度图类型" value={uploadRole} disabled={busy}
+                  aria-label={uiText("角度图类型")} value={uploadRole} disabled={busy}
                   onChange={(e) => setAngleRole(e.target.value as RefRole)}
                   className="max-w-full min-w-0 px-1 py-1 text-xs bg-zinc-800 border border-white/10 rounded"
                 >
@@ -569,17 +582,17 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
                 </select>
                 <button type="button" data-add-angle onClick={() => angleInputRef.current?.click()} disabled={busy}
                   className="px-1.5 py-0.5 text-[10px] rounded border border-white/10 hover:border-[#E8C547]/50 disabled:opacity-50">
-                  + 传图
+                  {uiText("+ 传图")}
                 </button>
                 <input ref={angleInputRef} type="file" accept="image/*" className="hidden"
-                  aria-label="上传角度图" onChange={onPickAngle} />
+                  aria-label={uiText("上传角度图")} onChange={onPickAngle} />
               </>
             )}
           </div>
           <div className="mt-2 space-y-1 text-xs leading-5 text-gray-400">
             <p>单图模型只选正面脸部图，用来保持人物身份。{preview.omitted.length>0 &&
-              <>不发送{preview.omitted.map(r=>ANGLE_LABELS[r.role || 'detail']).join('、')}。</>}</p>
-            {preview.omitted.length>0 && <p>多图候选顺序 · 正面脸部 → {preview.omitted.map(r=>ANGLE_LABELS[r.role || 'detail']).join(' → ')}。实际数量由模型和镜头决定。</p>}
+              <>不发送{preview.omitted.map(r=>angleLabel(r.role)).join('、')}。</>}</p>
+            {preview.omitted.length>0 && <p>多图候选顺序 · 正面脸部 → {preview.omitted.map(r=>angleLabel(r.role)).join(' → ')}。实际数量由模型和镜头决定。</p>}
             <p>一般可加 {MAX_ANGLE_REFS} 张。{purposeOrder.map(k=>purposeLabels[k]).join('、')}各一张时可加满 4 张。</p>
           </div>
         </div>
@@ -607,7 +620,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
               className="flex-1 px-2 py-1 text-[11px] rounded bg-white/5 hover:bg-white/10 disabled:opacity-40 inline-flex items-center justify-center gap-1"
             >
               <Upload className="w-3 h-3" />
-              上传文件
+              {uiText("上传文件")}
             </button>
             <button
               type="button"
@@ -616,7 +629,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
               className="flex-1 px-2 py-1 text-[11px] rounded bg-white/5 hover:bg-white/10 disabled:opacity-40 inline-flex items-center justify-center gap-1"
             >
               <LinkIcon className="w-3 h-3" />
-              用 URL
+              {uiText("用 URL")}
             </button>
           </>
         )}
@@ -628,7 +641,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             className="px-2 py-1 text-[11px] rounded bg-red-500/10 hover:bg-red-500/20 text-red-400 disabled:opacity-40 inline-flex items-center justify-center gap-1"
           >
             <X className="w-3 h-3" />
-            清除
+            {uiText("清除")}
           </button>
         )}
       </div>
@@ -649,7 +662,7 @@ function CharacterCard({ slotLabel, slot, onUpdate, onClear }: CardProps) {
             disabled={busy || !urlDraft.trim()}
             className="px-2 py-1 text-[11px] rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40"
           >
-            抓取
+            {uiText("抓取")}
           </button>
         </div>
       )}
@@ -673,21 +686,23 @@ function TraitChips({
   traits?: CharacterTraits;
   extracting: boolean;
 }) {
+  const uiText = useWorkbenchText();
+  const studioText = studioLabels(useWorkbenchLocale());
   if (extracting) {
     return (
       <div className="mt-2.5 pt-2 border-t border-white/8 flex items-center gap-1.5 text-[10.5px] text-violet-300/80">
         <Sparkles className="w-3 h-3 animate-pulse" />
-        <span>AI 正在从这张脸抽取角色档案...</span>
+        <span>{uiText("AI 正在从这张脸抽取角色档案...")}</span>
       </div>
     );
   }
 
   if (!traits) return null;
 
-  // gender 映射成中文,只显示有真实信息的维度
+  // Localize known labels only. Preserve the extracted traits as written.
   const genderText = traits.gender === 'male' ? '男' : traits.gender === 'female' ? '女' : null;
   const chips: Array<{ label: string; full?: string }> = [];
-  if (genderText) chips.push({ label: genderText });
+  if (genderText) chips.push({ label: studioText(genderText) });
   if (traits.ageGroup && traits.ageGroup !== '未明示') chips.push({ label: traits.ageGroup });
   if (traits.skinTone && traits.skinTone !== '未明示') chips.push({ label: traits.skinTone });
   if (traits.appearance && traits.appearance !== '未明示') {
@@ -706,9 +721,9 @@ function TraitChips({
     <div className="mt-2.5 pt-2 border-t border-white/8">
       <div className="flex items-center gap-1 text-[9.5px] uppercase tracking-widest text-violet-300/70 mb-1.5">
         <Sparkles className="w-2.5 h-2.5" />
-        <span>AI 抽取档案</span>
+        <span>{uiText("AI 抽取档案")}</span>
         {traits.confident === false && (
-          <span className="ml-1 px-1 rounded bg-amber-500/15 text-amber-300 normal-case tracking-normal text-[9px]">置信度低</span>
+          <span className="ml-1 px-1 rounded bg-amber-500/15 text-amber-300 normal-case tracking-normal text-[9px]">{uiText("置信度低")}</span>
         )}
       </div>
       <div className="flex flex-wrap gap-1">

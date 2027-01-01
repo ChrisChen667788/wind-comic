@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * ProjectChatSidebar — 项目详情页右侧滑出的"AI 助手聊天侧栏"。
  *
@@ -53,6 +55,7 @@ export default function ProjectChatSidebar({
   open: boolean;
   onClose: () => void;
 }) {
+  const uiText = useWorkbenchText();
   const [agentRole, setAgentRole] = useState<AgentRole>(AgentRole.WRITER);
   // 每个 agent 维持自己的消息流, 用 Record 索引
   const [messagesMap, setMessagesMap] = useState<Record<string, Msg[]>>({});
@@ -174,7 +177,7 @@ export default function ProjectChatSidebar({
         }`}
         role="dialog"
         aria-modal="true"
-        aria-label="AI 助手侧栏"
+        aria-label={uiText("AI 助手侧栏")}
         tabIndex={-1}
         // 关着时只是平移出屏,内容仍可被 Tab 到 —— inert 把它整体移出 tab 序和读屏树
         inert={!open}
@@ -183,20 +186,20 @@ export default function ProjectChatSidebar({
         <div className="shrink-0 px-4 py-3 border-b border-[var(--border)] bg-black/30 flex items-center gap-3">
           <Sparkles className="w-4 h-4 text-violet-300" />
           <div className="flex-1 leading-tight">
-            <p className="text-sm font-semibold text-white">AI 助手</p>
-            <p className="text-[10px] text-white/40">基于本项目上下文 · 与 {cfg.label} 对话</p>
+            <p className="text-sm font-semibold text-white">{uiText("AI 助手")}</p>
+            <p className="text-[10px] text-white/40">{uiText("基于本项目上下文 · 与")} {cfg.label} {uiText("对话")}</p>
           </div>
           <button
             onClick={handleClearCurrent}
             className="p-1.5 rounded-md hover:bg-white/10 text-white/40 hover:text-white/80 transition-colors"
-            title="清空本地视图(不影响服务端历史)"
+            title={uiText("清空本地视图(不影响服务端历史)")}
           >
             <Trash2 className="w-3.5 h-3.5" />
           </button>
           <button
             onClick={onClose}
             className="p-1.5 rounded-md hover:bg-white/10 text-white/60 hover:text-white transition-colors"
-            title="关闭 (Esc)"
+            title={uiText("关闭 (Esc)")}
           >
             <X className="w-4 h-4" />
           </button>
@@ -232,13 +235,13 @@ export default function ProjectChatSidebar({
           {messages.length === 0 ? (
             <div className="h-full flex flex-col items-center justify-center gap-3 py-8 text-center">
               <Icon className={`w-10 h-10 ${cfg.color} opacity-40`} />
-              <p className="text-[12px] text-white/55">开始和「{cfg.label}」对话</p>
+              <p className="text-[12px] text-white/55">{uiText("开始和「")}{cfg.label}{uiText("」对话")}</p>
               <div className="text-[10.5px] text-white/35 leading-relaxed max-w-[260px]">
-                这里的回复会基于该项目的剧本/角色/分镜上下文。试试:
+                {uiText("这里的回复会基于该项目的剧本/角色/分镜上下文。试试:")}
                 <br />
-                <span className="text-white/45 italic">"把第 3 镜的对白改得更克制一点"</span>
+                <span className="text-white/45 italic">{uiText("\"把第 3 镜的对白改得更克制一点\"")}</span>
                 <br />
-                <span className="text-white/45 italic">"林小满的服装该怎么定?"</span>
+                <span className="text-white/45 italic">{uiText("\"林小满的服装该怎么定?\"")}</span>
               </div>
             </div>
           ) : (
@@ -248,7 +251,7 @@ export default function ProjectChatSidebar({
           {streaming ? (
             <div className="flex items-center gap-2 text-[11px] text-white/45">
               <Loader2 className="w-3 h-3 animate-spin" />
-              <span>{cfg.label}思考中...</span>
+              <span>{cfg.label}{uiText("思考中...")}</span>
             </div>
           ) : null}
         </div>
@@ -261,20 +264,20 @@ export default function ProjectChatSidebar({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               rows={2}
-              placeholder={`Enter 发送 · Shift+Enter 换行`}
+              placeholder={uiText("Enter 发送 · Shift+Enter 换行")}
               className="flex-1 bg-black/30 border border-[var(--border)] rounded-xl px-3 py-2 text-[13px] text-white placeholder:text-white/25 resize-none outline-none focus:border-violet-500/40"
             />
             <button
               onClick={handleSend}
               disabled={!input.trim() || streaming}
               className="p-2.5 rounded-xl bg-gradient-to-br from-violet-500 to-rose-500 text-white disabled:opacity-30 disabled:cursor-not-allowed hover:brightness-110 transition-all shrink-0"
-              title="发送"
+              title={uiText("发送")}
             >
               {streaming ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
             </button>
           </div>
           <p className="mt-1.5 text-[10px] text-white/30">
-            服务端会保留最近 10 条对话作为上下文 · 切换 agent 是不同的话题线
+            {uiText("服务端会保留最近 10 条对话作为上下文 · 切换 agent 是不同的话题线")}
           </p>
         </div>
       </aside>
@@ -290,13 +293,14 @@ export function ChatLauncherButton({
   onClick: () => void;
   hasUnread?: boolean;
 }) {
+  const uiText = useWorkbenchText();
   if (open) return null;
   return (
     <button
       onClick={onClick}
       className="fixed bottom-6 right-6 z-30 w-12 h-12 rounded-full bg-gradient-to-br from-violet-500 to-rose-500 text-white shadow-xl shadow-violet-500/30 hover:scale-105 active:scale-95 transition-transform flex items-center justify-center"
-      title="打开 AI 助手 (alt+/)"
-      aria-label="打开 AI 助手聊天"
+      title={uiText("打开 AI 助手 (alt+/)")}
+      aria-label={uiText("打开 AI 助手聊天")}
     >
       <MessageCircle className="w-5 h-5" />
       {hasUnread ? (

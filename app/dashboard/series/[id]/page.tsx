@@ -1,13 +1,14 @@
 'use client';
+import { seriesCopy } from '@/components/series/messages';
 
 /**
  * 系列剧面板(阶段二十六 · v12.18.0)—— 看整季各集状态 + 一键批量生成。
  * 各集 draft→active→completed;有「生成中」时每 5s 轮询刷新。
  */
-import { useState, useEffect, useCallback } from 'react';
+import { checkpointLabel, seriesError } from '@/components/series/feedback';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { getSystemLanguage } from '@/lib/system-language';
-import { languageDisplayName } from '@/lib/language-detect';
 import Link from 'next/link';
 import { getToken } from '@/lib/auth';
 import { FilmStrip as Film, CircleNotch as Loader2, CheckCircle as CheckCircle2, Clock, Play, ArrowLeft, Image as ImageIcon, DownloadSimple } from '@phosphor-icons/react';
@@ -37,7 +38,8 @@ const STATUS_CLS: Record<string, string> = {
 export default function SeriesPanel() {
   const params = useParams();
   const seriesId = String(params?.id || '');
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
+  const ui = useMemo(() => seriesCopy(locale), [locale]);
 
   const STATUS: Record<string, { label: string; cls: string }> = {
     draft: { label: t.seriesDetail.statusDraft, cls: STATUS_CLS.draft },
@@ -113,10 +115,10 @@ export default function SeriesPanel() {
         setSeasonCover(body.seasonCover ?? null);
         setSeasonVideo(body.seasonVideo ?? null);
       } else if (!res.ok) {
-        setMsg(body?.error || t.seriesDetail.loadFailStatus.replace('{status}', String(res.status))); // v12.26.0:加载失败不再静默
+        setMsg(seriesError(ui, body, t.seriesDetail.loadFailStatus.replace('{status}', String(res.status)))); // v12.26.0:加载失败不再静默
       }
     } catch { setMsg(t.seriesDetail.loadFailNetwork); } finally { setLoading(false); }
-  }, [seriesId, authHeaders, t]);
+  }, [seriesId, authHeaders, t, ui]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -135,8 +137,8 @@ export default function SeriesPanel() {
       const res=await fetch(`/api/series/${encodeURIComponent(seriesId)}/pilot`,{
         method:'PATCH',headers:authHeaders(),body:JSON.stringify({attempt:pilot.attempt,cut:pilot.cut,decision}),
       });
-      if(!res.ok)setMsg((await res.json()).error||'操作未完成，请刷新核对。');
-    } catch { setMsg('未收到审核回执，请核对当前状态。'); }
+      if (!res.ok) setMsg(seriesError(ui, await res.json(), ui('reviewFailed')));
+    } catch { setMsg(ui('noReceipt')); }
     finally {await load();setBusy(false);}
   };
   const batchGenerate = async (force = false, trialProject?:string,batch?:BatchSelection) => {
@@ -149,15 +151,15 @@ export default function SeriesPanel() {
       });
       const body = await res.json();
       setPreview(null);
-      if (!res.ok) { setMsg(body?.error || `失败 ${res.status}`); await load(); return; }
+      if (!res.ok) { setMsg(seriesError(ui, body, t.seriesDetail.resumeFailStatus.replace('{status}', String(res.status)))); await load(); return; }
       // v12.23.0:队列模式无 concurrency 字段,按 mode 分支文案(不再显示「并发 undefined」)
       setMsg((body.started > 0
         ? (body.mode === 'queue'
             ? t.seriesDetail.batchQueuedMsg.replace('{n}', String(body.started))
             : t.seriesDetail.batchStartedMsg.replace('{n}', String(body.started)).replace('{concurrency}', String(body.concurrency)))
-        : (body.message || t.seriesDetail.noPendingEpisodes))+
-        (body.deferred?.length?' 暂缓 '+body.deferred.length+' 集，可重新预览并单独勾选。':'')+
-        (body.failedToQueue?.length?' 有 '+body.failedToQueue.length+' 集入队失败，请核对状态。':''));
+        : t.seriesDetail.noPendingEpisodes)+
+        (body.deferred?.length?' ' + ui('deferred', { n: body.deferred.length }):'')+
+        (body.failedToQueue?.length?' ' + ui('queueFailed', { n: body.failedToQueue.length }):''));
       await load();
     } catch (e) { setMsg(e instanceof Error ? e.message : t.seriesDetail.requestFailed); }
     finally { setBusy(false); }
@@ -172,12 +174,12 @@ export default function SeriesPanel() {
       let body = await res.json();
       // v12.158:体检闸门 409 → 列出问题集,confirm 后带 ignoreHealth 重试
       if (res.status === 409 && body?.error === 'health_gate') {
-        const detail = (body.details || []).map((d: any) => t.seriesDetail.healthGateEpisodeDetail.replace('{ep}', String(d.episode)).replace('{shots}', String(d.animaticShots?.length || 0))).join('、');
-        if (!window.confirm(`${body.message}\n\n${t.seriesDetail.healthGateIssuePrefix}${detail}\n\n${t.seriesDetail.healthGateConfirmHint}`)) { setMsg(t.seriesDetail.exportCanceledMsg); return; }
+        const detail = (body.details || []).map((d: any) => t.seriesDetail.healthGateEpisodeDetail.replace('{ep}', String(d.episode)).replace('{shots}', String(d.animaticShots?.length || 0))).join(ui('separator'));
+        if (!window.confirm(`${locale === 'zh-CN' ? body.message : ui('healthGate', { n: body.details?.length ?? 0 })}\n\n${t.seriesDetail.healthGateIssuePrefix}${detail}\n\n${t.seriesDetail.healthGateConfirmHint}`)) { setMsg(t.seriesDetail.exportCanceledMsg); return; }
         res = await fetch(`/api/series/${encodeURIComponent(seriesId)}/export`, { method: 'POST', headers: authHeaders(), body: JSON.stringify({ ignoreHealth: true }) });
         body = await res.json();
       }
-      if (!res.ok) { setMsg(body?.error || t.seriesDetail.exportFailedStatus.replace('{status}', String(res.status))); return; }
+      if (!res.ok) { setMsg(seriesError(ui, body, t.seriesDetail.exportFailedStatus.replace('{status}', String(res.status)))); return; }
       setSeasonVideo(body.videoUrl); setMsg(t.seriesDetail.exportDoneMsg.replace('{n}', String(body.count)));
     } catch (e) { setMsg(e instanceof Error ? e.message : t.seriesDetail.requestFailed); }
     finally { setExporting(false); }
@@ -190,8 +192,10 @@ export default function SeriesPanel() {
     try {
       const res = await fetch(`/api/series/${encodeURIComponent(seriesId)}/cover`, { method: 'POST', headers: authHeaders(), body: '{}' });
       const body = await res.json();
-      if (!res.ok) { setMsg(body?.error || t.seriesDetail.coverFailedStatus.replace('{status}', String(res.status))); return; }
-      setSeasonCover(body.coverUrl); setMsg(body.note ? `${t.seriesDetail.coverDoneMsg} · ${body.note}` : t.seriesDetail.coverDoneMsg);
+      if (!res.ok) { setMsg(seriesError(ui, body, t.seriesDetail.coverFailedStatus.replace('{status}', String(res.status)))); return; }
+      setSeasonCover(body.coverUrl);
+      const note = locale === 'zh-CN' || !body.note ? body.note : ui(body.note.startsWith('照着') ? 'coverRef' : 'coverText');
+      setMsg(note ? `${t.seriesDetail.coverDoneMsg} · ${note}` : t.seriesDetail.coverDoneMsg);
     } catch (e) { setMsg(e instanceof Error ? e.message : t.seriesDetail.requestFailed); }
     finally { setCoverBusy(false); }
   };
@@ -201,7 +205,12 @@ export default function SeriesPanel() {
     try {
       const res = await fetch(`/api/series/${encodeURIComponent(seriesId)}/resume`, { method: 'POST', headers: authHeaders(), body: '{}' });
       const b = await res.json();
-      setMsg(b?.message || (res.ok ? t.seriesDetail.resumeCheckedMsg : t.seriesDetail.resumeFailStatus.replace('{status}', String(res.status))));
+      if (!res.ok) setMsg(seriesError(ui, b, t.seriesDetail.resumeFailStatus.replace('{status}', String(res.status))));
+      else if (locale === 'zh-CN' && b?.message) setMsg(b.message);
+      else if (!Array.isArray(b?.reset)) setMsg(t.seriesDetail.resumeCheckedMsg);
+      else setMsg(b.reset.length ? ui('resume', {
+        list: b.reset.map((n: number) => ui('episode', { n })).join(ui('separator')),
+      }) : ui('noneStuck'));
       await load();
     } catch { setMsg(t.seriesDetail.resumeFailedMsg); }
   };
@@ -224,7 +233,7 @@ export default function SeriesPanel() {
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-xs text-gray-400 mt-3 mb-5">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-gray-400 mt-3 mb-5">
         <span>{t.seriesDetail.statTotal.replace('{n}', String(episodes.length))}</span>
         <span className="text-emerald-400">{t.seriesDetail.statCompleted.replace('{n}', String(done))}</span>
         <span className="text-amber-300">{t.seriesDetail.statGenerating.replace('{n}', String(generating))}</span>
@@ -256,7 +265,7 @@ export default function SeriesPanel() {
         <SeriesBatch key={offer.revision+String(preview.force)+preview.only} rows={episodes} offer={offer}
           force={preview.force} only={preview.only} busy={busy} close={()=>setPreview(null)}
           start={choice=>void batchGenerate(preview.force,undefined,choice)} />
-        : <p role="status" className="mb-3 text-sm text-amber-200">剧集或估价有变化，请重新点击批量生成查看。</p>)}
+        : <p role="status" className="mb-3 text-sm text-amber-200">{ui('staleOffer')}</p>)}
       {msg && <div className="mb-4 text-[13px] text-cyan-200/90 bg-cyan-500/10 border border-cyan-500/20 rounded-lg px-3 py-2">{msg}</div>}
 
       {/* v12.25.0 季级产物:封面 + 整季合集 */}
@@ -335,7 +344,7 @@ export default function SeriesPanel() {
                 {healthMap?.[ep.id] && (
                   <span
                     className="text-[11px]"
-                    title={[...(healthMap[ep.id].failItems || []), ...(healthMap[ep.id].warnItems || [])].join(' · ') || t.seriesDetail.healthCheckAllGreen}
+                    title={[...(healthMap[ep.id].failItems || []), ...(healthMap[ep.id].warnItems || [])].map(label => checkpointLabel(ui, label)).join(' · ') || t.seriesDetail.healthCheckAllGreen}
                   >
                     {({ ok: '🟢', warn: '🟡', fail: '🔴', unknown: '⚪' } as any)[healthMap[ep.id].overall] || '⚪'}
                     {healthMap[ep.id].animaticShots?.length > 0 && <span className="text-amber-400/80 ml-0.5">{t.seriesDetail.shotsDowngradedLabel.replace('{n}', String(healthMap[ep.id].animaticShots.length))}</span>}

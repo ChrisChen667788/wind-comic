@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/shot-cinematography-panel (v7.2)
  *
@@ -47,34 +49,35 @@ export function ShotCinematographyPanel({ value, onChange }: {
   value: ShotSpec;
   onChange: (next: ShotSpec) => void;
 }) {
+  const uiText = useWorkbenchText();
   const set = (patch: Partial<ShotSpec>) => onChange({ ...value, ...patch });
   const setLight = (patch: Partial<LightingSpec>) => onChange({ ...value, lighting: { ...value.lighting, ...patch } });
   const setCam = (patch: Partial<CameraSimSpec>) => onChange({ ...value, camera: { ...value.camera, ...patch } });
 
   return (
     <div className="flex flex-col gap-3">
-      <SegGroup title="景别 SHOT SIZE" list={SHOT_SIZES} value={value.shotSize} onPick={(shotSize) => set({ shotSize })} />
-      <SegGroup title="机位 ANGLE" list={CAMERA_ANGLES} value={value.angle} onPick={(angle) => set({ angle })} />
+      <SegGroup title={uiText("景别 SHOT SIZE")} list={SHOT_SIZES} value={value.shotSize} onPick={(shotSize) => set({ shotSize })} />
+      <SegGroup title={uiText("机位 ANGLE")} list={CAMERA_ANGLES} value={value.angle} onPick={(angle) => set({ angle })} />
 
       <div className="grid grid-cols-2 gap-2">
         <div>
-          <div className="cinema-eyebrow mb-1">镜头 LENS</div>
+          <div className="cinema-eyebrow mb-1">{uiText("镜头 LENS")}</div>
           <select className="cinema-input !py-1.5 !text-[11px] w-full" value={value.lens} onChange={(e) => set({ lens: e.target.value as any })}>
             {LENS_PRESETS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </select>
         </div>
         <div>
-          <div className="cinema-eyebrow mb-1">运镜 MOVEMENT</div>
+          <div className="cinema-eyebrow mb-1">{uiText("运镜 MOVEMENT")}</div>
           <select className="cinema-input !py-1.5 !text-[11px] w-full" value={value.movement} onChange={(e) => set({ movement: e.target.value as any })}>
             {MOVEMENTS.map((p) => <option key={p.id} value={p.id}>{p.label} · {p.short}</option>)}
           </select>
         </div>
       </div>
 
-      <SegGroup title="焦点 FOCUS" list={FOCUS_PRESETS} value={value.focus} onPick={(focus) => set({ focus })} />
+      <SegGroup title={uiText("焦点 FOCUS")} list={FOCUS_PRESETS} value={value.focus} onPick={(focus) => set({ focus })} />
 
       <div>
-        <div className="cinema-eyebrow mb-1">氛围 ATMOSPHERE</div>
+        <div className="cinema-eyebrow mb-1">{uiText("氛围 ATMOSPHERE")}</div>
         <div className="flex flex-wrap gap-1">
           {ATMOSPHERES.map((p) => (
             <button
@@ -95,7 +98,7 @@ export function ShotCinematographyPanel({ value, onChange }: {
 
       <div>
         <label className="cinema-eyebrow mb-1 flex justify-between">
-          运动强度 MOTION <span className="cinema-mono text-[var(--primary)]">{value.motion}</span>
+          {uiText("运动强度 MOTION")} <span className="cinema-mono text-[var(--primary)]">{value.motion}</span>
         </label>
         <input
           type="range" min={0} max={100} value={value.motion}
@@ -106,26 +109,26 @@ export function ShotCinematographyPanel({ value, onChange }: {
 
       {/* v7.4 光影设计 + 摄影机/镜头模拟 (折叠, 高级) */}
       <details className="rounded-lg border border-[var(--border)] p-2.5 [&_summary]:cursor-pointer">
-        <summary className="cinema-eyebrow !mb-0 select-none">光影 + 摄影机模拟 · 高级</summary>
+        <summary className="cinema-eyebrow !mb-0 select-none">{uiText("光影 + 摄影机模拟 · 高级")}</summary>
         <div className="flex flex-col gap-3 mt-3">
           {/* 光影 */}
           <div className="grid grid-cols-2 gap-2">
             <div className="col-span-2">
-              <div className="cinema-eyebrow mb-1">光影 LIGHTING</div>
+              <div className="cinema-eyebrow mb-1">{uiText("光影 LIGHTING")}</div>
               <select className="cinema-input !py-1.5 !text-[11px] w-full" value={value.lighting.setup}
                 onChange={(e) => setLight({ setup: e.target.value as any })}>
                 {LIGHTING_SETUPS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             </div>
             <div>
-              <div className="cinema-eyebrow mb-1">色温 K</div>
+              <div className="cinema-eyebrow mb-1">{uiText("色温 K")}</div>
               <select className="cinema-input !py-1.5 !text-[11px] w-full" value={value.lighting.keyTempK}
                 onChange={(e) => setLight({ keyTempK: Number(e.target.value) })}>
                 {COLOR_TEMPS.map((c) => <option key={c.k} value={c.k}>{c.label}</option>)}
               </select>
             </div>
             <div>
-              <div className="cinema-eyebrow mb-1">反差</div>
+              <div className="cinema-eyebrow mb-1">{uiText("反差")}</div>
               <div className="flex gap-0.5">
                 {CONTRAST_LEVELS.map((c) => (
                   <button key={c.id} type="button" onClick={() => setLight({ contrast: c.id })}
@@ -140,13 +143,13 @@ export function ShotCinematographyPanel({ value, onChange }: {
           {/* 摄影机 / 镜头 */}
           <div className="grid grid-cols-2 gap-2">
             <div>
-              <div className="cinema-eyebrow mb-1">机身 BODY</div>
+              <div className="cinema-eyebrow mb-1">{uiText("机身 BODY")}</div>
               <select className="cinema-input !py-1.5 !text-[11px] w-full" value={value.camera.body} onChange={(e) => setCam({ body: e.target.value as any })}>
                 {CAMERA_BODIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
             </div>
             <div>
-              <div className="cinema-eyebrow mb-1">镜头系列 LENS</div>
+              <div className="cinema-eyebrow mb-1">{uiText("镜头系列 LENS")}</div>
               <select className="cinema-input !py-1.5 !text-[11px] w-full" value={value.camera.lensSeries} onChange={(e) => setCam({ lensSeries: e.target.value as any })}>
                 {LENS_SERIES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
               </select>
@@ -164,10 +167,10 @@ export function ShotCinematographyPanel({ value, onChange }: {
               </label>
               <label className="cinema-mono text-[10px] opacity-70">ND
                 <select className="cinema-input !py-1 !text-[11px] w-full mt-0.5" value={value.camera.nd} onChange={(e) => setCam({ nd: e.target.value })}>
-                  {ND_OPTIONS.map((n) => <option key={n} value={n}>{n === 'none' ? '无' : n}</option>)}
+                  {ND_OPTIONS.map((n) => <option key={n} value={n}>{n === 'none' ? uiText("无") : n}</option>)}
                 </select>
               </label>
-              <label className="cinema-mono text-[10px] opacity-70">白平衡 WB
+              <label className="cinema-mono text-[10px] opacity-70">{uiText("白平衡 WB")}
                 <select className="cinema-input !py-1 !text-[11px] w-full mt-0.5" value={value.camera.wb} onChange={(e) => setCam({ wb: Number(e.target.value) })}>
                   {WB_PRESETS.map((w) => <option key={w} value={w}>{w}K</option>)}
                 </select>

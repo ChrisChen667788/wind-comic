@@ -1,4 +1,6 @@
 'use client';
+import { useSeriesCopy } from '@/components/series/messages';
+import { checkpointLabel } from './feedback';
 import { useState, useEffect } from 'react';
 import type { BatchOffer, BatchRow, BatchSelection } from '@/lib/series-batch-plan';
 
@@ -30,15 +32,16 @@ export function SeriesRecovery({
   held: boolean;
   resume: (batch: BatchSelection) => void;
 }) {
+  const ui = useSeriesCopy();
   const [id, setId] = useState('');
   const [info, setInfo] = useState<Info | null>(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const current = rows.find((e) => e.id === id);
   const status = current?.status;
   useEffect(() => {
     setInfo(null);
-    setError('');
+    setError(false);
     if (!id || !status) return;
     const abort = new AbortController();
     async function check() {
@@ -51,7 +54,7 @@ export function SeriesRecovery({
         const result = await r.json();
         if (!abort.signal.aborted) setInfo(result);
       } catch {
-        if (!abort.signal.aborted) setError('未能读取保存进度，请重新检查。');
+        if (!abort.signal.aborted) setError(true);
       }
     }
     void check();
@@ -59,21 +62,21 @@ export function SeriesRecovery({
   }, [id, status, seriesId, auth, refresh, offer.revision]);
   return (
     <section
-      aria-label="逐集进度"
+      aria-label={ui('epProgress')}
       className="mb-4 rounded-xl border border-white/10 p-4 text-sm text-gray-200"
     >
       <div className="flex flex-wrap items-center gap-3">
         <label className="min-w-0 flex-1">
-          逐集进度与恢复
+          {ui('recovery')}
           <select
             className="mt-2 w-full rounded-lg bg-slate-800 p-2"
             value={current ? id : ''}
             onChange={(e) => setId(e.target.value)}
           >
-            <option value="">选择要核对的剧集</option>
+            <option value="">{ui('recoveryChoice')}</option>
             {rows.map((e) => (
               <option key={e.id} value={e.id}>
-                第 {e.episode_number} 集{e.status === 'failed' ? '（失败）' : ''} · {e.title}
+                {ui('episode', { n: e.episode_number ?? '?' })}{e.status === 'failed' ? ui('failed') : ''} · {e.title}
               </option>
             ))}
           </select>
@@ -84,35 +87,34 @@ export function SeriesRecovery({
           onClick={() => setRefresh((r) => r + 1)}
           className="mt-6 text-cyan-200 disabled:opacity-40"
         >
-          重新检查
+          {ui('recheck')}
         </button>
       </div>
       {error && (
         <p role="alert" className="mt-2 text-amber-300">
-          {error}
+          {ui('recoveryErr')}
         </p>
       )}
       {current && info?.project === current.id && (
         <div role="status" className="mt-3 space-y-2 text-xs leading-5 text-gray-300">
           <p>
-            保存进度 · {info.stage}
-            {info.queueStage ? '　最近队列步骤 · ' + info.queueStage : ''}
+            {ui('stage')} · {checkpointLabel(ui, info.stage)}
+            {info.queueStage ? ' · ' + ui('queueStage') + ' · ' + checkpointLabel(ui, info.queueStage) : ''}
           </p>
-          <p>已有记录 · {info.saved}</p>
+          <p>{ui('assets')} · {checkpointLabel(ui, info.saved)}</p>
           <p>
-            非占位视频 {info.rendered} 镜，剧本 {info.shots} 镜。请在项目中核对素材是否仍可播放。
+            {ui('rendered', { rendered: info.rendered, shots: info.shots })}
           </p>
           {info.pending ? (
-            '已有任务排队或制作中，请勿重复启动。'
+            ui('alreadyQueued')
           ) : held ? (
-            '请先完成试制审核。'
+            ui('finishPilot')
           ) : status !== 'failed' || !info.canResume ? (
-            '仅失败集可以从这里恢复。'
+            ui('failedOnly')
           ) : (
             <>
               <p>
-                只恢复所选集。沿用已保存步骤，缺失步骤可能收费。按整集保守预估 ¥
-                {(offer.unitCents / 100).toFixed(2)}。
+                {ui('resumeCost', { cost: (offer.unitCents / 100).toFixed(2) })}
               </p>
               <button
                 type="button"
@@ -128,7 +130,7 @@ export function SeriesRecovery({
                   })
                 }
               >
-                恢复第 {current.episode_number} 集
+                {ui('resumeOne', { n: current.episode_number ?? '?' })}
               </button>
             </>
           )}

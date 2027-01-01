@@ -1,5 +1,10 @@
 'use client';
 
+import { WorkbenchLabel, useWorkbenchText } from '@/hooks/use-workbench-text';
+
+import { useLocale as useStudioLocale } from '@/hooks/use-locale';
+import { studioLabels } from '@/lib/studio-labels';
+
 import { useState, useEffect, useRef, type CSSProperties } from 'react';
 import { SafeAreaOverlay } from '@/components/ui/safe-area-overlay';
 import { useParams } from 'next/navigation';
@@ -13,6 +18,7 @@ import { CameoPanel } from '@/components/CameoPanel';
 import { CharacterCastPanel } from '@/components/project/character-cast-panel';
 import { DistributionPanel } from '@/components/project/distribution-panel';
 import { LocalizePanel } from '@/components/project/localize-panel';
+import { FilmVersionsPanel } from '@/components/project/film-versions-panel';
 import { ProjectLanguageControl } from '@/components/project/project-language-control';
 import { AudioStems } from '@/components/project/AudioStems';
 import { AudioMeasurePanel } from '@/components/project/AudioMeasure';
@@ -88,10 +94,13 @@ import { pickScriptAsset } from '@/lib/script-asset';
 // ssr:false:纯客户端组件,无需服务端渲染。
 const CinemaTimeline = dynamic(
   () => import('@/components/project/cinema-timeline').then((m) => m.CinemaTimeline),
-  { ssr: false, loading: () => <div className="p-8 text-center text-sm opacity-60">加载时间线…</div> },
+  { ssr: false, loading: () => <div className="p-8 text-center text-sm opacity-60"><WorkbenchLabel label="加载时间线…" /></div> },
 );
 
 export default function ProjectDetailPage() {
+  const uiText = useWorkbenchText();
+  const { locale: studioLocale } = useStudioLocale();
+  const studioText = studioLabels(studioLocale);
   const params = useParams();
   const id = params.id as string;
   const { user } = useAuth();
@@ -239,7 +248,7 @@ export default function ProjectDetailPage() {
   const rerenderFailedShots = async () => {
     if (rerenderBusy) return;
     setRerenderBusy(true);
-    setRerenderMsg('启动批量补渲…');
+    setRerenderMsg(studioText('启动批量补渲…'));
     try {
       const res = await fetch('/api/regenerate-shot', {
         method: 'POST',
@@ -264,12 +273,12 @@ export default function ProjectDetailPage() {
             if (ev.type === 'regenerateComplete') {
               setRerenderMsg(
                 ev.data?.isAnimatic
-                  ? `镜头 ${ev.data?.shotNumber} 引擎不可用,产出的是占位片(不是真视频)⚠️`
-                  : `镜头 ${ev.data?.shotNumber} 补渲完成 ✅`,
+                  ? studioText('镜头 {0} 引擎不可用,产出的是占位片(不是真视频)⚠️', ev.data?.shotNumber)
+                  : studioText('镜头 {0} 补渲完成 ✅', ev.data?.shotNumber),
               );
             }
-            if (ev.type === 'regenerateError') setRerenderMsg(`镜头 ${ev.data?.shotNumber} 失败:${ev.data?.error || ''}`);
-            if (ev.type === 'batchDone') setRerenderMsg(`补渲完成:成功 ${ev.data?.ok}/${ev.data?.total}${ev.data?.fail ? `,失败 ${ev.data.fail}(引擎仍不可用?看创作页引擎天气)` : ''}`);
+            if (ev.type === 'regenerateError') setRerenderMsg(studioText('镜头 {0} 失败：{1}', ev.data?.shotNumber, ev.data?.error || ''));
+            if (ev.type === 'batchDone') setRerenderMsg(studioText('补渲完成：成功 {0}/{1}', ev.data?.ok, ev.data?.total) + (ev.data?.fail ? studioText('，失败 {0} 镜，请检查创作页引擎状态。', ev.data.fail) : ''));
           } catch { /* 跳过坏行 */ }
         }
       }
@@ -277,7 +286,7 @@ export default function ProjectDetailPage() {
       const d = await fetch(`/api/projects/${id}`).then((r) => r.json());
       if (d.id) setProject(d);
     } catch (e) {
-      setRerenderMsg('批量补渲请求失败,稍后再试');
+      setRerenderMsg(studioText('批量补渲请求失败,稍后再试'));
     } finally {
       setRerenderBusy(false);
     }
@@ -334,7 +343,7 @@ export default function ProjectDetailPage() {
       acceptShot(shotIndex, assetId, revision, result.shot, result.scriptRevision);
       cancelEditShot();
     } catch (e) {
-      showToast({ title: '保存失败', description: (e instanceof Error ? e.message : '请检查网络后重试').slice(0, 120), type: 'error', duration: 5000 });
+      showToast({ title: studioText('保存失败'), description: (e instanceof Error ? e.message : studioText('请检查网络后重试')).slice(0, 120), type: 'error', duration: 5000 });
     } finally {
       setSaving(false);
     }
@@ -382,7 +391,7 @@ export default function ProjectDetailPage() {
   };
 
   if (revoked) return <main className="min-h-screen grid place-items-center text-white">
-    <p role="alert">项目权限已收回。请联系制片人重新邀请。</p>
+    <p role="alert">{uiText("项目权限已收回。请联系制片人重新邀请。")}</p>
   </main>;
   if (loading) return (
     <div className="min-h-screen bg-[var(--background)] text-white grid place-items-center">
@@ -390,13 +399,13 @@ export default function ProjectDetailPage() {
         <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#E8C547] to-[#D4A830] grid place-items-center animate-pulse">
           <Film className="w-5 h-5 text-white" />
         </div>
-        <div className="text-sm text-[var(--cinema-text-3)]">加载项目中...</div>
+        <div className="text-sm text-[var(--cinema-text-3)]">{uiText("加载项目中...")}</div>
       </div>
     </div>
   );
   if (!project) return (
     <div className="min-h-screen bg-[var(--background)] text-white grid place-items-center">
-      <div className="text-[var(--cinema-text-3)]">项目不存在</div>
+      <div className="text-[var(--cinema-text-3)]">{uiText("项目不存在")}</div>
     </div>
   );
 
@@ -537,9 +546,9 @@ export default function ProjectDetailPage() {
               } as const;
               const tone = TONE[meta.tone];
               return (
-                <span className={`cinema-chip ${tone.cls}`} title={meta.label}>
+                <span className={`cinema-chip ${tone.cls}`} title={studioText(meta.label)}>
                   <span className="cinema-statusbar-dot" style={{ background: tone.dot }} />
-                  {tone.en}
+                  {studioText(meta.label)}
                 </span>
               );
             })()}
@@ -560,7 +569,7 @@ export default function ProjectDetailPage() {
       <main className="max-w-6xl mx-auto px-6 py-8">
         {project.canSpend === false && (
           <p className="mb-4 rounded-lg border border-white/15 px-3 py-2 text-sm leading-6">
-            {project.canEdit ? '编辑 · 可以修改并导出常规成片' : project.projectSeat === 'commenter' ? '审阅者 · 可以查看和评论' : '客户 · 仅供查看'}。请由制片人发起付费生成和项目交接。
+            {project.canEdit ? uiText('编辑 · 可以修改并导出常规成片') : project.projectSeat === 'commenter' ? uiText('审阅者 · 可以查看和评论') : uiText('客户 · 仅供查看')}{uiText("。请由制片人发起付费生成和项目交接。")}
           </p>
         )}
         {/* v9.2.3 P4.1: editorial split 头部 — 杂志感非对称双栏 (宽标题栏 + 竖线分隔的 meta deck) */}
@@ -578,7 +587,7 @@ export default function ProjectDetailPage() {
               <p className="mt-3 text-sm text-[var(--cinema-text-3)] leading-relaxed max-w-2xl">{script.synopsis}</p>
             )}
             {script?.theme && (
-              <p className="mt-2 text-xs text-[var(--cinema-amber)]">主题 · {script.theme}</p>
+              <p className="mt-2 text-xs text-[var(--cinema-amber)]">{uiText("主题 ·")} {script.theme}</p>
             )}
           </div>
           <dl className="lg:border-l lg:border-[var(--cinema-border)] lg:pl-8 grid grid-cols-2 lg:grid-cols-1 gap-x-8 gap-y-3 shrink-0">
@@ -586,10 +595,10 @@ export default function ProjectDetailPage() {
               { label: '镜头', value: String(script?.shots?.length ?? 0) },
               { label: '角色', value: String(Array.isArray(project.lockedCharacters) ? project.lockedCharacters.length : 0) },
               { label: '评分', value: reviewScore !== null ? `${reviewScore}/100` : '—' },
-              { label: '状态', value: projectStatusMeta(project.status).label },
+              { label: '状态', value: studioText(projectStatusMeta(project.status).label) },
             ].map((m) => (
               <div key={m.label}>
-                <dt className="cinema-eyebrow !text-[9px] opacity-50">{m.label}</dt>
+                <dt className="cinema-eyebrow !text-[9px] opacity-50">{studioText(m.label)}</dt>
                 <dd className="cinema-mono text-base tabular-nums mt-0.5">{m.value}</dd>
               </div>
             ))}
@@ -612,8 +621,8 @@ export default function ProjectDetailPage() {
         {Array.isArray(project.lockedCharacters) && project.lockedCharacters.length > 0 && (
           <div className="cinema-card-hi p-4 mb-4">
             <div className="flex items-center justify-between mb-3">
-              <Eyebrow>Cast Lock · 已锁定 {project.lockedCharacters.length} 角色</Eyebrow>
-              <span className="cinema-mono text-[10px] opacity-50">全片脸部一致性</span>
+              <Eyebrow>{uiText("Cast Lock · 已锁定")} {project.lockedCharacters.length} {uiText("角色")}</Eyebrow>
+              <span className="cinema-mono text-[10px] opacity-50">{uiText("全片脸部一致性")}</span>
             </div>
             <div className="flex gap-2 flex-wrap">
               {project.lockedCharacters.map((c: any, idx: number) => {
@@ -650,7 +659,7 @@ export default function ProjectDetailPage() {
           {/* 主轴:工作流分组 */}
           <div
             role="tablist"
-            aria-label="工作流分组"
+            aria-label={uiText("工作流分组")}
             className="grid grid-cols-2 w-full max-w-full gap-1 cinema-card p-1 sm:flex sm:flex-wrap sm:w-fit"
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -677,8 +686,8 @@ export default function ProjectDetailPage() {
                   }`}
                   style={{ borderRadius: 3 }}
                 >
-                  <span>{g.label}</span>
-                  <span className={`cinema-mono text-[8px] tracking-widest ${on ? 'opacity-60' : 'opacity-40'}`}>{g.en}</span>
+                  <span>{studioText(g.label)}</span>
+                  {studioLocale !== 'en' && <span className={`cinema-mono text-[8px] tracking-widest ${on ? 'opacity-60' : 'opacity-40'}`}>{g.en}</span>}
                 </button>
               );
             })}
@@ -686,7 +695,7 @@ export default function ProjectDetailPage() {
           {/* 当前组的环节 */}
           <div
             role="tablist"
-            aria-label={`${TAB_GROUPS.find(g => g.key === activeGroup)?.label || ''} 环节`}
+            aria-label={studioText('{0} 环节', studioText(TAB_GROUPS.find(g => g.key === activeGroup)?.label || ''))}
             className="flex flex-wrap max-w-full items-center gap-0.5 cinema-card p-1 w-fit"
             onKeyDown={(e) => {
               if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
@@ -715,7 +724,7 @@ export default function ProjectDetailPage() {
                   style={{ borderRadius: 3 }}
                 >
                   <t.icon className="w-3 h-3" />
-                  <span>{t.label}</span>
+                  <span>{studioText(t.label)}</span>
                   {t.count > 0 && <span className="cinema-mono text-[9px] opacity-70 tabular-nums">{String(t.count).padStart(2, '0')}</span>}
                 </button>
               );
@@ -753,16 +762,16 @@ export default function ProjectDetailPage() {
                       {editingShot === i ? (
                         <div className="flex items-center gap-1.5">
                           <button onClick={() => saveShot(i)} disabled={saving} className="cinema-btn-primary !text-xs !py-1 disabled:opacity-50">
-                            <Save className="w-3 h-3" /> 保存
+                            <Save className="w-3 h-3" /> {uiText("保存")}
                           </button>
                           <button onClick={cancelEditShot} disabled={saving} className="cinema-btn-ghost !text-xs !py-1">
-                            <X className="w-3 h-3" /> 取消
+                            <X className="w-3 h-3" /> {uiText("取消")}
                           </button>
                         </div>
                       ) : (
                         project.canEdit !== false && script === scriptAsset?.data && scriptAsset?.scriptRevision &&
                         <button disabled={saving} onClick={() => startEditShot(i, shot)} className="cinema-btn-ghost !text-xs !py-1">
-                          <Pencil className="w-3 h-3" /> 编辑
+                          <Pencil className="w-3 h-3" /> {uiText("编辑")}
                         </button>
                       )}
                     </div>
@@ -774,7 +783,7 @@ export default function ProjectDetailPage() {
                       <ShotActionFields shot={shot} cast={script.characters} locked={project.lockedCharacters}
                         value={shotDraft.action} onChange={action => setShotDraft(d => ({ ...d, action }))} />
                       <div>
-                        <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">场景描述</label>
+                        <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">{uiText("场景描述")}</label>
                         <textarea
                           value={shotDraft.sceneDescription}
                           onChange={e => setShotDraft(d => ({ ...d, sceneDescription: e.target.value }))}
@@ -783,7 +792,7 @@ export default function ProjectDetailPage() {
                         />
                       </div>
                       <div>
-                        <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">对白</label>
+                        <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">{uiText("对白")}</label>
                         <textarea
                           value={shotDraft.dialogue}
                           onChange={e => setShotDraft(d => ({ ...d, dialogue: e.target.value }))}
@@ -792,7 +801,7 @@ export default function ProjectDetailPage() {
                         />
                       </div>
                       <div>
-                        <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">情绪</label>
+                        <label className="cinema-eyebrow !text-[9px] opacity-60 block mb-1">{uiText("情绪")}</label>
                         <input
                           type="text"
                           value={shotDraft.emotion}
@@ -804,9 +813,9 @@ export default function ProjectDetailPage() {
                   ) : (
                     <>
                       <p className="cinema-subhead text-sm opacity-90">{shot.sceneDescription}</p>
-                      {typeof shot.action === 'string' && shot.action && <p className="mt-1.5 text-xs [overflow-wrap:anywhere]">动作 · {shot.action}</p>}
+                      {typeof shot.action === 'string' && shot.action && <p className="mt-1.5 text-xs [overflow-wrap:anywhere]">{uiText("动作 ·")} {shot.action}</p>}
                       {shot.dialogue && <p className="text-xs text-[var(--cinema-blue)] mt-1.5 italic">「{shot.dialogue}」</p>}
-                      {shot.beat && <p className="cinema-mono text-[10px] opacity-50 mt-1">节拍 · {shot.beat}</p>}
+                      {shot.beat && <p className="cinema-mono text-[10px] opacity-50 mt-1">{uiText("节拍 ·")} {shot.beat}</p>}
                       {editingShot === null && project.canEdit !== false && script === scriptAsset?.data && scriptAsset?.scriptRevision && (
                         <CopyShotPanel key={scriptAsset.scriptRevision} project={id} assetId={scriptAsset.id}
                           revision={scriptAsset.scriptRevision} shots={script.shots} to={i}
@@ -825,7 +834,7 @@ export default function ProjectDetailPage() {
           {/* 角色 */}
           {activeTab === 'characters' && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {characters.length === 0 && <div className="col-span-full"><EmptyState icon={Users} title="还没有角色" hint="生成剧本后,AI 角色设计师会自动产出角色设定与立绘" /></div>}
+              {characters.length === 0 && <div className="col-span-full"><EmptyState icon={Users} title={uiText("还没有角色")} hint={uiText("生成剧本后,AI 角色设计师会自动产出角色设定与立绘")} /></div>}
               {characters.map((c: any) => (
                 <div key={c.id} tabIndex={-1} id={assetAnchor(c.id)} className="cinema-card overflow-hidden">
                   {c.mediaUrls?.[0] && (
@@ -843,10 +852,10 @@ export default function ProjectDetailPage() {
                         />
                         <div className="flex items-center gap-1.5">
                           <button onClick={() => saveCharacter(c.id)} disabled={saving} className="cinema-btn-primary !text-xs !py-1 disabled:opacity-50">
-                            <Save className="w-3 h-3" /> 保存
+                            <Save className="w-3 h-3" /> {uiText("保存")}
                           </button>
                           <button onClick={cancelEditCharacter} className="cinema-btn-ghost !text-xs !py-1">
-                            <X className="w-3 h-3" /> 取消
+                            <X className="w-3 h-3" /> {uiText("取消")}
                           </button>
                         </div>
                       </div>
@@ -854,7 +863,7 @@ export default function ProjectDetailPage() {
                       <>
                         <p className="cinema-subhead text-xs opacity-80 leading-relaxed">{c.data?.description}</p>
                         <button onClick={() => startEditCharacter(c.id, c.data?.description || '')} className="cinema-btn-ghost !text-xs !py-1 mt-3">
-                          <Pencil className="w-3 h-3" /> 编辑描述
+                          <Pencil className="w-3 h-3" /> {uiText("编辑描述")}
                         </button>
                       </>
                     )}
@@ -867,7 +876,7 @@ export default function ProjectDetailPage() {
           {/* 场景 */}
           {activeTab === 'scenes' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {scenes.length === 0 && <div className="col-span-full"><EmptyState icon={Mountain} title="还没有场景" hint="生成剧本后,AI 场景设计师会自动产出场景视觉方案" /></div>}
+              {scenes.length === 0 && <div className="col-span-full"><EmptyState icon={Mountain} title={uiText("还没有场景")} hint={uiText("生成剧本后,AI 场景设计师会自动产出场景视觉方案")} /></div>}
               {scenes.map((s: any) => (
                 <div key={s.id} tabIndex={-1} id={assetAnchor(s.id)} className="cinema-card overflow-hidden">
                   {s.mediaUrls?.[0] && (
@@ -904,17 +913,17 @@ export default function ProjectDetailPage() {
                     });
                     const json = await res.json().catch(() => ({}));
                     if (!res.ok) {
-                      setBatchRetryMsg(json?.error || `重生失败 (${res.status})`);
+                      setBatchRetryMsg(json?.error || studioText('重生失败 ({0})', res.status));
                     } else {
                       setBatchRetryMsg(
-                        `批量重生完成: ${json.upgraded ?? 0} 镜提升, ${json.unchanged ?? 0} 镜未变, ${json.failed ?? 0} 镜失败`
+                        studioText('批量重生完成：{0} 镜提升，{1} 镜未变，{2} 镜失败', json.upgraded ?? 0, json.unchanged ?? 0, json.failed ?? 0)
                       );
                       // 拉一遍最新数据以刷新页面
                       const fresh = await fetch(`/api/projects/${id}`).then((r) => r.json()).catch(() => null);
                       if (fresh?.id) setProject(fresh);
                     }
                   } catch (e: any) {
-                    setBatchRetryMsg(e?.message || '网络异常');
+                    setBatchRetryMsg(e?.message || studioText('网络异常'));
                   } finally {
                     setBatchRetrying(false);
                     setTimeout(() => setBatchRetryMsg(''), 8000);
@@ -940,7 +949,7 @@ export default function ProjectDetailPage() {
                       <div key={sb.id} className="cinema-card min-w-0 overflow-hidden">
                         {sb.mediaUrls?.[0] && <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name || '未编号分镜'} className={`w-full ${frameClass} object-cover`} />}
                         <div className="px-2.5 py-1.5">
-                          <p className="text-xs opacity-75">缺少有效镜号 · 仅预览</p>
+                          <p className="text-xs opacity-75">{uiText("缺少有效镜号 · 仅预览")}</p>
                           <BoardText mode={mode} text={storyboardText(sb.data)} />
                         </div>
                       </div>
@@ -969,7 +978,7 @@ export default function ProjectDetailPage() {
                           <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
                           {isVertical && showSafeArea && <SafeAreaOverlay />}
                           <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover/insp:bg-black/35 opacity-0 group-hover/insp:opacity-100 transition-all">
-                            <span className="cinema-chip cinema-chip-amber">检查器</span>
+                            <span className="cinema-chip cinema-chip-amber">{uiText("检查器")}</span>
                           </div>
                         </div>
                       ) : (
@@ -984,13 +993,13 @@ export default function ProjectDetailPage() {
                         </div>
                         {sb.boardNote && sb.mediaUrls?.[0] && <BoardFocus key={sb.id+sb.boardNote.revision} project={id}
                           board={sb} editable={project.canEdit !== false} onSave={note=>acceptBoardNote(sb.id,note)} />}
-                        {sb.boardNote?.proof?.returned && <p className="text-xs text-amber-300">文字校样退回 · 第 {sb.shotNumber} 镜</p>}
+                        {sb.boardNote?.proof?.returned && <p className="text-xs text-amber-300">{uiText("文字校样退回 · 第")} {sb.shotNumber} {uiText("镜")}</p>}
                         <BoardText mode={mode} text={sbText} shot={scriptShot} />
                         {mode !== 'grid' && referenceHistory && <ReferenceHistory shot={sb.shotNumber} history={referenceHistory} />}
                         {/* v7.2 单镜头摄影台 — 机位摘要 chip + 入口 */}
                         <button
                           onClick={() => setCinemaShot({ shotNumber: sb.shotNumber, title: sbText.slice(0, 60) || undefined, spec: curSpec, emotion: scriptShot?.emotion })}
-                          title="单镜头摄影台 — 景别/机位/镜头/运镜/焦点/氛围"
+                          title={uiText("单镜头摄影台 — 景别/机位/镜头/运镜/焦点/氛围")}
                           className="mt-1.5 w-full flex items-center gap-1.5 px-1.5 py-1 rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] transition group/cine"
                         >
                           <Clapperboard size={11} className={hasSaved ? 'text-[var(--cinema-amber)]' : 'text-[var(--cinema-text-3)]'} />
@@ -1018,12 +1027,12 @@ export default function ProjectDetailPage() {
                               characters: scriptShot?.characters,
                             });
                           }}
-                          title="导演台 — 拖人摆位、定机位、实时构图体检"
+                          title={uiText("导演台 — 拖人摆位、定机位、实时构图体检")}
                           className="mt-1 w-full flex items-center gap-1.5 px-1.5 py-1 rounded-md border border-[var(--cinema-border)] hover:border-[var(--cinema-amber)] transition"
                         >
                           <UsersThree size={11} className={isStaged(sb.shotNumber) ? 'text-[var(--cinema-amber)]' : 'text-[var(--cinema-text-3)]'} />
                           <span className="cinema-mono text-[9px] truncate opacity-75">
-                            {isStaged(sb.shotNumber) ? '已摆位 · 导演台' : '导演台 · 摆位'}
+                            {isStaged(sb.shotNumber) ? uiText("已摆位 · 导演台") : uiText("导演台 · 摆位")}
                           </span>
                         </button>
                       </div>
@@ -1057,10 +1066,10 @@ export default function ProjectDetailPage() {
                 <button
                   onClick={() => setSafeAreaPref(!showSafeArea)}
                   aria-pressed={showSafeArea}
-                  title="与「分镜」页格式条的「安全框」是同一个开关,在那里保存格式后记住"
+                  title={uiText("与「分镜」页格式条的「安全框」是同一个开关,在那里保存格式后记住")}
                   className={`cinema-btn-ghost !text-[11px] !py-1 ${showSafeArea ? '!text-[var(--cinema-amber)] !border-[var(--cinema-amber-deep)]' : ''}`}
                 >
-                  字幕安全区 {showSafeArea ? 'ON' : 'OFF'}
+                  {uiText("字幕安全区")} {showSafeArea ? 'ON' : 'OFF'}
                 </button>
               </div>
             )}
@@ -1082,7 +1091,7 @@ export default function ProjectDetailPage() {
                       disabled={rerenderBusy}
                       className="cinema-btn-ghost !text-[11px] !py-1 !text-[var(--cinema-amber)] !border-[var(--cinema-amber-deep)] disabled:opacity-50"
                     >
-                      {rerenderBusy ? '⏳ 补渲中…' : `⚡ 批量补渲 ${degraded.length} 个失败/降级镜头`}
+                      {rerenderBusy ? uiText("⏳ 补渲中…") : studioText('⚡ 批量补渲 {0} 个失败/降级镜头', degraded.length)}
                     </button>
                   )}
                   {rerenderMsg && <span className="cinema-mono text-[10px] opacity-70">{rerenderMsg}</span>}
@@ -1090,7 +1099,7 @@ export default function ProjectDetailPage() {
               );
             })()}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {videos.length === 0 && <div className="col-span-full"><EmptyState icon={Video} title="还没有镜头视频" hint="完成分镜后,在镜头工坊或主管线生成每镜视频" /></div>}
+              {videos.length === 0 && <div className="col-span-full"><EmptyState icon={Video} title={uiText("还没有镜头视频")} hint={uiText("完成分镜后,在镜头工坊或主管线生成每镜视频")} /></div>}
               {videos.map((v: any) => {
                 const url = v.mediaUrls?.[0];
                 const isVid = url && isVideoUrl(url);
@@ -1110,7 +1119,7 @@ export default function ProjectDetailPage() {
                           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                             <div className="text-center">
                               <AlertTriangle className="w-7 h-7 text-[var(--cinema-amber)] mx-auto mb-2" />
-                              <p className="cinema-mono text-[10px] opacity-80">视频生成失败 · 显示分镜图</p>
+                              <p className="cinema-mono text-[10px] opacity-80">{uiText("视频生成失败 · 显示分镜图")}</p>
                             </div>
                           </div>
                         </div>
@@ -1270,9 +1279,9 @@ export default function ProjectDetailPage() {
                         <summary className="cursor-pointer flex items-center justify-between gap-2 select-none">
                           <span className="cinema-mono text-[11px]">
                             <span className="opacity-50">SHOT</span> #{sh.shotNumber}
-                            <span className="opacity-50 ml-2">· {sh.sceneDescription?.slice(0, 40) || '(无场景描述)'}</span>
+                            <span className="opacity-50 ml-2">· {sh.sceneDescription?.slice(0, 40) || studioText('(无场景描述)')}</span>
                           </span>
-                          <span className="cinema-mono text-[10px] opacity-50 group-open:hidden">展开评论 →</span>
+                          <span className="cinema-mono text-[10px] opacity-50 group-open:hidden">{uiText("展开评论 →")}</span>
                         </summary>
                         <div className="mt-3">
                           <CommentThread
@@ -1300,6 +1309,7 @@ export default function ProjectDetailPage() {
               <AudioMeasurePanel projectId={id} />
               <AudioStems projectId={id} />
               <LocalizePanel projectId={id} />
+              {project.projectSeat === 'owner' && project.canSpend && <FilmVersionsPanel projectId={id} />}
               <DistributionPanel projectId={id} />
               <CoverCandidatesPanel projectId={id} title={project.title} />
             </div>
@@ -1311,17 +1321,17 @@ export default function ProjectDetailPage() {
               {/* v12.190:成本下钻(点开才查;引擎逐项 + 总额) */}
               <div className="mb-3" data-testid="cost-panel">
                 <button type="button" onClick={() => { const o = !costOpen; setCostOpen(o); if (o && !costReport) void loadCost(); }} className="cinema-btn-ghost !text-[11px] !py-1">
-                  💰 成本明细{costReport ? `(¥${costReport.totalCny})` : ''}{costOpen ? ' ▲' : ' ▼'}
+                  {uiText("💰 成本明细")}{costReport ? `(¥${costReport.totalCny})` : ''}{costOpen ? ' ▲' : ' ▼'}
                 </button>
                 {costOpen && costReport && (
                   <div className="mt-2 cinema-card p-3 space-y-1">
                     {costReport.byEngine.map((e) => (
-                      <div key={e.engine} className="flex justify-between text-[11px]"><span className="opacity-70">{e.engine}</span><span className="cinema-mono">¥{e.costCny}({e.count} 次)</span></div>
+                      <div key={e.engine} className="flex justify-between text-[11px]"><span className="opacity-70">{e.engine}</span><span className="cinema-mono">¥{e.costCny}({e.count} {uiText("次)")}</span></div>
                     ))}
-                    <div className="flex justify-between text-[11px] border-t border-white/10 pt-1 font-medium"><span>合计({costReport.entries} 条)</span><span className="cinema-mono">¥{costReport.totalCny}</span></div>
+                    <div className="flex justify-between text-[11px] border-t border-white/10 pt-1 font-medium"><span>{uiText("合计(")}{costReport.entries} {uiText("条)")}</span><span className="cinema-mono">¥{costReport.totalCny}</span></div>
                   </div>
                 )}
-                {costOpen && !costReport && <div className="mt-2 cinema-mono text-[10px] opacity-60">查询中…</div>}
+                {costOpen && !costReport && <div className="mt-2 cinema-mono text-[10px] opacity-60">{uiText("查询中…")}</div>}
               </div>
               {/* v12.153:成片全维体检(点开才 ffprobe,红黄绿逐维) */}
               <div className="mb-3" data-testid="film-health-panel">
@@ -1330,21 +1340,21 @@ export default function ProjectDetailPage() {
                   onClick={() => { const opening = !healthOpen; setHealthOpen(opening); if (opening && !healthReport) void loadHealth(); }}
                   className="cinema-btn-ghost !text-[11px] !py-1"
                 >
-                  🩺 成片体检 {healthReport ? ({ ok: '🟢', warn: '🟡', fail: '🔴', unknown: '⚪' } as any)[healthReport.overall] || '' : ''}{healthOpen ? ' ▲' : ' ▼'}
+                  {uiText("🩺 成片体检")} {healthReport ? ({ ok: '🟢', warn: '🟡', fail: '🔴', unknown: '⚪' } as any)[healthReport.overall] || '' : ''}{healthOpen ? ' ▲' : ' ▼'}
                 </button>
                 {healthOpen && (
                   <div className="mt-2 cinema-card p-3 space-y-1.5">
-                    {!healthReport && <div className="cinema-mono text-[10px] opacity-60">探测中…</div>}
+                    {!healthReport && <div className="cinema-mono text-[10px] opacity-60">{uiText("探测中…")}</div>}
                     {healthReport?.items.map((it) => (
                       <div key={it.key} className="flex items-start gap-2 text-[11px]">
                         <span className="shrink-0">{({ ok: '🟢', warn: '🟡', fail: '🔴', unknown: '⚪' } as any)[it.status] || '⚪'}</span>
-                        <span className="shrink-0 font-medium w-16">{it.label}</span>
+                        <span className="shrink-0 font-medium w-16">{studioText(it.label)}</span>
                         <span className="opacity-70 min-w-0">{it.detail}</span>
                       </div>
                     ))}
                     {healthReport && (
                       <div className="flex items-center gap-2 pt-0.5">
-                        <button type="button" onClick={() => void loadHealth()} className="cinema-mono text-[10px] opacity-50 hover:opacity-90">↻ 重新体检</button>
+                        <button type="button" onClick={() => void loadHealth()} className="cinema-mono text-[10px] opacity-50 hover:opacity-90">{uiText("↻ 重新体检")}</button>
                         {healthReport.overall !== 'ok' && (
                           <HealShotsButton projectId={id} onHealed={() => void loadHealth()} />
                         )}
@@ -1356,10 +1366,10 @@ export default function ProjectDetailPage() {
               {audioCheck && (
                 <div className="mb-3 flex items-center gap-2 text-[12px]" data-testid="final-audio-badge">
                   <span className={`cinema-chip ${audioCheck.audible ? 'cinema-chip-green' : 'cinema-chip-amber'}`}>
-                    <SpeakerHigh className="w-3 h-3" weight="fill" /> {audioCheck.label}
+                    <SpeakerHigh className="w-3 h-3" weight="fill" /> {studioText(audioCheck.label)}
                   </span>
-                  {audioCheck.healed && <span className="cinema-mono text-[10px] opacity-40">已自愈补音轨</span>}
-                  {!audioCheck.audible && <span className="cinema-mono text-[10px] opacity-45">— 缺配乐/配音?去「镜头工坊」合成配音或重生成片补音</span>}
+                  {audioCheck.healed && <span className="cinema-mono text-[10px] opacity-40">{uiText("已自愈补音轨")}</span>}
+                  {!audioCheck.audible && <span className="cinema-mono text-[10px] opacity-45">{uiText("— 缺配乐/配音?去「镜头工坊」合成配音或重生成片补音")}</span>}
                 </div>
               )}
               <div className="cinema-card overflow-hidden mb-4">
@@ -1390,37 +1400,37 @@ export default function ProjectDetailPage() {
                               onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) setPlayerRatio(im.naturalWidth / im.naturalHeight); }}
                               className={mp.className} style={mp.style} />
                             <div className="absolute top-3 right-3 cinema-chip cinema-chip-amber !text-[10px]">
-                              分镜图（视频生成失败）
+                              {uiText("分镜图（视频生成失败）")}
                             </div>
                           </div>
                         );
                       })()
                     ) : (
-                      <div className={`w-full ${mainFrameClass} bg-black grid place-items-center cinema-mono text-[11px] opacity-40`}>无视频</div>
+                      <div className={`w-full ${mainFrameClass} bg-black grid place-items-center cinema-mono text-[11px] opacity-40`}>{uiText("无视频")}</div>
                     )}
                     <div className="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-black/70 text-xs text-white">
-                      镜头 {playingIndex >= 0 ? videos[playingIndex]?.shotNumber : '-'} / {videos.length}
+                      {uiText("镜头")} {playingIndex >= 0 ? videos[playingIndex]?.shotNumber : '-'} / {videos.length}
                     </div>
                     {/* 点击全屏(套外层容器 → 连播不掉全屏);双击画面亦可 */}
                     <button
                       type="button"
                       onClick={togglePlayerFullscreen}
-                      title={isPlayerFs ? '退出全屏' : '全屏观看'}
-                      aria-label={isPlayerFs ? '退出全屏' : '全屏观看'}
+                      title={isPlayerFs ? uiText("退出全屏") : uiText("全屏观看")}
+                      aria-label={isPlayerFs ? uiText("退出全屏") : uiText("全屏观看")}
                       className="absolute top-3 left-3 z-10 flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-black/60 hover:bg-black/80 border border-white/15 text-white/90 text-xs transition-colors">
                       {isPlayerFs ? <Minimize className="w-4 h-4" /> : <Maximize className="w-4 h-4" />}
-                      <span>{isPlayerFs ? '退出全屏' : '全屏'}</span>
+                      <span>{isPlayerFs ? uiText("退出全屏") : uiText("全屏")}</span>
                     </button>
                   </div>
                 ) : (
-                  <div className={`w-full ${mainFrameClass} grid place-items-center cinema-mono text-[11px] opacity-40`}>暂无视频</div>
+                  <div className={`w-full ${mainFrameClass} grid place-items-center cinema-mono text-[11px] opacity-40`}>{uiText("暂无视频")}</div>
                 )}
               </div>
 
               {/* 播放控制 */}
               <div className="flex items-center gap-2 mb-4">
                 <button onClick={() => setPlayingIndex(0)} className="cinema-btn-primary !text-sm">
-                  <Play className="w-4 h-4" />从头播放
+                  <Play className="w-4 h-4" />{uiText("从头播放")}
                 </button>
                 <div className="flex gap-1 overflow-x-auto">
                   {videos.map((v: any, i: number) => (
@@ -1440,7 +1450,7 @@ export default function ProjectDetailPage() {
                     <span className="cinema-headline text-lg text-[var(--cinema-amber)]">{reviewScore ?? '—'}<span className="cinema-mono text-sm opacity-50"> /100</span></span>
                     <span className={`cinema-chip ${review.passed ? 'cinema-chip-green' : 'cinema-chip-amber'}`}>
                       {review.passed ? <CheckCircle2 className="w-3 h-3" weight="fill" /> : <AlertTriangle className="w-3 h-3" />}
-                      {review.passed ? '审核通过' : '需要优化'}
+                      {review.passed ? uiText("审核通过") : uiText("需要优化")}
                     </span>
                   </div>
                   <p className="cinema-subhead text-sm opacity-90 mb-4">{review.summary}</p>
@@ -1451,7 +1461,7 @@ export default function ProjectDetailPage() {
                         <div key={key} className="rounded-[3px] p-2.5 bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)]">
                           <div className="flex items-center justify-between mb-1">
                             <span className="cinema-mono text-[10px] opacity-60">{
-                              { narrative: '叙事', visualConsistency: '画风', pacing: '节奏', characterPerformance: '角色', visualQuality: '视觉', audio: '音频' }[key] || key
+                              studioText({ narrative: '叙事', visualConsistency: '画风', pacing: '节奏', characterPerformance: '角色', visualQuality: '视觉', audio: '音频' }[key] || key)
                             }</span>
                             <span className="cinema-mono text-xs text-[var(--cinema-amber)] tabular-nums">{dim.score}</span>
                           </div>

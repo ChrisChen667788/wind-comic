@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v9.4.6 — 一键成片自愈闭环面板(对标可灵「一键成片」,但我们是闭环)。
  *
@@ -29,6 +31,7 @@ function authHeader(): Record<string, string> {
 }
 
 export function OneClickFilmPanel({ projectId, shotPrompts }: { projectId: string; shotPrompts: ShotPrompt[] }) {
+  const uiText = useWorkbenchText();
   const plan = planOneClickFilm({ idea: '当前项目', maxRebirthRounds: 2 });
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<{ kind: LogKind; text: string }[]>([]);
@@ -102,13 +105,12 @@ export function OneClickFilmPanel({ projectId, shotPrompts }: { projectId: strin
       <div className="rounded-xl border border-[#E8C547]/25 bg-[#E8C547]/[0.05] p-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-[#E8C547] text-sm font-medium">
-            <MagicWand className="w-4 h-4" weight="fill" /> 一键成片 · 自愈闭环
+            <MagicWand className="w-4 h-4" weight="fill" /> {uiText("一键成片 · 自愈闭环")}
           </div>
-          <span className="text-[10px] text-white/40">对标可灵一键成片 · 我们多了「自检 + 自动重拍」</span>
+          <span className="text-[10px] text-white/40">{uiText("对标可灵一键成片 · 我们多了「自检 + 自动重拍」")}</span>
         </div>
         <p className="mt-2 text-[11px] text-white/55 leading-relaxed">
-          每轮 <b className="text-white/75">质检每镜</b> → <b className="text-white/75">门禁裁决</b> → 低分镜 <b className="text-white/75">自动重拍</b>(带针对最弱维度的修补 steer)→ 复检;
-          达标(pass / warn)即停,最多 {plan.maxRebirthRounds + 1} 轮,到顶仍不达标转人工。
+          {uiText("每轮")} <b className="text-white/75">{uiText("质检每镜")}</b> → <b className="text-white/75">{uiText("门禁裁决")}</b> {uiText("→ 低分镜")} <b className="text-white/75">{uiText("自动重拍")}</b>{uiText("(带针对最弱维度的修补 steer)→ 复检; 达标(pass / warn)即停,最多")} {plan.maxRebirthRounds + 1} {uiText("轮,到顶仍不达标转人工。")}
         </p>
         <div className="mt-2 flex items-center gap-2">
           <button
@@ -119,11 +121,11 @@ export function OneClickFilmPanel({ projectId, shotPrompts }: { projectId: strin
                       : 'bg-[#E8C547]/15 border border-[#E8C547]/40 text-[#E8C547] hover:bg-[#E8C547]/25'
             }`}
           >
-            {running ? <><X className="w-3.5 h-3.5" /> 停止</> : <><Play className="w-3.5 h-3.5" weight="fill" /> 运行自愈闭环</>}
+            {running ? <><X className="w-3.5 h-3.5" /> {uiText("停止")}</> : <><Play className="w-3.5 h-3.5" weight="fill" /> {uiText("运行自愈闭环")}</>}
           </button>
-          {auditable === 0 && <span className="text-[11px] text-white/40">先生成分镜后再运行</span>}
-          {decision === 'done' && <span className="text-[11px] text-emerald-400 inline-flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5" weight="fill" /> 已达标</span>}
-          {decision === 'blocked' && <span className="text-[11px] text-amber-400 inline-flex items-center gap-1"><Warning className="w-3.5 h-3.5" weight="fill" /> 转人工</span>}
+          {auditable === 0 && <span className="text-[11px] text-white/40">{uiText("先生成分镜后再运行")}</span>}
+          {decision === 'done' && <span className="text-[11px] text-emerald-400 inline-flex items-center gap-1"><CheckCircle className="w-3.5 h-3.5" weight="fill" /> {uiText("已达标")}</span>}
+          {decision === 'blocked' && <span className="text-[11px] text-amber-400 inline-flex items-center gap-1"><Warning className="w-3.5 h-3.5" weight="fill" /> {uiText("转人工")}</span>}
         </div>
       </div>
 

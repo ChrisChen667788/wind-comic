@@ -1,9 +1,11 @@
+import type { Locale } from './i18n';
+
 export interface PricingTier {
-  id: string;
+  id: 'free' | 'creator' | 'pro' | 'enterprise';
   name: string;
   nameEn: string;
   price: number;        // Monthly price in CNY, 0 for free
-  priceUnit: string;    // '元/月'
+  priceUnit: string;
   features: string[];
   limits: {
     projectsPerMonth: number;   // -1 means unlimited
@@ -12,6 +14,7 @@ export interface PricingTier {
     watermark: boolean;
     apiAccess: boolean;
     priorityQueue: boolean;
+    /** Legacy plan flag returned by /api/usage. It cannot determine rights to generated media. */
     commercialLicense: boolean;
     // v12.223 用量护栏:各档**月度真实生成成本上限(¥)**。-1=不设上限(企业定制)。
     // 病根(🔴-6):Pro ¥298/月原本无用量上限,单个 4K 重度用户月成本可超订阅价数倍。
@@ -22,22 +25,14 @@ export interface PricingTier {
   color: string;
 }
 
-export const PRICING_TIERS: PricingTier[] = [
+type TierDefinition = Omit<PricingTier, 'features' | 'name' | 'priceUnit'>;
+
+const tiers: TierDefinition[] = [
   {
     id: 'free',
-    name: '免费版',
     nameEn: 'Free',
     price: 0,
-    priceUnit: '元/月',
     color: '#6B7280',
-    features: [
-      '每月 3 个项目',
-      '5 个角色库名额',
-      '720p 视频导出',
-      '含青枫水印',
-      '基础 AI 生成',
-      '社区支持',
-    ],
     limits: {
       projectsPerMonth: 3,
       characterLibrary: 5,
@@ -51,19 +46,9 @@ export const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: 'creator',
-    name: '创作版',
     nameEn: 'Creator',
     price: 98,
-    priceUnit: '元/月',
     color: '#4A7EBB',
-    features: [
-      '无限项目数量',
-      '50 个角色库名额',
-      '1080p 视频导出',
-      '无水印',
-      '高质量 AI 生成',
-      '邮件支持',
-    ],
     limits: {
       projectsPerMonth: -1,
       characterLibrary: 50,
@@ -77,22 +62,10 @@ export const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: 'pro',
-    name: '专业版',
     nameEn: 'Pro',
     price: 298,
-    priceUnit: '元/月',
     color: '#E8C547',
     recommended: true,
-    features: [
-      '无限项目数量',
-      '无限角色库',
-      '4K 视频导出',
-      '无水印',
-      'API 访问权限',
-      '优先队列处理',
-      '商业授权',
-      '专属客服支持',
-    ],
     limits: {
       projectsPerMonth: -1,
       characterLibrary: -1,
@@ -106,21 +79,9 @@ export const PRICING_TIERS: PricingTier[] = [
   },
   {
     id: 'enterprise',
-    name: '企业版',
     nameEn: 'Enterprise',
     price: -1,    // -1 means custom / contact us
-    priceUnit: '定制',
     color: '#A78BFA',
-    features: [
-      '私有化部署',
-      '自定义 AI 智能体',
-      '专属服务器资源',
-      '无限一切',
-      'SLA 保障',
-      '专属客户成功经理',
-      '定制化开发支持',
-      '企业商业授权',
-    ],
     limits: {
       projectsPerMonth: -1,
       characterLibrary: -1,
@@ -134,10 +95,84 @@ export const PRICING_TIERS: PricingTier[] = [
   },
 ];
 
+type TierLabels = {
+  names: Record<PricingTier['id'], string>;
+  priceUnit: string;
+  projects: string;
+  characters: string;
+  resolution: string;
+  budget: string;
+  byAgreement: string;
+  deployment: string;
+  support: string;
+  watermark: string;
+  apiAccess: string;
+  priorityQueue: string;
+};
+
+const tierLabels: Record<Locale, TierLabels> = {
+  'zh-CN': {
+    names: { free: '免费版', creator: '创作版', pro: '专业版', enterprise: '企业版' },
+    priceUnit: '元/月', projects: '每月项目数', characters: '角色库名额', resolution: '导出分辨率',
+    budget: '月度生成成本上限', byAgreement: '用量按协议约定', deployment: '可协商部署方式', support: '可协商运维支持',
+    watermark: '含平台水印', apiAccess: 'API 访问', priorityQueue: '优先队列',
+  },
+  'zh-TW': {
+    names: { free: '免費版', creator: '創作版', pro: '專業版', enterprise: '企業版' },
+    priceUnit: '元/月', projects: '每月專案數', characters: '角色庫名額', resolution: '匯出解析度',
+    budget: '每月生成成本上限', byAgreement: '用量依合約約定', deployment: '可討論部署方式', support: '可討論維運支援',
+    watermark: '含平台浮水印', apiAccess: 'API 存取', priorityQueue: '優先佇列',
+  },
+  en: {
+    names: { free: 'Free', creator: 'Creator', pro: 'Pro', enterprise: 'Enterprise' },
+    priceUnit: 'CNY/month', projects: 'Projects per month', characters: 'Character slots', resolution: 'Export resolution',
+    budget: 'Monthly generation cost limit', byAgreement: 'Usage limits by agreement', deployment: 'Discuss deployment options', support: 'Discuss operational support',
+    watermark: 'Platform watermark', apiAccess: 'API access', priorityQueue: 'Priority queue',
+  },
+  ja: {
+    names: { free: '無料', creator: 'クリエイター', pro: 'プロ', enterprise: '法人' },
+    priceUnit: '人民元/月', projects: '月間プロジェクト数', characters: 'キャラクター登録枠', resolution: '書き出し解像度',
+    budget: '月間生成コスト上限', byAgreement: '利用枠は個別契約', deployment: '導入方法を相談可能', support: '運用サポートを相談可能',
+    watermark: 'プラットフォームの透かし付き', apiAccess: 'API 利用', priorityQueue: '優先キュー',
+  },
+  ko: {
+    names: { free: '무료', creator: '크리에이터', pro: '프로', enterprise: '기업' },
+    priceUnit: '위안/월', projects: '월간 프로젝트 수', characters: '캐릭터 등록 수', resolution: '내보내기 해상도',
+    budget: '월간 생성 비용 한도', byAgreement: '계약에 따른 사용 한도', deployment: '배포 방식 협의 가능', support: '운영 지원 협의 가능',
+    watermark: '플랫폼 워터마크 포함', apiAccess: 'API 이용', priorityQueue: '우선 대기열',
+  },
+  ru: {
+    names: { free: 'Бесплатный', creator: 'Авторский', pro: 'Профессиональный', enterprise: 'Корпоративный' },
+    priceUnit: 'CNY/мес.', projects: 'Проектов в месяц', characters: 'Мест для персонажей', resolution: 'Разрешение экспорта',
+    budget: 'Лимит расходов на генерацию в месяц', byAgreement: 'Лимиты по договору', deployment: 'Обсуждение вариантов размещения', support: 'Согласование поддержки',
+    watermark: 'Водяной знак платформы', apiAccess: 'Доступ к API', priorityQueue: 'Приоритетная очередь',
+  },
+};
+
+/** Both pricing surfaces use the same numeric limits. Never translate amounts or infer media rights. */
+export function localizeTier(tier: TierDefinition, locale: Locale): PricingTier {
+  const labels = tierLabels[locale];
+  const limits = tier.limits;
+  const features = tier.id === 'enterprise'
+    ? [labels.byAgreement, labels.deployment, labels.support]
+    : [
+        ...(limits.projectsPerMonth < 0 ? [] : [`${labels.projects} · ${limits.projectsPerMonth}`]),
+        ...(limits.characterLibrary < 0 ? [] : [`${labels.characters} · ${limits.characterLibrary}`]),
+        `${labels.resolution} · ${limits.videoResolution}`,
+        `${labels.budget} · ${limits.monthlyCostCeilingCny} CNY`,
+        ...(limits.watermark ? [labels.watermark] : []),
+        ...(limits.apiAccess ? [labels.apiAccess] : []),
+        ...(limits.priorityQueue ? [labels.priorityQueue] : []),
+      ];
+  return { ...tier, name: labels.names[tier.id], priceUnit: labels.priceUnit, features };
+}
+
+export const PRICING_TIERS: PricingTier[] = tiers.map(tier => localizeTier(tier, 'zh-CN'));
+
 export function getTierById(id: string): PricingTier | undefined {
   return PRICING_TIERS.find((t) => t.id === id);
 }
 
-export function getTierLabel(id: string): string {
-  return getTierById(id)?.name ?? '免费版';
+export function getTierLabel(id: string, locale: Locale = 'zh-CN'): string {
+  return tierLabels[locale].names[getTierById(id)?.id ?? 'free'];
 }

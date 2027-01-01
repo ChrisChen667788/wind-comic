@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * SegmentRetakePanel — 片段重拍的完整界面(v12.459,放在逐帧检视弹窗里)。
  *
@@ -42,6 +44,7 @@ export function SegmentRetakePanel({
   /** 父组件(逐帧检视)换算好的区间;null = 还没框选 */
   range: { fromS: number; toS: number } | null;
 }) {
+  const uiText = useWorkbenchText();
   const api = `/api/projects/${encodeURIComponent(projectId)}/segment-retake`;
   const [plan, setPlan] = useState<Plan | null>(null);
   const [planError, setPlanError] = useState<string | null>(null);
@@ -158,28 +161,26 @@ export function SegmentRetakePanel({
   return (
     <section className="max-h-[45vh] shrink-0 overflow-auto border-t border-white/10 px-5 py-3 text-sm" data-testid="segment-retake-panel">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium text-neutral-200">片段重拍</span>
-        {!range && <span className="text-xs text-neutral-400">先在上方框出要重拍的那一段</span>}
+        <span className="font-medium text-neutral-200">{uiText("片段重拍")}</span>
+        {!range && <span className="text-xs text-neutral-400">{uiText("先在上方框出要重拍的那一段")}</span>}
         {range && !plan && (
           <button onClick={() => void preview()} disabled={running}
             className="rounded bg-amber-400 px-3 py-1.5 text-sm font-medium text-neutral-900 hover:bg-amber-300 disabled:opacity-50"
             data-testid="segment-retake-preview">
-            用这段做片段重拍
+            {uiText("用这段做片段重拍")}
           </button>
         )}
       </div>
 
-      {planError && <p className="mt-2 text-xs text-red-300" role="alert">这段不能单独重拍:{planError}</p>}
+      {planError && <p className="mt-2 text-xs text-red-300" role="alert">{uiText("这段不能单独重拍:")}{planError}</p>}
 
       {plan && range && (
         <div className="mt-2 space-y-2 rounded border border-white/10 bg-white/[0.03] p-3" data-testid="segment-retake-plan">
           <p className="text-xs text-neutral-300">
-            将重拍 <b className="font-mono">{plan.patchFromS.toFixed(3)}s → {plan.patchToS.toFixed(3)}s</b>:
-            向引擎生成 {plan.generateDurationS.toFixed(1)}s{plan.padSeconds > 0 ? `(多生成 ${plan.padSeconds.toFixed(1)}s 以满足引擎下限,多出的丢弃)` : ''},
-            补丁首帧取原片在切入点的那一帧;缝合后该镜总长仍是 {plan.totalAfterS.toFixed(3)}s。
+            {uiText("将重拍")} <b className="font-mono">{plan.patchFromS.toFixed(3)}s → {plan.patchToS.toFixed(3)}s</b>{uiText(": 向引擎生成")} {plan.generateDurationS.toFixed(1)}s{plan.padSeconds > 0 ? `(多生成 ${plan.padSeconds.toFixed(1)}s 以满足引擎下限,多出的丢弃)` : ''}{uiText(", 补丁首帧取原片在切入点的那一帧;缝合后该镜总长仍是")} {plan.totalAfterS.toFixed(3)}s。
           </p>
           <input value={prompt} onChange={(e) => setPrompt(e.target.value)} maxLength={500} disabled={running}
-            placeholder="这一段想怎么改(可选,例如:她转身时别眨眼)"
+            placeholder={uiText("这一段想怎么改(可选,例如:她转身时别眨眼)")}
             className="w-full rounded border border-white/15 bg-black/30 px-2 py-1.5 text-xs text-neutral-100 outline-none" />
           <div className="flex items-center gap-2">
             <button onClick={() => void confirm()} disabled={running}
@@ -187,8 +188,8 @@ export function SegmentRetakePanel({
               data-testid="segment-retake-confirm">
               {running ? `生成中… ${elapsed}s` : `确认重拍(会调用视频引擎,按 ${plan.generateDurationS.toFixed(1)}s 计费)`}
             </button>
-            {!running && <button onClick={() => setPlan(null)} className="rounded border border-white/15 px-3 py-1.5 text-xs hover:bg-white/5">取消</button>}
-            {running && <span className="text-xs text-neutral-400">引擎出片通常要几十秒到两分钟,可以关掉弹窗,完成后记录会保留</span>}
+            {!running && <button onClick={() => setPlan(null)} className="rounded border border-white/15 px-3 py-1.5 text-xs hover:bg-white/5">{uiText("取消")}</button>}
+            {running && <span className="text-xs text-neutral-400">{uiText("引擎出片通常要几十秒到两分钟,可以关掉弹窗,完成后记录会保留")}</span>}
           </div>
         </div>
       )}
@@ -196,26 +197,26 @@ export function SegmentRetakePanel({
       {notice && <p className={`mt-2 rounded border px-2.5 py-1.5 text-xs ${toneClass(notice.tone)}`} role={notice.tone === 'error' ? 'alert' : 'status'} data-testid="segment-retake-notice">{notice.text}</p>}
 
       <div className="mt-3">
-        <div className="mb-1.5 text-xs text-neutral-400">本镜的重拍记录</div>
-        {takesError && <p className="text-xs text-red-300" role="alert">读取重拍记录失败:{takesError}</p>}
-        {!takesError && takes.length === 0 && <p className="text-xs text-neutral-500">还没有。重拍完成后会出现在这里,可预览、可采用。</p>}
+        <div className="mb-1.5 text-xs text-neutral-400">{uiText("本镜的重拍记录")}</div>
+        {takesError && <p className="text-xs text-red-300" role="alert">{uiText("读取重拍记录失败:")}{takesError}</p>}
+        {!takesError && takes.length === 0 && <p className="text-xs text-neutral-500">{uiText("还没有。重拍完成后会出现在这里,可预览、可采用。")}</p>}
         <ul className="grid gap-2 sm:grid-cols-2" data-testid="segment-retake-takes">
           {takes.map((t) => (
             <li key={t.takeId} className="rounded border border-white/10 bg-black/20 p-2" data-testid="segment-retake-take">
               <video src={t.videoUrl} controls preload="metadata" className="block w-full rounded bg-black" />
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px]">
                 {t.original
-                  ? <span className="rounded bg-white/10 px-1.5 py-0.5 text-neutral-200">原片</span>
+                  ? <span className="rounded bg-white/10 px-1.5 py-0.5 text-neutral-200">{uiText("原片")}</span>
                   : <span className="font-mono text-neutral-300">{t.fromS.toFixed(2)}–{t.toS.toFixed(2)}s</span>}
-                {t.patchIsAnimatic && <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-amber-200">占位补丁</span>}
+                {t.patchIsAnimatic && <span className="rounded bg-amber-400/15 px-1.5 py-0.5 text-amber-200">{uiText("占位补丁")}</span>}
                 {t.prompt && <span className="truncate text-neutral-400" title={t.prompt}>「{t.prompt}」</span>}
                 <span className="ml-auto">
                   {t.adopted
-                    ? <span className="text-emerald-300">当前采用</span>
+                    ? <span className="text-emerald-300">{uiText("当前采用")}</span>
                     : (
                       <button onClick={() => void adopt(t)} disabled={adopting !== null || running}
                         className="rounded border border-white/15 px-2 py-0.5 text-neutral-200 hover:bg-white/5 disabled:opacity-50">
-                        {adopting === t.takeId ? '采用中…' : t.original ? '回退到原片' : '采用此版本'}
+                        {adopting === t.takeId ? uiText("采用中…") : t.original ? uiText("回退到原片") : uiText("采用此版本")}
                       </button>
                     )}
                 </span>
@@ -223,7 +224,7 @@ export function SegmentRetakePanel({
             </li>
           ))}
         </ul>
-        {takes.length > 0 && <p className="mt-1.5 text-[11px] text-neutral-500">采用后该镜时长不变;成片需要重新合成,其余镜头不受影响。</p>}
+        {takes.length > 0 && <p className="mt-1.5 text-[11px] text-neutral-500">{uiText("采用后该镜时长不变;成片需要重新合成,其余镜头不受影响。")}</p>}
       </div>
     </section>
   );

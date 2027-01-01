@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * components/create/preview-shot-modal (v2.18 P1.3)
  *
@@ -65,6 +68,8 @@ export interface PreviewShotModalProps {
 export function PreviewShotModal({
   idea, creativeBrief, style, aspect, videoToo = true, onAccept, onCancel,
 }: PreviewShotModalProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<PreviewResult | null>(null);
@@ -113,14 +118,14 @@ export function PreviewShotModal({
       // 成功后刷新历史 (新条目应当在最前)
       refreshHistory();
     } catch (e) {
-      setError(e instanceof Error ? e.message : '试拍失败');
+      setError(e instanceof Error ? e.message : uiText("试拍失败"));
     } finally {
       setLoading(false);
     }
   };
 
   const deleteHistoryEntry = async (id: string) => {
-    if (!confirm('删除这条试拍记录?')) return;
+    if (!confirm(uiText("删除这条试拍记录?"))) return;
     try {
       await fetch(`/api/preview-shot/history?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
       await refreshHistory();
@@ -144,7 +149,7 @@ export function PreviewShotModal({
       className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-in fade-in duration-150 outline-none"
       role="dialog"
       aria-modal="true"
-      aria-label="试拍 · 1 镜端到端"
+      aria-label={uiText("试拍 · 1 镜端到端")}
       tabIndex={-1}
     >
       <div className="w-full max-w-3xl max-h-[90vh] rounded-2xl bg-[var(--cinema-surface)] border border-[var(--cinema-border-hi)] shadow-2xl flex flex-col overflow-hidden">
@@ -153,7 +158,7 @@ export function PreviewShotModal({
           <div className="flex items-center gap-2 min-w-0">
             <Sparkles className="w-4 h-4 text-[var(--cinema-amber)] shrink-0" />
             <h3 className="text-sm font-semibold text-[var(--cinema-text)] truncate">
-              试拍 · 1 镜端到端
+              {uiText("试拍 · 1 镜端到端")}
             </h3>
             {result && (
               <span className="cinema-mono text-[10px] opacity-60 hidden sm:inline">
@@ -172,7 +177,7 @@ export function PreviewShotModal({
                       ? 'cinema-chip-amber'
                       : ''
                 }`}
-                title={`${quota.tier} 档每天上限 ${quota.limit} 次`}
+                title={uiFormat('dailyLimit', { tier: quota.tier, count: quota.limit })}
               >
                 {quota.used}/{quota.limit} · {quota.tier}
               </span>
@@ -181,10 +186,10 @@ export function PreviewShotModal({
             <button
               onClick={() => setShowHistory((v) => !v)}
               className={`cinema-btn !px-2 !py-1 !text-[11px] inline-flex items-center gap-1 ${showHistory ? 'cinema-btn-primary' : ''}`}
-              title="显示/隐藏 试拍历史"
+              title={uiText("显示/隐藏 试拍历史")}
             >
               <Clock className="w-3 h-3" />
-              历史 {history.length > 0 && `(${history.length})`}
+              {uiText("历史")} {history.length > 0 && `(${history.length})`}
             </button>
             <button
               onClick={onCancel}
@@ -205,8 +210,8 @@ export function PreviewShotModal({
                 {rateLimitMsg}
               </div>
               <p className="cinema-mono text-[10px] opacity-60 mt-2">
-                明天 0:00 (UTC) 配额刷新, 或 <a href="/dashboard/billing" className="underline">升级账户</a>{' '}
-                获得更高额度.
+                {uiText("明天 0:00 (UTC) 配额刷新, 或")} <a href="/dashboard/billing" className="underline">{uiText("升级账户")}</a>{' '}
+                {uiText("获得更高额度.")}
               </p>
             </div>
           )}
@@ -222,7 +227,7 @@ export function PreviewShotModal({
                 className="cinema-btn !text-[11px] mt-3 inline-flex items-center gap-1"
               >
                 <RefreshCw className="w-3 h-3" />
-                重试
+                {uiText("重试")}
               </button>
             </div>
           )}
@@ -231,16 +236,16 @@ export function PreviewShotModal({
           {showHistory && (
             <div className="cinema-card-hi p-3">
               <div className="cinema-mono text-[10px] tracking-widest opacity-60 mb-2 flex items-center justify-between">
-                <span>HISTORY · 你之前的试拍 ({history.length})</span>
+                <span>{uiText("HISTORY · 你之前的试拍 (")}{history.length})</span>
                 <button
                   onClick={refreshHistory}
                   className="cinema-mono text-[10px] hover:text-[var(--cinema-amber)]"
                 >
-                  ⟳ 刷新
+                  {uiText("⟳ 刷新")}
                 </button>
               </div>
               {history.length === 0 ? (
-                <div className="cinema-mono text-[11px] opacity-50">还没有历史记录</div>
+                <div className="cinema-mono text-[11px] opacity-50">{uiText("还没有历史记录")}</div>
               ) : (
                 <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2 max-h-[200px] overflow-y-auto custom-scrollbar">
                   {history.map((h) => (
@@ -250,7 +255,7 @@ export function PreviewShotModal({
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img loading="lazy" decoding="async" src={h.imageUrl} alt={h.idea.slice(0, 30)} className="w-full h-full object-contain bg-black" />
                         ) : (
-                          <div className="w-full h-full grid place-items-center cinema-mono text-[9px] opacity-40">无图</div>
+                          <div className="w-full h-full grid place-items-center cinema-mono text-[9px] opacity-40">{uiText("无图")}</div>
                         )}
                       </div>
                       <div className="cinema-mono text-[9px] opacity-60 truncate mt-0.5" title={h.idea}>
@@ -262,7 +267,7 @@ export function PreviewShotModal({
                       <button
                         onClick={() => deleteHistoryEntry(h.id)}
                         className="absolute top-1 right-1 p-1 rounded bg-black/60 text-white/70 hover:text-[var(--cinema-red)] opacity-0 group-hover:opacity-100 transition-opacity"
-                        title="删除"
+                        title={uiText("删除")}
                       >
                         <Trash2 className="w-2.5 h-2.5" />
                       </button>
@@ -277,10 +282,10 @@ export function PreviewShotModal({
             <div className="py-12 flex flex-col items-center gap-3 text-[var(--cinema-text-2)]">
               <Loader2 className="w-8 h-8 animate-spin text-[var(--cinema-amber)]" />
               <p className="cinema-mono text-[11px] opacity-70">
-                {tryWithVideo ? '出图 + 5s 视频生成中, 通常 30-60s ...' : '出图中, 通常 15-30s ...'}
+                {tryWithVideo ? uiText("出图 + 5s 视频生成中, 通常 30-60s ...") : uiText("出图中, 通常 15-30s ...")}
               </p>
               <p className="cinema-mono text-[10px] opacity-40">
-                试拍只动 1 镜(出图用你配好的引擎 + Minimax I2V), 不消耗完整 pipeline 算力
+                {uiText("试拍只动 1 镜(出图用你配好的引擎 + Minimax I2V), 不消耗完整 pipeline 算力")}
               </p>
             </div>
           )}
@@ -292,7 +297,7 @@ export function PreviewShotModal({
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img loading="lazy" decoding="async" 
                   src={result.imageUrl}
-                  alt="试拍图"
+                  alt={uiText("试拍图")}
                   className="w-full rounded border border-[var(--cinema-border)]" />
                 {result.videoUrl && (
                   <div className="mt-3">
@@ -335,7 +340,7 @@ export function PreviewShotModal({
               onChange={(e) => setTryWithVideo(e.target.checked)}
               disabled={loading}
             />
-            包含 5s 视频 (慢一点, 但能看到运镜效果)
+            {uiText("包含 5s 视频 (慢一点, 但能看到运镜效果)")}
           </label>
           <div className="flex items-center gap-2">
             <button
@@ -344,13 +349,13 @@ export function PreviewShotModal({
               className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-              再试一次
+              {uiText("再试一次")}
             </button>
             <button
               onClick={onCancel}
               className="cinema-btn !px-3 !py-1.5 !text-[11px]"
             >
-              放弃
+              {uiText("放弃")}
             </button>
             <button
               onClick={() => {
@@ -364,10 +369,10 @@ export function PreviewShotModal({
               }}
               disabled={!result || loading || !!error}
               className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
-              title="第 1 镜直接用这张图, 后续镜头以它为画风基准"
+              title={uiText("第 1 镜直接用这张图, 后续镜头以它为画风基准")}
             >
               <Check className="w-3 h-3" />
-              用这张图走全流程
+              {uiText("用这张图走全流程")}
             </button>
           </div>
         </div>

@@ -3,6 +3,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth-provider';
+import { WorkbenchLabel } from '@/hooks/use-workbench-text';
 import { Sidebar } from '@/components/sidebar';
 import { ApiQuotaBanner } from '@/components/dashboard/api-quota-banner';
 import { NotificationBell } from '@/components/collab/notification-bell';
@@ -28,7 +29,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
             </svg>
           </div>
-          <div className="text-xs text-[var(--soft)]">Loading...</div>
+          <div className="text-xs text-[var(--soft)]"><WorkbenchLabel label="加载中..." /></div>
         </div>
       </div>
     );

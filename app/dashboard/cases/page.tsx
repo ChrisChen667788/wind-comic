@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Copy, Check, Play, Sparkle as Sparkles } from '@phosphor-icons/react';
@@ -9,6 +11,7 @@ import { LoadErrorState } from '@/components/ui/load-error-state';
 import { caseSeedIdea } from '@/lib/case-seed';
 
 export default function CasesPage() {
+  const uiText = useWorkbenchText();
   const { t } = useLocale();
   const [cases, setCases] = useState<any[]>([]);
   // v12.434:这页原本连**空态都没有** —— fetch 挂了 cases 保持 [],
@@ -59,14 +62,14 @@ export default function CasesPage() {
       {loading ? (
         <div className="text-center py-20 text-[var(--muted)]">
           <div className="w-8 h-8 border-2 border-[#E8C547] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
-          <span className="text-sm">加载中…</span>
+          <span className="text-sm">{uiText("加载中…")}</span>
         </div>
       ) : loadError ? (
-        <LoadErrorState what="案例库" reason={loadError} onRetry={fetchCases} />
+        <LoadErrorState what={uiText("案例库")} reason={loadError} onRetry={fetchCases} />
       ) : cases.length === 0 ? (
         <div className="text-center py-20 text-[var(--muted)]">
           <Sparkles className="w-12 h-12 mx-auto mb-3 opacity-25" />
-          <p className="text-sm">暂无案例</p>
+          <p className="text-sm">{uiText("暂无案例")}</p>
         </div>
       ) : (
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
@@ -82,7 +85,7 @@ export default function CasesPage() {
                   )}
                   {/* 「示意片段」是版权诚实标记(引用自公开影视作品),有视频就必须在 */}
                   {c.videoUrl && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/55 text-white/80 border border-white/10 backdrop-blur-sm">示意片段</span>
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-black/55 text-white/80 border border-white/10 backdrop-blur-sm">{uiText("示意片段")}</span>
                   )}
                 </span>
               )}
@@ -108,10 +111,10 @@ export default function CasesPage() {
                     <>
                       <button
                         onClick={(e) => { e.stopPropagation(); setPlayingId(c.id); }}
-                        aria-label="有声播放"
+                        aria-label={uiText("有声播放")}
                         className="absolute top-2.5 right-2.5 z-10 text-[10px] px-2 py-1 rounded-full bg-black/55 text-white/90 border border-white/15 backdrop-blur-sm inline-flex items-center gap-1 cursor-pointer hover:bg-black/75 transition-all"
                       >
-                        <Play weight="fill" className="w-2.5 h-2.5" /> 有声播放
+                        <Play weight="fill" className="w-2.5 h-2.5" /> {uiText("有声播放")}
                       </button>
                     </>
                   )}
@@ -151,8 +154,7 @@ export default function CasesPage() {
       )}
 
       <p className="mt-6 text-[11px] text-[var(--soft)] leading-relaxed max-w-3xl">
-        ⚠️ 部分卡片的「示意片段」引用自公开影视作品(如《英雄联盟：双城之战 / Arcane》，版权归 Riot Games · Fortiche · Netflix），
-        仅用于个人学习与画风参考、<strong className="text-[var(--muted)]">非商业用途</strong>，版权归原作者所有。正式上线请替换为自有或已授权素材。
+        {uiText("⚠️ 部分卡片的「示意片段」引用自公开影视作品(如《英雄联盟：双城之战 / Arcane》，版权归 Riot Games · Fortiche · Netflix）， 仅用于个人学习与画风参考、")}<strong className="text-[var(--muted)]">{uiText("非商业用途")}</strong>{uiText("，版权归原作者所有。正式上线请替换为自有或已授权素材。")}
       </p>
     </div>
   );

@@ -9,7 +9,7 @@ import { Select } from "@/components/ui/select"
 import { useToast } from "@/components/ui/toast-provider"
 import { useSettings } from "@/hooks/useSettings"
 import { useLocale } from "@/hooks/use-locale"
-import type { Locale } from "@/lib/i18n"
+import { LOCALES, LOCALE_LABELS, type Locale } from "@/lib/i18n"
 
 export default function SettingsPage() {
   const { settings, updateSettings, isLoading } = useSettings()
@@ -97,13 +97,13 @@ export default function SettingsPage() {
                   <div className="space-y-2">
                     <label className="text-sm text-neutral-400">{t.settings.language}</label>
                     <Select
+                      aria-label={t.settings.language}
                       value={locale}
                       onChange={(e) => setLanguage(e.target.value)}
                     >
-                      <option value="zh-CN">简体中文</option>
-                      <option value="zh-TW">繁體中文</option>
-                      <option value="en">English</option>
-                      <option value="ja">日本語</option>
+                      {LOCALES.map((language) => (
+                        <option key={language} value={language} lang={language}>{LOCALE_LABELS[language]}</option>
+                      ))}
                     </Select>
                   </div>
                 </CardContent>
@@ -228,10 +228,9 @@ export default function SettingsPage() {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="p-4 bg-[#E8C547]/10 border border-[#E8C547]/50 rounded-lg">
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="font-semibold">{t.settings.freePlan}</div>
-                      <div className="text-sm text-[#E8C547]">{t.settings.currentPlan}</div>
-                    </div>
+                    <Link href="/dashboard/billing" className="mb-2 inline-block text-sm text-[#E8C547] underline">
+                      {t.settings.currentPlan}
+                    </Link>
                     <div className="text-sm text-neutral-400">
                       {t.settings.freeQuota}
                     </div>

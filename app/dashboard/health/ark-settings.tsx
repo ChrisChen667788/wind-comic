@@ -1,4 +1,6 @@
 'use client';
+
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useEffect, useState } from 'react';
 import { getToken } from '@/lib/auth';
 
@@ -19,20 +21,21 @@ async function call(body?: object) {
 }
 
 export function ArkSettingsPanel({ onChange }: { onChange?: () => void }) {
+  const uiText = useWorkbenchText();
   const [settings, setSettings] = useState<{ choices: string[]; active?: string; invalid?: boolean }>();
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => { call().then(s => { if (s?.choices) setSettings(s); }).catch(() => {}); }, []);
   if (!settings) return null;
   return <details className="mb-5 rounded-xl border border-white/10 p-4">
-    <summary className="cursor-pointer">Seedance 服务配置 · 管理员</summary>
-    <p className="my-3 text-sm">{settings.invalid ? '已停用，请重新配置或恢复' : settings.active || '当前使用部署配置'}。更改对所有用户生效，验证仅查询任务，不生成视频。</p>
+    <summary className="cursor-pointer">{uiText("Seedance 服务配置 · 管理员")}</summary>
+    <p className="my-3 text-sm">{settings.invalid ? uiText("已停用，请重新配置或恢复") : settings.active || uiText("当前使用部署配置")}{uiText("。更改对所有用户生效，验证仅查询任务，不生成视频。")}</p>
     <form className="flex flex-wrap gap-3" onSubmit={async event => {
       event.preventDefault();
       const form = event.currentTarget;
       const action = ((event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement)?.value;
       if (busy || !action) return;
-      if (action === 'restore' && !window.confirm('删除网页保存的密钥并恢复部署配置？')) return;
+      if (action === 'restore' && !window.confirm(uiText("删除网页保存的密钥并恢复部署配置？"))) return;
       const data = new FormData(form);
       setBusy(true);
       setMessage('');
@@ -48,13 +51,13 @@ export function ArkSettingsPanel({ onChange }: { onChange?: () => void }) {
       } catch { setMessage('请求失败，请刷新后核实当前配置'); }
       finally { setBusy(false); }
     }}>
-      <select aria-label="服务地址" name="base" className="bg-zinc-900 p-2 max-w-full" key={settings.active || 'env'} defaultValue={settings.active || settings.choices[0]}>
+      <select aria-label={uiText("服务地址")} name="base" className="bg-zinc-900 p-2 max-w-full" key={settings.active || 'env'} defaultValue={settings.active || settings.choices[0]}>
         {settings.choices.map(base => <option key={base}>{base}</option>)}
       </select>
-      <input type="password" autoComplete="new-password" required minLength={8} maxLength={2048} name="key" aria-label="新密钥" placeholder="新密钥" className="bg-zinc-900 p-2" />
-      <button disabled={busy} value="check">验证连接</button>
-      <button disabled={busy} value="save">验证并保存</button>
-      <button disabled={busy} value="restore" formNoValidate>恢复部署配置</button>
+      <input type="password" autoComplete="new-password" required minLength={8} maxLength={2048} name="key" aria-label={uiText("新密钥")} placeholder={uiText("新密钥")} className="bg-zinc-900 p-2" />
+      <button disabled={busy} value="check">{uiText("验证连接")}</button>
+      <button disabled={busy} value="save">{uiText("验证并保存")}</button>
+      <button disabled={busy} value="restore" formNoValidate>{uiText("恢复部署配置")}</button>
     </form>
     <p role="status" className="text-sm mt-2">{message}</p>
   </details>;

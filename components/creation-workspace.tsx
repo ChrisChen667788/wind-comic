@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState, useEffect, useMemo } from 'react';
 import './canvas-workspace.css';
 import { ReactFlowProvider } from '@xyflow/react';
@@ -24,6 +26,7 @@ interface Props {
 }
 
 export function CreationWorkspace({ project, layoutReady = true }: Props) {
+  const uiText = useWorkbenchText();
   // 移动端默认收起 chat 面板
   const [chatOpen, setChatOpen] = useState(() => {
     if (typeof window === 'undefined') return true;
@@ -79,12 +82,12 @@ export function CreationWorkspace({ project, layoutReady = true }: Props) {
           <button
             onClick={() => setChatOpen(!chatOpen)}
             className="p-1.5 rounded-lg hover:bg-white/[0.06] transition-colors text-white/40 hover:text-white/70"
-            title={chatOpen ? '收起对话面板' : '展开对话面板'}
+            title={chatOpen ? uiText("收起对话面板") : uiText("展开对话面板")}
           >
             {chatOpen ? <PanelLeftClose className="w-4 h-4" /> : <PanelLeftOpen className="w-4 h-4" />}
           </button>
           <div className="min-w-0">
-            <h1 title={project.title} className="truncate text-sm font-medium text-white/90 tracking-tight">{project.title || '未命名项目'}</h1>
+            <h1 title={project.title} className="truncate text-sm font-medium text-white/90 tracking-tight">{project.title || uiText("未命名项目")}</h1>
             <PipelineStatusBadge />
           </div>
         </div>
@@ -133,9 +136,9 @@ export function CreationWorkspace({ project, layoutReady = true }: Props) {
               >
                 <div className="flex items-center gap-2">
                   <Film className="w-3 h-3 text-[#E8C547]/60" />
-                  <span className="font-medium">时间线</span>
+                  <span className="font-medium">{uiText("时间线")}</span>
                   <span className="text-[10px] text-white/20">
-                    {timelineShots.length} 镜头 · {timelineShots.reduce((s, t) => s + t.duration, 0)}s
+                    {timelineShots.length} {uiText("镜头 ·")} {timelineShots.reduce((s, t) => s + t.duration, 0)}s
                   </span>
                 </div>
                 {timelineOpen ? <ChevronDown className="w-3 h-3" /> : <ChevronUp className="w-3 h-3" />}
@@ -170,7 +173,7 @@ export function CreationWorkspace({ project, layoutReady = true }: Props) {
                               </>
                             ) : (
                               <div className="text-[8px] text-white/20">
-                                {isProducing ? '生成中...' : '待生成'}
+                                {isProducing ? uiText("生成中...") : uiText("待生成")}
                               </div>
                             )}
                           </div>

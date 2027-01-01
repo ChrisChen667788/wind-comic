@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { AgentWorkspace } from '@/components/AgentWorkspace';
@@ -19,6 +21,7 @@ import type { ReferenceAsset } from '@/lib/multimodal-ref';
 import { PromptReadiness } from '@/components/prompt-readiness';
 
 export default function CreatePage() {
+  const uiText = useWorkbenchText();
   const [idea, setIdea] = useState('');
   const [videoProvider, setVideoProvider] = useState('minimax');
   // v12.0.4 一句指令调剪辑风格 —— ''(默认中速)/ preset / 自由文本
@@ -48,11 +51,11 @@ export default function CreatePage() {
     const file = e.target.files?.[0];
     if (!file) return;
     if (!file.type.startsWith('image/')) {
-      showToast({ title: '只能上传图片文件', type: 'error' });
+      showToast({ title: uiText("只能上传图片文件"), type: 'error' });
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      showToast({ title: '图片太大(上限 10MB)', type: 'error' });
+      showToast({ title: uiText("图片太大(上限 10MB)"), type: 'error' });
       return;
     }
     const reader = new FileReader();
@@ -113,7 +116,7 @@ export default function CreatePage() {
     // 验证输入
     const validation = validateIdea(idea);
     if (!validation.valid) {
-      showToast({ title: validation.error || '输入无效', type: 'error' });
+      showToast({ title: validation.error || uiText("输入无效"), type: 'error' });
       return;
     }
 
@@ -208,7 +211,7 @@ export default function CreatePage() {
     } catch (error) {
       console.error('创作错误:', error);
       setStatusMessage('创作失败，请重试');
-      alert(error instanceof Error ? error.message : '创作失败，请重试');
+      alert(error instanceof Error ? error.message : uiText("创作失败，请重试"));
     } finally {
       setIsCreating(false);
     }
@@ -279,16 +282,16 @@ export default function CreatePage() {
                     <PromptEditor
                       value={idea}
                       onChange={setIdea}
-                      placeholder={"支持两种输入方式：\n\n方式一：简短创意（50-500字）\n例如：一个关于时间旅行者的爱情故事，主角是一位物理学家...\n\n方式二：完整剧本（直接粘贴）\n支持标准剧本格式：场景标头、角色对白、△画面描述等，系统将自动解析并忠实改编\n\n输入 @ 可引用角色 / 场景 / 风格资产"}
+                      placeholder={uiText("支持两种输入方式： 方式一：简短创意（50-500字） 例如：一个关于时间旅行者的爱情故事，主角是一位物理学家... 方式二：完整剧本（直接粘贴） 支持标准剧本格式：场景标头、角色对白、△画面描述等，系统将自动解析并忠实改编 输入 @ 可引用角色 / 场景 / 风格资产")}
                       rows={12}
                       className="w-full min-h-[200px] bg-black/50 border border-white/10 rounded-2xl p-6 text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#E8C547]/50 focus:border-[#E8C547]/50 transition-all resize-y"
                     />
                     <div className="mt-2 flex items-center justify-between text-sm">
                       <span className={`${idea.length > 500 ? 'text-[#E8C547]' : 'text-gray-500'}`}>
-                        {idea.length} 字符 {idea.length > 500 ? '(剧本模式)' : ''}
+                        {idea.length} {uiText("字符")} {idea.length > 500 ? uiText("(剧本模式)") : ''}
                       </span>
                       <span className="text-gray-500">
-                        简短创意 50-500 字 / 完整剧本可达 100000 字
+                        {uiText("简短创意 50-500 字 / 完整剧本可达 100000 字")}
                       </span>
                     </div>
                   </div>
@@ -298,10 +301,10 @@ export default function CreatePage() {
                     <div className="flex items-center justify-between mb-3">
                       <label className="text-sm font-medium text-gray-300 flex items-center gap-2">
                         <UserCircle2 className="w-4 h-4 text-[#E8C547]" />
-                        主角脸参考图（可选）
-                        <span className="px-2 py-0.5 bg-[#E8C547]/10 text-[#E8C547] text-xs rounded-full">Cameo 锁脸</span>
+                        {uiText("主角脸参考图（可选）")}
+                        <span className="px-2 py-0.5 bg-[#E8C547]/10 text-[#E8C547] text-xs rounded-full">{uiText("Cameo 锁脸")}</span>
                       </label>
-                      <span className="text-xs text-gray-500">上传后全片所有镜头锁定同一张脸</span>
+                      <span className="text-xs text-gray-500">{uiText("上传后全片所有镜头锁定同一张脸")}</span>
                     </div>
                     {!cameoPreview ? (
                       <label className="block border-2 border-dashed border-white/10 rounded-xl p-6 text-center cursor-pointer hover:border-[#E8C547]/50 hover:bg-white/5 transition-all">
@@ -313,10 +316,10 @@ export default function CreatePage() {
                         />
                         <UserCircle2 className="w-10 h-10 mx-auto mb-2 text-gray-500" />
                         <div className="text-sm text-gray-400">
-                          点击上传主角脸照片（JPG / PNG，≤10MB）
+                          {uiText("点击上传主角脸照片（JPG / PNG，≤10MB）")}
                         </div>
                         <div className="text-xs text-gray-600 mt-1">
-                          不上传也可以 — 系统会自动生成一个锁定的形象
+                          {uiText("不上传也可以 — 系统会自动生成一个锁定的形象")}
                         </div>
                       </label>
                     ) : (
@@ -324,10 +327,10 @@ export default function CreatePage() {
                         <div className="relative inline-flex items-center gap-4 bg-white/5 border border-[#E8C547]/30 rounded-xl p-4 w-full">
                           <img loading="lazy" decoding="async" 
                             src={cameoPreview}
-                            alt="主角脸预览"
+                            alt={uiText("主角脸预览")}
                             className="w-20 h-20 rounded-lg object-cover border border-white/10" />
                           <div className="flex-1">
-                            <div className="text-sm font-medium text-[#E8C547]">✓ 已锁定主角脸</div>
+                            <div className="text-sm font-medium text-[#E8C547]">{uiText("✓ 已锁定主角脸")}</div>
                             <div className="text-xs text-gray-400 mt-1">
                               {cameoFile?.name} · {cameoFile ? (cameoFile.size / 1024).toFixed(0) : 0} KB
                             </div>
@@ -336,7 +339,7 @@ export default function CreatePage() {
                             type="button"
                             onClick={clearCameo}
                             className="p-2 rounded-lg hover:bg-white/10 transition-colors"
-                            aria-label="清除主角脸"
+                            aria-label={uiText("清除主角脸")}
                           >
                             <X className="w-4 h-4 text-gray-400" />
                           </button>
@@ -373,7 +376,7 @@ export default function CreatePage() {
                             videoProvider === 'minimax' ? 'text-[#E8C547]' : 'text-gray-400'
                           }`} />
                           <div className="font-semibold mb-1">Minimax</div>
-                          <div className="text-xs text-gray-400">速度快</div>
+                          <div className="text-xs text-gray-400">{uiText("速度快")}</div>
                         </div>
                       </button>
 
@@ -390,7 +393,7 @@ export default function CreatePage() {
                             videoProvider === 'vidu' ? 'text-blue-400' : 'text-gray-400'
                           }`} />
                           <div className="font-semibold mb-1">Vidu</div>
-                          <div className="text-xs text-gray-400">质量高</div>
+                          <div className="text-xs text-gray-400">{uiText("质量高")}</div>
                         </div>
                       </button>
 
@@ -406,8 +409,8 @@ export default function CreatePage() {
                           <Lightbulb className={`w-6 h-6 mx-auto mb-2 ${
                             videoProvider === 'keling' ? 'text-orange-400' : 'text-gray-400'
                           }`} />
-                          <div className="font-semibold mb-1">可灵 AI</div>
-                          <div className="text-xs text-gray-400">中文好</div>
+                          <div className="font-semibold mb-1">{uiText("可灵 AI")}</div>
+                          <div className="text-xs text-gray-400">{uiText("中文好")}</div>
                         </div>
                       </button>
                     </div>
@@ -416,7 +419,7 @@ export default function CreatePage() {
                   {/* v12.0.4: 一句指令调剪辑风格(快节奏燃向 / 慢叙抒情 / 自由文本)→ 智能剪辑管线 */}
                   <div data-testid="edit-style-picker">
                     <label className="block text-sm font-medium text-gray-300 mb-1">
-                      剪辑风格 <span className="text-xs text-gray-500">一句话调节奏与转场,可留空(默认中速)</span>
+                      {uiText("剪辑风格")} <span className="text-xs text-gray-500">{uiText("一句话调节奏与转场,可留空(默认中速)")}</span>
                     </label>
                     <div className="flex flex-wrap gap-2 mb-2">
                       {[
@@ -442,7 +445,7 @@ export default function CreatePage() {
                       type="text"
                       value={editStyle}
                       onChange={(e) => setEditStyle(e.target.value)}
-                      placeholder="或自定义:如「抖音爆款卡点」「王家卫式留白」(配 LLM key 时智能解析)"
+                      placeholder={uiText("或自定义:如「抖音爆款卡点」「王家卫式留白」(配 LLM key 时智能解析)")}
                       className="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-2.5 text-sm text-white placeholder:text-gray-500 focus:outline-none focus:ring-2 focus:ring-[#E8C547]/40 focus:border-[#E8C547]/40 transition-all"
                     />
                   </div>
@@ -471,7 +474,7 @@ export default function CreatePage() {
               <div className="space-y-4">
                 <div className="flex items-center gap-2 text-sm text-gray-400">
                   <Lightbulb className="w-4 h-4" />
-                  <span>试试这些创意灵感</span>
+                  <span>{uiText("试试这些创意灵感")}</span>
                 </div>
                 <div className="grid md:grid-cols-2 gap-3">
                   {exampleIdeas.map((example, i) => (
@@ -513,11 +516,11 @@ export default function CreatePage() {
               <div>
                 <h2 className="text-4xl font-bold mb-4">
                   <span className="bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-                    创作完成！
+                    {uiText("创作完成！")}
                   </span>
                 </h2>
                 <p className="text-xl text-gray-400">
-                  你的 AI 漫剧已经准备好了
+                  {uiText("你的 AI 漫剧已经准备好了")}
                 </p>
               </div>
 
@@ -526,13 +529,13 @@ export default function CreatePage() {
                   href="/projects/1"
                   className="px-8 py-4 bg-gradient-to-r from-[#E8C547] to-[#D4A830] rounded-full font-semibold text-lg hover:shadow-2xl hover:shadow-[#E8C547]/40 transition-all"
                 >
-                  查看作品
+                  {uiText("查看作品")}
                 </Link>
                 <Link
                   href="/create"
                   className="px-8 py-4 bg-white/5 border border-white/10 rounded-full font-semibold text-lg hover:bg-white/10 transition-all"
                 >
-                  创作新作品
+                  {uiText("创作新作品")}
                 </Link>
               </div>
             </motion.div>
@@ -542,7 +545,7 @@ export default function CreatePage() {
             <div className="mb-8 text-center space-y-4">
               <h2 className="text-3xl font-bold">
                 <span className="bg-gradient-to-r from-white to-gray-400 bg-clip-text text-transparent">
-                  AI 团队正在为你创作
+                  {uiText("AI 团队正在为你创作")}
                 </span>
               </h2>
               <p className="text-gray-400">

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/emotion-rhythm-chart (v7.5) — 情感曲线 + 多轨节奏热力图
  * (对标 CineMatrix Emotion Curve / CineFlow 节奏热力图)
@@ -35,11 +37,12 @@ function linePath(curve: EmotionPoint[], key: keyof EmotionPoint): string {
 }
 
 export function EmotionRhythmChart({ curve }: { curve: EmotionPoint[] }) {
+  const uiText = useWorkbenchText();
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
   const stats = curveStats(curve);
 
   if (!curve.length) {
-    return <div className="cinema-card"><EmptyState icon={Activity} title="暂无分镜情绪数据" hint="先生成剧本 / 分镜" /></div>;
+    return <div className="cinema-card"><EmptyState icon={Activity} title={uiText("暂无分镜情绪数据")} hint={uiText("先生成剧本 / 分镜")} /></div>;
   }
 
   const climaxX = stats.climaxIndex >= 0 && curve.length > 1
@@ -49,7 +52,7 @@ export function EmotionRhythmChart({ curve }: { curve: EmotionPoint[] }) {
   return (
     <div className="cinema-card !p-4">
       <div className="flex items-center justify-between mb-3">
-        <span className="cinema-eyebrow flex items-center gap-1.5"><Activity size={13} className="text-[var(--primary)]" /> 情感曲线 · 节奏热力图</span>
+        <span className="cinema-eyebrow flex items-center gap-1.5"><Activity size={13} className="text-[var(--primary)]" /> {uiText("情感曲线 · 节奏热力图")}</span>
         <span className="cinema-mono text-[10px] opacity-60">{describeCurve(curve)}</span>
       </div>
 
@@ -84,9 +87,9 @@ export function EmotionRhythmChart({ curve }: { curve: EmotionPoint[] }) {
 
       {/* X 轴镜号 + 高潮标 */}
       <div className="flex justify-between cinema-mono text-[9px] opacity-50 mt-1">
-        <span>镜 1</span>
-        {stats.climaxIndex >= 0 && <span className="text-[var(--primary)]">▲ 高潮 第 {stats.climaxIndex + 1} 镜</span>}
-        <span>镜 {curve.length}</span>
+        <span>{uiText("镜 1")}</span>
+        {stats.climaxIndex >= 0 && <span className="text-[var(--primary)]">{uiText("▲ 高潮 第")} {stats.climaxIndex + 1} {uiText("镜")}</span>}
+        <span>{uiText("镜")} {curve.length}</span>
       </div>
     </div>
   );

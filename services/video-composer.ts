@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 /**
  * Video Composer Service
  * FFmpeg-based video concatenation with crossfade transitions + music overlay
@@ -214,6 +215,8 @@ export interface ComposeResult {
   clipCount: number;
   hasMusic: boolean;
   hasVoiceover: boolean;
+  /** Shot IDs actually included by the mixer, independent of requested TTS jobs. */
+  mixedVoiceShots?: number[];
   highlights: number[];      // 高光镜头编号列表
   beatEdit?: string;         // v12.0.0 卡点剪辑摘要(如 "120 拍, 5/8 镜切点对齐"),无则空
   emotionPacing?: string;    // v12.0.1 情绪节奏摘要(如 "3/8 镜情绪调速"),无则空
@@ -835,7 +838,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
   if (!fs.existsSync(persistentOutputDir)) {
     fs.mkdirSync(persistentOutputDir, { recursive: true });
   }
-  const outputPath = path.join(persistentOutputDir, `final-${Date.now()}.mp4`);
+  const outputPath = path.join(persistentOutputDir, `final-${Date.now()}-${randomUUID()}.mp4`);
 
   onProgress?.(5, '下载视频片段...');
 
@@ -1250,6 +1253,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
             clipCount: 1,
             hasMusic: !!localMusicPath,
             hasVoiceover: Boolean(voPath),
+            mixedVoiceShots: voPath ? [validClips[0].shotNumber!] : [],
             highlights: highlightShots,
             renderedTransitions: [], // v12.289 单镜成片无转场
             skippedShots,        // v12.310 单镜路径同样如实回传
@@ -1462,6 +1466,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
 
     // 配音混入 — 逐镜头偏移 (adelay)
     // 每段配音按其所在 shot 的累计起始时间对齐；支持任意镜头数
+    const mixedVoiceShots: number[] = [];
     let mixedVoiceCount = 0;
     if (localVoiceovers.size > 0) {
       // 预计算每个 shot 的起始偏移（ms）
@@ -1522,6 +1527,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
         // v12.206:句末补 120ms 静音气口,消除多角色对话「连读没换气/末字被截」的廉价感(VOICE_APAD_DISABLE=1 关)
         const voPad = process.env.VOICE_APAD_DISABLE === '1' ? '' : ',apad=pad_dur=0.12';
         filters.push(`[${voIdx}:a]${voChain},volume=${voiceoverVolume}${voPad}[${lbl}]`);
+        mixedVoiceShots.push(shotNumber);
         voSubInputs.push(`[${lbl}]`);
         voCount++;
       }
@@ -1666,6 +1672,7 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
           clipCount: n,
           hasMusic: !!localMusicPath,
           hasVoiceover: mixedVoiceCount > 0,
+          mixedVoiceShots,
           highlights: highlightShots,
           beatEdit: beatEditInfo || undefined,
           emotionPacing: pacingInfo || undefined,

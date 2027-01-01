@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * /dashboard/comic · 漫转视频分格台(v12.250 前端入口 → v12.247 /api/comic/panels)
  *
@@ -25,6 +27,7 @@ interface CroppedPanel extends Panel { url: string; }
 const BOX_COLORS = ['#E8C547', '#4A7EBB', '#3F8F7A', '#C4576D', '#9B6DC4', '#D4883B'];
 
 export default function ComicPanelsPage() {
+  const uiText = useWorkbenchText();
   const fileRef = useRef<HTMLInputElement | null>(null);
   const [imageUrl, setImageUrl] = useState('');
   const [imagePreview, setImagePreview] = useState('');
@@ -62,7 +65,7 @@ export default function ComicPanelsPage() {
   };
 
   const composeDrama = async () => {
-    if (dramaClips.length < 2) { showToast({ title: '至少两段片段才能拼成动态漫剧', type: 'error' }); return; }
+    if (dramaClips.length < 2) { showToast({ title: uiText("至少两段片段才能拼成动态漫剧"), type: 'error' }); return; }
     setComposing(true);
     setDramaUrl(''); setDramaMusicDropped(false); setDramaError('');
     try {
@@ -78,7 +81,7 @@ export default function ComicPanelsPage() {
       }
       setDramaUrl(body.finalVideoUrl || '');
       setDramaMusicDropped(!!body.musicDropped);
-      showToast({ title: body.musicDropped ? '动态漫剧已合成(配乐被跳过)' : '动态漫剧已合成', type: body.musicDropped ? 'warning' : 'success' });
+      showToast({ title: body.musicDropped ? uiText("动态漫剧已合成(配乐被跳过)") : uiText("动态漫剧已合成"), type: body.musicDropped ? 'warning' : 'success' });
     } catch (e) {
       const msg = e instanceof Error ? e.message : '网络错误,合成失败';
       setDramaError(msg); showToast({ title: msg, type: 'error' });
@@ -157,7 +160,7 @@ export default function ComicPanelsPage() {
   const resetResult = () => { generation.current++; setImageVersion(v=>v+1); setGrid(undefined); setDetecting(false); setCropping(false); setPanels(null); setSummary(''); setHint(''); setErrorMsg(''); setNatural(null); setCropped(null); setCropError(''); };
 
   const detect = async () => {
-    if (!imageUrl) { showToast({ title: '先上传一张漫画图', type: 'error' }); return; }
+    if (!imageUrl) { showToast({ title: uiText("先上传一张漫画图"), type: 'error' }); return; }
     if(grid?.bubbles.some(r=>r.some(Boolean))&&!window.confirm('自动分格会清除已输入的气泡。确定继续？'))return;
     const token=++generation.current;
     gridEdits.current++;
@@ -212,7 +215,7 @@ export default function ComicPanelsPage() {
       if (list.length === 0) {
         // 0 格不是「成功裁出 0 格」—— 把后端 hint 显出来,给 warning 而非 success,别误导。
         const msg = body.hint || '未裁出格子(不规则布局投影法切不准)';
-        setCropError(msg); showToast({ title: '未裁出格子', type: 'warning' });
+        setCropError(msg); showToast({ title: uiText("未裁出格子"), type: 'warning' });
       } else {
         showToast({ title: `已裁出 ${body.count} 格`, type: 'success' });
       }
@@ -230,17 +233,17 @@ export default function ComicPanelsPage() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold flex items-center gap-2">
           <GridFour className="w-6 h-6 text-[#E8C547]" weight="duotone" />
-          漫转视频 · 分格台
+          {uiText("漫转视频 · 分格台")}
         </h1>
         <p className="text-sm text-[var(--soft)] mt-1">
-          上传漫画，自动分格或手动调节网格。按阅读顺序裁出每格，再逐格加动效并拼接。
+          {uiText("上传漫画，自动分格或手动调节网格。按阅读顺序裁出每格，再逐格加动效并拼接。")}
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* 输入区 */}
         <div className="min-w-0 bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5 space-y-4">
-          <label className="text-xs text-[var(--soft)] uppercase tracking-wider">漫画图</label>
+          <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("漫画图")}</label>
           <div
             onClick={() => !imagePreview && fileRef.current?.click()}
             className={`w-full rounded-xl overflow-hidden flex items-center justify-center border relative ${
@@ -276,7 +279,7 @@ export default function ComicPanelsPage() {
             ) : (
               <div className="text-center text-[var(--soft)]">
                 <Upload className="w-7 h-7 mx-auto mb-1 opacity-50" />
-                <div className="text-xs">点击上传 或 用 URL</div>
+                <div className="text-xs">{uiText("点击上传 或 用 URL")}</div>
               </div>
             )}
           </div>
@@ -284,19 +287,19 @@ export default function ComicPanelsPage() {
             onChange={e => { const f = e.target.files?.[0]; if (f) uploadFile(f); if (fileRef.current) fileRef.current.value = ''; }} />
           <div className="flex gap-2">
             <button onClick={() => fileRef.current?.click()} className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs inline-flex items-center justify-center gap-1.5">
-              <Upload className="w-3.5 h-3.5" /> 上传文件
+              <Upload className="w-3.5 h-3.5" /> {uiText("上传文件")}
             </button>
             <button onClick={() => setShowUrlInput(v => !v)} className="flex-1 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs inline-flex items-center justify-center gap-1.5">
-              <LinkIcon className="w-3.5 h-3.5" /> 用 URL
+              <LinkIcon className="w-3.5 h-3.5" /> {uiText("用 URL")}
             </button>
           </div>
-          {uploading && <p role="status" className="text-xs">正在读取原图，完成前会保留当前分格。</p>}
+          {uploading && <p role="status" className="text-xs">{uiText("正在读取原图，完成前会保留当前分格。")}</p>}
           {showUrlInput && (
             <div className="flex gap-1">
               <input type="url" value={urlDraft} onChange={e => setUrlDraft(e.target.value)}
                 onKeyDown={e => { if (e.key === 'Enter') acceptUrl(); }} placeholder="https://..."
                 className="flex-1 px-2 py-1 text-xs bg-black/30 border border-white/10 rounded focus:outline-none focus:border-[#E8C547]/50" />
-              <button onClick={acceptUrl} disabled={!urlDraft.trim()} className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40">抓取</button>
+              <button onClick={acceptUrl} disabled={!urlDraft.trim()} className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40">{uiText("抓取")}</button>
             </div>
           )}
 
@@ -305,7 +308,7 @@ export default function ComicPanelsPage() {
             disabled={detecting || cropping || !imageUrl}
             className="w-full px-4 py-2.5 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center justify-center gap-2"
           >
-            {detecting ? (<><Loader2 className="w-4 h-4 animate-spin" /> 分格中…</>) : (<><Rows className="w-4 h-4" weight="bold" /> 自动分格</>)}
+            {detecting ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("分格中…")}</>) : (<><Rows className="w-4 h-4" weight="bold" /> {uiText("自动分格")}</>)}
           </button>
           {natural && <GridControls key={imageVersion} width={natural.w} height={natural.h} grid={grid}
             busy={detecting||cropping} onChange={updateGrid} />}
@@ -313,11 +316,11 @@ export default function ComicPanelsPage() {
 
         {/* 结果区 */}
         <div className="min-w-0 bg-[rgba(255,255,255,0.06)] border border-[var(--border)] rounded-2xl p-5">
-          <label className="text-xs text-[var(--soft)] uppercase tracking-wider">分格结果</label>
+          <label className="text-xs text-[var(--soft)] uppercase tracking-wider">{uiText("分格结果")}</label>
           {errorMsg ? (
             <div className="mt-3 text-center py-8">
               <AlertTriangle className="w-8 h-8 mx-auto mb-2 text-rose-400" />
-              <div className="text-sm text-rose-300 mb-1">分格失败</div>
+              <div className="text-sm text-rose-300 mb-1">{uiText("分格失败")}</div>
               <div className="text-[11px] text-white/50">{errorMsg}</div>
             </div>
           ) : panels ? (
@@ -328,10 +331,10 @@ export default function ComicPanelsPage() {
                   <table className="w-full text-xs tabular-nums">
                     <thead>
                       <tr className="text-[var(--soft)] text-left border-b border-white/10">
-                        <th className="py-1.5 pr-3 font-medium">格</th>
-                        <th className="py-1.5 pr-3 font-medium">行/列</th>
+                        <th className="py-1.5 pr-3 font-medium">{uiText("格")}</th>
+                        <th className="py-1.5 pr-3 font-medium">{uiText("行/列")}</th>
                         <th className="py-1.5 pr-3 font-medium">x,y</th>
-                        <th className="py-1.5 font-medium">宽×高</th>
+                        <th className="py-1.5 font-medium">{uiText("宽×高")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -350,7 +353,7 @@ export default function ComicPanelsPage() {
                   </table>
                 </div>
               ) : (
-                <div className="text-[13px] text-[var(--soft)] py-4">没检出格子。</div>
+                <div className="text-[13px] text-[var(--soft)] py-4">{uiText("没检出格子。")}</div>
               )}
               {hint && <p className="text-[11px] text-amber-300/80 mt-3 leading-relaxed">⚠ {hint}</p>}
 
@@ -361,29 +364,29 @@ export default function ComicPanelsPage() {
                   disabled={cropping}
                   className="mt-4 w-full px-4 py-2 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center justify-center gap-2 text-sm"
                 >
-                  {cropping ? (<><Loader2 className="w-4 h-4 animate-spin" /> 裁图中…</>) : (<><Scissors className="w-4 h-4" weight="bold" /> 裁切分格图</>)}
+                  {cropping ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("裁图中…")}</>) : (<><Scissors className="w-4 h-4" weight="bold" /> {uiText("裁切分格图")}</>)}
                 </button>
               )}
               {cropError && <div className="mt-2 text-[12px] text-rose-300">✕ {cropError}</div>}
 
               {cropped && cropped.length > 0 && (
                 <div className="mt-4">
-                  <div className="text-[12px] text-white font-medium mb-2">分格图({cropped.length})—— 每格可下载,或直接送去加动效:</div>
+                  <div className="text-[12px] text-white font-medium mb-2">{uiText("分格图(")}{cropped.length}{uiText(")—— 每格可下载,或直接送去加动效:")}</div>
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                     {cropped.map((c, i) => (
                       <div key={i} className="rounded-lg overflow-hidden border border-white/10 bg-black/20">
                         {grid?.bubbles[c.row]?.[c.col] && <p className="whitespace-pre-wrap p-2 text-xs [overflow-wrap:anywhere]">{grid.bubbles[c.row][c.col]}</p>}
-                        <img loading="lazy" decoding="async" src={c.url} alt={`分格 ${i + 1}`} className="w-full h-auto object-contain bg-black/30" />
+                        <img loading="lazy" decoding="async" src={c.url} alt={`${uiText("分格")} ${i + 1}`} className="w-full h-auto object-contain bg-black/30" />
                         <div className="flex items-center justify-between px-2 py-1.5 gap-1">
-                          <span className="text-[10px] text-[var(--soft)]">第 {i + 1} 格</span>
+                          <span className="text-[10px] text-[var(--soft)]">{uiText("第")} {i + 1} {uiText("格")}</span>
                           <div className="flex items-center gap-1.5">
-                            <a href={c.url} target="_blank" rel="noopener" title="下载此格" className="text-[var(--soft)] hover:text-white"><Download className="w-3.5 h-3.5" /></a>
+                            <a href={c.url} target="_blank" rel="noopener" title={uiText("下载此格")} className="text-[var(--soft)] hover:text-white"><Download className="w-3.5 h-3.5" /></a>
                             <Link
                               href={`/dashboard/u2v?image=${encodeURIComponent(c.url)}`}
-                              title="用此格做单图变视频"
+                              title={uiText("用此格做单图变视频")}
                               className="inline-flex items-center gap-1 text-[10px] text-[#E8C547] hover:text-[#E8C547]/80"
                             >
-                              <FilmReel className="w-3.5 h-3.5" /> 动效
+                              <FilmReel className="w-3.5 h-3.5" /> {uiText("动效")}
                             </Link>
                           </div>
                         </div>
@@ -394,18 +397,17 @@ export default function ComicPanelsPage() {
               )}
 
               <p className="text-[11px] text-[var(--soft)] mt-3 opacity-70 leading-relaxed">
-                每格可以单独下载或送到「单图变视频」加动效。生成后在下方按阅读顺序添加片段。
+                {uiText("每格可以单独下载或送到「单图变视频」加动效。生成后在下方按阅读顺序添加片段。")}
               </p>
 
               {/* v12.256 真片段 → 动态漫剧:按分格顺序贴每格动效片段,顺序拼接 + 可选配乐 */}
               <div className="mt-5 pt-4 border-t border-white/10">
                 <div className="flex items-center gap-2 mb-2">
                   <FilmSlate className="w-4 h-4 text-[#E8C547]" weight="duotone" />
-                  <span className="text-sm text-white font-medium">拼成动态漫剧 · 真片段按分格顺序</span>
+                  <span className="text-sm text-white font-medium">{uiText("拼成动态漫剧 · 真片段按分格顺序")}</span>
                 </div>
                 <p className="text-[11px] text-[var(--soft)] mb-3 opacity-70 leading-relaxed">
-                  至少添加两段。修改分格或阅读方向后，已添加的片段仍保持原顺序，请核对后再合成。
-                  片段最好同编码/分辨率(通常同一 provider 出的就是),否则顺序拼接可能报错。
+                  {uiText("至少添加两段。修改分格或阅读方向后，已添加的片段仍保持原顺序，请核对后再合成。 片段最好同编码/分辨率(通常同一 provider 出的就是),否则顺序拼接可能报错。")}
                 </p>
 
                 {dramaClips.length > 0 && (
@@ -414,7 +416,7 @@ export default function ComicPanelsPage() {
                       <li key={i} className="flex items-center gap-2 text-[11px] bg-black/25 rounded px-2 py-1">
                         <span className="w-4 h-4 rounded bg-[#E8C547]/15 text-[#E8C547] grid place-items-center font-mono shrink-0">{i + 1}</span>
                         <span className="flex-1 truncate text-[var(--muted)]" title={u}>{u}</span>
-                        <button onClick={() => setDramaClips((prev) => prev.filter((_, j) => j !== i))} title="移除" className="text-[var(--soft)] hover:text-rose-300"><X className="w-3 h-3" /></button>
+                        <button onClick={() => setDramaClips((prev) => prev.filter((_, j) => j !== i))} title={uiText("移除")} className="text-[var(--soft)] hover:text-rose-300"><X className="w-3 h-3" /></button>
                       </li>
                     ))}
                   </ul>
@@ -423,14 +425,14 @@ export default function ComicPanelsPage() {
                   <input
                     type="url" value={clipDraft} onChange={e => setClipDraft(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') addDramaClip(); }}
-                    placeholder="第 N 格的动效片段 URL(http(s) 或站内 serve-file)"
+                    placeholder={uiText("第 N 格的动效片段 URL(http(s) 或站内 serve-file)")}
                     className="flex-1 px-2 py-1.5 bg-black/30 border border-white/10 rounded text-xs focus:outline-none focus:border-[#E8C547]/50"
                   />
-                  <button onClick={addDramaClip} disabled={!clipDraft.trim()} className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40">加片段</button>
+                  <button onClick={addDramaClip} disabled={!clipDraft.trim()} className="px-3 py-1 text-xs rounded bg-[#E8C547]/15 text-[#E8C547] hover:bg-[#E8C547]/25 disabled:opacity-40">{uiText("加片段")}</button>
                 </div>
                 <input
                   type="url" value={dramaMusic} onChange={e => setDramaMusic(e.target.value)}
-                  placeholder="配乐 URL(可选,http(s) 或站内 serve-file)"
+                  placeholder={uiText("配乐 URL(可选,http(s) 或站内 serve-file)")}
                   className="w-full px-3 py-2 mb-3 bg-black/30 border border-white/10 rounded-lg focus:outline-none focus:border-[#E8C547]/50 text-xs"
                 />
                 <button
@@ -438,18 +440,18 @@ export default function ComicPanelsPage() {
                   disabled={composing || dramaClips.length < 2}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#E8C547] hover:bg-[#E8C547]/90 disabled:opacity-40 disabled:cursor-not-allowed text-black font-semibold inline-flex items-center justify-center gap-2 text-sm"
                 >
-                  {composing ? (<><Loader2 className="w-4 h-4 animate-spin" /> 拼接中…</>) : (<><FilmSlate className="w-4 h-4" weight="bold" /> 拼成动态漫剧({dramaClips.length} 段)</>)}
+                  {composing ? (<><Loader2 className="w-4 h-4 animate-spin" /> {uiText("拼接中…")}</>) : (<><FilmSlate className="w-4 h-4" weight="bold" /> {uiText("拼成动态漫剧(")}{dramaClips.length} {uiText("段)")}</>)}
                 </button>
                 {dramaError && <div className="mt-2 text-[12px] text-rose-300">✕ {dramaError}</div>}
                 {dramaUrl && (
                   <div className="mt-4">
-                    <div className="text-[12px] text-emerald-400 mb-2 inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4" weight="duotone" /> 动态漫剧合成完成</div>
+                    <div className="text-[12px] text-emerald-400 mb-2 inline-flex items-center gap-1.5"><Sparkles className="w-4 h-4" weight="duotone" /> {uiText("动态漫剧合成完成")}</div>
                     {dramaMusicDropped && (
-                      <div className="text-[11px] text-amber-300/85 mb-2">⚠ 配乐未生效(URL 格式不对或超 64MB 被限流)—— 成片无 BGM,其余正常。</div>
+                      <div className="text-[11px] text-amber-300/85 mb-2">{uiText("⚠ 配乐未生效(URL 格式不对或超 64MB 被限流)—— 成片无 BGM,其余正常。")}</div>
                     )}
                     <video src={dramaUrl} controls className="w-full rounded-xl bg-black/40 max-h-[460px]" />
                     <a href={dramaUrl} target="_blank" rel="noopener" className="mt-2 inline-flex items-center gap-1.5 text-xs text-[var(--muted)] hover:text-white">
-                      <Download className="w-3.5 h-3.5" /> 打开 / 下载动态漫剧
+                      <Download className="w-3.5 h-3.5" /> {uiText("打开 / 下载动态漫剧")}
                     </a>
                   </div>
                 )}
@@ -457,7 +459,7 @@ export default function ComicPanelsPage() {
             </div>
           ) : (
             <div className="mt-3 text-center text-[var(--soft)] text-sm opacity-60 py-10">
-              上传漫画后选择自动分格或应用手动网格。在原图上核对边界和阅读顺序。
+              {uiText("上传漫画后选择自动分格或应用手动网格。在原图上核对边界和阅读顺序。")}
             </div>
           )}
         </div>

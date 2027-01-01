@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 import { memo, useState, useCallback } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { PipelineNodeData } from '@/types/agents';
@@ -21,6 +24,8 @@ function isLikelyVideoUrl(url: string): boolean {
 }
 
 function VideoNodeComponent({ data }: NodeProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const d = data as unknown as PipelineNodeData;
   const videos = d.assets?.filter(a => a.type === 'video') || [];
   const [modalOpen, setModalOpen] = useState(false);
@@ -136,12 +141,11 @@ function VideoNodeComponent({ data }: NodeProps) {
         </div>
         <div className="flex-1">
           <div className="text-sm font-semibold text-white flex items-center gap-2">
-            视频生成
-            {d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
+            {uiText("视频生成")}{d.status === 'running' && <Loader2 className="w-3.5 h-3.5 text-green-400 animate-spin" />}
             {d.status === 'completed' && <CheckCircle2 className="w-3.5 h-3.5 text-blue-400" />}
             {d.status === 'pending' && <Clock className="w-3.5 h-3.5 text-gray-500" />}
           </div>
-          <div className="text-[11px] text-gray-400">逐段分镜视频</div>
+          <div className="text-[11px] text-gray-400">{uiText("逐段分镜视频")}</div>
         </div>
         {d.status === 'running' && <span className="text-[10px] text-green-400 font-medium">{d.progress}%</span>}
       </div>
@@ -174,7 +178,7 @@ function VideoNodeComponent({ data }: NodeProps) {
                     <div className="w-full h-full grid place-items-center">
                       <div className="flex flex-col items-center gap-1.5">
                         <Loader2 className="w-5 h-5 animate-spin text-pink-400" />
-                        <span className="text-[9px] text-pink-400">重新生成中...</span>
+                        <span className="text-[9px] text-pink-400">{uiText("重新生成中...")}</span>
                       </div>
                     </div>
                   ) : hasMedia ? (
@@ -198,7 +202,7 @@ function VideoNodeComponent({ data }: NodeProps) {
                           }}
                         />
                       ) : (
-                        <img loading="lazy" decoding="async" src={mediaUrl} alt={`视频${sn}`} className="w-full h-full object-contain bg-black" />
+                        <img loading="lazy" decoding="async" src={mediaUrl} alt={uiFormat('video', { number: sn })} className="w-full h-full object-contain bg-black" />
                       )}
                       <div className="absolute inset-0 bg-black/30 opacity-0 group-hover:opacity-100 transition-opacity grid place-items-center">
                         <Play className="w-6 h-6 text-white" />
@@ -211,18 +215,18 @@ function VideoNodeComponent({ data }: NodeProps) {
                       ) : isFailed ? (
                         <div role="button" tabIndex={0} className="flex flex-col items-center gap-1.5 cursor-pointer" onClick={() => handleRegenerateShot(sn, { stopPropagation: () => {} } as any)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleRegenerateShot(sn, { stopPropagation: () => {} } as any); } }}>
                           <AlertCircle className="w-4 h-4 text-red-400" />
-                          <span className="text-[9px] text-red-400">生成失败</span>
-                          <span className="text-[8px] text-gray-500 hover:text-pink-400 transition-colors">点击重试</span>
+                          <span className="text-[9px] text-red-400">{uiText("生成失败")}</span>
+                          <span className="text-[8px] text-gray-500 hover:text-pink-400 transition-colors">{uiText("点击重试")}</span>
                         </div>
                       ) : (
-                        <span className="text-[10px] text-gray-500">待生成</span>
+                        <span className="text-[10px] text-gray-500">{uiText("待生成")}</span>
                       )}
                     </div>
                   )}
                 </div>
                 <div className="px-2 py-1.5 flex items-center justify-between gap-1">
                   <div className="shrink-0">
-                    <span className="text-[10px] text-pink-400 font-medium">镜头 {sn || '?'}</span>
+                    <span className="text-[10px] text-pink-400 font-medium">{uiText("镜头")} {sn || '?'}</span>
                     {v.data?.duration && <span className="text-[9px] text-gray-500 ml-1">{v.data.duration}s</span>}
                   </div>
                   <div className="flex items-center gap-1">
@@ -233,9 +237,9 @@ function VideoNodeComponent({ data }: NodeProps) {
                       onClick={(e) => e.stopPropagation()}
                       disabled={isRegenerating}
                       className="opacity-0 group-hover:opacity-100 transition-all bg-black/50 border border-white/10 rounded text-[9px] text-gray-300 px-1 py-0.5 max-w-[86px] focus:outline-none"
-                      title="运镜(重生该镜视频时生效)"
+                      title={uiText("运镜(重生该镜视频时生效)")}
                     >
-                      <option value="">运镜·跟随剧本</option>
+                      <option value="">{uiText("运镜·跟随剧本")}</option>
                       {CAMERA_LANGUAGE_PRESETS.map((p) => (
                         <option key={p.id} value={p.id}>{p.label}</option>
                       ))}
@@ -246,9 +250,9 @@ function VideoNodeComponent({ data }: NodeProps) {
                       onChange={(e) => { e.stopPropagation(); setShotTail((prev) => ({ ...prev, [sn]: e.target.value })); }}
                       onClick={(e) => e.stopPropagation()}
                       disabled={isRegenerating}
-                      placeholder="尾帧URL"
+                      placeholder={uiText("尾帧URL")}
                       className="opacity-0 group-hover:opacity-100 transition-all bg-black/50 border border-white/10 rounded text-[9px] text-gray-300 px-1 py-0.5 w-[64px] focus:outline-none focus:border-pink-400/40"
-                      title="尾帧参考图 URL(可灵首尾帧融合,锁定切镜构图;重生该镜时生效)"
+                      title={uiText("尾帧参考图 URL(可灵首尾帧融合,锁定切镜构图;重生该镜时生效)")}
                     />
                     <button
                       onClick={(e) => handleRegenerateShot(sn, e)}
@@ -258,7 +262,7 @@ function VideoNodeComponent({ data }: NodeProps) {
                           ? 'bg-pink-500/20 cursor-wait'
                           : 'hover:bg-white/10 active:scale-90'
                       }`}
-                      title="重新生成"
+                      title={uiText("重新生成")}
                     >
                       <RefreshCw className={`w-3 h-3 ${isRegenerating ? 'text-pink-400 animate-spin' : 'text-gray-400 hover:text-pink-400'}`} />
                     </button>
@@ -275,7 +279,7 @@ function VideoNodeComponent({ data }: NodeProps) {
         </div>
       ) : (
         <div className="text-center py-6 text-gray-500 text-xs">
-          {d.status === 'pending' ? '等待分镜完成...' : d.status === 'running' ? '视频生成中...' : ''}
+          {d.status === 'pending' ? uiText("等待分镜完成...") : d.status === 'running' ? uiText("视频生成中...") : ''}
         </div>
       )}
 

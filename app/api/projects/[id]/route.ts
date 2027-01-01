@@ -1,3 +1,4 @@
+import { isGeneralAssetType } from '@/lib/asset-visibility';
 import { readBoardChecks } from '@/lib/repos/board-lock';
 import { describeBoard } from '@/lib/repos/board-notes';
 import { latestStoryboardByShot } from '@/lib/storyboard-latest';
@@ -132,7 +133,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
   if (!g.ok) return NextResponse.json({ message: g.message }, { status: g.status });
 
   const asset = await getAsset(assetId);
-  if (!asset || asset.project_id !== id) return NextResponse.json({ message: 'Asset not found' }, { status: 404 });
+  if (!asset || asset.project_id !== id || !isGeneralAssetType(asset.type)) return NextResponse.json({ message: 'Asset not found' }, { status: 404 });
   if (asset.type === 'video-capabilities') return NextResponse.json({ message: '开机参数只读' }, { status: 400 });
 
   if (body.shotEdit !== undefined) {

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * DiffPanel — 原文 vs 润色后 并排对比视图。
  *
@@ -38,6 +40,7 @@ export default function DiffPanel({
     disabled?: boolean;
   };
 }) {
+  const uiText = useWorkbenchText();
   const allowed = reviewFits(before, after);
   const rows = useMemo(() => (allowed ? diffLines(before, after) : []), [before, after, allowed]);
   const stats = useMemo(() => diffStats(rows), [rows]);
@@ -49,7 +52,7 @@ export default function DiffPanel({
   if (!allowed)
     return (
       <p role="alert" className="p-3 text-sm text-amber-200">
-        对比行数过多。切换到全文查看，或将原稿分段后再核对。
+        {uiText("对比行数过多。切换到全文查看，或将原稿分段后再核对。")}
       </p>
     );
 
@@ -62,16 +65,16 @@ export default function DiffPanel({
         <span className="text-rose-300 font-mono tabular-nums">− {stats.del + stats.mod}</span>
         <span className="text-white/45 font-mono tabular-nums">= {stats.same}</span>
         <span className="ml-auto text-white/40">
-          改动率 <span className="font-mono text-white/70">{Math.round(stats.changeRatio * 100)}%</span>
-          {' · '}共 <span className="font-mono text-white/70">{stats.total}</span> 行
+          {uiText("改动率")} <span className="font-mono text-white/70">{Math.round(stats.changeRatio * 100)}%</span>
+          {' · '}{uiText("共")} <span className="font-mono text-white/70">{stats.total}</span> {uiText("行")}
         </span>
       </div>
 
       {review && stats.changed > 0 && (
         <div className="flex flex-wrap items-center gap-2 border-b border-white/10 p-3 text-xs">
-          <p className="w-full">按行勾选要采用的改动。未选行沿用原文。确认后可复制、下载或写入项目历史。</p>
+          <p className="w-full">{uiText("按行勾选要采用的改动。未选行沿用原文。确认后可复制、下载或写入项目历史。")}</p>
           <span role="status">
-            已选 {review.selected.size} / {stats.changed} 处
+            {uiText("已选")} {review.selected.size} / {stats.changed} {uiText("处")}
           </span>
           <button
             type="button"
@@ -79,12 +82,12 @@ export default function DiffPanel({
             disabled={review.disabled}
             onClick={() => review.select(new Set(rows.flatMap((r, i) => (r.kind === 'same' ? [] : [i]))))}
           >
-            全选改动
+            {uiText("全选改动")}
           </button>
           {review.selected.size > 0 && (
             <>
               <button type="button" className="underline" onClick={() => review.select(new Set())}>
-                取消选择
+                {uiText("取消选择")}
               </button>
               <button
                 type="button"
@@ -92,10 +95,10 @@ export default function DiffPanel({
                 onClick={() => review.apply(merged)}
                 className="rounded border border-amber-300/60 px-2 py-1 text-amber-200 disabled:opacity-50"
               >
-                仅采用所选改动
+                {uiText("仅采用所选改动")}
               </button>
               {(!merged.trim() || merged.length > 32000) && (
-                <p role="alert">合并后的稿件须有正文且不超过 32,000 字符。</p>
+                <p role="alert">{uiText("合并后的稿件须有正文且不超过 32,000 字符。")}</p>
               )}
             </>
           )}
@@ -130,7 +133,7 @@ export default function DiffPanel({
                       review.select(next);
                     }}
                   />
-                  对比第 {idx + 1} 行 · {{ add: '新增', del: '删除', mod: '替换' }[r.kind]}
+                  {uiText("对比第")} {idx + 1} {uiText("行 ·")} {{ add: '新增', del: '删除', mod: '替换' }[r.kind]}
                 </label>
               )}
               <DiffRowView row={r} />
@@ -139,7 +142,7 @@ export default function DiffPanel({
 
           {rows.length === 0 ? (
             <div className="col-span-2 p-6 text-center text-white/40 text-[12px]">
-              两段内容完全一致 — 无差异可显示
+              {uiText("两段内容完全一致 — 无差异可显示")}
             </div>
           ) : null}
         </div>

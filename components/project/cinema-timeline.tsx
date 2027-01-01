@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { workbenchFormatter } from '@/lib/workbench-formats';
+
 /**
  * v3.1 F.1 + F.2 — Cinema Timeline (multi-track + virtual scroll).
  *
@@ -105,6 +108,8 @@ const SHOT_CARD_GAP = 8;
 const VIRTUAL_THRESHOLD = 12;
 
 export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true }: CinemaTimelineProps) {
+  const uiFormat = workbenchFormatter(useWorkbenchLocale());
+  const uiText = useWorkbenchText();
   const [data, setData] = useState<TimelineData | null>(null);
   const [reloadReason, setReloadReason] = useState<'initial' | 'saved' | 'narration' | null>(null);
   const readGeneration = useRef(0);
@@ -258,7 +263,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       if (!response.ok) throw new Error('narration failed');
       await refresh('narration');
     } catch {
-      setError('未能确认解说音轨结果，请先查看已有音轨，再决定是否重试。');
+      setError(uiText("未能确认解说音轨结果，请先查看已有音轨，再决定是否重试。"));
     } finally { setNarrating(false); }
   }, [data, projectId, refresh, canEdit, dirty, saving, insertion, narrating]);
 
@@ -280,7 +285,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
     if (after < 0 || !description || description.length > 500) return;
     const drafts = data.shots.filter(s => s.shotNumber < 0);
     if (drafts.length >= 100) {
-      setError('单次最多插入 100 镜，请先取消本次插入并保存已有镜头。');
+      setError(uiText("单次最多插入 100 镜，请先取消本次插入并保存已有镜头。"));
       return;
     }
     const temp = -1 - drafts.length;
@@ -637,10 +642,10 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       try {
         await onSaved?.();
       } catch {
-        setError('时间线已保存，项目视图未更新，请刷新后继续。');
+        setError(uiText("时间线已保存，项目视图未更新，请刷新后继续。"));
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : '保存失败');
+      setError(e instanceof Error ? e.message : uiText("保存失败"));
     } finally {
       setSaving(false);
     }
@@ -650,7 +655,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
     return (
       <div className="cinema-card-hi p-6 text-center inline-flex items-center justify-center gap-2 w-full">
         <Loader2 className="w-4 h-4 animate-spin opacity-50" />
-        <span className="cinema-mono text-[11px] opacity-50">加载时间线...</span>
+        <span className="cinema-mono text-[11px] opacity-50">{uiText("加载时间线...")}</span>
       </div>
     );
   }
@@ -659,13 +664,13 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
     return (
       <div className="cinema-card-hi p-5 text-sm" role="alert">
         <p>
-          {reloadReason === 'saved' ? '时间线已保存，' : reloadReason === 'narration' ? '解说音轨请求已完成，' : ''}
-          暂时无法读取最新时间线。重新读取不会提交修改或生成音轨。
+          {reloadReason === 'saved' ? uiText("时间线已保存，") : reloadReason === 'narration' ? uiText("解说音轨请求已完成，") : ''}
+          {uiText("暂时无法读取最新时间线。重新读取不会提交修改或生成音轨。")}
         </p>
         <button type="button" className="cinema-btn mt-3" disabled={saving || narrating} onClick={() => {
           setLoading(true);
           void refresh(reloadReason);
-        }}>重新读取</button>
+        }}>{uiText("重新读取")}</button>
       </div>
     );
   }
@@ -675,7 +680,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       <div className="cinema-card-hi p-6 text-center">
         <Film className="w-8 h-8 mx-auto opacity-30 mb-2" />
         <div className="cinema-mono text-[11px] opacity-50">
-          暂无时间线 — 等编剧完成本项目后这里会显示镜头序列
+          {uiText("暂无时间线 — 等编剧完成本项目后这里会显示镜头序列")}
         </div>
       </div>
     );
@@ -709,10 +714,9 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
             CINEMA TIMELINE
           </div>
           <span className="cinema-mono text-[11px] opacity-70">
-            {data.shots.length} 镜 · {Math.round(data.totalDuration)}s 总时长
-            {virtualize && (
+            {data.shots.length} {uiText("镜 ·")} {Math.round(data.totalDuration)}{uiText("s 总时长")}{virtualize && (
               <span className="ml-2 opacity-50">
-                · virtual 已启 ({virt.startIdx + 1}-{virt.endIdx} / {data.shots.length})
+                {uiText("· virtual 已启 (")}{virt.startIdx + 1}-{virt.endIdx} / {data.shots.length})
               </span>
             )}
           </span>
@@ -722,7 +726,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
           <button
             onClick={doUndo}
             disabled={!!insertion || !historyRef.current.canUndo()}
-            title="撤销 (Ctrl/Cmd+Z)"
+            title={uiText("撤销 (Ctrl/Cmd+Z)")}
             className="cinema-btn !px-2 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-30"
           >
             <Undo2 className="w-3 h-3" />
@@ -730,23 +734,23 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
           <button
             onClick={doRedo}
             disabled={!!insertion || !historyRef.current.canRedo()}
-            title="重做 (Ctrl/Cmd+Shift+Z)"
+            title={uiText("重做 (Ctrl/Cmd+Shift+Z)")}
             className="cinema-btn !px-2 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-30"
           >
             <Redo2 className="w-3 h-3" />
           </button>
           <button
             onClick={() => setRippleMode((v) => !v)}
-            title="联动模式: 拖/改一段时后段一起移动"
+            title={uiText("联动模式: 拖/改一段时后段一起移动")}
             className={`cinema-btn !px-2 !py-1 !text-[11px] inline-flex items-center gap-1 ${rippleMode ? 'cinema-btn-primary' : ''}`}
           >
             <Magnet className="w-3 h-3" />
-            联动{rippleMode ? '开' : '关'}
+            {uiText("联动")}{rippleMode ? uiText("开") : uiText("关")}
           </button>
           {/* historyTick 触发按钮可用态重渲染 */}
           <span className="hidden">{historyTick}</span>
           {dirty && (
-            <span className="cinema-mono text-[10px] text-[var(--cinema-amber)]">● 未保存</span>
+            <span className="cinema-mono text-[10px] text-[var(--cinema-amber)]">{uiText("● 未保存")}</span>
           )}
           <button
             onClick={save}
@@ -754,7 +758,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
             className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px] inline-flex items-center gap-1 disabled:opacity-40"
           >
             {saving ? <Loader2 className="w-3 h-3 animate-spin" /> : <Save className="w-3 h-3" />}
-            保存
+            {uiText("保存")}
           </button>
         </div>
       </div>
@@ -769,18 +773,18 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       <div className="cinema-card-hi p-3">
         <div className="cinema-eyebrow mb-2 flex items-center gap-1.5">
           <Film className="w-3 h-3" />
-          SHOTS · 拖卡片重排 · 点时长改变
+          {uiText("SHOTS · 拖卡片重排 · 点时长改变")}
         </div>
         {insertion && (
           <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
             <label className="w-full">
-              在第 {data.shots.findIndex(s => s.shotNumber === insertion.after) + 1} 镜后插入画面
+              {uiText("在第")} {data.shots.findIndex(s => s.shotNumber === insertion.after) + 1} {uiText("镜后插入画面")}
               <textarea autoFocus rows={2} maxLength={500} className="mt-1 w-full rounded bg-black/20 p-2"
-                placeholder="描述画面。插入后可改时长，保存后生效。"
+                placeholder={uiText("描述画面。插入后可改时长，保存后生效。")}
                 value={insertion.text} onChange={e => setInsertion({ ...insertion, text: e.target.value })} />
             </label>
-            <button type="button" className="cinema-btn cinema-btn-primary" disabled={!insertion.text.trim()} onClick={insertShot}>插入镜头</button>
-            <button type="button" className="cinema-btn" onClick={() => setInsertion(null)}>取消</button>
+            <button type="button" className="cinema-btn cinema-btn-primary" disabled={!insertion.text.trim()} onClick={insertShot}>{uiText("插入镜头")}</button>
+            <button type="button" className="cinema-btn" onClick={() => setInsertion(null)}>{uiText("取消")}</button>
             <span>{insertion.text.length} / 500</span>
           </div>
         )}
@@ -822,8 +826,8 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
                         SHOT {String(i + 1).padStart(2, '0')}
                       </span>
                       {canEdit && data.revision && <button type="button" className="py-1 text-[11px] text-[var(--cinema-amber)]"
-                        aria-label={`在第 ${i + 1} 镜后插入`} disabled={!!insertion}
-                        onClick={() => setInsertion({ after: shot.shotNumber, text: '' })}>+ 插入</button>}
+                        aria-label={uiFormat('insertAfter', { shot: i + 1 })} disabled={!!insertion}
+                        onClick={() => setInsertion({ after: shot.shotNumber, text: '' })}>{uiText("+ 插入")}</button>}
                     </div>
                     <div className="flex items-center gap-1">
                       <Clock className="w-2.5 h-2.5 opacity-50" />
@@ -873,7 +877,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       >
         {/* BGM Track — v3.1.2 加波形 + 双边沿 resize */}
         <TrackRow
-          title="BGM · 按幕段 · 拖中间平移 / 拖边沿改时长 / 点轨首图标静音"
+          title={uiText("BGM · 按幕段 · 拖中间平移 / 拖边沿改时长 / 点轨首图标静音")}
           icon={<Music className="w-3 h-3" />}
           segments={data.tracks.bgm}
           totalDuration={data.totalDuration}
@@ -891,7 +895,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
 
         {/* Subtitle Track — v3.1.2 加双边沿 resize 改时长 */}
         <TrackRow
-          title="SUBTITLE · 字幕段 · 拖边沿改时长 / 双击改文字 / 点轨首图标静音"
+          title={uiText("SUBTITLE · 字幕段 · 拖边沿改时长 / 双击改文字 / 点轨首图标静音")}
           icon={<MessageSquare className="w-3 h-3" />}
           segments={data.tracks.subtitle}
           totalDuration={data.totalDuration}
@@ -912,13 +916,13 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
           <button
             onClick={genNarration}
             disabled={!canEdit || narrating || dirty || !!insertion}
-            title={!canEdit ? '需要项目编辑权限' : dirty ? '请先保存时间线' : undefined}
+            title={!canEdit ? uiText("需要项目编辑权限") : dirty ? uiText("请先保存时间线") : undefined}
             className="px-2.5 py-1 rounded text-[10px] font-medium border transition-all hover:brightness-110 disabled:opacity-50 inline-flex items-center gap-1"
             style={{ background: 'color-mix(in srgb, var(--cinema-violet) 14%, transparent)', color: 'var(--cinema-violet)', borderColor: 'color-mix(in srgb, var(--cinema-violet) 32%, transparent)' }}
           >
-            <Microphone size={11} weight="fill" /> {narrating ? '生成中…' : (data.tracks.narration && data.tracks.narration.length > 0 ? '重生解说音轨' : '生成解说音轨')}
+            <Microphone size={11} weight="fill" /> {narrating ? uiText("生成中…") : (data.tracks.narration && data.tracks.narration.length > 0 ? uiText("重生解说音轨") : uiText("生成解说音轨"))}
           </button>
-          <span className="text-[10px] text-[var(--soft)]">由分镜旁白真出 TTS + 落盘 + 串进时间线 (字幕并入 SUBTITLE)</span>
+          <span className="text-[10px] text-[var(--soft)]">{uiText("由分镜旁白真出 TTS + 落盘 + 串进时间线 (字幕并入 SUBTITLE)")}</span>
         </div>
 
         {/* v6.2.4: 解说音轨 (只读) — 真出落盘音频; 字幕已并入 SUBTITLE 轨可烧录 */}
@@ -929,7 +933,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
           return (
             <div className="mt-1.5">
               <div className="flex items-center gap-1.5 text-[10px] mb-1 px-1" style={{ color: 'color-mix(in srgb, var(--cinema-violet) 88%, var(--cinema-text-2))' }}>
-                <Microphone size={11} weight="fill" /><span>NARRATION · 解说音轨 (只读) · 字幕已并入 SUBTITLE 轨</span>
+                <Microphone size={11} weight="fill" /><span>{uiText("NARRATION · 解说音轨 (只读) · 字幕已并入 SUBTITLE 轨")}</span>
               </div>
               <div className="relative h-9 rounded-md border" style={{ width: laneWidth, background: 'color-mix(in srgb, var(--cinema-violet) 5%, transparent)', borderColor: 'color-mix(in srgb, var(--cinema-violet) 18%, transparent)' }}>
                 {narr.map((seg) => (
@@ -940,7 +944,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
                     title={seg.label}
                   >
                     {seg.audioUrl && (
-                      <a href={seg.audioUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 hover:brightness-125 inline-flex" style={{ color: 'var(--cinema-violet)' }} title="播放 / 下载"><Play size={10} weight="fill" /></a>
+                      <a href={seg.audioUrl} target="_blank" rel="noopener noreferrer" className="shrink-0 hover:brightness-125 inline-flex" style={{ color: 'var(--cinema-violet)' }} title={uiText("播放 / 下载")}><Play size={10} weight="fill" /></a>
                     )}
                     <span className="text-[10px] truncate" style={{ color: 'color-mix(in srgb, var(--cinema-violet) 70%, var(--cinema-text))' }}>{seg.label}</span>
                   </div>
@@ -994,7 +998,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       {lockToast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 cinema-card-hi px-4 py-2 flex items-center gap-2 shadow-2xl border-[var(--cinema-amber)]/50">
           <span className="cinema-mono text-[11px]">
-            🔒 <span className="text-[var(--cinema-amber)]">{lockToast.lockedBy}</span> 正在编辑这一段, 你需要等他/她改完
+            🔒 <span className="text-[var(--cinema-amber)]">{lockToast.lockedBy}</span> {uiText("正在编辑这一段, 你需要等他/她改完")}
           </span>
         </div>
       )}
@@ -1003,7 +1007,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       {editingSub && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl bg-[var(--cinema-surface)] border border-[var(--cinema-border-hi)] p-4 space-y-3">
-            <div className="cinema-eyebrow">改写字幕</div>
+            <div className="cinema-eyebrow">{uiText("改写字幕")}</div>
             <textarea
               value={editingSub.text}
               onChange={(e) => setEditingSub({ ...editingSub, text: e.target.value })}
@@ -1013,16 +1017,15 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
               autoFocus
             />
             <div className="flex justify-end gap-2">
-              <button onClick={() => setEditingSub(null)} className="cinema-btn !px-3 !py-1 !text-[11px]">取消</button>
-              <button onClick={commitSubText} className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px]">保存</button>
+              <button onClick={() => setEditingSub(null)} className="cinema-btn !px-3 !py-1 !text-[11px]">{uiText("取消")}</button>
+              <button onClick={commitSubText} className="cinema-btn cinema-btn-primary !px-3 !py-1 !text-[11px]">{uiText("保存")}</button>
             </div>
           </div>
         </div>
       )}
 
       <div className="cinema-mono text-[10px] opacity-50 leading-relaxed">
-        拖 shot 重排 · 时长下拉改单镜时长 · BGM / 字幕段拖移位 · 双击字幕段改文字 · 轨首图标静音 / 重置.
-        保存后下次成片合成用新数据.
+        {uiText("拖 shot 重排 · 时长下拉改单镜时长 · BGM / 字幕段拖移位 · 双击字幕段改文字 · 轨首图标静音 / 重置. 保存后下次成片合成用新数据.")}
       </div>
     </div>
   );
@@ -1153,6 +1156,7 @@ function TrackRow({
   trackType, onMuteToggle, onReset, onDragStart, onEditText,
   showWaveform, snapFlashId, remoteLocks, currentUserId, accentColor,
 }: TrackRowProps) {
+  const uiText = useWorkbenchText();
   const colorBg = accentColor === 'amber' ? 'rgba(212, 175, 55, 0.25)' : 'rgba(77, 224, 194, 0.22)';
   const colorBorder = accentColor === 'amber' ? 'rgba(212, 175, 55, 0.55)' : 'rgba(77, 224, 194, 0.50)';
   const waveformColor = accentColor === 'amber' ? 'rgba(212, 175, 55, 0.6)' : 'rgba(77, 224, 194, 0.6)';
@@ -1163,7 +1167,7 @@ function TrackRow({
       <div className="cinema-eyebrow mb-2 flex items-center gap-1.5">
         {icon}
         {title}
-        <span className="opacity-50 cinema-mono text-[10px] ml-2">({segments.length} 段)</span>
+        <span className="opacity-50 cinema-mono text-[10px] ml-2">({segments.length} {uiText("段)")}</span>
       </div>
       <div className="overflow-x-auto custom-scrollbar">
         <div
@@ -1172,7 +1176,7 @@ function TrackRow({
         >
           {segments.length === 0 ? (
             <div className="absolute inset-0 grid place-items-center cinema-mono text-[10px] opacity-40">
-              (无段)
+              {uiText("(无段)")}
             </div>
           ) : segments.map((seg) => {
             const left = seg.startSec * pxPerSec;
@@ -1208,7 +1212,7 @@ function TrackRow({
                     className="absolute -top-2 left-1 cinema-mono text-[8px] px-1 py-0.5 rounded whitespace-nowrap pointer-events-auto z-30"
                     style={{ background: lockEntry.color, color: '#000' }}
                   >
-                    🔒 {lockEntry.userName} 编辑中
+                    🔒 {lockEntry.userName} {uiText("编辑中")}
                   </div>
                 )}
                 {/* v3.1.3 P1: BGM 真波形 (有 audioUrl decode 成功) or procedural fallback */}
@@ -1219,13 +1223,13 @@ function TrackRow({
                 <div
                   className="absolute left-0 top-0 bottom-0 w-1.5 cursor-ew-resize z-10 hover:bg-white/30 transition-colors"
                   onMouseDown={(e) => onDragStart(e, trackType, seg, 'resize-left')}
-                  title="拖左边沿改起点 (右端固定)"
+                  title={uiText("拖左边沿改起点 (右端固定)")}
                 />
                 {/* v3.1.2 右边沿 resize 手柄 — 改 duration, startSec 不变 */}
                 <div
                   className="absolute right-0 top-0 bottom-0 w-1.5 cursor-ew-resize z-10 hover:bg-white/30 transition-colors"
                   onMouseDown={(e) => onDragStart(e, trackType, seg, 'resize-right')}
-                  title="拖右边沿改时长 (起点固定)"
+                  title={uiText("拖右边沿改时长 (起点固定)")}
                 />
                 <div className="relative h-full flex items-center gap-1 px-2.5 overflow-hidden z-[1]">
                   <span className="cinema-mono text-[9px] truncate flex-1">
@@ -1235,7 +1239,7 @@ function TrackRow({
                     onClick={(e) => { e.stopPropagation(); onMuteToggle(trackType, seg); }}
                     onMouseDown={(e) => e.stopPropagation()}
                     className="opacity-60 hover:opacity-100 flex-shrink-0"
-                    title={seg.muted ? '取消静音' : '静音'}
+                    title={seg.muted ? uiText("取消静音") : uiText("静音")}
                   >
                     {seg.muted ? <VolumeX className="w-2.5 h-2.5" /> : <Volume2 className="w-2.5 h-2.5" />}
                   </button>
@@ -1244,7 +1248,7 @@ function TrackRow({
                       onClick={(e) => { e.stopPropagation(); onEditText(seg); }}
                       onMouseDown={(e) => e.stopPropagation()}
                       className="opacity-60 hover:opacity-100 flex-shrink-0"
-                      title="改字幕文字"
+                      title={uiText("改字幕文字")}
                     >
                       <Pencil className="w-2.5 h-2.5" />
                     </button>
@@ -1254,7 +1258,7 @@ function TrackRow({
                       onClick={(e) => { e.stopPropagation(); onReset(trackType, seg); }}
                       onMouseDown={(e) => e.stopPropagation()}
                       className="opacity-60 hover:opacity-100 flex-shrink-0"
-                      title="重置为默认"
+                      title={uiText("重置为默认")}
                     >
                       <RotateCcw className="w-2.5 h-2.5" />
                     </button>

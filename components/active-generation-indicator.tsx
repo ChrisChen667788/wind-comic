@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/active-generation-indicator (v12.5.0 · #4 修复)
  *
@@ -13,6 +15,7 @@ import { CircleNotch, ArrowRight, FilmSlate } from '@phosphor-icons/react';
 import { useActiveGenerationStore } from '@/lib/store';
 
 export function ActiveGenerationIndicator() {
+  const uiText = useWorkbenchText();
   const current = useActiveGenerationStore((s) => s.current);
   const hydrate = useActiveGenerationStore((s) => s.hydrate);
   const pathname = usePathname();
@@ -36,12 +39,12 @@ export function ActiveGenerationIndicator() {
     <button
       onClick={() => router.push('/dashboard/create')}
       className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-full border border-[var(--cinema-amber)] bg-[var(--cinema-bg,#0c0c10)]/95 px-4 py-2.5 shadow-lg shadow-black/40 backdrop-blur transition hover:scale-[1.02]"
-      title="工坊任务进行中 — 点击返回"
+      title={uiText("工坊任务进行中 — 点击返回")}
     >
       <CircleNotch size={16} className="animate-spin text-[var(--cinema-amber)]" weight="bold" />
       <span className="flex flex-col items-start leading-tight">
         <span className="flex items-center gap-1 text-[11px] font-medium text-[var(--cinema-amber)]">
-          <FilmSlate size={12} /> 工坊任务进行中 · {current.phase}
+          <FilmSlate size={12} /> {uiText("工坊任务进行中 ·")} {current.phase}
         </span>
         <span className="max-w-[200px] truncate text-[10px] opacity-60">{current.idea}</span>
       </span>

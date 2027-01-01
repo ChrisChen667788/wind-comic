@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { memo, useState, useCallback } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import type { PipelineNodeData, ReviewItem, AgentRole } from '@/types/agents';
@@ -18,6 +20,7 @@ const STAGE_MAP: Record<string, { label: string; nodeId: string; color: string }
 };
 
 function ReviewNodeComponent({ data }: NodeProps) {
+  const uiText = useWorkbenchText();
   const d = data as unknown as PipelineNodeData & {
     review?: {
       overallScore: number;
@@ -201,12 +204,12 @@ function ReviewNodeComponent({ data }: NodeProps) {
           {d.status === 'running' ? (
             <div className="flex flex-col items-center gap-2">
               <Sparkles className="w-5 h-5 text-[#E8C547] animate-pulse" />
-              <div className="text-xs text-[#E8C547]">导演正在指导当前环节...</div>
+              <div className="text-xs text-[#E8C547]">{uiText("导演正在指导当前环节...")}</div>
             </div>
           ) : d.status === 'completed' ? (
             <div className="flex flex-col items-center gap-1">
               <CheckCircle2 className="w-4 h-4 text-blue-400" />
-              <div className="text-xs text-blue-400">全局监控完成</div>
+              <div className="text-xs text-blue-400">{uiText("全局监控完成")}</div>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
@@ -215,7 +218,7 @@ function ReviewNodeComponent({ data }: NodeProps) {
                   <span key={s} className="text-[8px] px-1.5 py-0.5 rounded-md bg-[#E8C547]/8 text-[#E8C547]/50 border border-[#E8C547]/10">{s}</span>
                 ))}
               </div>
-              <div className="text-[10px] text-gray-500">监控全流程</div>
+              <div className="text-[10px] text-gray-500">{uiText("监控全流程")}</div>
             </div>
           )}
         </div>
@@ -233,12 +236,12 @@ function ReviewNodeComponent({ data }: NodeProps) {
               </div>
             </div>
             <div className="flex-1">
-              <div className="text-[10px] text-gray-400">/100 综合评分</div>
+              <div className="text-[10px] text-gray-400">{uiText("/100 综合评分")}</div>
               <div className={`text-[10px] font-medium mt-0.5 ${
                 review.overallScore >= 80 ? 'text-emerald-400' :
                 review.overallScore >= 60 ? 'text-yellow-400' : 'text-red-400'
               }`}>
-                {review.overallScore >= 80 ? '质量优秀' : review.overallScore >= 60 ? '有待改进' : '需要返工'}
+                {review.overallScore >= 80 ? uiText("质量优秀") : review.overallScore >= 60 ? uiText("有待改进") : uiText("需要返工")}
               </div>
             </div>
             {review.passed && <CheckCircle2 className="w-5 h-5 text-emerald-400" />}
@@ -251,12 +254,12 @@ function ReviewNodeComponent({ data }: NodeProps) {
                 <div key={key} className="bg-black/20 rounded-lg p-1.5 text-center">
                   <div className={`text-sm font-bold ${dim.score >= 15 ? 'text-emerald-400' : dim.score >= 10 ? 'text-yellow-400' : 'text-red-400'}`}>{dim.score}</div>
                   <div className="text-[8px] text-gray-500 truncate">{
-                    key === 'narrative' ? '叙事' :
-                    key === 'visualConsistency' ? '视觉一致' :
-                    key === 'pacing' ? '节奏' :
-                    key === 'characterPerformance' ? '角色' :
-                    key === 'visualQuality' ? '画质' :
-                    key === 'audio' ? '音效' : key
+                    key === 'narrative' ? uiText("叙事") :
+                    key === 'visualConsistency' ? uiText("视觉一致") :
+                    key === 'pacing' ? uiText("节奏") :
+                    key === 'characterPerformance' ? uiText("角色") :
+                    key === 'visualQuality' ? uiText("画质") :
+                    key === 'audio' ? uiText("音效") : key
                   }</div>
                 </div>
               ))}
@@ -278,12 +281,12 @@ function ReviewNodeComponent({ data }: NodeProps) {
                   'bg-yellow-500/10 border-yellow-500/20 text-yellow-300'
                 }`}>
                   <div className="flex items-center gap-1.5 mb-0.5">
-                    {item.shotNumber && <span className="text-[9px] opacity-70">镜头{item.shotNumber}</span>}
+                    {item.shotNumber && <span className="text-[9px] opacity-70">{uiText("镜头")}{item.shotNumber}</span>}
                     <ArrowRight className="w-2.5 h-2.5 opacity-50" />
                     <span className="text-[9px] opacity-70">{STAGE_MAP[item.targetRole]?.label || item.targetRole}</span>
                   </div>
                   <div>{item.issue}</div>
-                  <div className="text-[10px] opacity-70 mt-0.5">建议: {item.suggestion}</div>
+                  <div className="text-[10px] opacity-70 mt-0.5">{uiText("建议:")} {item.suggestion}</div>
                 </div>
               ))}
             </div>
@@ -299,20 +302,20 @@ function ReviewNodeComponent({ data }: NodeProps) {
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/15 text-orange-300 text-xs font-medium hover:bg-orange-500/25 transition-colors"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    选择局部重做
+                    {uiText("选择局部重做")}
                   </button>
                   <button
                     onClick={d.onAcceptReview}
                     className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-[#E8C547]/15 text-[#FF6B6B] text-xs font-medium hover:bg-[#E8C547]/25 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
-                    全部重做
+                    {uiText("全部重做")}
                   </button>
                 </div>
               ) : (
                 <div className="space-y-2">
                   <div className="text-[11px] text-gray-400 mb-2">
-                    选择需要重做的环节（会自动重做之后的流程）：
+                    {uiText("选择需要重做的环节（会自动重做之后的流程）：")}
                   </div>
 
                   {/* 检测到的问题阶段高亮 */}
@@ -348,10 +351,10 @@ function ReviewNodeComponent({ data }: NodeProps) {
 
                   {selectedRedoStages.size > 0 && (
                     <div className="text-[9px] text-gray-500 bg-black/20 rounded-lg px-2 py-1.5">
-                      将从「{STAGE_MAP[Array.from(selectedRedoStages).sort((a, b) => {
+                      {uiText("将从「")}{STAGE_MAP[Array.from(selectedRedoStages).sort((a, b) => {
                         const order = Object.keys(STAGE_MAP);
                         return order.indexOf(a) - order.indexOf(b);
-                      })[0]]?.label}」开始，依次重做后续所有环节
+                      })[0]]?.label}{uiText("」开始，依次重做后续所有环节")}
                     </div>
                   )}
 
@@ -364,12 +367,12 @@ function ReviewNodeComponent({ data }: NodeProps) {
                       {isRedoing ? (
                         <>
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          重做中...
+                          {uiText("重做中...")}
                         </>
                       ) : (
                         <>
                           <RotateCcw className="w-3.5 h-3.5" />
-                          开始重做 ({selectedRedoStages.size})
+                          {uiText("开始重做 (")}{selectedRedoStages.size})
                         </>
                       )}
                     </button>
@@ -378,7 +381,7 @@ function ReviewNodeComponent({ data }: NodeProps) {
                       disabled={isRedoing}
                       className="px-3 py-2 rounded-xl bg-white/5 text-gray-400 text-xs hover:bg-white/10 transition-colors"
                     >
-                      取消
+                      {uiText("取消")}
                     </button>
                   </div>
                 </div>
@@ -394,7 +397,7 @@ function ReviewNodeComponent({ data }: NodeProps) {
                 className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-500/20 text-emerald-300 text-xs font-medium hover:bg-emerald-500/30 transition-colors"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                满意，完成项目
+                {uiText("满意，完成项目")}
               </button>
               <button
                 onClick={() => setShowRedoPanel(!showRedoPanel)}
@@ -408,7 +411,7 @@ function ReviewNodeComponent({ data }: NodeProps) {
           {/* 显示已通过但想重做面板 */}
           {review.passed && showRedoPanel && d.status === 'completed' && (
             <div className="mt-2 space-y-2">
-              <div className="text-[11px] text-gray-400">选择要优化的环节：</div>
+              <div className="text-[11px] text-gray-400">{uiText("选择要优化的环节：")}</div>
               <div className="grid grid-cols-3 gap-1.5">
                 {Object.entries(STAGE_MAP).map(([key, cfg]) => {
                   const isSelected = selectedRedoStages.has(key);
@@ -434,14 +437,14 @@ function ReviewNodeComponent({ data }: NodeProps) {
                 className="w-full flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500/20 text-orange-300 text-xs font-medium hover:bg-orange-500/30 transition-colors disabled:opacity-30"
               >
                 {isRedoing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RotateCcw className="w-3.5 h-3.5" />}
-                {isRedoing ? '重做中...' : `开始重做 (${selectedRedoStages.size})`}
+                {isRedoing ? uiText("重做中...") : `开始重做 (${selectedRedoStages.size})`}
               </button>
             </div>
           )}
         </div>
       ) : !isDirector ? (
         <div className="text-center py-6 text-gray-500 text-xs">
-          {d.status === 'pending' ? '等待剪辑完成...' : d.status === 'running' ? '制片人正在审核...' : '审核完成'}
+          {d.status === 'pending' ? uiText("等待剪辑完成...") : d.status === 'running' ? uiText("制片人正在审核...") : uiText("审核完成")}
         </div>
       ) : null}
 

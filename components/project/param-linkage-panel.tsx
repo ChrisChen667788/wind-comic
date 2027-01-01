@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * components/project/param-linkage-panel (v8.2) — 参数联动 / JSON↔可视化同步
  * (对标 CineMatrix「Parameter Linkage / JSON to Visual Sync」)
@@ -21,6 +23,7 @@ export function ParamLinkagePanel({ projectId, shots = [], continuity, format, o
   format?: any;
   onSynced?: (doc: ParamDoc) => void;
 }) {
+  const uiText = useWorkbenchText();
   const initial = useMemo(() => buildParamDoc({ shots, continuity, format }), [shots, continuity, format]);
   const [baseDoc, setBaseDoc] = useState<ParamDoc>(initial);
   const [text, setText] = useState<string>(() => paramDocToJson(initial));
@@ -58,7 +61,7 @@ export function ParamLinkagePanel({ projectId, shots = [], continuity, format, o
     <div className="flex flex-col gap-4">
       {/* 联动示意图 */}
       <div className="cinema-card !p-4">
-        <div className="cinema-eyebrow mb-3 flex items-center gap-1.5"><GitCompareArrows size={13} className="text-[var(--primary)]" /> 参数联动 · PARAMETER LINKAGE</div>
+        <div className="cinema-eyebrow mb-3 flex items-center gap-1.5"><GitCompareArrows size={13} className="text-[var(--primary)]" /> {uiText("参数联动 · PARAMETER LINKAGE")}</div>
         <div className="flex items-center justify-center gap-3 py-2">
           {['时间线', '分镜卡', '参数'].map((n, i) => (
             <div key={n} className="flex items-center gap-3">
@@ -72,16 +75,16 @@ export function ParamLinkagePanel({ projectId, shots = [], continuity, format, o
         </div>
         <div className="flex items-center justify-center gap-2 mt-1">
           <span className={`w-2 h-2 rounded-full ${dirty ? 'bg-[var(--secondary)]' : 'bg-[var(--accent-green)]'} ${dirty ? '' : 'animate-pulse'}`} />
-          <span className="cinema-mono text-[10px] opacity-70">{dirty ? '有未同步改动' : '实时同步 · 已一致'} · 上次同步 {lastSync}</span>
+          <span className="cinema-mono text-[10px] opacity-70">{dirty ? uiText("有未同步改动") : uiText("实时同步 · 已一致")} {uiText("· 上次同步")} {lastSync}</span>
         </div>
       </div>
 
       {/* JSON 编辑 + 同步 */}
       <div className="cinema-card !p-4">
         <div className="flex items-center justify-between mb-2">
-          <span className="cinema-eyebrow flex items-center gap-1.5"><Braces size={13} /> 参数 JSON ({baseDoc.shots.length} 镜)</span>
+          <span className="cinema-eyebrow flex items-center gap-1.5"><Braces size={13} /> {uiText("参数 JSON (")}{baseDoc.shots.length} {uiText("镜)")}</span>
           {parsed.ok
-            ? <span className="cinema-mono text-[10px] text-[var(--accent-green)] flex items-center gap-1"><Check size={11} /> JSON 合法{diff && diff.total > 0 ? ` · ${diff.changedShots.length} 镜${diff.formatChanged ? '+格式' : ''}${diff.continuityChanged ? '+连贯性' : ''} 待同步` : ''}</span>
+            ? <span className="cinema-mono text-[10px] text-[var(--accent-green)] flex items-center gap-1"><Check size={11} /> {uiText("JSON 合法")}{diff && diff.total > 0 ? ` · ${diff.changedShots.length} 镜${diff.formatChanged ? '+格式' : ''}${diff.continuityChanged ? '+连贯性' : ''} 待同步` : ''}</span>
             : <span className="cinema-mono text-[10px] text-[var(--secondary)] flex items-center gap-1"><AlertCircle size={11} /> {parsed.error}</span>}
         </div>
         <textarea
@@ -89,13 +92,13 @@ export function ParamLinkagePanel({ projectId, shots = [], continuity, format, o
           rows={16} spellCheck={false} value={text} onChange={(e) => setText(e.target.value)}
         />
         <div className="flex items-center gap-2 mt-3">
-          <button onClick={() => { setText(paramDocToJson(baseDoc)); }} className="cinema-btn-ghost !text-[11px]">还原</button>
+          <button onClick={() => { setText(paramDocToJson(baseDoc)); }} className="cinema-btn-ghost !text-[11px]">{uiText("还原")}</button>
           <button onClick={sync} disabled={!parsed.ok || !dirty || syncing} className="cinema-btn-primary !text-[11px] ml-auto disabled:opacity-50">
-            {syncing ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} 应用并同步 (Sync Now)
+            {syncing ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />} {uiText("应用并同步 (Sync Now)")}
           </button>
         </div>
         {msg && <p className="cinema-mono text-[10px] mt-1.5 text-[var(--accent-green)]">{msg}</p>}
-        <p className="cinema-mono text-[9px] opacity-40 mt-1">编辑每镜 spec / continuity / format 后点同步 → 写回分镜资产; 摄影台/连贯性/格式条的改动也会在重载后回流到这里。</p>
+        <p className="cinema-mono text-[9px] opacity-40 mt-1">{uiText("编辑每镜 spec / continuity / format 后点同步 → 写回分镜资产; 摄影台/连贯性/格式条的改动也会在重载后回流到这里。")}</p>
       </div>
     </div>
   );

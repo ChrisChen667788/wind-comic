@@ -52,7 +52,7 @@ describe('v12.355 开场钩子接线', () => {
   });
 
   it('按钮文案随状态变化(首次「生成 5 条」/ 之后「换一批」)', () => {
-    expect(UI).toContain("hooks.length ? '换一批' : '生成 5 条'");
+    expect(UI).toContain('hooks.length ? uiText("换一批") : uiText("生成 5 条")');
   });
 
   it('说明写清用途 —— 用户要知道拿它干什么', () => {

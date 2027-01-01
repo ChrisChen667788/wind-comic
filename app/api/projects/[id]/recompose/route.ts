@@ -1,11 +1,17 @@
+import { probeMediaFull } from '@/lib/film-health';
+import { matchLanguage, SUPPORTED_LANGUAGES, type TargetLanguage } from '@/lib/language-detect';
+import {
+  filmError, loadFilmSource, renderFilmVersion, spokenLine,
+  type FilmRenderResult, type Screenplay,
+} from '@/lib/repos/film-version-repo';
 import { filterReachable, isMediaReachable } from '@/lib/media-reachable';
 import { pickShotVoice, isKnownVoiceId } from '@/lib/shot-voice';
 import { deriveProsody } from '@/lib/tts-prosody';
 import { pickScriptAsset } from '@/lib/script-asset';
 import { NextResponse } from 'next/server';
-import { serveFilePathUrl } from '@/lib/serve-file-sign';
+import { serveFilePathUrl, resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { getUserFromRequest } from '@/app/api/auth/lib';
-import { getOwnedProject, getProjectLanguage } from '@/lib/repos/project-repo';
+import { getOwnedProject, getProjectLanguage, type ProjectRow } from '@/lib/repos/project-repo';
 import { parseStoredLanguage, primaryScriptLanguage, recomposeLineLanguage, scriptLines } from '@/lib/project-language';
 import { listAssetsByType, upsertAsset } from '@/lib/repos/asset-repo';
 import { dimsForAspect } from '@/lib/video-reframe';
@@ -35,6 +41,43 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!project) return NextResponse.json({ message: 'Forbidden' }, { status: 403 });
 
   const body = await request.json().catch(() => ({} as any));
+  if (body?.versionId !== undefined) {
+    const language = typeof body.language === 'string' ? matchLanguage(body.language) : null;
+    if (!language || language === 'zh' || !Object.hasOwn(SUPPORTED_LANGUAGES, language)) return filmError('INVALID_LANGUAGE',400);
+    if (typeof body.versionId !== 'string' || !body.versionId) return filmError('VERSION_REQUIRED',400);
+    const current = pickScriptAsset(await listAssetsByType(id,'script'));
+    const source = await loadFilmSource(id,current.row?.data);
+    return renderFilmVersion(id,body.versionId,language,source, async script => {
+      const cut = await composeCut(request,project,{language,regenVoiceover:true},{script,language});
+      if (cut instanceof Response) return {ok:false,code:'COMPOSE_FAILED'};
+      return cut;
+    });
+  }
+  const cut = await composeCut(request, project, body);
+  return cut instanceof Response ? cut : filmError('COMPOSE_FAILED',502);
+}
+
+// Only resolve local files behind signed URLs or storage keys. A browser
+// session is unavailable to the in-process composer. Do not accept raw paths.
+async function resolveFilmMedia(value: string): Promise<string> {
+  try {
+    const u = new URL(value);
+    if (!['http:', 'https:'].includes(u.protocol)) return '';
+    if (u.pathname !== '/api/serve-file') return value;
+    if (u.searchParams.has('path')) return resolveVerifiedServeFilePath(value) || '';
+    const key = u.searchParams.get('key');
+    if (!key) return '';
+    const { resolveByKeyOrFetch } = await import('@/lib/asset-storage');
+    return (await resolveByKeyOrFetch(key))?.absPath || '';
+  } catch { return ''; }
+}
+
+async function composeCut(
+  request: Request, project: ProjectRow, body: any,
+  localized?: {script: Screenplay; language: TargetLanguage},
+): Promise<Response | FilmRenderResult> {
+  const id = project.id;
+
   // v12.470:没指定画幅 → 用项目自己的画幅。原来缺省写死 16:9,而对话式编辑只有「改画幅」意图
   // 才带 aspect —— 9:16 项目只删一镜 / 换字幕风格,成片就被重合成成横屏。
   // 两头都归到合成画布真有的三档,成片记录里的 aspect 与实际宽高才对得上(原来 '2.35:1' 会照记,画布却是 1280x720)。
@@ -59,6 +102,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     listAssetsByType(id, 'music'),
     listAssetsByType(id, 'timeline'),
   ]);
+  if (!videoAssets.length && localized) return {ok:false, code:'NO_VIDEO'};
   if (videoAssets.length === 0) return NextResponse.json({ message: '该项目没有可复用的镜头视频' }, { status: 400 });
 
   const parse = (s: string | null): any => { try { return s ? JSON.parse(s) : {}; } catch { return {}; } };
@@ -71,17 +115,26 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // 不传语言时,下面重配音按项目语言,不再一律按中文(广告工坊、自愈补拍、对话改片调这里都不传语言)。
   const projectLanguage = parseStoredLanguage(await getProjectLanguage(id));
   const mainLines = scriptLines(parse(pickScriptAsset(scriptAssets).row?.data ?? null));
-  const scriptPick = pickScriptAsset(scriptAssets, body?.language, primaryScriptLanguage(projectLanguage, mainLines));
+  const scriptPick = localized
+    ? {row:null, fellBack:false, requested:localized.language}
+    : pickScriptAsset(scriptAssets, body?.language, primaryScriptLanguage(projectLanguage, mainLines));
   if (scriptPick.fellBack) {
     // 静默降级正是本系列一直在消灭的东西:选了英语却出中文片,得让调用方知道
     console.warn(`[recompose] 没有 ${scriptPick.requested} 版剧本,已回退主稿 —— 台词与字幕将是主稿语种,未必是所请求的语种`);
   }
   scriptFellBackFrom = scriptPick.fellBack ? scriptPick.requested : null;
-  const scriptShots: any[] = parse(scriptPick.row?.data ?? null)?.shots || [];
+  const scriptShots: any[] = localized?.script.shots ?? parse(scriptPick.row?.data ?? null)?.shots ?? [];
   const dlg = new Map<number, { dialogue?: string; transition?: string; duration?: number; speaker?: string; characters?: unknown; emotion?: string; emotionTemperature?: number }>();
-  for (const s of scriptShots) dlg.set(s.shotNumber, { dialogue: s.dialogue, transition: s.transition, duration: s.duration, speaker: s.speaker, characters: s.characters, emotion: s.emotion, emotionTemperature: s.emotionTemperature });
+  for (const s of scriptShots) dlg.set(s.shotNumber, { dialogue: localized ? spokenLine(s) : s.dialogue, transition: s.transition, duration: s.duration, speaker: s.speaker, characters: s.characters, emotion: s.emotion, emotionTemperature: s.emotionTemperature });
 
-  const clips = videoAssets
+  // Lip-sync and retakes can append another video for the same shot. Resolve
+  // each shot once, in a deterministic order, before spending on voices.
+  const selected = localized
+    ? [...new Map([...videoAssets].sort((a, b) =>
+        a.updated_at.localeCompare(b.updated_at) || a.created_at.localeCompare(b.created_at) ||
+        a.id.localeCompare(b.id)).map(row => [row.shot_number, row])).values()]
+    : videoAssets;
+  const clips = selected
     .map((v) => {
       const shotNumber = v.shot_number ?? 0;
       const meta = parse(v.data);
@@ -101,6 +154,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     .filter((c) => c.videoUrl && (!keepShots || keepShots.includes(c.shotNumber)) && !dropShots.has(c.shotNumber))
     .sort((a, b) => a.shotNumber - b.shotNumber);
 
+  if (localized) {
+    // Never render a partial film or synthesize a line for an unrelated shot.
+    const actual = new Set(clips.map(c => c.shotNumber));
+    if (actual.size !== clips.length || clips.length !== scriptShots.length ||
+        scriptShots.some(s => !actual.has(s.shotNumber))) return {ok:false,code:'SHOTS_CHANGED'};
+    for (const c of clips) {
+      c.videoUrl = await resolveFilmMedia(c.videoUrl);
+      if (!c.videoUrl || !isMediaReachable(c.videoUrl)) return {ok:false,code:'NO_VIDEO'};
+    }
+    if (!clips.some(c => c.dialogue.trim())) return {ok:false,code:'NO_DIALOGUE'};
+  }
   if (clips.length === 0) return NextResponse.json({ message: 'keep/drop 过滤后无可用镜头' }, { status: 400 });
 
   // v12.80.0 合规守卫全覆盖:带 hookCard/endCard/hookVariants = 广告场景 → 台词(烧字幕+TTS)、
@@ -146,13 +210,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const musicPick = customBgm
     ? (isMediaReachable(customBgm) ? customBgm : '')
     : (filterReachable(musicCandidates, (u) => u).kept[0] || '');
-  if (!musicPick && (customBgm || musicCandidates.length)) {
+  let musicUrl = musicPick ? fullUrl(musicPick) : '';
+  if (localized && musicUrl) {
+    const resolved = await resolveFilmMedia(musicUrl);
+    musicUrl = resolved.startsWith('/') ? serveFilePathUrl(resolved) : resolved;
+  }
+  if (!musicUrl && (customBgm || musicCandidates.length)) {
     musicDropped = true;
     console.warn(
       `[recompose] ${musicCandidates.length + (customBgm ? 1 : 0)} 条 BGM 候选没有一条的文件还在盘上,本次成片无背景音乐`
     );
   }
-  const musicUrl = musicPick ? fullUrl(musicPick) : '';
   const keepSet = new Set(clips.map((c) => c.shotNumber));
 
   let voiceoverDropped = 0;
@@ -223,7 +291,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       try {
         // v12.187:TTS 语种可传(一键多语版:翻译稿重配即该语种配音)。
         // issue #2:没传 → 项目语言;台词明显是另一种语言(退回了主稿、项目语言改过)→ 按台词的文字。
-        const ttsLang = ttsLangCode(recomposeLineLanguage({ requested: body?.language, projectLanguage, scriptFellBack: scriptPick.fellBack }, line));
+        const ttsLang = ttsLangCode(localized?.language ?? recomposeLineLanguage({ requested: body?.language, projectLanguage, scriptFellBack: scriptPick.fellBack }, line));
         // v12.374:走和主管线同一套选路。原来写死的 'female-zh' 不在 VOICE_CATALOG 内,
         // MiniMax 直接回 2054 voice id not exist —— 这条重生路径至今一次都没成过。
         // v12.400:韵律也要带上。主路径 shot-audio 会按情绪推导语速/音高
@@ -271,6 +339,9 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     voiceoverClips = voPick.kept.map((vo) => ({ shotNumber: vo.shotNumber, audioUrl: fullUrl(vo.audioUrl) }));
   }
 
+  if (localized && (voiceoverFailed.length || !voiceoverClips.length)) {
+    return {ok:false, code:'DUBBING_FAILED', failedShots:voiceoverFailed.map(v => v.shotNumber)};
+  }
   // ── 合成 ──
   const { composeVideo, appendEndCard, prependHookCard } = await import('@/services/video-composer');
   const { projectFilmFps } = await import('@/lib/project-format-store');
@@ -285,6 +356,24 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     musicVolume: voiceoverClips.length > 0 ? 0.2 : 0.3,
     voiceoverVolume: 0.9,
   });
+
+  // Versioned deliveries never write to the project's original timeline or final_video.
+  if (localized) {
+    if (result.skippedShots.length || result.clipCount !== clips.length)
+      return {ok:false,code:'SHOTS_CHANGED',failedShots:result.skippedShots};
+    const mixed = new Set(result.mixedVoiceShots);
+    const missing = voiceoverClips.filter(v => !mixed.has(v.shotNumber)).map(v => v.shotNumber);
+    if (!result.hasVoiceover || missing.length)
+      return {ok:false,code:'DUBBING_FAILED',failedShots:missing};
+    if (!result.outputPath || !isMediaReachable(result.outputPath)) return {ok:false,code:'OUTPUT_MISSING'};
+    const probe = await probeMediaFull(result.outputPath);
+    if (!probe?.hasAudio || !(probe.durationSec > 0)) return {ok:false,code:'COMPOSE_FAILED'};
+    return {
+      ok:true, finalVideoUrl:serveFilePathUrl(result.outputPath), duration:probe.durationSec,
+      voiceover:mixed.size, musicDropped:musicDropped || Boolean(musicUrl && !result.hasMusic),
+      renderedDurations:result.renderedDurations, renderedTransitions:result.renderedTransitions,
+    };
+  }
 
   // v12.292:**重合成也要把成片实际转场回写 timeline 资产**。
   // v12.289 只接了 editor-agent 主路径 —— 而 EDL/AAF 导出一律以 timeline 资产为准。

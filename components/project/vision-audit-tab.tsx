@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * v3.4.1 — Vision Audit tab 容器.
  *
@@ -15,6 +17,7 @@ import { ConsistencyReportPanel } from './consistency-report-panel';
 import { LipSyncPanel } from './lipsync-panel';
 
 export function VisionAuditTab({ projectId, onJumpToWorkshop }: { projectId: string; onJumpToWorkshop?: (shotNumbers: number[]) => void }) {
+  const uiText = useWorkbenchText();
   const [audits, setAudits] = useState<VisionAuditShot[]>([]);
   const [summary, setSummary] = useState<VisionAuditSummaryShape | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +60,7 @@ export function VisionAuditTab({ projectId, onJumpToWorkshop }: { projectId: str
       setRunMsg(`质检完成: ${body.scored}/${body.requested} 镜评分${body.skipped ? `, ${body.skipped} 镜跳过` : ''}`);
       setReadyKey((k) => k + 1); // 质检数据变了 → 刷新发布就绪门禁徽章
     } catch (e) {
-      setError(e instanceof Error ? e.message : '运行失败');
+      setError(e instanceof Error ? e.message : uiText("运行失败"));
     } finally {
       setRunning(false);
     }
@@ -68,7 +71,7 @@ export function VisionAuditTab({ projectId, onJumpToWorkshop }: { projectId: str
       <div className="flex items-center justify-between">
         <div className="cinema-eyebrow flex items-center gap-1.5">
           <ScanEye className="w-3.5 h-3.5" />
-          成片质检 · AI 看画面对不对得上剧本
+          {uiText("成片质检 · AI 看画面对不对得上剧本")}
         </div>
         <button
           onClick={runAudit}
@@ -76,7 +79,7 @@ export function VisionAuditTab({ projectId, onJumpToWorkshop }: { projectId: str
           className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-50"
         >
           {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-          {running ? '质检中…' : audits.length > 0 ? '重新质检' : '运行质检'}
+          {running ? uiText("质检中…") : audits.length > 0 ? uiText("重新质检") : uiText("运行质检")}
         </button>
       </div>
 
@@ -91,7 +94,7 @@ export function VisionAuditTab({ projectId, onJumpToWorkshop }: { projectId: str
 
       {loading ? (
         <div className="flex items-center gap-2 text-white/50 text-sm py-8 justify-center">
-          <Loader2 className="w-4 h-4 animate-spin" /> 加载中…
+          <Loader2 className="w-4 h-4 animate-spin" /> {uiText("加载中…")}
         </div>
       ) : (
         <VisionAuditPanel

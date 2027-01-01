@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 /**
  * CameoPanel (v2.10)
  *
@@ -30,6 +32,7 @@ interface Props {
 }
 
 export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
+  const uiText = useWorkbenchText();
   const [url, setUrl] = useState<string | null>(initialUrl || null);
   const [busy, setBusy] = useState<'idle' | 'upload' | 'delete'>('idle');
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -86,11 +89,11 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
 
   const handleUpload = async (file: File) => {
     if (!file.type.startsWith('image/')) {
-      showToast({ title: '只能上传图片', type: 'error' });
+      showToast({ title: uiText("只能上传图片"), type: 'error' });
       return;
     }
     if (file.size > 10 * 1024 * 1024) {
-      showToast({ title: '图片太大（上限 10MB）', type: 'error' });
+      showToast({ title: uiText("图片太大（上限 10MB）"), type: 'error' });
       return;
     }
     setBusy('upload');
@@ -103,37 +106,37 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
       });
       const body = await res.json();
       if (!res.ok) {
-        showToast({ title: body.error || '上传失败', type: 'error' });
+        showToast({ title: body.error || uiText("上传失败"), type: 'error' });
         return;
       }
       setUrl(body.url);
       onChange?.(body.url);
-      showToast({ title: '主角脸已锁定 ✓', type: 'success' });
+      showToast({ title: uiText("主角脸已锁定 ✓"), type: 'success' });
       // 上传成功后 fire-and-forget 触发评分,不阻塞 UI
       runPreviewScore(body.url);
     } catch (e) {
-      showToast({ title: e instanceof Error ? e.message : '上传失败', type: 'error' });
+      showToast({ title: e instanceof Error ? e.message : uiText("上传失败"), type: 'error' });
     } finally {
       setBusy('idle');
     }
   };
 
   const handleDelete = async () => {
-    if (!confirm('确认解锁主角脸？后续镜头将由 Character Designer 自行决定角色外观。')) return;
+    if (!confirm(uiText("确认解锁主角脸？后续镜头将由 Character Designer 自行决定角色外观。"))) return;
     setBusy('delete');
     try {
       const res = await fetch(`/api/projects/${projectId}/cameo`, { method: 'DELETE' });
       if (!res.ok) {
-        showToast({ title: '解锁失败', type: 'error' });
+        showToast({ title: uiText("解锁失败"), type: 'error' });
         return;
       }
       setUrl(null);
       onChange?.(null);
       setScoreData(null);
       setScoreError(null);
-      showToast({ title: '已解锁主角脸', type: 'info' });
+      showToast({ title: uiText("已解锁主角脸"), type: 'info' });
     } catch (e) {
-      showToast({ title: e instanceof Error ? e.message : '解锁失败', type: 'error' });
+      showToast({ title: e instanceof Error ? e.message : uiText("解锁失败"), type: 'error' });
     } finally {
       setBusy('idle');
     }
@@ -149,12 +152,12 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
           </div>
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 mb-1">
-              <h3 className="font-semibold text-sm [.cinema-page_&]:hidden">主角脸未锁定</h3>
-              <span className="hidden [.cinema-page_&]:inline cinema-eyebrow tracking-widest">CAMEO · 主角脸未锁定</span>
+              <h3 className="font-semibold text-sm [.cinema-page_&]:hidden">{uiText("主角脸未锁定")}</h3>
+              <span className="hidden [.cinema-page_&]:inline cinema-eyebrow tracking-widest">{uiText("CAMEO · 主角脸未锁定")}</span>
               <span className="px-1.5 py-0.5 bg-[#E8C547]/15 text-[#E8C547] text-[10px] rounded [.cinema-page_&]:hidden">Cameo</span>
             </div>
             <p className="text-xs text-gray-400 leading-relaxed [.cinema-page_&]:cinema-subhead [.cinema-page_&]:opacity-80">
-              上传一张主角照片，全片所有镜头都会锁定同一张脸 —— 告别"每句台词换张脸"的跳脸问题。
+              {uiText("上传一张主角照片，全片所有镜头都会锁定同一张脸 —— 告别\"每句台词换张脸\"的跳脸问题。")}
             </p>
             <input
               ref={inputRef}
@@ -174,7 +177,7 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
               className="mt-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#E8C547]/10 hover:bg-[#E8C547]/20 text-[#E8C547] text-xs font-medium transition disabled:opacity-50 [.cinema-page_&]:rounded-sm [.cinema-page_&]:bg-[var(--cinema-amber)] [.cinema-page_&]:text-black [.cinema-page_&]:font-semibold [.cinema-page_&]:hover:bg-[#D6B270]"
             >
               {busy === 'upload' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              <span className="[.cinema-page_&]:hidden">上传主角脸</span>
+              <span className="[.cinema-page_&]:hidden">{uiText("上传主角脸")}</span>
               <span className="hidden [.cinema-page_&]:inline cinema-mono tracking-wider text-[11px]">▲ UPLOAD CAMEO</span>
             </button>
           </div>
@@ -190,7 +193,7 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
         <div className="relative flex-shrink-0">
           <img
             src={url}
-            alt="已锁定主角脸"
+            alt={uiText("已锁定主角脸")}
             className="w-20 h-20 rounded-xl object-cover border-2 border-[#E8C547]/40 [.cinema-page_&]:rounded-sm [.cinema-page_&]:border-[var(--cinema-amber)]"
             loading="lazy"
           />
@@ -201,11 +204,11 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <CheckCircle2 className="w-4 h-4 text-[#E8C547] [.cinema-page_&]:text-[var(--cinema-amber)]" />
-            <h3 className="font-semibold text-sm text-[#E8C547] [.cinema-page_&]:hidden">主角脸已锁定</h3>
-            <span className="hidden [.cinema-page_&]:inline cinema-eyebrow tracking-widest text-[var(--cinema-amber)] opacity-90">CAMEO · 主角脸已锁定</span>
+            <h3 className="font-semibold text-sm text-[#E8C547] [.cinema-page_&]:hidden">{uiText("主角脸已锁定")}</h3>
+            <span className="hidden [.cinema-page_&]:inline cinema-eyebrow tracking-widest text-[var(--cinema-amber)] opacity-90">{uiText("CAMEO · 主角脸已锁定")}</span>
           </div>
           <p className="text-xs text-gray-400 leading-relaxed [.cinema-page_&]:cinema-subhead [.cinema-page_&]:opacity-80">
-            全片所有镜头都会用这张脸作主角参考；重新生成任意镜头都会继续锁定。
+            {uiText("全片所有镜头都会用这张脸作主角参考；重新生成任意镜头都会继续锁定。")}
           </p>
           <div className="flex items-center gap-2 mt-3">
             <input
@@ -226,7 +229,7 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium transition disabled:opacity-50"
             >
               {busy === 'upload' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Upload className="w-3.5 h-3.5" />}
-              替换
+              {uiText("替换")}
             </button>
             <button
               type="button"
@@ -235,17 +238,17 @@ export function CameoPanel({ projectId, initialUrl = null, onChange }: Props) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 text-red-400 text-xs font-medium transition disabled:opacity-50"
             >
               {busy === 'delete' ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-              解锁
+              {uiText("解锁")}
             </button>
             <button
               type="button"
               onClick={() => url && runPreviewScore(url)}
               disabled={busy !== 'idle' || scoreLoading || !url}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 text-xs font-medium transition disabled:opacity-50"
-              title="让 AI 评估这张脸的适配度"
+              title={uiText("让 AI 评估这张脸的适配度")}
             >
               {scoreLoading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-              {scoreData ? '重新评分' : '评估适配度'}
+              {scoreData ? uiText("重新评分") : uiText("评估适配度")}
             </button>
           </div>
         </div>

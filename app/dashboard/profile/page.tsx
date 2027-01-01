@@ -1,10 +1,13 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useAuth } from '@/components/auth-provider';
 import { GlassCard } from '@/components/ui/glass-card';
 import { useLocale } from '@/hooks/use-locale';
 
 export default function ProfilePage() {
+  const uiText = useWorkbenchText();
   const { user } = useAuth();
   const { t } = useLocale();
 
@@ -30,7 +33,7 @@ export default function ProfilePage() {
           </div>
           <div className="text-center">
             <span className="text-xs text-[var(--soft)]">{t.settings.language}</span>
-            <strong className="block mt-1">{user?.locale === 'en' ? 'English' : '中文'}</strong>
+            <strong className="block mt-1">{user?.locale === 'en' ? 'English' : uiText("中文")}</strong>
           </div>
         </div>
       </div>
@@ -38,13 +41,13 @@ export default function ProfilePage() {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <GlassCard>
           <h4 className="font-semibold mb-3">{t.profile.visualPref}</h4>
-          <p className="text-sm text-[var(--muted)]">默认风格：Poetic Mist</p>
-          <p className="text-sm text-[var(--muted)]">色彩：Film Warm</p>
+          <p className="text-sm text-[var(--muted)]">{uiText("默认风格：Poetic Mist")}</p>
+          <p className="text-sm text-[var(--muted)]">{uiText("色彩：Film Warm")}</p>
         </GlassCard>
         <GlassCard>
           <h4 className="font-semibold mb-3">{t.profile.collabSpace}</h4>
-          <p className="text-sm text-[var(--muted)]">团队：青枫漫剧 Studio</p>
-          <p className="text-sm text-[var(--muted)]">权限：创作 + 发布</p>
+          <p className="text-sm text-[var(--muted)]">{uiText("团队：青枫漫剧 Studio")}</p>
+          <p className="text-sm text-[var(--muted)]">{uiText("权限：创作 + 发布")}</p>
         </GlassCard>
       </div>
     </div>

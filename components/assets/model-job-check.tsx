@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useEffect, useRef, useState } from 'react';
 import type { GenerateJob } from '@/lib/stage-model-generate';
 
@@ -13,6 +15,7 @@ interface Props {
 
 /** Each row owns its timer. A long download must not delay progress on another order. */
 export function ModelJobCheck({ job, request, onProgress }: Props) {
+  const uiText = useWorkbenchText();
   const [last, setLast] = useState<number>();
   const [next, setNext] = useState<number>();
   const [checking, setChecking] = useState(false);
@@ -91,13 +94,13 @@ export function ModelJobCheck({ job, request, onProgress }: Props) {
   const changed = Date.parse(job.updatedAt ?? '');
   return (
     <div className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1">
-      {last != null ? <span>上次查到进度 {time(last)}</span> :
-        Number.isFinite(changed) && <span>任务更新 {new Date(changed).toLocaleString()}</span>}
-      {job.fileUrl ? <span>已保留原文件</span> : <span>当前无原文件可下载</span>}
+      {last != null ? <span>{uiText("上次查到进度")} {time(last)}</span> :
+        Number.isFinite(changed) && <span>{uiText("任务更新")} {new Date(changed).toLocaleString()}</span>}
+      {job.fileUrl ? <span>{uiText("已保留原文件")}</span> : <span>{uiText("当前无原文件可下载")}</span>}
       {active && <>
-        {next != null && <span>下次自动查询 {time(next)}</span>}
+        {next != null && <span>{uiText("下次自动查询")} {time(next)}</span>}
         <button type="button" className="underline disabled:opacity-60" disabled={checking}
-          onClick={() => checkNow.current()}>{checking ? '查询中…' : '查询原任务'}</button>
+          onClick={() => checkNow.current()}>{checking ? uiText("查询中…") : uiText("查询原任务")}</button>
         {warning && <span className="text-[var(--cinema-amber)]">{warning}</span>}
       </>}
     </div>

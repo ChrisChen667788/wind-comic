@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/components/ui/toast-provider';
@@ -14,6 +16,7 @@ import { useProjectWorkspaceStore } from '@/lib/store';
  *   ?             → 弹出快捷键帮助
  */
 export function WorkspaceHotkeys() {
+  const uiText = useWorkbenchText();
   const { showToast } = useToast();
   const router = useRouter();
   const currentProject = useProjectWorkspaceStore(s => s.currentProject);
@@ -21,7 +24,7 @@ export function WorkspaceHotkeys() {
   // Ctrl/Cmd + S — 保存提示（自动保存已由 store 负责）
   useHotkeys('mod+s', (e) => {
     e.preventDefault();
-    showToast({ title: '项目已自动保存', type: 'success', duration: 2000 });
+    showToast({ title: uiText("项目已自动保存"), type: 'success', duration: 2000 });
   }, { enableOnFormTags: false });
 
   // Ctrl/Cmd + Z — 尝试撤销
@@ -30,9 +33,9 @@ export function WorkspaceHotkeys() {
     const store: any = useProjectWorkspaceStore.getState();
     if (typeof store.undo === 'function') {
       store.undo();
-      showToast({ title: '已撤销', type: 'info', duration: 1500 });
+      showToast({ title: uiText("已撤销"), type: 'info', duration: 1500 });
     } else {
-      showToast({ title: '暂无可撤销操作', type: 'info', duration: 1500 });
+      showToast({ title: uiText("暂无可撤销操作"), type: 'info', duration: 1500 });
     }
   }, { enableOnFormTags: false });
 
@@ -50,8 +53,8 @@ export function WorkspaceHotkeys() {
   useHotkeys('shift+/', (e) => {
     e.preventDefault();
     showToast({
-      title: '快捷键',
-      description: 'Ctrl/⌘+S 保存 · Ctrl/⌘+Z 撤销 · Space 播放 · ? 帮助',
+      title: uiText("快捷键"),
+      description: uiText("Ctrl/⌘+S 保存 · Ctrl/⌘+Z 撤销 · Space 播放 · ? 帮助"),
       type: 'info', duration: 6000,
     });
   });

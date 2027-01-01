@@ -1,5 +1,8 @@
 'use client';
 
+import { useWorkbenchLocale, useWorkbenchText } from '@/hooks/use-workbench-text';
+import { studioLabels } from '@/lib/studio-labels';
+
 /**
  * v3.5.1 — 平台导出下拉.
  *
@@ -26,6 +29,8 @@ const PRESETS: Preset[] = [
 ];
 
 export function PlatformExportDropdown({ projectId }: { projectId: string }) {
+  const uiText = useWorkbenchText();
+  const studioText = studioLabels(useWorkbenchLocale());
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [doneUrl, setDoneUrl] = useState<string | null>(null);
@@ -46,7 +51,7 @@ export function PlatformExportDropdown({ projectId }: { projectId: string }) {
       if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
       setDoneUrl(body.url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '导出失败');
+      setError(e instanceof Error ? e.message : uiText("导出失败"));
     } finally {
       setBusy(null);
     }
@@ -57,10 +62,10 @@ export function PlatformExportDropdown({ projectId }: { projectId: string }) {
       <button
         onClick={() => setOpen((v) => !v)}
         className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5"
-        title="导出到抖音/快手/小红书等平台版本"
+        title={uiText("导出到抖音/快手/小红书等平台版本")}
       >
         <Share2 className="w-3.5 h-3.5" />
-        平台导出
+        {uiText("平台导出")}
         <ChevronDown className="w-3 h-3 opacity-60" />
       </button>
 
@@ -73,7 +78,7 @@ export function PlatformExportDropdown({ projectId }: { projectId: string }) {
               disabled={!!busy}
               className="w-full text-left px-2.5 py-1.5 rounded-md text-[11px] text-white/80 hover:bg-white/10 inline-flex items-center justify-between gap-2 disabled:opacity-40"
             >
-              {p.label}
+              {studioText(p.label)}
               {busy === p.key && <Loader2 className="w-3 h-3 animate-spin" />}
             </button>
           ))}
@@ -84,7 +89,7 @@ export function PlatformExportDropdown({ projectId }: { projectId: string }) {
               rel="noopener noreferrer"
               className="block mt-1 px-2.5 py-1.5 rounded-md text-[11px] text-emerald-400 hover:bg-emerald-500/10 inline-flex items-center gap-1.5"
             >
-              <Check className="w-3 h-3" /> 导出完成 · 点击查看
+              <Check className="w-3 h-3" /> {uiText("导出完成 · 点击查看")}
             </a>
           )}
           {error && <div className="px-2.5 py-1.5 text-[11px] text-rose-400">✗ {error}</div>}

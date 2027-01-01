@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkbenchLabel } from '@/hooks/use-workbench-text';
 import React, { Component, ReactNode } from 'react';
 import { Warning as AlertTriangle, ArrowsClockwise as RefreshCw, House as Home } from '@phosphor-icons/react';
 import { Button } from './ui/button';
@@ -48,9 +49,9 @@ export class ErrorBoundary extends Component<Props, State> {
             </div>
 
             <div className="space-y-2">
-              <h1 className="text-2xl font-bold">出错了</h1>
+              <h1 className="text-2xl font-bold"><WorkbenchLabel label="出错了" /></h1>
               <p className="text-gray-400">
-                应用遇到了一个意外错误,我们已经记录了这个问题。
+                <WorkbenchLabel label="应用遇到了一个意外错误,我们已经记录了这个问题。" />
               </p>
             </div>
 
@@ -65,11 +66,11 @@ export class ErrorBoundary extends Component<Props, State> {
             <div className="flex gap-3 justify-center">
               <Button onClick={this.handleReset} variant="default">
                 <RefreshCw className="w-4 h-4 mr-2" />
-                重试
+                <WorkbenchLabel label="重试" />
               </Button>
               <Button onClick={() => window.location.href = '/'} variant="outline">
                 <Home className="w-4 h-4 mr-2" />
-                返回首页
+                <WorkbenchLabel label="返回首页" />
               </Button>
             </div>
           </div>

@@ -1,5 +1,7 @@
 'use client';
 
+import { useWorkbenchText } from '@/hooks/use-workbench-text';
+
 // Use only the reviewed recordings. Re-synthesizing the episode would invalidate consent.
 import { matchesApproval, type LipApproval, type LipTarget } from '@/lib/lip-targets';
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +18,7 @@ const logColor = (k: LogKind) => (k === 'ok' ? 'text-emerald-400' : k === 'warn'
 
 export function LipSyncBatchPanel({ projectId, approvals }: { projectId: string; approvals: LipApproval[] }) {
   const shotNumbers=approvals.map(a=>a.shot);
+  const uiText = useWorkbenchText();
   const [running, setRunning] = useState(false);
   const [qcEnabled, setQcEnabled] = useState(false);
   const [log, setLog] = useState<{ kind: LogKind; text: string }[]>([]);
@@ -133,13 +136,13 @@ export function LipSyncBatchPanel({ projectId, approvals }: { projectId: string;
           <Lightning className="w-3.5 h-3.5" /> 批量口型 · 已确认 {shotNumbers.length} 镜
         </div>
         <div className="flex items-center gap-1.5 shrink-0">
-          <label className="text-[10px] text-white/45 inline-flex items-center gap-1 cursor-pointer" title="渲染后跑 Vision 质检,弱镜自动重渲(≤2 轮)">
+          <label className="text-[10px] text-white/45 inline-flex items-center gap-1 cursor-pointer" title={uiText("渲染后跑 Vision 质检,弱镜自动重渲(≤2 轮)")}>
             <input type="checkbox" checked={qcEnabled} disabled={running} onChange={(e) => setQcEnabled(e.target.checked)} className="accent-current w-3 h-3" />
             额外视觉质检
           </label>
           {running && (
             <button onClick={() => { stopRef.current = true; }} className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1">
-              <X className="w-3 h-3" /> 停止
+              <X className="w-3 h-3" /> {uiText("停止")}
             </button>
           )}
           <button onClick={run} disabled={running} className="cinema-btn cinema-btn-primary !px-2.5 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50">
