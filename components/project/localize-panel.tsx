@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { AddressTermsPanel } from './address-terms-panel';
 import { listSupportedLanguages } from '@/lib/language-detect';
 import { lineNames, type History } from '@/lib/language-editions';
 const LANGS = listSupportedLanguages().filter((l) => l.code !== 'zh');
@@ -7,6 +8,8 @@ export function LocalizePanel({ projectId }: { projectId: string }) {
   return <Workspace key={projectId} projectId={projectId} />;
 }
 function Workspace({ projectId }: { projectId: string }) {
+  const [termDraft, setTermDraft] = useState(false);
+  const [termPending, setTermPending] = useState(false);
   const [lang, setLang] = useState('en');
   const [history, setHistory] = useState<History | null>(null);
   const [selected, select] = useState('');
@@ -87,8 +90,10 @@ function Workspace({ projectId }: { projectId: string }) {
           aria-label="目标语言"
           className="cinema-input min-h-10 w-full rounded-lg border border-white/15 bg-zinc-900 px-2 text-xs sm:w-auto"
           value={lang}
-          disabled={!!task}
+          disabled={!!task || termPending}
           onChange={(e) => {
+            if (termDraft && !window.confirm('切换语种会放弃尚未保存的称谓，继续吗？')) return;
+            setTermDraft(false);
             setLang(e.target.value);
             select('');
             filter(false);
@@ -119,6 +124,14 @@ function Workspace({ projectId }: { projectId: string }) {
       {history && !history.masterAvailable && (
         <p className="mt-2 text-amber-300">请先确认主稿和镜号。已保存的版本仍可查看。</p>
       )}
+      <AddressTermsPanel
+        key={lang}
+        projectId={projectId}
+        language={lang}
+        lines={entry?.lines ?? []}
+        onDirty={setTermDraft}
+        onSaving={setTermPending}
+      />
       {entry ? (
         <div className="mt-3 space-y-3">
           <label className="block text-white/70">

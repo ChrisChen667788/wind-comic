@@ -858,6 +858,26 @@ async function main() {
       assert.equal(updated.editions.filter(e=>e.active).length,2);
       assert(updated.editions.every(e=>e.lines.filter(l=>l.issue).length===1));
       console.log('OK language editions isolate approvals and revision conflicts across two languages');
+      const terms = requireLocal('./app/api/projects/[id]/address-terms/route.ts');
+      const { readAddressBook, writeAddressBook } = requireLocal('./lib/repos/address-terms.ts');
+      const spoken={...original.shots[0],dialogue:'高老师，等一下。',speaker:'遥',scriptSource:{scene:2}};
+      await updateAssetBySelector(id,{type:'script',name:'script'},{data:{shots:[spoken]}});
+      const initial=await readAddressBook(id,u.id,'ja');
+      assert.equal(initial.lines[0].speaker,'遥');
+      const rule={speaker:'遥',listener:'高桥',aliases:['高老师'],relationship:'师生',scene:2,address:'高橋先生'};
+      const saves=await Promise.allSettled(['高橋先生','先生'].map(address=>
+        writeAddressBook(id,u.id,'ja',initial.revision,[{...rule,address}])));
+      assert.equal(saves.filter(v=>v.status==='fulfilled').length,1);
+      assert.equal(saves.find(v=>v.status==='rejected').reason.status,409);
+      const request=req();
+      const readReq=new Request('http://localhost/address-terms?language=ja',{headers:request.headers});
+      const book=await (await terms.GET(readReq,ctx)).json();
+      assert.equal(book.entries[0].scene,2);
+      assert.deepEqual((await readAddressBook(id,u.id,'en')).entries,[]);
+      assert.equal((await listProjectAssets(id)).some(r=>r.type==='address-terms'),false);
+      const cleared=await writeAddressBook(id,u.id,'ja',book.revision,[]);
+      assert.deepEqual(cleared.entries,[]);
+      console.log('OK scope forms of address by speaker, language and scene, reject concurrent writes');
     } finally { await deleteProjectCascade(id,u.id); }
   }
   {
