@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Microphone, Play, Pause, CircleNotch, ArrowsClockwise, CheckCircle, CaretDown, CaretRight } from '@phosphor-icons/react';
 import { EMOTION_LABELS } from '@/lib/tts-prosody';
+import { DialogueOverrun } from './DialogueOverrun';
 import { ManualDialogue } from './ManualDialogue';
 import { DialogueTiming } from './DialogueTiming';
 import { getToken } from '@/lib/auth';
@@ -162,6 +163,10 @@ export function VoiceRetakePanel({ projectId }: { projectId: string }) {
                     {s.activeUrl && (
                       <ManualDialogue key={JSON.stringify([projectId, s.shotNumber, s.activeVersion])}
                         projectId={projectId} shotNumber={s.shotNumber} onSaved={refresh} />
+                    )}
+                    {s.activeUrl && (
+                      <DialogueOverrun key={JSON.stringify([projectId,s.shotNumber,s.activeVersion,s.activeUrl])}
+                        projectId={projectId} shotNumber={s.shotNumber}/>
                     )}
                     {/* A/B 对比:当前版 vs 选中 take(双 audio 预载,切换即播) */}
                     <div className="flex items-center gap-2 text-[10.5px]">
