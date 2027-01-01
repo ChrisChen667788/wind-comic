@@ -718,3 +718,122 @@ it('cannot inherit another SKU or silently reuse a changed photo, license or pro
       db.prepare('SELECT COUNT(*) AS n FROM project_product_views WHERE project_id=?').get(a.id),
     ).toEqual({ n: 0 });
   }));
+
+import { GET as openings, POST as buildOpenings } from '@/app/api/projects/[id]/opening-lab/route';
+import { decodedSequence } from '@/lib/render-experiment';
+import { unzipSync } from 'fflate';
+import { readFile } from 'node:fs/promises';
+import { runFfmpeg } from '@/lib/ffmpeg-bin';
+import { findCjkFont } from '@/lib/text-control';
+const headings = ['hold', 'rise', 'fade'].map((motion, n) => ({ motion, title: '从一杯茶开始 ' + (n + 1) }));
+it('rejects incomplete or disordered frame evidence', () => {
+  const one = '0,0,0,1,8,' + 'a'.repeat(64);
+  expect(decodedSequence(one)).toEqual(['a'.repeat(64)]);
+  for (const raw of ['', one + '\n' + one, one.replace('0,0,0', '0,0,1'), one.slice(0, -1)])
+    expect(() => decodedSequence(raw)).toThrow();
+});
+it('requires a permitted final, distinct compliant titles, valid motion keys and the exact same base', async () => {
+  const a = await setup();
+  const save = (variants: unknown, stamp = 'wrong') => buildOpenings(a.post({ variants, stamp }), a.ctx);
+  const read = () => openings(new Request('http://localhost'), a.ctx);
+  expect((await read()).status).toBe(409);
+  actor.sub = a.viewer;
+  expect((await read()).status).toBe(403);
+  expect((await save(headings)).status).toBe(403);
+  actor.sub = a.owner;
+  const remote = vi.fn();
+  vi.stubGlobal('fetch', remote);
+  await createAsset({
+    projectId: a.id,
+    type: 'final_video',
+    name: 'base',
+    mediaUrls: ['https://example.invalid/video.mp4'],
+  });
+  expect((await read()).status).toBe(409);
+  expect((await save(headings)).status).toBe(409);
+  for (const patch of [
+    { motion: '__proto__' },
+    { title: '  ' },
+    { title: '绝对第一' },
+    { title: 'x'.repeat(29) },
+    { title: '/Users/fixture/secret' },
+    { title: '{bad}' },
+    headings[1],
+  ]) {
+    expect((await save([{ ...headings[0], ...patch }, ...headings.slice(1)])).status).toBe(400);
+  }
+  expect((await save(headings.slice(0, 2))).status).toBe(400);
+  expect(remote).not.toHaveBeenCalled();
+});
+it('produces three verified internal comparisons from one unchanged local film and blocks stale sources', async () => {
+  const a = await setup();
+  const temp = await mkdtemp(join(tmpdir(), 'lab-check-'));
+  const file = join(temp, 'private-local.mp4');
+  try {
+    await runFfmpeg([
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=240x320:rate=24:duration=1',
+      '-f',
+      'lavfi',
+      '-i',
+      'anullsrc=cl=stereo:r=48000:d=1',
+      '-c:v',
+      'libx264',
+      '-c:a',
+      'aac',
+      '-threads',
+      '2',
+      '-metadata',
+      'title=fixture-private',
+      file,
+    ]);
+    const content = await readFile(file);
+    const asset = await createAsset({
+      projectId: a.id,
+      type: 'final_video',
+      name: 'base',
+      data: { endCard: true },
+      mediaUrls: [serveFilePathUrl(file)],
+    });
+    const original = await openings(new Request('http://localhost'), a.ctx);
+    expect(original.status).toBe(200);
+    const proof = await original.json();
+    expect(proof.tail).toBe(true);
+    const send = () => buildOpenings(a.post({ stamp: proof.stamp, variants: headings }), a.ctx);
+    const remote = vi.fn();
+    vi.stubGlobal('fetch', remote);
+    const res = await send();
+    if (findCjkFont()) {
+      expect(res.status).toBe(200);
+      expect(res.headers.get('X-Shared-Frames')).toBe('24');
+      expect(res.headers.get('X-Wind-Export-Purpose')).toBe('internal');
+      expect(res.headers.get('Cache-Control')).toContain('no-store');
+      const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
+      expect(Object.keys(files).sort()).toEqual(['A.mp4', 'B.mp4', 'C.mp4', 'manifest.json']);
+      const ledger = JSON.parse(new TextDecoder().decode(files['manifest.json']));
+      expect(ledger.source).toBe(proof.digest);
+      expect(ledger.audioPackets).toMatch(/^SHA256=/);
+      expect(new Set(ledger.variants.map((v: { openingHash: string }) => v.openingHash)).size).toBe(3);
+      for (const v of ledger.variants) {
+        expect(v).toMatchObject({ openingFrames: 48, copyFrames: 24, inferenceCost: 0, modelCalls: 0 });
+        expect(Buffer.from(files[v.name]).includes('fixture-private')).toBe(false);
+      }
+      expect(JSON.stringify(ledger)).not.toMatch(/private|serve-file|http:/);
+    } else expect(res.status).toBe(422);
+    expect(content.equals(await readFile(file))).toBe(true);
+    await writeFile(file, Buffer.concat([content, Buffer.from('changed')]));
+    expect((await send()).status).toBe(409);
+    await writeFile(file, content);
+    await updateAsset(asset.id, { data: { hookCard: true } });
+    expect((await openings(new Request('http://localhost'), a.ctx)).status).toBe(409);
+    expect((await send()).status).toBe(409);
+    expect(remote).not.toHaveBeenCalled();
+  } finally {
+    await rm(temp, { recursive: true, force: true });
+  }
+}, 60000);

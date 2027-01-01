@@ -28,6 +28,7 @@ const RULES: CompiledRule[] = [
   { re: /最先进/g, word: '最先进', category: '绝对化用语', replacement: '先进' },
   { re: /最优/g, word: '最优', category: '绝对化用语', replacement: '优质' },
   { re: /第一品牌/g, word: '第一品牌', category: '绝对化用语', replacement: '人气品牌' },
+  { re: /绝对第一/g, word: '绝对第一', category: '绝对化用语', replacement: '人气之选' },
   { re: /全网第一/g, word: '全网第一', category: '绝对化用语', replacement: '全网热销' },
   { re: /销量第一/g, word: '销量第一', category: '绝对化用语', replacement: '销量领先' },
   { re: /行业第一/g, word: '行业第一', category: '绝对化用语', replacement: '行业领先' },

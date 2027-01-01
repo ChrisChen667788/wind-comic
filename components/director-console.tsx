@@ -10,6 +10,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
  */
 
 import { useState } from 'react';
+import { OpeningLab } from './project/opening-lab';
 import { BrandKitPanel, type BrandChoice } from './project/brand-kit-panel';
 import type { BrandRun } from '@/lib/brand-kits';
 import { latestStoryboardByShot, type StoryboardRowLike } from '@/lib/storyboard-latest';
@@ -310,6 +311,7 @@ export function DirectorConsole({
                 <option value="">{uiFormat('projectAspect')}{projectTier ? `(${projectTier})` : ''}</option>
                 {PROJECT_ASPECTS.map((a) => <option key={a} value={a}>{uiFormat(ASPECT_LABEL[a])}</option>)}
               </select>
+              <OpeningLab key={'opening-' + projectId} projectId={projectId} />
               <BrandKitPanel key={'brand-' + projectId} projectId={projectId} choice={activeBrand}
                 disabled={workshopBusy || choosingVariant !== null}
                 choose={option => {pickBrand(option); setWorkshopResult(null); setWorkshopMsg('');}} />
