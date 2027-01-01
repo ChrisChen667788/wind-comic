@@ -113,6 +113,7 @@ export async function deleteProject(id: string, userId: string): Promise<boolean
       await tx.run('DELETE FROM project_board_locks WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_frame_notes WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_screenings WHERE project_id=?', [id]);
+      await tx.run('DELETE FROM project_fact_sheets WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_brand_kits WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_asset_rights WHERE project_id=?', [id]);
       await tx.run('DELETE FROM series_caption_styles WHERE project_id=?', [id]);
@@ -135,7 +136,7 @@ async function clearSeriesFacts(tx:DbExecutor, owner:SeriesOwner) {
 /** v11.2.0: 项目级联表(删项目时一并清空,事务内执行)。 */
 const PROJECT_CHILD_TABLES = [
   'project_video_controls', 'project_video_submissions',
-  'project_board_locks', 'project_asset_rights', 'project_brand_kits', 'project_screenings', 'project_frame_notes', 'project_media_index',
+  'project_board_locks', 'project_asset_rights', 'project_brand_kits', 'project_fact_sheets', 'project_screenings', 'project_frame_notes', 'project_media_index',
   'project_assets', 'project_quality_scores', 'shot_vision_audits', 'cost_log',
   'api_usage_events', 'generations', 'chat_messages', 'comments', 'notifications',
   'project_review_status', 'project_track_edits', 'series_caption_styles', 'project_share_tokens',

@@ -7,6 +7,7 @@ import {
   DialogDescription,
   DialogHeader,
 } from '@/components/ui/dialog';
+import { ProductFacts } from './product-facts';
 import { AssetRightsDialog } from './asset-rights-dialog';
 import {
   brandLink,
@@ -192,6 +193,14 @@ export function BrandKitPanel({ projectId, choice, choose, disabled }: Props) {
                   />
                 ) : (
                   <p>只读成员可查看已保存的品牌资料。</p>
+                )}
+                {current && (
+                  <ProductFacts
+                    key={'facts-' + current.id + '-' + current.revision}
+                    projectId={projectId}
+                    kit={current}
+                    assets={items}
+                  />
                 )}
               </>
             )}

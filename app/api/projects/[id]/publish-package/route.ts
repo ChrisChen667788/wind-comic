@@ -1,3 +1,4 @@
+import { approvedDescription } from '@/lib/repos/product-facts';
 import { brandCopy, sameBrandRun } from '@/lib/brand-kits';
 import { brandEndCard } from '@/lib/repos/brand-kits';
 /**
@@ -75,10 +76,16 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   }
   // Covers, freeform copy and quality reports from a different cut have no brand provenance.
   const copy = card ? brandCopy(card) : publishCopy;
+  const facts = card ? await approvedDescription(id,brandRun,spec.descMaxLen) : null;
+  if (card && !facts) return NextResponse.json({message:'商品资料已更新，请刷新。'}, {status:409});
   const scopedPack: PlatformPack | null = card
-    ? { platform: spec.id, label: spec.label, titles: copy.titles, tags: [], description: '', hook: '', tips: '' }
+    ? { platform: spec.id, label: spec.label, titles: copy.titles, tags: [], description: facts?.description ?? '', hook: '', tips: '' }
     : pack;
   const bundle = buildPublishPackage(spec, scopedPack, {finalVideoUrl, coverUrl:card ? null : coverUrl});
+  if (facts?.excluded) {
+    bundle.warnings.push('有 '+facts.excluded+' 条商品资料超出本渠道字数限制。已保留适用条件，整条暂不使用。');
+    bundle.ready = false;
+  }
   const abVariants = varRows.filter(v => sameBrandRun(brandRun, parse(v.data)?.brandRun)).map((v) => ({
     variant: v.shot_number,
     hookTitle: parse(v.data)?.hookTitle || v.name,

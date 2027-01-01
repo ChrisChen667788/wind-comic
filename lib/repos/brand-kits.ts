@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { getDbDriver } from '../db-driver';
+import { getDbDriver, type DbExecutor } from '../db-driver';
 import { projectRights } from './asset-rights';
 import {
   brandLink,
@@ -61,10 +61,14 @@ function identity(project: string, spec: BrandSpec) {
 function linked(spec: BrandSpec, rows: Map<string, RightsRow>) {
   return [spec.mark, spec.license].map((p) => checkBrandLink(p, rows.get(p.ref)));
 }
-export async function readBrands(project: string, editable = false): Promise<BrandReport> {
+export async function readBrands(
+  project: string,
+  editable = false,
+  db: DbExecutor = getDbDriver(),
+): Promise<BrandReport> {
   const [rights, records] = await Promise.all([
-    projectRights(project, 'commercial', editable),
-    getDbDriver().query<{ kit_id: string; revision: number; spec: string }>(
+    projectRights(project, 'commercial', editable, db),
+    db.query<{ kit_id: string; revision: number; spec: string }>(
       'SELECT kit_id,revision,spec FROM project_brand_kits WHERE project_id=? ORDER BY kit_id',
       [project],
     ),

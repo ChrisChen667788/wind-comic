@@ -227,3 +227,161 @@ it('never offers or promotes a different brand run from an earlier cut', async (
   expect((await a.pack()).status).toBe(409);
   expect((await choose(a.post({ variant: 2, brandRun: active }), a.ctx)).status).toBe(409);
 });
+
+import {
+  GET as factsGET,
+  PATCH as factsPATCH,
+} from '@/app/api/projects/[id]/brand-kits/[kitId]/facts/route';
+import type { FactSheet } from '@/lib/product-facts';
+import { approvedDescription } from '@/lib/repos/product-facts';
+async function factFixture() {
+  const a = await setup(),
+    pick = await a.add();
+  const ctx = { params: Promise.resolve({ id: a.id, kitId: pick.id }) };
+  const src = await createAsset({
+    projectId: a.id,
+    type: 'prop',
+    name: '样品检测记录',
+    mediaUrls: ['https://example.invalid/report.png'],
+  });
+  const source = (await a.load()).rights.rows.find((r) => r.name === '样品检测记录')!;
+  expect(await setRights(a.id, { ...source, source: '内审', scope: 'internal', expires: '' })).toBe(200);
+  const evidence = (await a.load()).rights.rows.find((r) => r.name === '样品检测记录')!;
+  await createAsset({
+    projectId: a.id,
+    type: 'final_video',
+    name: '本轮成片',
+    mediaUrls: ['https://example.invalid/out.mp4'],
+    data: { brandRun: { ...pick, run: 'current' } },
+  });
+  const patch = async (value: object) =>
+    (await factsPATCH(a.post({ ...value, kitRevision: pick.revision }, 'PATCH'), ctx)).status;
+  const read = async (revision = 1) =>
+    factsGET(new Request('http://localhost/facts?revision=' + revision), ctx);
+  const sheet = async () => (await (await read()).json()) as FactSheet;
+  const page = async () => await (await a.pack()).json();
+  const draft = {
+    action: 'save',
+    kind: 'parameter',
+    text: '净含量 300 克',
+    scope: '家庭装',
+    proof: brandLink(evidence),
+    revision: 0,
+  };
+  const submit = async () => {
+    expect(await patch(draft)).toBe(200);
+    const id = (await sheet()).rows[0].id;
+    expect(await patch({ action: 'approve', id, revision: 1 })).toBe(200);
+    return id;
+  };
+  return { ...a, pick, src, evidence, draft, patch, read, sheet, page, submit };
+}
+it('keeps claims without a source pending even if the submitted draft contains fake approval metadata', async () => {
+  const a = await factFixture();
+  expect(
+    await a.patch({ ...a.draft, kind: 'claim', proof: undefined, approvedBy: a.owner, approvedAt: now() }),
+  ).toBe(200);
+  const s = await a.sheet();
+  expect(s.rows[0].status).toBe('noProof');
+  expect(await a.patch({ id: s.rows[0].id, revision: 1, action: 'approve' })).toBe(409);
+  expect((await a.page()).description).toBe('');
+  actor.sub = a.viewer;
+  expect((await a.sheet()).rows).toEqual([]);
+  expect(await a.patch(a.draft)).toBe(403);
+});
+it('checks producer approval at export, omits links and actor IDs, and withdraws the entire scoped claim', async () => {
+  const a = await factFixture(),
+    id = await a.submit();
+  const page = await a.page();
+  expect(page.description).toBe('净含量 300 克（家庭装）');
+  expect(page.copyText).toContain(page.description);
+  expect(JSON.stringify(page)).not.toContain(a.owner);
+  expect(JSON.stringify(page)).not.toMatch(/样品检测记录|report.png|内审/);
+  actor.sub = a.viewer;
+  const view = await a.sheet();
+  expect(view.rows[0].proof).toBeUndefined();
+  expect(view.rows[0].approvedAt).toBeTruthy();
+  actor.sub = a.owner;
+  expect(await a.patch({ action: 'remove', id, revision: 2 })).toBe(409);
+  expect(await a.patch({ action: 'withdraw', id, revision: 2 })).toBe(200);
+  expect((await a.sheet()).rows[0].status).toBe('withdrawn');
+  expect((await a.page()).description).toBe('');
+  expect(await a.patch({ action: 'approve', id, revision: 3 })).toBe(409);
+});
+it('separates editor and producer, protects approvals and rejects stale writes', async () => {
+  const a = await factFixture();
+  db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(
+    a.id,
+    a.viewer,
+  );
+  actor.sub = a.viewer;
+  expect(await a.patch(a.draft)).toBe(200);
+  const id = (await a.sheet()).rows[0].id,
+    approve = { action: 'approve', revision: 1, id };
+  expect(await a.patch(approve)).toBe(403);
+  actor.sub = a.owner;
+  expect((await Promise.all([a.patch(approve), a.patch(approve)])).sort()).toEqual([200, 409]);
+  actor.sub = a.viewer;
+  expect(await a.patch({ ...a.draft, revision: 2, id })).toBe(403);
+  actor.sub = a.owner;
+  expect(await a.patch({ ...a.draft, revision: 2, id, text: '净含量 305 克' })).toBe(200);
+  expect((await a.sheet()).rows[0].status).toBe('pending');
+  expect((await a.page()).description).toBe('');
+});
+it.each(['replace', 'expire', 'remove', 'renew', 'rebrand'])(
+  'drops approved copy when the evidence changes: %s',
+  async (event) => {
+    const a = await factFixture();
+    await a.submit();
+    if (event === 'replace')
+      await updateAsset(a.src.id, { mediaUrls: ['https://example.invalid/revision.png'] });
+    else if (event === 'remove') db.prepare('DELETE FROM project_assets WHERE id=?').run(a.src.id);
+    else if (event === 'rebrand') {
+      expect((await a.save({ ...a.spec, ...a.pick, color: '#005533' })).status).toBe(200);
+      expect((await a.read()).status).toBe(409);
+      expect((await (await a.read(2)).json()).rows[0].status).toBe('kit');
+      expect((await a.pack()).status).toBe(409);
+      return;
+    } else
+      expect(
+        await setRights(a.id, {
+          ...a.evidence,
+          scope: 'internal',
+          source: '更新记录',
+          expires: event === 'expire' ? '2001-01-01' : '',
+        }),
+      ).toBe(200);
+    expect((await a.sheet()).rows[0].status).toBe('stale');
+    expect((await a.page()).description).toBe('');
+  },
+);
+it('rejects invalid and cross-project references and keeps unsupported language out of copy', async () => {
+  const a = await factFixture(),
+    other = await factFixture();
+  actor.sub = a.owner;
+  for (const invalid of [
+    { text: 'https://example.invalid' },
+    { scope: ' ' },
+    { text: 'key=sample' },
+    { kind: '__proto__' },
+    { text: 'x\nheader' },
+  ])
+    expect(await a.patch({ ...a.draft, ...invalid })).toBe(400);
+  expect(await a.patch({ ...a.draft, proof: other.draft.proof })).toBe(409);
+  expect(await a.patch({ ...a.draft, text: '全网第一' })).toBe(200);
+  const sheet = await a.sheet();
+  expect(sheet.rows[0].status).toBe('blocked');
+  expect(await a.patch({ action: 'approve', revision: 1, id: sheet.rows[0].id })).toBe(409);
+  expect((await a.page()).description).toBe('');
+});
+it('does not shorten a limitation or reuse approval when switching to another product', async () => {
+  const a = await factFixture();
+  await a.submit();
+  expect(await approvedDescription(a.id, a.pick, 8)).toEqual({ description: '', excluded: 1 });
+  const next = await (await a.save({ ...a.spec, product: '小瓶装' })).json();
+  expect(await approvedDescription(a.id, next, 200)).toEqual({ description: '', excluded: 0 });
+  expect(await deleteProjectCascade(a.id, a.owner)).toBe(true);
+  expect(
+    db.prepare('SELECT revision FROM project_fact_sheets WHERE project_id=?').get(a.id),
+  ).toBeUndefined();
+});

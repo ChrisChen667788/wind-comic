@@ -1081,6 +1081,31 @@ async function main() {
     console.log('OK brand kit version, concurrent updates, expiry and cascade');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const {saveBrand}=requireLocal('./lib/repos/brand-kits.ts');
+    const {editFactSheet,readFactSheet,approvedDescription}=requireLocal('./lib/repos/product-facts.ts');
+    const {id}=await createProject({userId:u.id,title:'product facts'});
+    for(const name of ['mark','font','source'])await createAsset({projectId:id,type:'prop',name,mediaUrls:['https://example.invalid/'+name+'.png']});
+    const rows=async()=>(await projectRights(id,'commercial')).rows;
+    for(const row of await rows())assert.equal(await setRights(id,{...row,source:'Test',scope:'commercial',expires:''}),200);
+    const [mark,license,proof]=await rows();
+    const kit=await saveBrand(id,{client:'test',brand:'one',product:'large',color:'#998877',font:'example',revision:0,mark,license});
+    const save=data=>editFactSheet(id,kit.id,u.id,{kitRevision:kit.revision,...data});
+    const data={revision:0,action:'save',kind:'parameter',scope:'large',text:'300 ml',proof};
+    assert.deepEqual((await Promise.all([save(data),save(data)])).sort(),[200,409]);
+    const sheet=await readFactSheet(id,kit,true,true);
+    const approve={revision:1,action:'approve',id:sheet.rows[0].id};
+    assert.deepEqual((await Promise.all([save(approve),save(approve)])).sort(),[200,409]);
+    assert.equal((await approvedDescription(id,kit,60)).description,'300 ml（large）');
+    assert.equal(await save({...approve,revision:2,action:'withdraw'}),200);
+    assert.equal((await approvedDescription(id,kit,60)).description,'');
+    assert(await deleteProjectCascade(id,u.id));
+    assert.equal(await db.get('SELECT kit_id FROM project_fact_sheets WHERE project_id=?',[id]),null);
+    console.log('OK product facts concurrent save and approval, withdrawal and cascade');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
     const {recastPreview,recast} = requireLocal('./lib/repos/recast.ts');

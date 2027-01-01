@@ -168,6 +168,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Timeline exchange · 对照剪映草稿和 AAF 交换文件 | [v14.130.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.130.0) | [Inspect exchange files and relink sources](docs/exchange-check.md) |
 | Delivery inspection · 交付前定位成片异常 | [v14.131.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.131.0) | [Inspect the delivered film before handoff](docs/delivery-inspection.md) |
 | Brand kits · 分商品管理品牌资产 | [v14.132.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.132.0) | [Check brand identity and rights by product](docs/brand-kits.md) |
+| Product facts · 核对卖点依据 | [v14.133.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.133.0) | [Trace product claims to approved sources](docs/product-facts.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
