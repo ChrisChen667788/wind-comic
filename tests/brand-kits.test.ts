@@ -385,3 +385,184 @@ it('does not shorten a limitation or reuse approval when switching to another pr
     db.prepare('SELECT revision FROM project_fact_sheets WHERE project_id=?').get(a.id),
   ).toBeUndefined();
 });
+
+import {
+  GET as lockGet,
+  POST as lockPost,
+} from '@/app/api/projects/[id]/brand-kits/[kitId]/protection/route';
+import { countChangedPixels, renderProductBackdrop } from '@/lib/repos/product-protection';
+import { validProductBox, dragProductBox } from '@/lib/product-protection';
+import { serveFilePathUrl } from '@/lib/serve-file-sign';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import sharp from 'sharp';
+const shape = { width: 23, height: 17 };
+const area = { left: 5, top: 4, width: 13, height: 9 };
+it('counts an alpha-only edit, rejects a size change and checks reverse and out-of-bounds drags', async () => {
+  const raw = Buffer.alloc(23 * 17 * 4, 255),
+    edited = Buffer.from(raw);
+  edited[(5 + 4 * 23) * 4 + 3] = 254;
+  expect(countChangedPixels(raw, edited, shape, area)).toBe(1);
+  expect(() => countChangedPixels(raw, edited.subarray(4), shape, area)).toThrow();
+  expect(dragProductBox({ x: 1.2, y: 0.9 }, { x: -0.1, y: 0.1 }, shape)).toEqual({
+    left: 0,
+    top: 1,
+    width: 23,
+    height: 15,
+  });
+  for (const bad of [
+    { width: 0 },
+    { width: 18.2 },
+    { top: -1 },
+    { left: 12 },
+    { left: 0, top: 0, ...shape },
+  ])
+    expect(validProductBox({ ...area, ...bad }, shape)).toBe(false);
+  await expect(renderProductBackdrop(raw, shape, area, '#1234567')).rejects.toThrow();
+});
+it.each(['#FFC066', '#042879'])(
+  'keeps all channels of the packaging and only replaces background pixels with %s',
+  async (color) => {
+    const raw = Buffer.from(Array.from({ length: 23 * 17 * 4 }, (_, i) => i % 251));
+    const png = await renderProductBackdrop(raw, shape, area, color);
+    const out = await sharp(png).ensureAlpha().raw().toBuffer();
+    const fill = Buffer.from(color.substring(1) + 'ff', 'hex');
+    for (let y = 0; y < 17; y++)
+      for (let x = 0; x < 23; x++) {
+        const i = 4 * (x + y * 23);
+        expect(out.subarray(i, i + 4)).toEqual(
+          x >= 5 && x < 18 && y >= 4 && y < 13 ? raw.subarray(i, i + 4) : fill,
+        );
+      }
+  },
+);
+it('binds each physical product, box and kit revision to the approved version and removes image metadata', async () => {
+  const a = await setup(),
+    first = await a.add(),
+    second = await (await a.save({ ...a.spec, product: '煎茶' })).json();
+  const folder = await mkdtemp(join(tmpdir(), 'product-protection-'));
+  try {
+    const ctx = (kitId: string) => ({ params: Promise.resolve({ id: a.id, kitId }) });
+    const send = (kit: string, v: unknown) => lockPost(a.post(v), ctx(kit));
+    const run = async (kit: string, color: string) => {
+      const dst = join(folder, kit.slice(0, 12) + '.png');
+      await sharp({ create: { ...shape, channels: 3, background: color } })
+        .withExif({ IFD0: { Artist: 'private-fixture' } })
+        .png()
+        .toFile(dst);
+      await createAsset({ projectId: a.id, type: 'prop', name: color, mediaUrls: [serveFilePathUrl(dst)] });
+      const asset = async () => (await a.load()).rights.rows.find((r) => r.name === color)!;
+      expect(
+        await setRights(a.id, { ...(await asset()), source: '内部原件', scope: 'commercial', expires: '' }),
+      ).toBe(200);
+      const input = { kitId: kit, revision: 0, kitRevision: 1, asset: brandLink(await asset()) };
+      const preview = await send(kit, { ...input, action: 'preview' });
+      expect(preview.status).toBe(200);
+      expect(preview.headers.get('cache-control')).toContain('no-store');
+      const digest = preview.headers.get('X-Source-Digest');
+      expect((await sharp(Buffer.from(await preview.arrayBuffer())).metadata()).exif).toBeUndefined();
+      const approve = { ...input, action: 'approve', box: area, digest, ...shape };
+      const commits = await Promise.all([send(kit, approve), send(kit, approve)]);
+      expect(commits.map((r) => r.status).sort()).toEqual([200, 409]);
+      const output = { ...approve, action: 'render', revision: 1, color: '#102030' };
+      const response = await send(kit, output);
+      expect(response.status).toBe(200);
+      expect(response.headers.get('X-Verified-Pixels')).toBe('117');
+      const img = sharp(Buffer.from(await response.arrayBuffer()));
+      expect((await img.metadata()).exif).toBeUndefined();
+      const pixels = await img.raw().toBuffer();
+      expect(pixels.subarray(0, 4)).toEqual(Buffer.from('102030ff', 'hex'));
+      const index = (area.left + area.top * shape.width) * 4;
+      expect(pixels.subarray(index, index + 4)).toEqual(Buffer.from(color.slice(1) + 'ff', 'hex'));
+      return { dst, output };
+    };
+    const one = await run(first.id, '#00ff77'),
+      two = await run(second.id, '#ff1177');
+    expect((await send(second.id, one.output)).status).toBe(409);
+    expect((await send(first.id, { ...one.output, width: 22 })).status).toBe(409);
+    expect((await send(first.id, { ...one.output, box: { ...area, width: 10 } })).status).toBe(409);
+    actor.sub = a.viewer;
+    expect((await lockGet(new Request('http://localhost'), ctx(first.id))).status).toBe(403);
+    expect((await send(first.id, one.output)).status).toBe(403);
+    db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(
+      a.id,
+      a.viewer,
+    );
+    expect((await send(first.id, { ...one.output, action: 'approve' })).status).toBe(403);
+    expect((await send(first.id, one.output)).status).toBe(200);
+    actor.sub = a.owner;
+    await writeFile(
+      one.dst,
+      await sharp({ create: { ...shape, channels: 3, background: '#123456' } })
+        .png()
+        .toBuffer(),
+    );
+    expect((await send(first.id, one.output)).status).toBe(409);
+    expect((await send(second.id, two.output)).status).toBe(200);
+    expect((await a.save({ ...a.spec, product: '煎茶', ...second, color: '#3C0151' })).status).toBe(200);
+    expect((await send(second.id, two.output)).status).toBe(409);
+    const remote = vi.fn();
+    vi.stubGlobal('fetch', remote);
+    expect((await send(first.id, { ...one.output, action: 'preview', asset: a.spec.mark })).status).toBe(
+      400,
+    );
+    expect(remote).not.toHaveBeenCalled();
+  } finally {
+    await rm(folder, { recursive: true, force: true });
+  }
+});
+
+import { POST as importProductImage } from '@/app/api/projects/[id]/product-images/route';
+it('imports a device photo without forwarding it, strips metadata and requires a fresh rights review', async () => {
+  const a = await setup(),
+    pick = await a.add();
+  const remote = vi.fn();
+  vi.stubGlobal('fetch', remote);
+  const image = await sharp({ create: { width: 31, height: 25, channels: 3, background: '#801782' } })
+    .withExif({ IFD0: { Artist: 'fixture-private' } })
+    .png()
+    .toBuffer();
+  const upload = (role = 'packaging', type = 'image/png', data = image, size = data.length) =>
+    importProductImage(
+      new Request('http://localhost/api/projects/' + a.id + '/product-images?role=' + role, {
+        method: 'POST',
+        headers: { 'content-type': type, 'content-length': String(size) },
+        body: new Uint8Array(data),
+      }),
+      a.ctx,
+    );
+  actor.sub = a.viewer;
+  expect((await upload()).status).toBe(403);
+  actor.sub = a.owner;
+  expect((await upload('__proto__')).status).toBe(400);
+  expect((await upload('packaging', 'application/octet-stream')).status).toBe(415);
+  expect((await upload('packaging', 'image/png', image, 25 * 1024 ** 2)).status).toBe(413);
+  expect((await upload('packaging', 'image/png', Buffer.from('bad'))).status).toBe(400);
+  const res = await upload();
+  expect(res.status).toBe(201);
+  expect(await res.text()).not.toMatch(/private|serve-file|http:/);
+  const row = async () => (await a.load()).rights.rows.find((r) => r.name.startsWith('包装原件 · '))!;
+  expect((await row()).state).not.toBe('ok');
+  const preview = async () =>
+    lockPost(
+      a.post({
+        action: 'preview',
+        kitId: pick.id,
+        revision: 0,
+        kitRevision: 1,
+        asset: brandLink(await row()),
+      }),
+      { params: Promise.resolve({ id: a.id, kitId: pick.id }) },
+    );
+  expect((await preview()).ok).toBe(false);
+  expect(
+    await setRights(a.id, { ...(await row()), source: '内部原件', scope: 'commercial', expires: '' }),
+  ).toBe(200);
+  const response = await preview();
+  expect(response.status).toBe(200);
+  const meta = await sharp(Buffer.from(await response.arrayBuffer())).metadata();
+  expect(meta.exif).toBeUndefined();
+  expect([meta.width, meta.height]).toEqual([31, 25]);
+  expect(remote).not.toHaveBeenCalled();
+});

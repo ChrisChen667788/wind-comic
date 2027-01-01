@@ -1106,6 +1106,39 @@ async function main() {
     console.log('OK product facts concurrent save and approval, withdrawal and cascade');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const {saveBrand}=requireLocal('./lib/repos/brand-kits.ts');
+    const {protectProduct,readProductLock,ProductSourceChanged}=requireLocal('./lib/repos/product-protection.ts');
+    const {serveFilePathUrl}=requireLocal('./lib/serve-file-sign.ts');
+    const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
+    const sharp=requireLocal('sharp');
+    const temp=await fs.mkdtemp(path.join(os.tmpdir(),'product-view-'));
+    try{
+      const {id}=await createProject({userId:u.id,title:'product images'});
+      for(const name of ['mark','font','package']){
+        const file=path.join(temp,name+'.png');
+        await sharp({create:{width:8,height:10,channels:3,background:'#17bb99'}}).png().toFile(file);
+        await createAsset({projectId:id,type:'prop',name,mediaUrls:[serveFilePathUrl(file)]});
+      }
+      const rows=async()=>(await projectRights(id,'commercial')).rows;
+      for(const row of await rows())assert.equal(await setRights(id,{...row,source:'Test',scope:'commercial',expires:''}),200);
+      const [mark,license,asset]=await rows();
+      const kit=await saveBrand(id,{client:'test',brand:'one',product:'large',color:'#998877',font:'example',revision:0,mark,license});
+      const operate=data=>protectProduct(id,kit.id,data);
+      const {src}=await operate({action:'preview',revision:0,kitRevision:1,asset});
+      const spec={action:'approve',revision:0,...src,box:{left:1,top:2,width:4,height:5}};
+      const attempts=await Promise.allSettled([operate(spec),operate(spec)]);
+      assert.equal(attempts.filter(r=>r.status==='fulfilled').length,1);
+      assert(attempts.find(r=>r.status==='rejected').reason instanceof ProductSourceChanged);
+      assert.equal((await operate({...spec,revision:1,action:'render',color:'#111111'})).verified,20);
+      assert(await deleteProjectCascade(id,u.id));
+      assert.equal(await readProductLock(id,kit.id),null);
+      console.log('OK product protection concurrent approval, PNG and cascade');
+    }finally{await fs.rm(temp,{recursive:true,force:true})}
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
     const {recastPreview,recast} = requireLocal('./lib/repos/recast.ts');

@@ -7,6 +7,8 @@ import {
   DialogDescription,
   DialogHeader,
 } from '@/components/ui/dialog';
+import { imageRoles } from '@/lib/product-protection';
+import { ProductProtection } from './product-protection';
 import { ProductFacts } from './product-facts';
 import { AssetRightsDialog } from './asset-rights-dialog';
 import {
@@ -154,6 +156,73 @@ export function BrandKitPanel({ projectId, choice, choose, disabled }: Props) {
             {!report && !message && <div role="status">核对商业使用授权…</div>}
             {report && (
               <>
+                {editable && (
+                  <details className="min-w-0 text-xs">
+                    <summary className="cursor-pointer">从设备添加项目图片</summary>
+                    <form
+                      className="mt-2 grid min-w-0 grid-cols-1 gap-2"
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (busy) return;
+                        const values = new FormData(e.currentTarget);
+                        const file = values.get('image');
+                        if (!(file instanceof File) || !file.size) return;
+                        if (file.size > 24 * 1024 ** 2) {
+                          say('单张图片最大 24 MiB。');
+                          return;
+                        }
+                        setBusy(true);
+                        say('');
+                        try {
+                          const res = await fetch(
+                            '/api/projects/' +
+                              encodeURIComponent(projectId) +
+                              '/product-images?role=' +
+                              values.get('role'),
+                            { method: 'POST', headers: { 'Content-Type': file.type }, body: file },
+                          );
+                          const value = await res.json();
+                          if (!res.ok) {
+                            say(value.message || '添加图片失败。');
+                            return;
+                          }
+                          refresh(target, value.message);
+                        } catch {
+                          say('添加结果未确认，请刷新核对。');
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      <p>
+                        图片将保存到项目服务器并对项目成员可见。去掉文件名与元数据，保留图中可见内容。请先遮盖隐私信息，保存当前编辑后再添加。
+                      </p>
+                      <label>
+                        图片用途
+                        <select name="role" className={field}>
+                          {Object.entries(imageRoles).map(([key, v]) => (
+                            <option key={key} value={key}>
+                              {v}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label>
+                        选择图片
+                        <input
+                          name="image"
+                          className={field}
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          required
+                        />
+                      </label>
+                      <button className={button} type="submit" disabled={busy}>
+                        保存到本项目
+                      </button>
+                    </form>
+                  </details>
+                )}
                 <label className="min-w-0">
                   选择商品
                   <select
@@ -193,6 +262,14 @@ export function BrandKitPanel({ projectId, choice, choose, disabled }: Props) {
                   />
                 ) : (
                   <p>只读成员可查看已保存的品牌资料。</p>
+                )}
+                {editable && current && (
+                  <ProductProtection
+                    key={'protection-' + current.id + '-' + current.revision}
+                    projectId={projectId}
+                    kit={current}
+                    assets={items}
+                  />
                 )}
                 {current && (
                   <ProductFacts

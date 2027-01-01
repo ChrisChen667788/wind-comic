@@ -390,6 +390,14 @@ CREATE TABLE IF NOT EXISTS project_fact_sheets (
   entries TEXT NOT NULL,
   PRIMARY KEY (project_id, kit_id)
 );
+CREATE TABLE IF NOT EXISTS project_product_views (
+  project_id TEXT NOT NULL,
+  kit_id TEXT NOT NULL,
+  slot TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  spec TEXT NOT NULL,
+  PRIMARY KEY (project_id, kit_id, slot)
+);
 CREATE TABLE IF NOT EXISTS project_frame_notes (
   id TEXT PRIMARY KEY,
   project_id TEXT NOT NULL,
@@ -963,6 +971,8 @@ ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "review_note" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "project_fact_sheets" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_fact_sheets" ADD COLUMN IF NOT EXISTS "entries" TEXT;
+ALTER TABLE "project_product_views" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_product_views" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "shot_number" INTEGER;
 ALTER TABLE "project_frame_notes" ADD COLUMN IF NOT EXISTS "author_user_id" TEXT;

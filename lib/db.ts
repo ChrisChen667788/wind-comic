@@ -1107,6 +1107,15 @@ function initSchema(db: Database.Database): void {
     PRIMARY KEY (project_id, kit_id)
   );
 
+  CREATE TABLE IF NOT EXISTS project_product_views (
+    project_id TEXT NOT NULL,
+    kit_id TEXT NOT NULL,
+    slot TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    spec TEXT NOT NULL,
+    PRIMARY KEY (project_id, kit_id, slot)
+  );
+
   CREATE TABLE IF NOT EXISTS project_frame_notes (
     id TEXT PRIMARY KEY,
     project_id TEXT NOT NULL,

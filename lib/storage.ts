@@ -294,3 +294,8 @@ export function tmpFilePath(name: string): string {
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, name);
 }
+
+// Product source images stay on this server even when generated media uses an object store.
+export function storeLocalPng(body: Buffer): Promise<StoragePutResult> {
+  return localDriver.put(contentHashKey(body), '.png', body, 'image/png');
+}
