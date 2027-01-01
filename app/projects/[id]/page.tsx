@@ -14,6 +14,7 @@ import { CharacterCastPanel } from '@/components/project/character-cast-panel';
 import { DistributionPanel } from '@/components/project/distribution-panel';
 import { LocalizePanel } from '@/components/project/localize-panel';
 import { ProjectLanguageControl } from '@/components/project/project-language-control';
+import { DialogueMix } from '@/components/project/DialogueMix';
 import { MusicGenPanel } from '@/components/project/music-gen-panel';
 import { CoverCandidatesPanel } from '@/components/project/cover-candidates-panel';
 import { DirectorConsole } from '@/components/director-console';
@@ -1293,6 +1294,7 @@ export default function ProjectDetailPage() {
           {activeTab === 'distribution' && (
             <div className="flex flex-col gap-4">
               <MusicGenPanel projectId={id} />
+              <DialogueMix projectId={id} />
               <LocalizePanel projectId={id} />
               <DistributionPanel projectId={id} />
               <CoverCandidatesPanel projectId={id} title={project.title} />

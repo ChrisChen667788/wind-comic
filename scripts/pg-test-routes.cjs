@@ -723,6 +723,36 @@ async function main() {
         assert.deepEqual(afterRights.problems,[]);
         assert.notEqual(afterRights.revision,closeUp.revision);
         console.log('OK lip review isolates offscreen voice and binds authorized media slots');
+        const mix = requireLocal('./app/api/projects/[id]/dialogue-mix/route.ts');
+        const report=await (await mix.GET(req(),context)).json();
+        assert.equal(report.edit,true);
+        assert(report.problems.length>0);
+        assert.equal((await mix.POST(req('POST',{action:'undo',revision:report.revision}),context)).status,409);
+        assert.equal((await mix.POST(req('POST',{action:'listen',revision:report.revision,ref:'bad',settings:{}}),context)).status,400);
+        assert.equal((await listAssetsByType(projectId,'mix-automation')).length,0);
+        const isolated=(await createProject({userId:u.id,title:'mix notes'})).id;
+        try {
+          const here={params:Promise.resolve({id:isolated})};
+          const readMix=async()=> (await (await mix.GET(req(),here)).json());
+          const postMix=body=>mix.POST(req('POST',body),here);
+          await createAsset({projectId:isolated,type:'script',name:'script',data:{shots:[{shotNumber:1,duration:2,dialogue:'停。'}]}});
+          const mediaUrls=['/api/serve-file?key=example.wav'];
+          await createAsset({projectId:isolated,type:'shot-audio',shotNumber:1,name:'line',data:{text:'停。',durationSec:1},mediaUrls});
+          await createAsset({projectId:isolated,type:'sfx',shotNumber:1,name:'bed',data:{},mediaUrls});
+          for(const r of (await projectRights(isolated,'internal')).rows)
+            assert.equal(await setRights(isolated,{...r,scope:'internal',source:'原创',expires:''}),200);
+          const initial=await readMix();
+          assert.deepEqual(initial.problems,[]);
+          const save={action:'save',ref:initial.tracks[0].ref,settings:requireLocal('./lib/project-mix.ts').mixDefaults,revision:initial.revision};
+          const writes=await Promise.all([postMix(save),postMix(save)]);
+          assert.deepEqual(writes.map(r=>r.status).sort(),[200,409]);
+          const updated=await readMix();
+          assert.equal(updated.saved.dropDb,10);
+          assert.equal((await postMix({action:'undo',revision:updated.revision})).status,200);
+          assert.equal((await readMix()).saved,null);
+          assert.equal((await listAssetsByType(isolated,'sfx')).length,1);
+        } finally {await deleteProjectCascade(isolated,u.id);}
+        console.log('OK mix concurrent saves and undo preserve authorized sources');
       } finally {
         if(previousMock===undefined) delete process.env.MOCK_ENGINES;
         else process.env.MOCK_ENGINES=previousMock;

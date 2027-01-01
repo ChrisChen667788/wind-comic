@@ -144,6 +144,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Recorded lines · 逐句换入补录音频 | [v14.106.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.106.0) | [Replace one line with a recorded take](docs/manual-dialogue.md) |
 | Long lines · 处理画面放不下的台词 | [v14.107.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.107.0) | [Resolve long lines without cutting off dialogue](docs/dialogue-overrun.md) |
 | Lip targets · 发送口型任务前核对说话人 | [v14.108.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.108.0) | [Check visible speakers before lip sync](docs/lip-target-review.md) |
+| Dialogue mix · 按对白入点压低背景声 | [v14.109.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.109.0) | [Preview background levels around dialogue](docs/dialogue-mix.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
