@@ -172,6 +172,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Product protection · 保留包装原图 | [v14.134.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.134.0) | [Check protected packaging against the original image](docs/product-protection.md) |
 | Product views · 按镜头选用商品实拍 | [v14.135.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.135.0) | [Choose an approved view for each shot](docs/product-views.md) |
 | Opening variants · 对比三组广告开头 | [v14.136.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.136.0) | [Compare three openings on the same cut](docs/opening-lab.md) |
+| Notice layout · 核对必留文字的可读性 | [v14.137.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.137.0) | [Review disclosure placement and reading time](docs/notice-layout.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

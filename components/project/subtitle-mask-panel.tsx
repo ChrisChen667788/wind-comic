@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { NoticeLayoutPanel } from './notice-layout-panel';
 import { FRAME_RATES } from '@/lib/project-format';
 import {
   inspectCaptions,
@@ -71,11 +72,15 @@ const masks = [
 const input = 'mt-1 block min-h-10 w-full rounded-lg border border-white/15 bg-zinc-900 px-2';
 export function SubtitleMaskPanel({
   cues,
+  total,
+  canExport = false,
   aspect,
   fps,
   onLocate,
 }: {
   cues: readonly SpeedCue[];
+  total?: number;
+  canExport?: boolean;
   aspect?: string;
   fps?: number;
   onLocate: (id: string) => void;
@@ -109,7 +114,7 @@ export function SubtitleMaskPanel({
       return null;
     }
   }, [open, cues, preview]);
-  if (!cues.length) return null;
+  if (!cues.length && !total) return null;
   const issues = result?.rows.filter((r) => r.flagged) ?? [];
   const rows = showAll ? (result?.rows ?? []) : issues;
   const selected = rows.find((r) => r.key === selection) ?? rows[0] ?? result?.rows[0];
@@ -127,9 +132,13 @@ export function SubtitleMaskPanel({
   return (
     <details
       className="mt-3 min-w-0 rounded-xl border border-white/10 bg-white/[.025] p-3 text-xs text-white/80"
-      onToggle={(e) => expand(e.currentTarget.open)}
+      onToggle={(e) => {
+        if (e.target === e.currentTarget) expand(e.currentTarget.open);
+      }}
     >
-      <summary className="cursor-pointer font-medium text-white">字幕遮挡预览</summary>
+      <summary className="cursor-pointer font-medium text-white">
+        字幕遮挡预览{total ? '与免责声明' : ''}
+      </summary>
       {open && (
         <>
           <p className="my-2 leading-5 text-white/65">
@@ -216,6 +225,19 @@ export function SubtitleMaskPanel({
               恢复遮挡范围
             </button>
           </div>
+        </>
+      )}
+      {total !== undefined && total > 0 && (
+        <NoticeLayoutPanel
+          preview={preview}
+          track={result}
+          total={total}
+          canExport={canExport}
+          locate={onLocate}
+        />
+      )}
+      {open && (
+        <>
           {!result ? (
             <p role="alert">无法测量字幕，请检查浏览器画布支持和字幕内容。</p>
           ) : (

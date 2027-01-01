@@ -918,7 +918,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       {canEdit && <ClipTrimPanel key={'trim-' + projectId} projectId={projectId} shots={data.shots} />}
       <TimebasePanel locked={!canEdit || Object.values(segLocks.locks).some(lock => lock.userId !== currentUser?.id)} key={'timebase-' + projectId + '-' + data.fps} cut={data} dirty={dirty || !!insertion || !!editingSub || !!trackDrag} />
       <SubtitleSpeedPanel key={projectId} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
-      <SubtitleMaskPanel key={JSON.stringify([projectId, data.aspect, data.fps])} aspect={data.aspect}
+      <SubtitleMaskPanel total={data.totalDuration} canExport={canEdit} key={JSON.stringify([projectId, data.aspect, data.fps])} aspect={data.aspect}
         fps={data.fps} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
       <CaptionFilePanel key={'files-' + projectId} cues={data.tracks.subtitle} total={data.totalDuration}
         canEdit={canEdit} blocked={dirty || saving || narrating || !!insertion || !!editingSub || !!trackDrag}
