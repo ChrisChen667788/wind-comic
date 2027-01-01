@@ -5,20 +5,26 @@ const assert = require('node:assert/strict');
 const requireLocal = require('node:module').createRequire(process.cwd() + '/package.json');
 
 // Fork only from inside the isolated schema. Expose no task contents in stdout.
-async function recoverInWorker() {
+async function recoverInWorker(claim = false) {
   const run = require('node:util').promisify(require('node:child_process').execFile);
   const code = `
     const db = require('./lib/db-driver.ts').getDbDriver();
     (async () => {
       const row = await db.get('SELECT current_schema() AS name');
       if (row.name !== process.env.TEST_SCHEMA || !/^wc_test_[a-f0-9]{32}$/.test(row.name)) process.exit(1);
-      const result = await require('./lib/repos/pipeline-job-repo.ts').recoverOrphanJobs();
+      const repo = require('./lib/repos/pipeline-job-repo.ts');
+      if (process.env.CLAIM_ONLY === '1') {
+        const row = await repo.claimNextJob();
+        if (row) await repo.appendJobProgress(row.id,{type:'claimed-once',data:{}},row.attempts);
+        return process.stdout.write(row ? '1' : '0', () => process.exit(0));
+      }
+      const result = await repo.recoverOrphanJobs();
       process.stdout.write(String(result.requeued), () => process.exit(0));
     })().catch(() => process.exit(1));
   `;
   const { stdout } = await run(process.execPath, ['--import', 'tsx', '-e', code], {
     timeout: 30000,
-    env: { PATH: process.env.PATH, DATABASE_URL: process.env.DATABASE_URL, DB_DRIVER: 'pg',
+    env: { CLAIM_ONLY: claim ? '1' : '0', PATH: process.env.PATH, DATABASE_URL: process.env.DATABASE_URL, DB_DRIVER: 'pg',
       TEST_SCHEMA: process.env.TEST_SCHEMA, QFMJ_EPHEMERAL_DB: '1', SEED_DEMO_USER: '0' },
   });
   return Number(stdout);
@@ -1072,6 +1078,23 @@ async function main() {
   await queue.completeJob((await queue.claimNextJob()).id);
   await db.run('DELETE FROM pipeline_jobs WHERE project_id=?', [id]);
   console.log('OK six concurrent claims, orphan recovery, second account');
+  const leaseJob=await enqueue(u.id);
+  const winners=await Promise.all([recoverInWorker(true),recoverInWorker(true)]);
+  assert.deepEqual(winners.sort(),[0,1]);
+  assert.deepEqual((await queue.getJobProgressLog(leaseJob.id)).map(e=>e.type),['claimed-once']);
+  await db.run('UPDATE pipeline_jobs SET heartbeat_at=? WHERE id=?',[new Date(0).toISOString(),leaseJob.id]);
+  assert.equal((await queue.recoverOrphanJobs()).requeued,1);
+  const second=await queue.claimNextJob();
+  assert.equal(second.attempts,2);
+  assert.equal(await queue.heartbeatJob(leaseJob.id,1),false);
+  await queue.appendJobProgress(leaseJob.id,{type:'late',data:{}},1);
+  assert.equal(await queue.completeJob(leaseJob.id,1),false);
+  assert.equal(await queue.failJob(leaseJob.id,'stale',{terminal:true,attempt:1}),'superseded');
+  assert.equal((await queue.getPipelineJob(leaseJob.id)).state,'running');
+  assert.deepEqual((await queue.getJobProgressLog(leaseJob.id)).map(e=>e.type),['claimed-once']);
+  assert.equal(await queue.completeJob(leaseJob.id,2),true);
+  await db.run('DELETE FROM pipeline_jobs WHERE id=?',[leaseJob.id]);
+  console.log('OK independent worker claims and stale completion fencing');
   const review = requireLocal('./lib/review-status.ts');
   assert(
     (await review.transitionReviewStatus({ projectId: id, actorUserId: u.id, toStatus: 'in_review' })).ok,

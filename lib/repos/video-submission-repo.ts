@@ -1,3 +1,4 @@
+import { workerStillOwns } from '../worker-lease';
 import { requireOpenVideo, estimateOpenVideo, withVideoControl } from './video-control-repo';
 import { SubmissionPaused } from '../video-submission';
 import { videoCostEvidence, readVideoCost } from '../video-cost-evidence';
@@ -58,7 +59,10 @@ const context = new AsyncLocalStorage<Ticket>();
 // A custom plugin never receives a project, account, database handle or idempotency key.
 export async function checkVideoRequest() {
   const ticket = context.getStore();
-  if (ticket) await requireOpenVideo(ticket.project);
+  if (ticket) {
+    if (!(await workerStillOwns(getDbDriver()))) throw new SubmissionPending();
+    await requireOpenVideo(ticket.project);
+  }
 }
 export function beganVideoRequest() {
   const ticket = context.getStore();
@@ -116,6 +120,7 @@ export async function submitVideoOnce(
   const ticket: Ticket = { project: scope.projectId, id, sent: false, accepted: false, rejected: false };
   try {
     await withVideoControl(scope.projectId, async (tx) => {
+      if (!(await workerStillOwns(tx))) throw new SubmissionPending();
       await requireOpenVideo(scope.projectId,tx);
       await tx.run(
         `INSERT INTO project_video_submissions(id,run_digest,project_id,shot_number,provider,status,submitted_at,updated_at,estimate_cny)

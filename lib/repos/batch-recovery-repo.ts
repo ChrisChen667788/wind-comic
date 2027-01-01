@@ -66,6 +66,7 @@ export async function previewRecovery(
     if (job.state === 'done') return { ...common, group: 'done', reason: '已完成' };
     if (job.state === 'running' || job.state === 'queued')
       return { ...common, group: 'active', reason: '已在队列中' };
+    if (job.step === 'video-review') return { ...common, group: 'review', reason: '进程中断，请单独核对订单' };
     const recovery = actions.get(job.id);
     if (!recovery?.retry || recovery.kind === 'rate')
       return { ...common, group: 'review', reason: recovery ? recoveryLabel[recovery.kind] : '请先核对' };

@@ -99,7 +99,10 @@ export async function claimNextJob(): Promise<PipelineJobRow | null> {
   const drv = getDbDriver();
   // 同一账号的创作任务串行，避免两个 worker 同时按同一笔剩余额度放行。
   // 先跳过忙碌账号，其他用户和非创作任务仍可执行。
-  const eligible = `(j.type <> 'create' OR NOT EXISTS (
+  const eligible = `(j.type <> 'create' OR j.attempts=0 OR NOT EXISTS (
+    SELECT 1 FROM project_video_submissions v WHERE v.project_id=j.project_id
+      AND v.status IN ('sending','accepted','uncertain')
+  )) AND (j.type <> 'create' OR NOT EXISTS (
     SELECT 1 FROM project_video_controls c WHERE c.project_id=j.project_id AND c.paused=1
   )) AND (j.type <> 'create' OR j.user_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM pipeline_jobs busy WHERE busy.user_id = j.user_id
@@ -117,13 +120,15 @@ export async function claimNextJob(): Promise<PipelineJobRow | null> {
     }
     const t = nowIso();
     const result = await tx.run(
-      `UPDATE pipeline_jobs AS j SET state = 'running', step = CASE WHEN step='video-paused' THEN 'video' ELSE step END, attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
+      `UPDATE pipeline_jobs AS j SET state = 'running', step = CASE WHEN step IN ('video-paused','video-review') THEN 'video' ELSE step END, attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
        WHERE j.id = ? AND j.state = 'queued' AND ${eligible}`,
       [t, t, cand.id],
     );
-    return result.changes > 0;
+    // Read the attempt inside the claiming transaction so a late caller
+    // cannot accidentally inherit a subsequent worker's lease.
+    return result.changes > 0 ? getPipelineJob(cand.id, undefined, tx) : null;
   });
-  return claimed ? getPipelineJob(cand.id) : null;
+  return claimed;
 }
 
 // Keep the original job identity, receipt scope and attempts so the next claim
@@ -137,13 +142,21 @@ export async function parkVideoJob(id: string, attempt: number): Promise<boolean
   return result.changes === 1;
 }
 
-export async function heartbeatJob(id: string): Promise<void> {
+function fence(attempt?: number) {
+  return attempt === undefined
+    ? { sql: '', args: [] }
+    : { sql: " AND state='running' AND attempts=?", args: [attempt] };
+}
+export async function heartbeatJob(id: string, attempt?: number) {
   const t = nowIso();
-  await getDbDriver().run('UPDATE pipeline_jobs SET heartbeat_at = ?, updated_at = ? WHERE id = ?', [t, t, id]);
+  const guard = fence(attempt);
+  const write = await getDbDriver().run('UPDATE pipeline_jobs SET heartbeat_at = ?, updated_at = ? WHERE id = ?' + guard.sql, [t, t, id, ...guard.args]);
+  return write.changes === 1;
 }
 
-export async function setJobStep(id: string, step: string): Promise<void> {
-  await getDbDriver().run("UPDATE pipeline_jobs SET step = ?, updated_at = ? WHERE id = ? AND step <> 'video-paused'", [String(step).slice(0, 60), nowIso(), id]);
+export async function setJobStep(id: string, step: string, attempt?: number): Promise<void> {
+  const guard = fence(attempt);
+  await getDbDriver().run("UPDATE pipeline_jobs SET step = ?, updated_at = ? WHERE id = ? AND step <> 'video-paused'" + guard.sql, [String(step).slice(0, 60), nowIso(), id, ...guard.args]);
 }
 
 // v11.0.3: 进程内事件序号 —— job 同一时刻只被一个 worker 认领(claim 乐观锁),
@@ -156,10 +169,12 @@ let eventOrd = 0;
  * 有 lost update,且 JSON 越长写放大越狠(O(n²),部署文档限位 #2)。
  * INSERT 天然原子,无需调用方串行(worker 的 promise 链仅保「落库完再标完成」)。
  */
-export async function appendJobProgress(id: string, ev: { type: string; data: unknown }): Promise<void> {
+export async function appendJobProgress(id: string, ev: { type: string; data: unknown }, attempt?: number): Promise<void> {
+  const guard = fence(attempt);
+  const source = attempt === undefined ? '' : ' FROM pipeline_jobs WHERE id=?' + guard.sql;
   await getDbDriver().run(
-    `INSERT INTO pipeline_job_events (id, job_id, ord, type, data, at) VALUES (?, ?, ?, ?, ?, ?)`,
-    ['pje_' + nanoid(10), id, ++eventOrd, ev.type, JSON.stringify(ev.data ?? {}), nowIso()],
+    `INSERT INTO pipeline_job_events (id, job_id, ord, type, data, at) SELECT ?, ?, ?, ?, ?, ?` + source,
+    ['pje_' + nanoid(10), id, ++eventOrd, ev.type, JSON.stringify(ev.data ?? {}), nowIso(), ...(attempt === undefined ? [] : [id, ...guard.args])],
   );
 }
 
@@ -183,27 +198,29 @@ export async function getJobProgressLog(id: string): Promise<ProgressEvent[]> {
   try { return r.progress_log ? JSON.parse(r.progress_log) : []; } catch { return []; }
 }
 
-export async function completeJob(id: string): Promise<void> {
-  const t = nowIso();
-  await getDbDriver().run(`UPDATE pipeline_jobs SET state = 'done', updated_at = ? WHERE id = ?`, [t, id]);
+export async function completeJob(id: string, attempt?: number): Promise<boolean> {
+  const guard = fence(attempt);
+  const write = await getDbDriver().run(`UPDATE pipeline_jobs SET state = 'done', updated_at = ? WHERE id = ?` + guard.sql, [nowIso(), id, ...guard.args]);
+  return write.changes === 1;
 }
 
 /**
  * 失败处理:attempts 未耗尽 → 重新 queued(下个 tick 重试);
  * 耗尽 → failed 落 last_error(死信)。返回最终 state。
  */
-export async function failJob(id: string, error: string, opts?: { terminal?: boolean }): Promise<PipelineJobState> {
+export async function failJob(id: string, error: string, opts?: { terminal?: boolean; attempt?: number }): Promise<PipelineJobState | 'superseded'> {
   const job = await getPipelineJob(id);
-  if (!job) return 'failed';
+  if (!job) return opts?.attempt === undefined ? 'failed' : 'superseded';
   // v12.455:流水线明确说「这是终态」(error 事件带 terminal:true,如节奏门禁拦下)时直接失败,
   // 不再拿同一份输入把剩余的重试次数白跑完。
   const terminal = opts?.terminal === true || job.attempts >= MAX_ATTEMPTS;
   const state: PipelineJobState = terminal ? 'failed' : 'queued';
-  await getDbDriver().run(
-    'UPDATE pipeline_jobs SET state = ?, last_error = ?, updated_at = ? WHERE id = ?',
-    [state, String(error).slice(0, 500), nowIso(), id],
+  const guard = fence(opts?.attempt);
+  const write = await getDbDriver().run(
+    'UPDATE pipeline_jobs SET state = ?, last_error = ?, updated_at = ? WHERE id = ?' + guard.sql,
+    [state, String(error).slice(0, 500), nowIso(), id, ...guard.args],
   );
-  return state;
+  return write.changes === 1 ? state : 'superseded';
 }
 
 // Never offer a whole-job retry while a project's video may already be paid for.
@@ -315,9 +332,18 @@ export async function recoverOrphanJobs(staleMs: number = ORPHAN_STALE_MS): Prom
     [cutoff24h],
   );
   const staleCutoff = new Date(Date.now() - staleMs).toISOString();
+  // An interrupted worker cannot prove that a pending request was rejected.
+  // Hold for explicit review. A later receipt alone never initiates a new job.
+  const stale = "state='running' AND (heartbeat_at IS NULL OR heartbeat_at='' OR heartbeat_at < ?)";
+  await drv.run(
+    `UPDATE pipeline_jobs SET state='failed', step='video-review', updated_at=?,
+     last_error='工作进程中断，请先人工核实服务商订单和账单。'
+     WHERE ${stale} AND type='create' AND ${protectedVideo}`,
+    [t, staleCutoff],
+  );
   const req = await drv.run(
     `UPDATE pipeline_jobs SET state = 'queued', updated_at = ?
-     WHERE state = 'running' AND (heartbeat_at IS NULL OR heartbeat_at = '' OR heartbeat_at < ?)`,
+     WHERE ${stale} AND (type <> 'create' OR NOT ${protectedVideo})`,
     [t, staleCutoff],
   );
   return { requeued: req.changes ?? 0, expired: exp.changes ?? 0 };

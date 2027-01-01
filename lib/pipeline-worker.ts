@@ -10,6 +10,7 @@
  * — 与 event-bus 同款单实例假设;多实例部署待阶段十八 A 的 Redis 适配(v10.4.5)。
  * 仅 PIPELINE_QUEUE=1 时由 instrumentation / create-stream 路由唤起。
  */
+import { withWorkerLease } from './worker-lease';
 import { withBudgetHold, type BudgetHold } from './budget-hold';
 import { runCreatePipeline, type CreatePipelineInput } from './create-pipeline';
 import {
@@ -71,12 +72,15 @@ const ORPHAN_SWEEP_MS = 30_000;
 let lastOrphanSweep = 0;
 
 async function runJob(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>): Promise<void> {
-  return withBudgetHold(hold => runJobWithBudget(job, hold));
+  return withWorkerLease(job, () => withBudgetHold(hold => runJobWithBudget(job, hold)));
 }
 
 async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claimNextJob>>>, hold: BudgetHold): Promise<void> {
   console.log(`[PipelineWorker] claim ${job.id} (project=${job.projectId}, attempt=${job.attempts})`);
-  const hb = setInterval(() => { void heartbeatJob(job.id).catch(() => {}); }, HEARTBEAT_MS);
+  let superseded = false;
+  const hb = setInterval(() => {
+    void heartbeatJob(job.id, job.attempts).then(owned => { if (!owned) superseded = true; }).catch(() => {});
+  }, HEARTBEAT_MS);
   (hb as { unref?: () => void }).unref?.();
 
   // emit 必须同步快返回(流水线不等待);落库走 promise 链保证事件顺序
@@ -90,6 +94,7 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
   let fatalTerminal = false;
   let videoPaused = false;
   const emit = (type: string, data: unknown) => {
+    if (superseded) return;
     emitPipeline(job.id, type, data);
     if (type === 'error') {
       if ((data as { code?: unknown })?.code === 'VIDEO_SUBMISSION_PAUSED') videoPaused = true;
@@ -97,11 +102,11 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
       fatalError = String((data as { message?: unknown })?.message ?? 'pipeline error');
     }
     if (type === 'step' && data && typeof (data as { step?: unknown }).step === 'string') {
-      void setJobStep(job.id, (data as { step: string }).step).catch(() => {});
+      void setJobStep(job.id, (data as { step: string }).step, job.attempts).catch(() => {});
     }
     if (SKIP_PERSIST.has(type)) return;
     appendChain = appendChain
-      .then(() => appendJobProgress(job.id, { type, data }))
+      .then(() => appendJobProgress(job.id, { type, data }, job.attempts))
       .catch(() => {});
   };
 
@@ -138,26 +143,28 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
     }
     await appendChain; // 进度全部落库后再标完成
     if (videoPaused && job.type === 'create') {
-      await parkVideoJob(job.id, job.attempts);
+      superseded = !(await parkVideoJob(job.id, job.attempts));
       return;
     }
     if (fatalError) {
-      const state = await failJob(job.id, fatalError, { terminal: fatalTerminal });
+      const state = await failJob(job.id, fatalError, { terminal: fatalTerminal, attempt: job.attempts });
+      if (state === 'superseded') { superseded = true; return; }
       await markProjectFailedIfTerminal(job, state);
       console.error(`[PipelineWorker] ${state === 'queued' ? 'retrying' : 'FAILED'} ${job.id} (pipeline error): ${fatalError.slice(0, 120)}`);
     } else {
-      await completeJob(job.id);
+      if (!(await completeJob(job.id, job.attempts))) { superseded = true; return; }
       console.log(`[PipelineWorker] done ${job.id}`);
     }
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    const state = await failJob(job.id, msg, { terminal: fatalTerminal });
+    const state = await failJob(job.id, msg, { terminal: fatalTerminal, attempt: job.attempts });
+    if (state === 'superseded') { superseded = true; return; }
     await markProjectFailedIfTerminal(job, state);
     emitPipeline(job.id, 'error', { message: `流水线执行失败:${msg.slice(0, 200)}`, retrying: state === 'queued' });
     console.error(`[PipelineWorker] ${state === 'queued' ? 'retrying' : 'FAILED'} ${job.id}:`, msg);
   } finally {
     clearInterval(hb);
-    emitPipeline(job.id, '__jobDone', {});
+    if (!superseded) emitPipeline(job.id, '__jobDone', {});
   }
 }
 

@@ -39,6 +39,7 @@ const STATE_META: Record<JobItem['state'], { label: string; cls: string }> = {
 const STEP_LABEL: Record<string, string> = {
   director: '导演分析', styleBible: '画风锚点', writer: '剧本', design: '角色/场景',
   storyboardPlan: '分镜规划', storyboardRender: '分镜渲染', video: '镜头视频', 'video-paused': '视频暂停中，可到项目监看台恢复',
+  'video-review': '进程中断，须先人工核对视频订单',
   editor: '剪辑合成', review: '制片审核', finalize: '收尾',
 };
 
