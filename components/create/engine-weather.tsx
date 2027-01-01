@@ -1,4 +1,5 @@
 'use client';
+import { limitAdvice, productionLimit } from '@/lib/production-limit';
 
 /**
  * 引擎天气条(v12.149.0)—— 创作前让用户知道哪路引擎不健康,而不是开机后黑箱降级。
@@ -17,7 +18,7 @@ const PROVIDER_LABEL: Record<string, string> = {
   minimax: 'MiniMax(视频/图)', veo: 'Veo(视频)', midjourney: 'Midjourney(图)', kling: '可灵(视频)',
 };
 const TYPE_LABEL: Record<string, string> = {
-  exhausted: '余额/额度耗尽', auth_failed: '密钥失效', saturated: '上游饱和', rate_limited: '限流中',
+  exhausted: '余额/额度耗尽', auth_failed: '密钥失效', saturated: '上游饱和', rate_limited: '限流中', model_unavailable: '型号不可用',
 };
 
 /** 纯函数:状态 → 展示片段(可单测)。v12.161:引擎近10分钟失败 ≥3 也亮条。
@@ -30,7 +31,9 @@ export function weatherSegments(
 ): string[] {
   const segs: string[] = [];
   for (const a of alerts) {
-    segs.push(`${PROVIDER_LABEL[a.provider] || a.provider} ${TYPE_LABEL[a.alertType] || a.alertType}`);
+    const limit = productionLimit({code:a.alertType});
+    const action = limit ? '。' + limitAdvice[limit] : '';
+    segs.push(`${PROVIDER_LABEL[a.provider] || a.provider} ${TYPE_LABEL[a.alertType] || a.alertType}${action}`);
   }
   for (const g of gateways) {
     segs.push(`网关 ${g.host} 配额冷却(约 ${Math.max(1, Math.round(g.remainingSec / 60))} 分钟)`);
@@ -64,8 +67,9 @@ export function EngineWeather() {
     <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200/90 flex items-start gap-2" data-testid="engine-weather">
       <span className="shrink-0">🌩️</span>
       <div className="min-w-0">
-        <span className="opacity-70">引擎天气:</span>{segs.join(' · ')}
-        <span className="opacity-50"> —— 受影响链路会自动降级/换引擎,可先创作或稍后重试</span>
+        <p className="font-semibold">引擎状态</p>
+        <ul className="my-1 space-y-1">{segs.map((seg, i) => <li key={i}>{seg}</li>)}</ul>
+        <p>达到预算硬上限时会停止调用。</p>
       </div>
       <button type="button" onClick={() => void load()} className="ml-auto shrink-0 opacity-60 hover:opacity-100" title="刷新">↻</button>
     </div>

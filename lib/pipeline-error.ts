@@ -1,3 +1,4 @@
+import { isHardBudget, limitAdvice, productionLimit } from './production-limit';
 /**
  * Pipeline 级结构化错误
  *
@@ -39,6 +40,7 @@ export type PipelineErrorCode =
   | 'IO'                      // 文件读写失败
   | 'VALIDATION'              // 输入校验失败
   | 'DB'                      // SQLite 操作失败
+  | 'HARD_BUDGET'
   | 'PROVIDER_ARREARS'        // v12.376:上游欠费 —— 重试没用,要充值或换引擎
   | 'QUOTA_SATURATED'         // v12.376:配额/限流已满 —— 当次重试没用,等刷新或换引擎
   | 'PROVIDER_DISCONTINUED'   // v12.376:接口已对本账号停用 —— 充值和重试都没用
@@ -100,6 +102,7 @@ export function createError(
  * 已是 PipelineError → 原样返回；否则按消息特征推断 code + retryable。
  */
 export function normalizeError(err: unknown, stage: PipelineStage = 'unknown'): PipelineError {
+  if (isHardBudget(err)) return createError('HARD_BUDGET',limitAdvice.budget,{stage,retryable:false});
   if (err instanceof PipelineError) return err;
 
   const raw = err instanceof Error ? err : new Error(String(err));
@@ -119,14 +122,18 @@ export function normalizeError(err: unknown, stage: PipelineStage = 'unknown'): 
       stage, cause: raw, retryable: false,
     });
   }
+  const limit = productionLimit(err);
   if (ARREARS_RE.test(msg)) {
-    return createError('PROVIDER_ARREARS', '上游账户余额不足,重试不会成功 —— 请充值或改用其它引擎', {
+    return createError('PROVIDER_ARREARS', limitAdvice.quota, {
       stage, cause: raw, retryable: false,
     });
   }
-  if (SATURATED_RE.test(msg)) {
-    return createError('QUOTA_SATURATED', '上游配额已满或触发限流,稍后(通常次日刷新)再试,或改用其它引擎', {
-      stage, cause: raw, retryable: false,
+  if (limit === 'unavailable' && !SATURATED_RE.test(msg)) {
+    return createError('ENGINE_UNAVAILABLE',limitAdvice.unavailable,{stage,cause:raw,retryable:false});
+  }
+  if (limit || SATURATED_RE.test(msg)) {
+    return createError('QUOTA_SATURATED', limitAdvice[limit || 'unavailable'], {
+      stage, cause: raw, retryable: false, details:{limit:limit || 'unavailable'},
     });
   }
 
@@ -177,5 +184,6 @@ export function toSsePayload(err: unknown) {
     retryable: pe.retryable,
     stage: pe.stage,
     details: pe.details,
+    ...(pe.code === 'HARD_BUDGET' && { terminal: true }),
   };
 }

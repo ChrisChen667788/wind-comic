@@ -629,6 +629,7 @@ describe('v12.440 · 所有出片路径都带导演台站位(修前只有整片�
       const prompts: string[] = [];
       const fake: any = {
         projectId: selfProjectId,
+        taskBudget: (await import('@/lib/task-budget')).createTaskBudget(100),
         primaryCharacterRef: '',
         update: () => {},
         getLockedSubjectReferences: () => [],

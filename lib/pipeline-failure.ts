@@ -1,3 +1,4 @@
+import { limitAdvice, productionLimit } from './production-limit';
 /**
  * lib/pipeline-failure — 出片流程失败时,把失败**留在界面上**。v12.454。
  *
@@ -43,8 +44,9 @@ export function failureReasonFromResponse(status: number, body?: unknown): strin
   const raw = [b?.userMsg, b?.message, b?.error].find((v) => typeof v === 'string' && v.trim()) as string | undefined;
   if (status === 401) return '登录已失效,请重新登录后再开机';
   if (status === 403) return raw?.trim() ? raw.trim().slice(0, 120) : '没有在该项目上创作的权限';
+  const limit = productionLimit(body,status);
+  if (limit) return limitAdvice[limit];
   if (status === 402) return raw?.trim() ? raw.trim().slice(0, 120) : '余额或预算不足,已停在开机前';
-  if (status === 429) return '请求太频繁,稍后再开机';
   if (raw?.trim()) return raw.trim().slice(0, 120);
   return `开机失败(HTTP ${status})`;
 }

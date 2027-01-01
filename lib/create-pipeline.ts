@@ -1,3 +1,4 @@
+import { HardBudgetError, stopOnHardBudget } from '@/lib/production-limit';
 /**
  * lib/create-pipeline (v10.4.1) — create-stream 主流水线本体(从 route 原样提取)。
  *
@@ -935,6 +936,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       const activeProvider = videoProvider || 'veo';
       const providerLabel = activeProvider === 'veo' || activeProvider === 'veo3.1' ? 'Veo 3.1' : 'Minimax';
       // v10.4.2 幂等:只补生成还没有视频的镜头
+      let budgetStopped = false;
       const doneVideoShots = new Set(cp.videos.map((v: any) => v.shotNumber));
       const pendingBoards = (storyboards as any[]).filter((sb: any) => !doneVideoShots.has(sb.shotNumber));
       if (pendingBoards.length === 0 && cp.videos.length > 0) {
@@ -943,7 +945,12 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
       } else {
         if (doneVideoShots.size > 0) send('status', { message: `[续跑] 已有 ${doneVideoShots.size} 镜视频,补生成 ${pendingBoards.length} 镜` });
         send('status', { message: `AI 视频制作正在逐条生成视频（${providerLabel}，共 ${pendingBoards.length} 个镜头）...` });
-        const made = await orchestrator.runVideoProducer(pendingBoards, activeProvider, characters, scenes, script);
+        const made = await orchestrator.runVideoProducer(pendingBoards, activeProvider, characters, scenes, script)
+          .catch((error: unknown) => {
+            if (!(error instanceof HardBudgetError)) throw error;
+            budgetStopped = true;
+            return error.completed;
+          });
         videos = [...cp.videos, ...made].sort((a: any, b: any) => (a.shotNumber ?? 0) - (b.shotNumber ?? 0));
       }
       send('agents', orchestrator.getAllAgents());
@@ -964,7 +971,9 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
           }, mediaUrls, v.shotNumber);
         }
       }
+      if (budgetStopped) throw new HardBudgetError();
     } catch (e) {
+      stopOnHardBudget(e);
       console.error('[Stream] Video Producer failed:', e);
       send('status', { message: '视频生成出错，继续下一步...' });
     } finally {

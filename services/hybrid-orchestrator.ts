@@ -23,6 +23,8 @@ import { MinimaxService } from './minimax.service';
 import { VeoService, hasVeo } from './veo.service';
 import { VEO_SEGMENT_SEC } from '@/lib/veo-scene-extension';
 import { createTaskBudget } from '@/lib/task-budget';
+import { checkVideoBudget } from '@/lib/video-budget';
+import { productionLimit, limitAdvice, stopOnHardBudget, isHardBudget, HardBudgetError } from '@/lib/production-limit';
 import { MidjourneyService, hasMidjourney } from './midjourney.service';
 import { KlingService, hasKling } from './kling.service';
 import { HappyHorseService, getHappyHorseService, happyHorseAspectSupported } from '@/services/happyhorse.service'; // v12.272 / v12.294 画幅门禁
@@ -2958,7 +2960,9 @@ ${shots.map((s, i) => {
     });
 
     // ═══ 并发视频生成（可调并发，避免 API 限流；高并发会弱化关键帧链衔接）═══
-    const CONCURRENCY = resolveConcurrency('video'); // v12.32.0 可调:GEN_CONCURRENCY_VIDEO(默认 2)
+    // Under a finite task limit, finish booking one shot before authorizing the next.
+    const budgeted = process.env.MOCK_ENGINES !== '1' && this.taskBudget.snapshot().limitCny > 0;
+    const CONCURRENCY = budgeted ? 1 : resolveConcurrency('video'); // v12.32.0 可调:GEN_CONCURRENCY_VIDEO(默认 2)
     const generateSingleVideo = async (board: Storyboard, i: number): Promise<VideoClip> => {
       const shot = script?.shots?.find(s => s.shotNumber === board.shotNumber) || script?.shots?.[i];
       const planData = (board as any).planData || {};
@@ -3319,6 +3323,7 @@ ${shots.map((s, i) => {
         const _chain = await runVideoEngineChain(
           engineOrder,
           async (engine) => {
+            if (budgeted) checkVideoBudget(this.taskBudget, engine, wantDurationSec);
             const only = textOnlyNotice(engine, firstFrameUrl, board.shotNumber, this.imageRefNotices); if (only) this.refNotice(only);
             if (engine === 'minimax' && this.minimaxService) {
               // ★ v2.8 (Seedance 2.0 同款): 多主体 + 场景/风格辅助参考图
@@ -3399,7 +3404,8 @@ ${shots.map((s, i) => {
                       msProducedByHead.set(msInfo.headShot, parts);
                       return parts.get(msInfo.headShot)!;
                     }
-                  } catch {
+                  } catch (e) {
+                    stopOnHardBudget(e);
                     console.warn('[Kling-MultiShot] 合并失败,退单镜');
                   }
                 }
@@ -3422,7 +3428,7 @@ ${shots.map((s, i) => {
                       duration: Math.min(klingDur, 10), // FLF 上限 10s
                       onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
                     });
-                  } catch (e) { console.warn('[Kling-FLF] 尾帧融合失败,退回单图 i2v:', e instanceof Error ? e.message.slice(0, 80) : e); }
+                  } catch (e) { stopOnHardBudget(e); console.warn('[Kling-FLF] 尾帧融合失败,退回单图 i2v:', e instanceof Error ? e.message.slice(0, 80) : e); }
                 } else {
                   console.warn(`[Kling-FLF] S${board.shotNumber} tailFrameUrl 无法转引擎图,忽略尾帧`);
                 }
@@ -3441,7 +3447,7 @@ ${shots.map((s, i) => {
                       aspectRatio: this.videoAspect(),
                       onProgress: (progress, status) => { this.emit('videoProgress', { shotNumber: board.shotNumber, progress, status }); },
                     });
-                  } catch (e) { console.warn('[Kling-Camera] 运镜生成失败,退回默认 i2v:', e instanceof Error ? e.message.slice(0, 80) : e); }
+                  } catch (e) { stopOnHardBudget(e); console.warn('[Kling-Camera] 运镜生成失败,退回默认 i2v:', e instanceof Error ? e.message.slice(0, 80) : e); }
                 }
               }
               // v12.163/174:duration 跟随剧本(v3 支持 15s;声明已上移供 Elements 共用)。
@@ -3471,11 +3477,10 @@ ${shots.map((s, i) => {
               console.error(`[P2-Route] Shot ${board.shotNumber} ${engine} failed:`, errMsg.slice(0, 200));
               // ── 把真实错误文本 surface 到用户,不要只说"失败" ──
               let userHint = '';
-              if (/pre_consume_token_quota_failed|上游.*饱和|分组.*饱和/i.test(errMsg)) userHint = '上游视频池饱和(非 bug,稍后重试)';
-              else if (/余额不足|insufficient.*balance|quota.*exceeded/i.test(errMsg)) userHint = '余额不足';
+              const reason = productionLimit(errMsg);
+              if (reason) userHint = limitAdvice[reason];
               else if (/timeout|ETIMEDOUT|AbortError/i.test(errMsg)) userHint = '超时';
-              else if (/rate.?limit|429/i.test(errMsg)) userHint = '限流';
-              else userHint = errMsg.replace(/\s+/g, ' ').slice(0, 80);
+              else userHint = '调用失败，请核对引擎设置';
               this.emit('agentTalk', { role: AgentRole.VIDEO_PRODUCER, text: `⚠️ ${_engineLabel(engine)} 失败 (${userHint})，尝试下一个引擎...` });
             },
           },
@@ -3574,6 +3579,7 @@ ${shots.map((s, i) => {
         },
         legacyVideoGen,
         (p, usage) => { if (!p) return; reportedUsage = usage; const r = splitNoFrame(p); ranVideoProvider = r.provider; if (r.noFrame) this.refNotice(noFrameNotice(r.provider, board.shotNumber)); if (r.noRefs) this.refNotice(noRefsNotice(r.provider, board.shotNumber, r.noRefsWhy)); }, // plugin 路径真出片 provider
+        budgeted ? provider => checkVideoBudget(this.taskBudget, provider, wantDurationSec) : undefined,
       );
       // plugin 命中拿 dispatch provider;否则用 legacy 路径的 usedVideoEngine(veo/minimax/kling)。
       const fromGroup = !!msInfo && msProducedByHead.get(msInfo.headShot)?.get(board.shotNumber ?? -1) === videoUrl;
@@ -3586,6 +3592,7 @@ ${shots.map((s, i) => {
         this.emit('consistencyStatus', { shotNumber: board.shotNumber, type: 'nativeAudio', provider: ranVideoProvider });
       }
 
+      let budgetOverrun = false;
       // v12.413:视频是最贵的一步 —— 出片后记账时同步走任务预算闸,
       // 并在此汇报里程碑(视频是「导演→编剧→分镜→视频」链条的最后一环,
       // 也是最自然的人工确认点)。
@@ -3593,6 +3600,7 @@ ${shots.map((s, i) => {
         const _vidCost = charge.costCny; // 真出片的引擎(插件链出的片原来一律按 ¥0.3/s 估)
         const _vidGate = this.taskBudget.request(_vidCost, '视频生成');
         if (!_vidGate.allowed) {
+          budgetOverrun = true;
           this.emit('agentTalk', { role: AgentRole.DIRECTOR, text: `⏸ ${_vidGate.message}` });
         }
         this.emit('agentTalk', { role: AgentRole.DIRECTOR, text: this.taskBudget.milestone(`Shot ${board.shotNumber} 完成`) });
@@ -3668,6 +3676,8 @@ ${shots.map((s, i) => {
           text: `✅ 镜头 ${board.shotNumber}/${storyboards.length} 生成完成`
         });
       }
+      // Preserve the finished clip even when settlement exceeded the preflight estimate.
+      if (budgetOverrun) throw new HardBudgetError([clip]);
       return clip;
     };
 
@@ -3686,6 +3696,10 @@ ${shots.map((s, i) => {
           try {
             videos[i] = await generateSingleVideo(board, i);
           } catch (e) {
+            if (isHardBudget(e)) {
+              queue.length = 0;
+              throw new HardBudgetError([...videos.filter(v => v?.videoUrl), ...(e instanceof HardBudgetError ? e.completed : [])]);
+            }
             console.error(`[Video] Shot ${board.shotNumber} generation error:`, e);
             // v12.310:这条异常路径此前**只写空 URL、不发任何错误事件** —— 与 legacyVideoGen 的
             // all-engines-failed 分支不对称(那边会 emit pipelineError)。于是进度条照常前进,
@@ -3772,8 +3786,14 @@ ${shots.map((s, i) => {
 
             for (const engine of passAEngines) {
               try {
+                const retryDuration = engine.name === 'Minimax' ? 6 : 5;
+                if (budgeted) checkVideoBudget(this.taskBudget, engine.name, retryDuration);
                 const retryUrl = await engine.gen();
                 if (retryUrl && isValidVideoUrl(retryUrl)) {
+                  if (budgeted) {
+                    const cost = videoCharge(engine.name, retryDuration).costCny;
+                    if (!this.taskBudget.request(cost, '视频重试').allowed) throw new HardBudgetError();
+                  }
                   failedVideo.videoUrl = retryUrl;
                   failedVideo.status = 'completed';
                   this.emit('videoClip', failedVideo);
@@ -3785,6 +3805,10 @@ ${shots.map((s, i) => {
                   break;
                 }
               } catch (e) {
+                if (isHardBudget(e)) {
+                  retryQueue.length = 0;
+                  throw new HardBudgetError(videos.filter(v => v?.videoUrl));
+                }
                 console.error(`[Video-Retry-A] Shot ${failedVideo.shotNumber} ${engine.name}:`, e instanceof Error ? e.message.slice(0, 80) : '');
               }
             }
@@ -3832,8 +3856,14 @@ ${shots.map((s, i) => {
 
             for (const engine of passBEngines) {
               try {
+                const retryDuration = engine.name === 'Minimax' ? 6 : 5;
+                if (budgeted) checkVideoBudget(this.taskBudget, engine.name, retryDuration);
                 const retryUrl = await engine.gen();
                 if (retryUrl && isValidVideoUrl(retryUrl)) {
+                  if (budgeted) {
+                    const cost = videoCharge(engine.name, retryDuration).costCny;
+                    if (!this.taskBudget.request(cost, '视频重试').allowed) throw new HardBudgetError();
+                  }
                   failedVideo.videoUrl = retryUrl;
                   failedVideo.status = 'completed';
                   this.emit('videoClip', failedVideo);
@@ -3845,6 +3875,10 @@ ${shots.map((s, i) => {
                   break;
                 }
               } catch (e) {
+                if (isHardBudget(e)) {
+                  retryQueue.length = 0;
+                  throw new HardBudgetError(videos.filter(v => v?.videoUrl));
+                }
                 console.error(`[Video-Retry-B] Shot ${failedVideo.shotNumber} ${engine.name}:`, e instanceof Error ? e.message.slice(0, 80) : '');
               }
             }
@@ -4164,11 +4198,13 @@ ${shots.map((s, i) => {
     for (const a of attempts) {
       try {
         const only = textOnlyNotice(a.name, engineFrame, shotNumber, this.imageRefNotices); if (only) this.refNotice(only);
+        checkVideoBudget(this.taskBudget, a.name, duration);
         videoUrl = await a.gen();
         if (videoUrl && /^(https?:|\/api\/serve-file)/.test(videoUrl)) { console.log(`[Regenerate] Shot ${shotNumber} ✅ ${a.name}`); break; }
         videoUrl = '';
         engineFailures.push({ engine: a.name, error: '返回了空 URL 或非法 URL' });
       } catch (e) {
+        stopOnHardBudget(e);
         // 截断留到 300 字 —— 配额判定要靠报文里的关键词(2056 / balance not enough / 410),
         // 原来的 100 字会把 base_resp 里的 status_msg 切掉,判据也就跟着没了
         const msg = e instanceof Error ? e.message.slice(0, 300) : String(e).slice(0, 300);

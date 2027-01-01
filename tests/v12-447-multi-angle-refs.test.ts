@@ -241,6 +241,7 @@ describe('v12.447 · 重生路径也要报「忽略了几张」(每日重跑与�
     const engineCalls: string[] = [];
     const fake: any = {
       projectId: '', primaryCharacterRef: '', update: () => {},
+      taskBudget: (await import('@/lib/task-budget')).createTaskBudget(100),
       emit: (n: string, p: unknown) => events.push([n, p]),
       getLockedSubjectReferences: () => subjects,
       videoAspect: () => '16:9',
@@ -253,6 +254,16 @@ describe('v12.447 · 重生路径也要报「忽略了几张」(每日重跑与�
   const WITH_ANGLES = [{ type: 'character', imageUrl: FRONT, name: '林晚', refImageUrls: [SIDE, BACK] }];
   const FRONT_ONLY = [{ type: 'character', imageUrl: FRONT, name: '林晚' }];
   const board = { shotNumber: 4, imageUrl: 'https://cdn.example/f.png', prompt: 'she turns away' };
+
+  it('预算不足时不提交重生，也不记录已用参考图', async () => {
+    const taskBudget = (await import('@/lib/task-budget')).createTaskBudget(0.01);
+    const o = await fakeOrch(WITH_ANGLES, { taskBudget });
+    await expect((o.HybridOrchestrator.prototype as any).regenerateShot.call(
+      o.fake, 4, board, { videoProvider: 'minimax' },
+    )).rejects.toMatchObject({ code: 'budget_exceeded' });
+    expect(o.engineCalls).toHaveLength(0);
+    expect(o.refEvents()).toHaveLength(0);
+  });
 
   it('regenerateShot 走 MiniMax:角度图被忽略就报,带上镜号', async () => {
     const o = await fakeOrch(WITH_ANGLES);

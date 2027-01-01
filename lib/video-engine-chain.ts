@@ -1,3 +1,4 @@
+import { stopOnHardBudget } from '@/lib/production-limit';
 /**
  * lib/video-engine-chain (v12.8.1) — 视频引擎兜底链的控制流(含软熔断),抽出来可单测。
  *
@@ -54,6 +55,7 @@ export async function runVideoEngineChain(
       }
       throw new Error(`${engine} 返回的视频 URL 无效`);
     } catch (e) {
+      stopOnHardBudget(e);
       const errMsg = e instanceof Error ? e.message : String(e);
       deps.markFatal(engine, errMsg);
       deps.onFail?.(engine, errMsg);
