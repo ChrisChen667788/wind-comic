@@ -795,6 +795,19 @@ async function main() {
         assert.equal((await meter.POST(req('POST',selected),context)).status,422);
         assert.equal((await meter.POST(req('POST',{...selected,revision:'old'}),context)).status,409);
         console.log('OK audio measure tracks reject external files and stale snapshots');
+        {
+          const trim=requireLocal('./app/api/projects/[id]/clip-trim/route.ts');
+          await createAsset({projectId,type:'video',shotNumber:22,name:'片段',
+            mediaUrls:['https://example.invalid/clip.mp4'],data:{}});
+          const {items}=await (await trim.GET(req(),context)).json();
+          const shot=items.find(x=>x.shot===22);
+          assert(shot.issue.includes('本机'));
+          assert(!JSON.stringify(items).includes('example.invalid'));
+          const input={...shot,purpose:'internal',action:'preview'};
+          assert.equal((await trim.POST(req('POST',input),context)).status,422);
+          assert.equal((await trim.POST(req('POST',{...input,purpose:'commercial'}),context)).status,409);
+          console.log('OK shot trim rejects remote media and stale permission scope without fetching');
+        }
       } finally {
         if(previousMock===undefined) delete process.env.MOCK_ENGINES;
         else process.env.MOCK_ENGINES=previousMock;

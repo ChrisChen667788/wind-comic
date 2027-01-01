@@ -36,7 +36,9 @@ it('only re-reads after a confirmed save, even if the next GET fails twice', asy
   }));
   const saved=vi.fn();
   render(<CinemaTimeline projectId="two" onSaved={saved}/>);
-  fireEvent.change(await screen.findByRole('combobox'),{target:{value:'8'}});
+  const duration=await screen.findByRole('combobox',{name:'镜头 1 时长（秒）'});
+  expect(screen.getByRole('combobox',{name:'修剪用途'})).toHaveValue('internal');
+  fireEvent.change(duration,{target:{value:'8'}});
   fireEvent.click(screen.getByRole('button',{name:'保存'}));
   await waitFor(()=>expect(saved).toHaveBeenCalledTimes(1));
   for(let i=0;i<2;i++){

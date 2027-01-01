@@ -23,6 +23,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleNotch as Loader2, DotsSixVertical as GripVertical, Clock, FloppyDisk as Save, FilmStrip as Film, Chat as MessageSquare, MusicNotes as Music, SpeakerHigh as Volume2, SpeakerSlash as VolumeX, Pencil, ArrowCounterClockwise as RotateCcw, ArrowUUpLeft as Undo2, ArrowUUpRight as Redo2, Magnet, Microphone, Play } from '@phosphor-icons/react';
 import { CaptionFilePanel } from './caption-file-panel';
+import { ClipTrimPanel } from './clip-trim-panel';
 import { TimebasePanel } from './timebase-panel';
 import type { CaptionChange } from '@/lib/caption-files';
 import { WordTimingPanel } from './word-timing-panel';
@@ -878,6 +879,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
                       <Clock className="w-2.5 h-2.5 opacity-50" />
                       <select
                         disabled={!canEdit}
+                        aria-label={'镜头 ' + shot.shotNumber + ' 时长（秒）'}
                         value={shot.duration}
                         onChange={(e) => updateDuration(shot.shotNumber, parseInt(e.target.value, 10))}
                         className="cinema-mono text-[10px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded px-1 py-0.5 flex-1"
@@ -913,6 +915,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
         </div>
       </div>
 
+      {canEdit && <ClipTrimPanel key={'trim-' + projectId} projectId={projectId} shots={data.shots} />}
       <TimebasePanel key={'timebase-' + projectId + '-' + data.fps} cut={data} dirty={dirty || !!insertion || !!editingSub || !!trackDrag} />
       <SubtitleSpeedPanel key={projectId} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
       <SubtitleMaskPanel key={JSON.stringify([projectId, data.aspect, data.fps])} aspect={data.aspect}
