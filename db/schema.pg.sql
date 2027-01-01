@@ -925,6 +925,7 @@ ALTER TABLE "project_quality_scores" ADD COLUMN IF NOT EXISTS "narrative" TEXT;
 ALTER TABLE "project_quality_scores" ADD COLUMN IF NOT EXISTS "sample_frames" TEXT;
 ALTER TABLE "project_quality_scores" ADD COLUMN IF NOT EXISTS "suggestions" TEXT;
 ALTER TABLE "project_quality_scores" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "film_receipt" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "tracks_round" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "track_art" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "track_sound" TEXT;

@@ -20,8 +20,11 @@ function recent(rows: AssetRow[]) {
       (a, b) => b.updated_at.localeCompare(a.updated_at) || b.version - a.version || b.id.localeCompare(a.id),
     );
 }
+export function finalAsset(rows: AssetRow[]) {
+  return recent(rows.filter((r) => r.type === 'final_video'))[0];
+}
 export function finalSource(rows: AssetRow[]) {
-  const row = recent(rows.filter((r) => r.type === 'final_video'))[0];
+  const row = finalAsset(rows);
   if (!row) return '';
   const urls = parse(row.media_urls);
   return (

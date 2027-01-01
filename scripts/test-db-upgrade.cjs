@@ -75,7 +75,7 @@ function sqlite() {
       init(path.join(root, 'lib/db.ts'));
       using(file, db => {
         verifyRows(db.prepare(join).all());
-        assert.deepEqual(db.prepare("SELECT status,tracks_round,track_art,track_sound,track_direction FROM project_review_status WHERE project_id='upgrade-project'").get(),{status:'draft',tracks_round:null,track_art:null,track_sound:null,track_direction:null});
+        assert.deepEqual(db.prepare("SELECT status,film_receipt,tracks_round,track_art,track_sound,track_direction FROM project_review_status WHERE project_id='upgrade-project'").get(),{status:'draft',film_receipt:null,tracks_round:null,track_art:null,track_sound:null,track_direction:null});
         assert.deepEqual(db.prepare(oldJob).get(), {state:'queued',short_job:0,notice_read_at:null});
         assert.equal(db.prepare("SELECT model_group FROM stage_models WHERE id='upgrade-prop'").get().model_group,'');
         assert.deepEqual(db.prepare("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'").get(), {appearance:'直发', editions:null, aliases:null});

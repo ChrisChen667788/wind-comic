@@ -339,6 +339,22 @@ async function main() {
       assert.equal((await mark('sound','changes',1)).status,409);
       assert((await approve()).ok);
       console.log('OK parallel art sound and director decision isolation');
+      const confirmation=requireLocal('./app/api/projects/[id]/film-confirmation/route.ts');
+      await assets.createAsset({projectId:parent,type:'final_video',name:'delivery',mediaUrls:[signed]});
+      await assets.createAsset({projectId:parent,type:'script',name:'master',data:{shots:[{shotNumber:1,dialogue:'line',duration:2}]}});
+      const status=async()=> (await confirmation.GET(new Request('http://localhost/',{headers:req().headers}),ep)).json();
+      const inspect=await status();
+      assert.equal(inspect.state,'pending');
+      const sign=()=>confirmation.POST(req('POST',{revision:inspect.revision}),ep);
+      const results=await Promise.all([sign(),sign()]);
+      assert.deepEqual(results.map(r=>r.status).sort(),[200,409]);
+      assert.equal((await status()).state,'valid');
+      await requireLocal('./lib/timeline-tracks.ts').applyTrackEdits(parent,[{trackType:'subtitle',segmentKey:'subtitle-shot-1',startOffsetSec:0.5}]);
+      const changed=await status();
+      assert.equal(changed.state,'changed');
+      assert.equal(changed.film,inspect.film);
+      assert.notEqual(changed.subtitles,inspect.subtitles);
+      console.log('OK film receipt concurrency and subtitle-only invalidation');
       await db.run('DELETE FROM users WHERE id=?',[reviewer.id]);
     } finally {
       await requireLocal('./lib/repos/project-repo.ts').deleteProjectCascade(parent,u.id);

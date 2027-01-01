@@ -294,3 +294,7 @@ npm run -s queue:drill -- --html > queue-drill.html
 ## 导出修改清单
 
 在「评论」页按镜头、状态和责任岗位[筛选未完成的批注并导出 CSV](review-changes.md)。普通评论按需单列。
+
+## 成片签收
+
+项目通过审批后，由本轮审批人[核对成片与字幕版本](film-confirmation.md)。交付前重新核对，防止同一路径下的文件已经被替换。

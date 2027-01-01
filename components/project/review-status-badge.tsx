@@ -7,6 +7,7 @@
  * 嵌在项目页 nav bar 右侧.
  */
 
+import {FilmConfirmation} from './FilmConfirmation';
 import {ParallelReview,reviewAuth} from './ParallelReview';
 import { useEffect, useState, useCallback } from 'react';
 import { CheckCircle as CheckCircle2, Warning as AlertTriangle, CircleNotch as Loader2, PaperPlaneTilt as Send, X as XIcon, Eye, ArrowCounterClockwise as RotateCcw } from '@phosphor-icons/react';
@@ -115,6 +116,7 @@ export function ReviewStatusBadge({ projectId, currentUserId }: ReviewStatusBadg
           )}
         </div>
 
+        {data.status==='approved'&&<FilmConfirmation key={JSON.stringify([projectId,currentUserId,data.updatedAt])} projectId={projectId}/>}
         {data.status==='in_review'&&<ParallelReview onChange={()=>setError(null)} key={projectId+'-'+data.submittedAt} projectId={projectId}/>}
         {/* note 输入 (审阅或 request changes 用) */}
         {(canApprove || canRequestChanges || canWithdraw) && (
