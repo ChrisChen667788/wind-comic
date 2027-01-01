@@ -5,6 +5,10 @@ import type { Locale } from './i18n';
 type Gloss = [string, string, string, string, string];
 const column = { 'zh-TW': 0, en: 1, ja: 2, ko: 3, ru: 4 } as const;
 export const workbenchStrings = {
+  "两份 JSON 需放在同一文件夹。草稿可能含本机路径，分享前请核对。": ["兩份 JSON 需放在同一資料夾。草稿可能含本機路徑，分享前請核對。", "Keep both JSON files in the same folder. Check the draft for local paths before sharing.", "JSONファイル2つを同じフォルダーに置きます。共有前に下書きのローカルパスを確認してください。", "두 JSON 파일을 같은 폴더에 두세요. 공유 전에 초안의 로컬 경로를 확인하세요.", "Сохраните оба JSON в одной папке. Перед отправкой проверьте локальные пути в черновике."],
+  "文件可能包含私有路径。实验 AAF 只含自定义时间线，未验证 Avid 导入。": ["檔案可能含私人路徑。實驗 AAF 只含自訂時間線，未驗證 Avid 匯入。", "Files may contain private paths. Experimental AAF contains only a custom timeline. Import into Avid is unverified.", "ファイルに非公開のパスが含まれる場合があります。試験版AAFは独自タイムラインのみです。Avidへの読み込みは未検証です。", "비공개 경로가 포함될 수 있습니다. 실험용 AAF에는 자체 타임라인만 포함됩니다. Avid 가져오기는 검증되지 않았습니다.", "Файлы могут содержать частные пути. В экспериментальном AAF только собственный формат монтажа. Импорт в Avid не проверен."],
+  "导出 AAF（实验格式）": ["匯出 AAF（實驗格式）", "Export AAF (experimental)", "AAFを書き出す（試験形式）", "AAF 내보내기(실험용)", "Экспорт AAF (экспериментальный формат)"],
+  "专业出片对接 · 时间线交换": ["專業出片對接 · 時間線交換", "Post-production · Timeline interchange", "ポストプロダクション · タイムライン交換", "후반 제작 · 타임라인 교환", "Постпродакшн · Обмен монтажными данными"],
   "WIND COMIC · 邀请审片": ["WIND COMIC · 邀請審片","WIND COMIC · Review invitation","WIND COMIC · 試写への招待","WIND COMIC · 검토 초대","WIND COMIC · Приглашение на просмотр"],
   "上次请求可能已执行。请在本页查询，结果在同一台服务器最多保留 15 分钟。不会自动重试。": ["上次請求可能已執行。可在此查詢，同一部伺服器最多保留結果 15 分鐘。不會自動重試。","The last request may have run. Check here within 15 minutes on the same server. We won't retry automatically.","前回の処理は実行済みの可能性があります。同じサーバーで15分以内に結果を確認してください。自動再試行はしません。","이전 요청이 실행됐을 수 있습니다. 같은 서버에서 15분 이내에 결과를 확인하세요. 자동으로 재시도하지 않습니다.","Возможно, запрос выполнен. Проверьте результат здесь на том же сервере в течение 15 минут. Автоматического повтора не будет."],
   "查询上次结果": ["查詢上次結果","Check last result","前回の結果を確認","이전 결과 확인","Проверить последний результат"],

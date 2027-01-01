@@ -73,8 +73,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     draftContent,
     draftMeta,
     notes: [
-      '剪映 5.9 及以下可直接读(6+ 加密不支持)',
-      'path 为素材本地路径:导入前把素材下载到本地并确保 path 指向本地文件',
+      '按剪映 ≤5.9 社区格式生成，客户端导入未验证',
+      '请先准备本机素材，逐一核对 path 字段，并避免公开原路径',
       '把 draftContent 存为 draft_content.json、draftMeta 存为 draft_meta_info.json,放进剪映草稿文件夹',
       'schema 系社区逆向,首次导入请在剪映里校验时间轴',
     ],
@@ -131,13 +131,21 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const voiceovers: JyAudio[] = [];
   let bgm: { path: string; durationSec?: number } | undefined;
   const skipped: string[] = [];
-  let cursor = 0;
+  // A voice may precede its video in the DB. Resolve against exported video segments only.
+  const pending: { shot: number | null; name: string; path: string; duration?: number }[] = [];
+  const starts = new Map<number, { startUs: number; duration: number } | null>();
+  let cursorUs = 0;
+  let orphanVoices = 0;
+  let ambiguousVoices = 0;
   let inferredSizes = 0;
   const sizes = new Map<string, Awaited<ReturnType<typeof probeStoredSize>>>();
 
   for (const r of rows) {
     const local = toLocalPath(firstUrl(r));
-    const dur = Number(j(r.data)?.duration) || 5;
+    const data = j(r.data);
+    const seconds = Number(r.type === 'shot-audio' ? data?.durationSec ?? data?.duration : data?.duration ?? data?.durationSec);
+    const duration = Number.isFinite(seconds) && seconds > 0 ? seconds : undefined;
+    const dur = duration ?? 5;
     if (!local) { skipped.push(`${r.type}${r.shot_number != null ? ` #${r.shot_number}` : ''}`); continue; }
     if (r.type === 'video') {
       const stored = /[?&]key=[a-f0-9]{16,64}(?:&|$)/i.test(firstUrl(r) || '');
@@ -145,14 +153,26 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       const size = sizes.get(local) ?? sourceSize(j(r.data));
       if (!size) inferredSizes++;
       clips.push({ ...size, name: r.name || `Shot ${r.shot_number ?? clips.length + 1}`, path: local, durationSec: dur });
-      cursor += dur;
+      if (r.shot_number != null) {
+        starts.set(r.shot_number, starts.has(r.shot_number) ? null : { startUs: cursorUs, duration: dur });
+      }
+      cursorUs += Math.round(dur * 1_000_000);
     } else if (r.type === 'shot-audio') {
-      voiceovers.push({ name: r.name, path: local, startSec: 0, durationSec: dur });
+      pending.push({ shot: r.shot_number, name: r.name, path: local, duration });
     } else if (r.type === 'music' && !bgm) {
-      bgm = { path: local, durationSec: cursor || undefined };
+      bgm = { path: local };
     }
   }
 
+  for (const item of pending) {
+    const video = item.shot == null ? undefined : starts.get(item.shot);
+    if (video === undefined) { orphanVoices++; continue; }
+    if (video === null) { ambiguousVoices++; continue; }
+    voiceovers.push({
+      name: item.name, path: item.path, startSec: video.startUs / 1_000_000,
+      durationSec: item.duration ?? video.duration,
+    });
+  }
   if (clips.length === 0) {
     return NextResponse.json({
       error: '没有可导出的成片片段 —— 视频素材未生成,或本地文件已丢失',
@@ -179,10 +199,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       'Content-Disposition': `attachment; filename="${filename}"`,
       // 诚实:把限制随文件一起交出去,而不是只写在代码注释里
       'X-JianYing-Notes': encodeURIComponent(
-        `剪映 ≤5.9 可用(6+ 草稿加密);共 ${clips.length} 镜、配音 ${voiceovers.length} 条${bgm ? '、含 BGM' : ''}` +
-        (inferredSizes ? `;有 ${inferredSizes} 镜缺少源尺寸，按画布尺寸填写` : '') +
-        (skipped.length ? `;已跳过缺本地文件的 ${skipped.length} 项` : '') +
-        ';schema 为社区逆向,导入前请在真剪映验证',
+        `按剪映 ≤5.9 社区格式生成，客户端导入未验证。共 ${clips.length} 镜、配音 ${voiceovers.length} 条${bgm ? '、含 BGM' : ''}` +
+        (inferredSizes ? `。有 ${inferredSizes} 镜缺少源尺寸，按画布尺寸填写` : '') +
+        (orphanVoices ? `。${orphanVoices} 条配音没有对应视频，已跳过` : '') +
+        (ambiguousVoices ? `。${ambiguousVoices} 条配音对应多个视频，已跳过` : '') +
+        (skipped.length ? `。已跳过缺本地文件的 ${skipped.length} 项` : '') +
+        '。字段来自社区逆向，请先在目标剪映客户端验证。原文件可能含私有路径，请勿公开。',
       ),
     },
   });

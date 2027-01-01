@@ -1,10 +1,10 @@
 /**
- * GET /api/projects/[id]/export-aaf · v9.2.0 — 真 AAF 二进制导出 (对接 Avid Media Composer)
+ * GET /api/projects/[id]/export-aaf · v9.2.0 — Wind Comic AAF 交换文件 (CFB 中的自定义 XML 流)
  *
  * 读项目剧本镜头序列 → AAF 组合模型 → 真二进制 CFB 容器 (.aaf), attachment 下载。
  * fps 取项目级格式 (v7.4 project-format), 缺省 24。
  *
- * 与 export-edl (EDL/FCPXML) 并列: AAF 给 Avid; EDL/FCPXML 给 DaVinci/Premiere。
+ * 仅交换自定义时间线清单。请在目标剪辑软件内单独试导入。
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -113,7 +113,12 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const audit = auditAssetsForExport(auditRows as any);
 
   const title = (script.title || `Wind Comic ${projectId.slice(0, 8)}`).toString().slice(0, 64);
-  const aaf = buildAAF(shots, fps, title, audio);
+  let aaf: Buffer;
+  try { aaf = buildAAF(shots, fps, title, audio); }
+  catch (e) {
+    if (e instanceof RangeError) return NextResponse.json({ error: '交换清单过长，请按集拆分。' }, { status: 422 });
+    throw e;
+  }
 
   return new Response(new Uint8Array(aaf), {
     headers: {

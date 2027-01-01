@@ -98,3 +98,33 @@ it('横屏素材导出到竖屏画布时保留原始宽高，未知尺寸提示�
   expect(draft.materials.videos[0]).toMatchObject({ width: 1920, height: 1080 });
   expect(draft.materials.videos[1]).toMatchObject({ width: 720, height: 1280 });
 });
+
+it('按导出后的实际镜位排列配音，使用逐镜音频真实时长，孤立音频不挤到片头',async()=>{
+ const id=project('16:9');
+ for(const n of [1,2,3,4]){
+  await createAsset({projectId:id,type:'shot-audio',name:'voice '+n,shotNumber:n,data:{durationSec:n/4},persistentUrl:'/tmp/'+id+'-vo-'+n+'.mp3'});
+ }
+ for(const n of [1,2,3]){
+  await createAsset({projectId:id,type:'video',name:'clip '+n,shotNumber:n,data:{duration:n===1?1.55:3},persistentUrl:n===2?'https://example.invalid/unavailable.mp4':'/tmp/'+id+'-shot-'+n+'.mp4'});
+ }
+ const response=await jianyingGET(new NextRequest('http://localhost/export'),params(id));
+ expect(response.status).toBe(200);
+ const draft=await response.json();
+ expect(draft.materials.audios.map((s:{name:string})=>s.name)).toEqual(['voice 1','voice 3']);
+ expect(draft.tracks[1].segments.map((s:{target_timerange:unknown})=>s.target_timerange)).toEqual([{start:0,duration:250000},{start:1550000,duration:750000}]);
+ expect(decodeURIComponent(response.headers.get('X-JianYing-Notes')||'')).toContain('2 条配音没有对应视频');
+});
+
+it('有重复镜号时保留视频并跳过歧义配音，避免猜测位置',async()=>{
+ const id=project('16:9');
+ for(const version of [1,2]){
+  await createAsset({projectId:id,type:'video',name:'take '+version,shotNumber:7,version,data:{duration:3},persistentUrl:'/tmp/'+id+'-'+version+'.mp4'});
+ }
+ await createAsset({projectId:id,type:'shot-audio',name:'voice',shotNumber:7,data:{duration:2},persistentUrl:'/tmp/'+id+'.mp3'});
+ const response=await jianyingGET(new NextRequest('http://localhost/export'),params(id));
+ expect(response.status).toBe(200);
+ const draft=await response.json();
+ expect(draft.materials.videos).toHaveLength(2);
+ expect(draft.materials.audios).toEqual([]);
+ expect(decodeURIComponent(response.headers.get('X-JianYing-Notes')||'')).toContain('1 条配音对应多个视频');
+});

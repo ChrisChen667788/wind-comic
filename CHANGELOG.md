@@ -165,6 +165,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Transition handles · 短镜头转场前检查可用帧 | [v14.127.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.127.0) | [Resolve transitions with insufficient handles](docs/clip-trim.md) [Linux dissolve fix · Linux 短镜头叠化修复](https://github.com/ChrisChen667788/wind-comic/tree/v14.127.1) |
 | Source color · 合成前核对色彩范围 | [v14.128.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.128.0) | [Check color range before joining clips](docs/clip-trim.md) |
 | Render recovery · 继续被中断的离线渲染 | [v14.129.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.129.0) | [Resume a render using verified segments](docs/offline-render.md) |
+| Timeline exchange · 对照剪映草稿和 AAF 交换文件 | [v14.130.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.130.0) | [Inspect exchange files and relink sources](docs/exchange-check.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

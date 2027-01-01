@@ -14,6 +14,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
  * 注: 示波器需同源素材像素; 跨域外链图无法读 ImageData 时给出提示。
  */
 
+import { ExchangeCheck } from './exchange-check';
 import { CharacterCardPanel } from './character-card-panel';
 import { RecastPanel } from './recast-panel';
 import { CastDriftPanel } from './cast-drift-panel';
@@ -232,12 +233,12 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
 
       {/* 出片对接 */}
       <div className="cinema-card !p-4">
-        <div className="cinema-eyebrow mb-2 flex items-center gap-1.5"><FileDown size={13} className="text-[var(--monitor-blue)]" /> {uiText("专业出片对接 · DaVinci / Premiere / Avid")}</div>
+        <div className="cinema-eyebrow mb-2 flex items-center gap-1.5"><FileDown size={13} className="text-[var(--monitor-blue)]" /> {uiText("专业出片对接 · 时间线交换")}</div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => download('edl')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 EDL (CMX3600)")}</button>
           <button onClick={() => download('fcpxml')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 FCP7 XML")}</button>
-          <button onClick={() => download('aaf')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 AAF (Avid)")}</button>
-          <span className="cinema-mono text-[10px] opacity-50 self-center">{uiText("含镜头时长 + 素材路径, 按项目帧率生成时间码")}</span>
+          <button onClick={() => download('aaf')} className="cinema-btn-ghost !text-[11px]"><FileDown size={13} /> {uiText("导出 AAF（实验格式）")}</button>
+          <span className="cinema-mono text-[10px] opacity-50 self-center">{uiText("文件可能包含私有路径。实验 AAF 只含自定义时间线，未验证 Avid 导入。")}</span>
         </div>
 
         {/* v12.349:剪映(国内二剪主力)。单独一行 —— 它产出两个文件、且有版本限制,
@@ -252,9 +253,10 @@ export function MonitorTab({ projectId, storyboards = [] }: { projectId: string;
             <FileDown size={13} /> {jyBusy ? uiText("生成中…") : uiText("导出剪映草稿(2 个文件)")}
           </button>
           <span className="cinema-mono text-[10px] opacity-50">
-            {uiText("两个 json 放进剪映草稿目录同一文件夹 · 仅剪映 5.9 及以下可读(6.0 起草稿加密)")}
+            {uiText("两份 JSON 需放在同一文件夹。草稿可能含本机路径，分享前请核对。")}
           </span>
         </div>
+        <ExchangeCheck key={projectId} />
         {jyNote && (
           <div role="status" className="cinema-mono text-[10px] opacity-70 mt-2 leading-relaxed">
             {jyNote}
