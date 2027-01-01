@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TransitionPanel, type JoinInput } from './transition-panel';
 import { ClipSpeedPanel } from './clip-speed-panel';
 import type { SpeedPlan, SpeedSnapshot } from '@/lib/clip-speed';
+import { describeClipColor } from '@/lib/clip-color';
 import { rates } from '@/lib/edit-timebase';
 import { rightsUses, useLabels, type RightsUse } from '@/lib/asset-rights';
 import { trimSnap, validRange, type ClipRange, type TrimSource, type TrimPreview } from '@/lib/clip-trim';
@@ -271,6 +272,17 @@ export function ClipTrimPanel({
               {rates[preview.rate]} fps · 原片 {preview.frames} 帧 · 保留 {range.end - range.start} 帧 ·{' '}
               {(((range.end - range.start) * d) / n).toFixed(3)} 秒 · {preview.sound ? '带原声' : '无音轨'}
             </p>
+            <div className="space-y-1 rounded-lg border border-white/10 p-2">
+              <p className="font-semibold text-white">原片色彩</p>
+              <p>{describeClipColor(preview.color).details}</p>
+              <p className="text-white/70">来自文件标记。项目出图设置不会改变这些读数。</p>
+              {!describeClipColor(preview.color).complete && (
+                <p className="text-amber-200">缺少完整标记，请向素材提供方确认来源。</p>
+              )}
+              {describeClipColor(preview.color).hdr && (
+                <p className="text-amber-200">检测到 HDR。预览不能用于调色验收，建议先完成动态范围映射。</p>
+              )}
+            </div>
             <div className="space-y-2 rounded-lg bg-white/5 p-2">
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" className={button} onClick={() => act('proxy')}>

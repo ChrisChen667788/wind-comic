@@ -4,7 +4,13 @@ import type { EditRate } from './edit-timebase';
 
 export const boundaryChoices = { shorten: '缩短叠化', hold: '补帧叠化', cut: '改为硬切' } as const;
 export type BoundaryChoice = keyof typeof boundaryChoices;
-export type BoundaryRequest = { left: ClipRange; right: ClipRange; frames: number; choice: BoundaryChoice };
+export type BoundaryRequest = {
+  left: ClipRange;
+  right: ClipRange;
+  frames: number;
+  choice: BoundaryChoice;
+  mapFull?: boolean;
+};
 export function boundaryPlan(request: BoundaryRequest, a: number, b: number, rate: EditRate) {
   if (
     !request ||

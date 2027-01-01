@@ -1,3 +1,4 @@
+import { planClipColor, describeClipColor } from './clip-color';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises';
@@ -26,6 +27,10 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
       b = await probe(1, right);
     if (a.rate !== b.rate || a.width !== b.width || a.height !== b.height)
       throw new TrimFailure('请选择相同分辨率和帧率的两段原片。');
+    const colors = planClipColor(a.color, b.color);
+    if (!colors.allowed) throw new TrimFailure(colors.reason);
+    if (colors.convert && request?.mapFull !== true)
+      throw new TrimFailure('请先确认将全范围转换为 BT.709 视频范围。', 400);
     const rate = a.rate;
     const plan = boundaryPlan(request, a.frames, b.frames, rate);
     if (!plan) throw new TrimFailure('请检查两段范围、叠化帧数和总时长。', 400);
@@ -48,7 +53,13 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
       const freeze = overlap
         ? ',tpad=start_mode=clone:start=' + (i ? pad : 0) + ':stop_mode=clone:stop=' + (i ? 1 : pad + 1)
         : '';
-      const normalize = ',setsar=1,format=yuv444p,settb=1/(' + rate + '),setpts=N';
+      const source = i ? b.color : a.color;
+      const convert = colors.known
+        ? ',scale=in_range=' +
+          (source.range === 'pc' ? 'pc' : 'tv') +
+          ':out_range=tv:in_color_matrix=bt709:out_color_matrix=bt709'
+        : '';
+      const normalize = convert + ',setsar=1,format=yuv444p,settb=1/(' + rate + '),setpts=N';
       const cfr = overlap ? ',fps=' + rate + ',trim=end_frame=' + (r.end - r.start + pad) : '';
       filters.push(
         '[' +
@@ -134,6 +145,9 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
         'libx264',
         '-threads',
         '2',
+        ...(colors.known
+          ? ['-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv']
+          : []),
         '-pix_fmt',
         'yuv420p',
         '-preset',
@@ -151,6 +165,12 @@ export async function joinShots(left: Media, right: Media, request: BoundaryRequ
     if ((await stat(dest)).size > 48 * 1024 * 1024)
       throw new TrimFailure('转场片段超过 48 MiB，请缩短两侧范围。');
     const check = await probeTrimVideo(dest, signal);
+    if (
+      colors.known
+        ? !describeClipColor(check.color).known || check.color.range !== 'tv'
+        : check.color.primaries || check.color.transfer || check.color.range || check.color.matrix
+    )
+      throw new TrimFailure('输出色彩标记与确认的处理方式不符，已停止下载。');
     if (
       check.frames !== output ||
       check.rate !== rate ||

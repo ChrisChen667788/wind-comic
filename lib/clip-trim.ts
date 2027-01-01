@@ -1,8 +1,9 @@
+import type { ClipColor } from './clip-color';
 import type { EditRate } from './edit-timebase';
 export type TrimSource = { ref: string; revision: string; shot: number; slot: number; issue: string };
 export type TrimInfo = { frames: number; rate: EditRate; sound: boolean; stamp: string };
 export type ClipRange = { start: number; end: number };
-export type TrimPreview = TrimInfo & ClipRange & { first: string; last: string };
+export type TrimPreview = TrimInfo & ClipRange & { first: string; last: string; color: ClipColor };
 export function validRange(input: unknown, total: number): input is ClipRange {
   const r = input as ClipRange;
   return (

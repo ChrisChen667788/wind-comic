@@ -1,4 +1,5 @@
 'use client';
+import { planClipColor, describeClipColor } from '@/lib/clip-color';
 import { useEffect, useRef, useState } from 'react';
 import {
   boundaryChoices,
@@ -37,6 +38,7 @@ export function TransitionPanel({
   const [limit, changeLimit] = useState(0);
   const [frames, setFrames] = useState(6);
   const [choice, choose] = useState<BoundaryChoice>('shorten');
+  const [mapFull, confirmRange] = useState(false);
   const [error, fail] = useState('');
   const [busy, setBusy] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -44,14 +46,21 @@ export function TransitionPanel({
   const next = allowed.find((s) => s.ref === ref);
   if (!next) return null;
   const { revision, shot } = next;
-  const join = { left: range, right: { start: 0, end: limit }, choice, frames };
+  const join = { left: range, right: { start: 0, end: limit }, choice, frames, mapFull };
   const plan = right ? boundaryPlan(join, left.frames, right.frames, left.rate) : null;
-  const blocked = !ready || !plan || (choice === 'shorten' && !plan.overlap);
+  const colors = right ? planClipColor(left.color, right.color) : null;
+  const blocked =
+    !colors?.allowed ||
+    (colors.convert && !mapFull) ||
+    !ready ||
+    !plan ||
+    (choice === 'shorten' && !plan.overlap);
   async function read() {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
     show(null);
+    confirmRange(false);
     fail('');
     setBusy(true);
     try {
@@ -78,7 +87,8 @@ export function TransitionPanel({
     <details className="min-w-0 space-y-3 rounded-lg border border-white/15 p-3">
       <summary className="cursor-pointer font-semibold text-white">转场检查 · 两镜拼接</summary>
       <p>
-        前镜使用上面保留的范围，后一镜从第 0 帧开始。两镜需同帧率、同尺寸。下载带原声的独立片段，不覆盖成片。
+        前镜使用上面保留的范围，后一镜从第 0
+        帧开始。两镜需同帧率、同尺寸。下载独立片段，有原声时一并处理。已有成片保持不变。
       </p>
       <label className="block">
         后一镜
@@ -123,6 +133,25 @@ export function TransitionPanel({
               {right.frames} 帧
             </div>
           </div>
+          {colors && (
+            <div className="space-y-1 rounded border border-white/15 p-2">
+              <p className="font-medium">拼接色彩核对</p>
+              <p>前镜 · {describeClipColor(left.color).details}</p>
+              <p>后镜 · {describeClipColor(right.color).details}</p>
+              <p
+                className={colors.allowed && colors.known ? 'text-cyan-200' : 'text-amber-200'}
+                role="status"
+              >
+                {colors.reason}
+              </p>
+              {colors.convert && (
+                <label className="flex min-h-10 items-center gap-2">
+                  <input type="checkbox" checked={mapFull} onChange={(e) => confirmRange(e.target.checked)} />
+                  确认转换全范围片段
+                </label>
+              )}
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <label className="min-w-0">
               后一镜保留帧数

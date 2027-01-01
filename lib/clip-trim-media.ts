@@ -1,3 +1,4 @@
+import { readClipColor } from './clip-color';
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -31,7 +32,7 @@ export async function probeTrimVideo(file: string, signal?: AbortSignal) {
       '-v',
       'error',
       '-show_entries',
-      'stream=codec_type,width,height,avg_frame_rate,r_frame_rate,time_base,start_time,duration,sample_rate,channels',
+      'stream=codec_type,width,height,pix_fmt,color_range,color_space,color_transfer,color_primaries,avg_frame_rate,r_frame_rate,time_base,start_time,duration,sample_rate,channels',
       '-of',
       'json',
       ...source(file),
@@ -105,6 +106,7 @@ export async function probeTrimVideo(file: string, signal?: AbortSignal) {
   return {
     rate,
     frames: pts.length,
+    color: readClipColor(v),
     width: Number(v.width),
     height: Number(v.height),
     sound: !!a,
@@ -126,7 +128,7 @@ export async function trimLocal(
   try {
     const input = join(dir, 'source.mp4');
     await writeFile(input, bytes, { mode: 0o600, signal });
-    const { rate, sound, frames } = await probeTrimVideo(input, signal);
+    const { rate, sound, frames, color } = await probeTrimVideo(input, signal);
     const info: TrimInfo = { rate, sound, frames, stamp };
     const range = request.range === undefined ? { start: 0, end: frames } : request.range;
     if (!validRange(range, frames)) throw new TrimFailure('请保留至少一帧，且不要超出原片。', 400);
@@ -177,7 +179,7 @@ export async function trimLocal(
       const jpeg = async (n: number) =>
         'data:image/jpeg;base64,' + (await readFile(join(dir, 'frame' + n + '.jpg'))).toString('base64');
       const first = await jpeg(1);
-      return { ...info, start, end, first, last: end === start + 1 ? first : await jpeg(2) };
+      return { ...info, color, start, end, first, last: end === start + 1 ? first : await jpeg(2) };
     }
     const [n, d] = rate.split('/').map(Number);
     const seconds = (f: number) => ((f * d) / n).toFixed(9);
