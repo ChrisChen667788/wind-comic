@@ -16,7 +16,7 @@ type Copy =
   | { state: 'external' | 'missing' | 'too-large' | 'unsupported' };
 
 // Feed only recognized, local media to the decoders. Do not preserve original filenames, metadata or chapters.
-async function clean(input: Buffer, signal?: AbortSignal): Promise<Copy> {
+export async function cleanHandoffMedia(input: Buffer, signal?: AbortSignal): Promise<Copy> {
   const tag = input.toString('ascii', 0, 4);
   const image =
     input.subarray(0, 3).equals(Buffer.from([255, 216, 255])) ||
@@ -121,7 +121,7 @@ export async function copyHandoffMedia(url: string, signal?: AbortSignal): Promi
   const input = await readLocalMedia(url, signal);
   if (input.state !== 'ready') return input;
   try {
-    const out = await clean(input.bytes, signal);
+    const out = await cleanHandoffMedia(input.bytes, signal);
     if (out.state === 'ready' && out.bytes.length > handoffLimits.single) return { state: 'too-large' };
     return out;
   } catch {

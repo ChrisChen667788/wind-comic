@@ -1175,6 +1175,22 @@ async function main() {
       await choose(accept);
       const payload={...accept,action:'export',sequence:2,revision:2};
       assert.deepEqual((await choose(payload)).card.target,goal);
+      {
+        const {makeChannelPackage}=requireLocal('./lib/repos/channel-package.ts');
+        const {unzipSync}=requireLocal('fflate');
+        const {note,...args}=payload;
+        const delivery=await makeChannelPackage(id,kit.id,{...args,action:'package'});
+        const bundle=unzipSync(delivery.zip);
+        const receipt=JSON.parse(Buffer.from(bundle['manifest.json']).toString());
+        assert.deepEqual(receipt.target,goal);
+        assert.equal(receipt.video.durationMs,1000);
+        assert.equal(receipt.approvedSha256,film.digest);
+        assert.deepEqual([receipt.video.width,receipt.video.height],[320,180]);
+        assert.equal(receipt.video.streams[0].packets,24);
+        assert.equal((await sharp(bundle[receipt.thumbnail.file]).metadata()).format,'jpeg');
+        assert.equal(Object.keys(bundle).length,3);
+        console.log('OK channel package measured store edition, MP4 and JPEG');
+      }
       await choose({...payload,action:'withdraw',note:'correction'});
       await assert.rejects(choose(payload),VersionChanged);
       {

@@ -77,7 +77,7 @@ export function ClientVersions({ projectId, kit }: Props) {
     pick(0);
     bump((n) => n + 1);
   }
-  async function act(action: Decision | 'export') {
+  async function act(action: Decision | 'export' | 'package') {
     if (!report || sending.current) return;
     const ac = new AbortController();
     sending.current = ac;
@@ -88,7 +88,7 @@ export function ClientVersions({ projectId, kit }: Props) {
         action === 'submit'
           ? { target: goal, stamp: film?.stamp }
           : { slot: selected?.slot, sequence: selected?.sequence, stamp: selected?.film.stamp };
-      const res = await fetch(url, {
+      const res = await fetch(action === 'package' ? url.replace(/versions$/, 'channel') : url, {
         method: 'POST',
         signal: ac.signal,
         headers: { 'Content-Type': 'application/json' },
@@ -97,9 +97,31 @@ export function ClientVersions({ projectId, kit }: Props) {
           kitId: kit.id,
           revision: report.revision,
           ...selection,
-          ...(action !== 'export' ? { note } : {}),
+          ...(action !== 'export' && action !== 'package' ? { note } : {}),
         }),
       });
+      if (action === 'package' && res.ok) {
+        const name = res.headers.get('content-disposition')?.match(/filename="([a-z0-9-]+[.]zip)"/)?.[1];
+        if (
+          !selected ||
+          !name ||
+          res.headers.get('content-type') !== 'application/zip' ||
+          res.headers.get('x-wind-source') !== selected.film.digest ||
+          res.headers.get('x-wind-version') !== String(selected.sequence)
+        )
+          throw new Error();
+        const blob = await res.blob();
+        if (ac.signal.aborted) return;
+        if (!blob.size) throw new Error();
+        const href = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = href;
+        a.download = name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(href), 30000);
+        say('已请求下载发行包。请解压后按清单核对成片和缩略图。');
+        return;
+      }
       const data = await res.json();
       if (ac.signal.aborted) return;
       if (!res.ok) {
@@ -147,6 +169,7 @@ export function ClientVersions({ projectId, kit }: Props) {
         if (e.target === e.currentTarget) {
           expand(e.currentTarget.open);
           if (!e.currentTarget.open) {
+            sending.current?.abort();
             update(undefined);
             pick(0);
           }
@@ -343,6 +366,27 @@ export function ClientVersions({ projectId, kit }: Props) {
                 </button>
               )}
             </div>
+            {current && selected?.action === 'approve' && (
+              <div className="space-y-2 rounded-lg border border-white/15 p-3 [overflow-wrap:anywhere]">
+                <b>渠道发行包 · 第 {selected.sequence} 版</b>
+                <p>{label(selected)}</p>
+                <p>
+                  {selected.film.width} × {selected.film.height} · {selected.film.milliseconds / 1000} 秒
+                </p>
+                <p>
+                  含去除容器备注的 MP4、画面缩略图和交付明细。请先确认成片中可见、可听的内容允许对外提供。
+                </p>
+                <p>支持本地 H.264 单视频轨 MP4，最多一条 AAC 音轨，文件不超过 48 MiB。只下载到本机。</p>
+                <button
+                  type="button"
+                  className={btn}
+                  disabled={busy || report.pending > 0}
+                  onClick={() => act('package')}
+                >
+                  {busy ? '正在核对…' : '下载渠道发行包'}
+                </button>
+              </div>
+            )}
             <details>
               <summary className="cursor-pointer">逐次登记记录（{report.events.length}）</summary>
               <ol className="max-h-48 space-y-2 overflow-y-auto py-2 [overflow-wrap:anywhere]">

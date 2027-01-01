@@ -1188,3 +1188,130 @@ it('requires per-shot attestation, excludes private references and invalidates a
     await rm(temp, { recursive: true, force: true });
   }
 }, 60000);
+
+import { POST as channelPost } from '@/app/api/projects/[id]/brand-kits/[kitId]/channel/route';
+import { makeChannelPackage } from '@/lib/repos/channel-package';
+import { createHash as channelHash } from 'node:crypto';
+it.each([0, 1, 2])(
+  'delivers approved H264 media with checked timing or rejects extra audio (AAC tracks %i)',
+  async (sound) => {
+    const a = await setup(),
+      kit = await a.add();
+    const ctx = { params: Promise.resolve({ id: a.id, kitId: kit.id }) };
+    const read = async () =>
+      (await (await versionGet(new Request('http://localhost'), ctx)).json()) as ClientVersionReport;
+    const decide = (payload: unknown) => versionPost(a.post(payload), ctx);
+    const send = (payload: unknown) => channelPost(a.post(payload), ctx);
+    const dir = await mkdtemp(join(tmpdir(), 'channel-test-'));
+    const digest = (v: Uint8Array) => channelHash('sha256').update(v).digest('hex');
+    try {
+      const file = join(dir, 'internals.mp4');
+      await runFfmpeg([
+        '-nostdin',
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=180x320:rate=25:duration=2',
+        ...(sound ? ['-f', 'lavfi', '-i', 'anullsrc=r=48000:cl=stereo', '-t', '2', '-c:a', 'aac'] : []),
+        ...(sound === 2 ? ['-map', '0:v:0', '-map', '1:a:0', '-map', '1:a:0'] : []),
+        '-c:v',
+        'libx264',
+        '-threads',
+        '2',
+        '-metadata',
+        'comment=internal-private-metadata',
+        '-metadata:s:v:0',
+        'handler_name=private title',
+        file,
+      ]);
+      const input = await readFile(file);
+      expect(input.includes('internal-private-metadata')).toBe(true);
+      await createAsset({
+        projectId: a.id,
+        type: 'final_video',
+        name: 'internal',
+        data: { brandRun: { ...kit, run: 'channel-run' } },
+        mediaUrls: [serveFilePathUrl(file)],
+      });
+      for (const r of (await a.load()).rights.rows.filter((r) => r.state !== 'ok'))
+        expect(await setRights(a.id, { ...r, source: 'private', scope: 'commercial', expires: '' })).toBe(
+          200,
+        );
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+      const { film } = await read();
+      const market = { market: '日本', channel: 'feed', language: 'ja', limit: 3, aspect: '9:16' };
+      const select = { kitId: kit.id, stamp: film!.stamp };
+      expect(
+        (await decide({ ...select, revision: 0, target: market, action: 'submit', note: 'private drafts' }))
+          .status,
+      ).toBe(200);
+      const slot = (await read()).events[0].slot;
+      const choice = { ...select, revision: 1, sequence: 1, slot };
+      expect((await send({ ...choice, action: 'package' })).status).toBe(409);
+      expect((await decide({ ...choice, action: 'approve', note: 'private review' })).status).toBe(200);
+      const req = { ...choice, revision: 2, sequence: 2, action: 'package' };
+      actor.sub = a.viewer;
+      expect((await send(req)).status).toBe(403);
+      actor.sub = a.owner;
+      expect((await send({ ...req, target: { ...market, market: '韩国' } })).status).toBe(400);
+      expect((await send({ ...req, slot: 'other' })).status).toBe(409);
+      expect((await send({ ...req, action: 'withdraw' })).status).toBe(400);
+      const res = await send(req);
+      if (sound === 2) {
+        expect(res.status).toBe(422);
+        expect(res.headers.get('content-type')).toContain('application/json');
+        expect(await res.text()).not.toMatch(/private|internal|tmpdir|mp4[.]/);
+        return;
+      }
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('application/zip');
+      expect(res.headers.get('x-wind-source')).toBe(digest(input));
+      expect(res.headers.get('cache-control')).toContain('no-store');
+      const archive = new Uint8Array(await res.arrayBuffer());
+      const files = unzipSync(archive);
+      const manifest = JSON.parse(Buffer.from(files['manifest.json']).toString('utf8'));
+      expect(manifest.target).toEqual(market);
+      expect(manifest.approvedSha256).toBe(digest(input));
+      expect(manifest.video).toMatchObject({ width: 180, height: 320, durationMs: 2000 });
+      expect(manifest.video.streams.map((s: { codec: string }) => s.codec)).toEqual(
+        sound ? ['h264', 'aac'] : ['h264'],
+      );
+      expect(manifest.video.streams[0].packets).toBe(50);
+      expect(Object.keys(files).sort()).toEqual(
+        [manifest.video.file, manifest.thumbnail.file, 'manifest.json'].sort(),
+      );
+      expect(manifest.video.file).toMatch(/^feed-ja-9x16-v2-[a-f0-9]{10}[.]mp4$/);
+      for (const d of [manifest.video, manifest.thumbnail]) expect(digest(files[d.file])).toBe(d.sha256);
+      expect(await sharp(files[manifest.thumbnail.file]).metadata()).toMatchObject({
+        width: 180,
+        height: 320,
+        format: 'jpeg',
+      });
+      expect(Buffer.from(archive).includes('private')).toBe(false);
+      expect(JSON.stringify(manifest)).not.toMatch(/serve-file|internal|https:|tmpdir/);
+      expect((await readFile(file)).equals(input)).toBe(true);
+      await rm(file);
+      expect((await send(req)).status).toBe(409);
+      await writeFile(file, Buffer.concat([input, Buffer.from('changed')]));
+      expect((await send(req)).status).toBe(409);
+      await writeFile(file, input);
+      let checks = 0;
+      await expect(
+        makeChannelPackage(a.id, kit.id, req, undefined, async () => {
+          if (++checks === 2)
+            expect((await decide({ ...req, action: 'withdraw', note: '暂停交付' })).status).toBe(200);
+          return true;
+        }),
+      ).rejects.toBeInstanceOf(VersionChanged);
+      expect(checks).toBe(2);
+      expect((await send(req)).status).toBe(409);
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  },
+  60000,
+);
