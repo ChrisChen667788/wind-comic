@@ -1,3 +1,4 @@
+import { shotIdentity } from './lip-targets';
 /**
  * lib/lipsync-plan (v9.6.1) — 阶段十六 T1 配音口型:口型(viseme)关键帧轨 + 可对齐度评分。
  *
@@ -35,7 +36,7 @@ export interface VisemeKeyframe {
 /** 一句对白的最小形状(API 层把 ScriptShot 映射成它,lib 保持纯)。 */
 export interface DialogueLine {
   shotNumber: number;
-  /** 说话人(约定 characters[0]) */
+  /** 明确的说话人，未知时不猜测 */
   speaker?: string;
   text: string;
   /** 该镜在成片时间轴上的起止(秒);缺省则用估时窗 [0, est] */
@@ -47,6 +48,7 @@ export interface DialogueLine {
   speed?: number;
   /** 该镜在场角色,用于判断说话人是否在画面 */
   onScreen?: string[];
+  uncertain?: boolean;
 }
 
 const CJK = /[一-鿿㐀-䶿]/;
@@ -163,6 +165,7 @@ export function scoreLineAlignment(line: DialogueLine): LineAlignment {
   const durationFits = !hadExplicitWindow ? true : speechLen <= windowLen * 1.15;
 
   let score = 100;
+  if (line.uncertain) { score -= 50; issues.push('说话人不明确，请先核对角色和台词。'); }
   if (!speakerOnScreen) { score -= 50; issues.push(`说话人「${speaker}」不在画面 —— 画外音无脸可对口型(可改为出镜或转旁白)`); }
   if (!faceVisible) { score -= 30; issues.push(`景别「${shotSize}」过远 —— 脸太小,口型对不上(建议补一镜 MCU/CU)`); }
   if (!durationFits) { score -= 20; issues.push(`台词约 ${speechLen}s 超过镜头窗 ${round2(windowLen)}s —— 口型会被截断(放慢语速 / 加长镜头 / 拆句)`); }
@@ -295,7 +298,7 @@ export function lipSyncReshootHints(plan: LipSyncPlan, opts: { maxShots?: number
 
 /**
  * 把分镜数组映射成对白行(顺序累加镜头时间窗)。type-only 引 ScriptShot,client 安全。
- * 说话人取 characters[0];onScreen 取整 characters;窗用 duration 顺序累加(缺省每镜 3s)。
+ * 多人镜不默认选第一位，画外音不指定脸。窗用 duration 顺序累加(缺省每镜 3s)。
  */
 export function dialogueLinesFromShots(shots: ScriptShot[]): DialogueLine[] {
   const list = Array.isArray(shots) ? shots : [];
@@ -307,15 +310,16 @@ export function dialogueLinesFromShots(shots: ScriptShot[]): DialogueLine[] {
     cursor += dur;
     const text = (s.dialogue || '').trim();
     if (!text) continue; // 只收有对白的镜
-    const chars = Array.isArray(s.characters) ? s.characters : [];
+    const {cast, speaker, outside, unknown} = shotIdentity(s);
     out.push({
       shotNumber: s.shotNumber,
-      speaker: chars[0],
+      speaker: unknown ? undefined : speaker,
       text,
       startSec: start,
       endSec: start + dur,
       shotSize: s.shotSize,
-      onScreen: chars,
+      onScreen: outside ? [] : cast,
+      uncertain: unknown,
     });
   }
   return out;

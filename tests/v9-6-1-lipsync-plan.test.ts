@@ -121,7 +121,7 @@ describe('v9.6.1 · dialogueLinesFromShots', () => {
     const lines = dialogueLinesFromShots(shots);
     expect(lines).toHaveLength(2);
     expect(lines[0]).toMatchObject({ shotNumber: 1, speaker: 'X', startSec: 0, endSec: 2 });
-    expect(lines[1]).toMatchObject({ shotNumber: 3, speaker: 'Y', startSec: 5, endSec: 7 }); // 累加跳过的 3s
+    expect(lines[1]).toMatchObject({ shotNumber: 3, speaker: undefined, uncertain: true, startSec: 5, endSec: 7 }); // 累加跳过的 3s
     expect(lines[1].onScreen).toEqual(['Y', 'Z']);
   });
   it('容错空输入', () => {

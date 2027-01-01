@@ -10,6 +10,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Microphone, Play, Stop, ArrowsClockwise, FilmSlate, CircleNotch, SpeakerHigh, Waveform } from '@phosphor-icons/react';
 import { lipSyncReshootHints } from '@/lib/lipsync-plan';
 import { rmsEnvelope, scoreLipAudioAlignment, autoAlignVisemes, shiftVisemeTrack } from '@/lib/lipsync-align';
+import { LipTargetReview } from './lip-target-review';
+import { matchesApproval,type LipApproval,type LipTarget } from '@/lib/lip-targets';
 import { LipSyncBatchPanel } from './lipsync-batch-panel';
 import { PronunciationPanel } from './PronunciationPanel';
 import { VoiceShelf } from './voice-shelf';
@@ -62,38 +64,46 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
   const rafRef = useRef<number | null>(null);
   const startRef = useRef<number>(0);
 
+  const [targetError,setTargetError]=useState(false);
+  const [refresh,setRefresh]=useState(0);
+  const [targets,setTargets]=useState<LipTarget[]>([]);
+  const [canSpend,setCanSpend]=useState(false);
+  const [approvals,setApprovals]=useState<LipApproval[]>([]);
+  function reloadTargets(){
+    setApprovals([]);setAlignResult(null);setRenderMsg(null);setTargets([]);setRefresh(r=>r+1);
+  }
+
   useEffect(() => {
     let alive = true;
+    setApprovals([]);setTargets([]);setCanSpend(false);setAlignResult(null);setRenderMsg(null);audioUrlsRef.current.clear();
     (async () => {
       try {
         const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lipsync`);
         const body = await res.json();
         if (alive && res.ok) {
+          setTargetError(false);
           const p = body.plan as LipSyncPlan;
           setPlan(p);
+          const current: LipTarget[] = body.targets||[];
+          setTargets(current);
+          setCanSpend(body.canSpend===true);
+          audioUrlsRef.current = new Map(current.filter(t=>t.audio).map(t=>[t.shot,t.audio!]));
           setSelShot(p.weakest?.shotNumber ?? p.perLine[0]?.shotNumber ?? null);
-        }
-      } catch { /* 静默:增强信息 */ }
+        } else if(alive) setTargetError(true);
+      } catch { if(alive) setTargetError(true); }
       try {
         const er = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lipsync/render`);
         const eb = await er.json();
         if (alive && er.ok) setEngine({ configured: !!eb.configured, hint: eb.hint });
       } catch { /* 静默 */ }
-      try {
-        const sr = await fetch(`/api/projects/${encodeURIComponent(projectId)}/shot-audio`);
-        const sb = await sr.json();
-        if (alive && sr.ok && Array.isArray(sb.shots)) {
-          const m = new Map<number, string>();
-          for (const s of sb.shots) if (s.audioUrl) m.set(s.shotNumber, s.audioUrl);
-          audioUrlsRef.current = m;
-        }
-      } catch { /* 静默 */ }
     })();
     return () => { alive = false; if (rafRef.current) cancelAnimationFrame(rafRef.current); };
-  }, [projectId]);
+  }, [projectId,refresh]);
 
   const selected = plan?.perLine.find((l) => l.shotNumber === selShot) || plan?.perLine[0] || null;
 
+  const target=targets.find(t=>t.shot===selected?.shotNumber);
+  const approval=target && approvals.find(a=>matchesApproval(target,a));
   const stop = useCallback(() => {
     if (rafRef.current) cancelAnimationFrame(rafRef.current);
     rafRef.current = null;
@@ -117,12 +127,12 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
   }, [selected]);
 
   const renderLipSync = useCallback(async (visemesOverride?: VisemeKeyframe[]) => {
-    if (!selected) return;
+    if (!selected || !approval) return;
     setRendering(true); setRenderMsg(null);
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/lipsync/render`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ shotNumber: selected.shotNumber, visemes: visemesOverride && visemesOverride.length ? visemesOverride : selected.visemes }),
+        body: JSON.stringify({ shotNumber: selected.shotNumber, approval, visemes: visemesOverride && visemesOverride.length ? visemesOverride : selected.visemes }),
       });
       const b = await res.json();
       if (b.ok && b.videoUrl) setRenderMsg({ ok: true, text: `口型视频已生成(${b.provider})${b.writtenBack ? ' · 已写回分镜/时间线' : ''}`, videoUrl: b.videoUrl });
@@ -130,19 +140,20 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
     } catch (e) {
       setRenderMsg({ ok: false, text: e instanceof Error ? e.message : '渲染失败' });
     } finally { setRendering(false); }
-  }, [projectId, selected]);
+  }, [projectId, selected, approval]);
 
   const synthAudio = useCallback(async () => {
+    if(targets.some(t=>t.audio) && !window.confirm('重新合成全片将覆盖生效配音，需要重新核对授权。确定继续？'))return;
     setSynthingAudio(true); setAudioMsg(null);
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/shot-audio`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
       const b = await res.json();
-      if (b.ok) setAudioMsg(`已合成 ${b.synthesized}/${b.total} 句配音 —— 现在「真渲染口型」可自动取音`);
+      if (b.ok) setAudioMsg(`已合成 ${b.synthesized}/${b.total} 句配音，请重新核对素材授权`);
       else setAudioMsg(b.message || '配音合成失败');
     } catch (e) {
       setAudioMsg(e instanceof Error ? e.message : '配音合成失败');
-    } finally { setSynthingAudio(false); }
-  }, [projectId]);
+    } finally { reloadTargets();setSynthingAudio(false); }
+  }, [projectId, targets]);
 
   // 口型-音频对齐专项评分(v9.7.6):浏览器 Web Audio 解码该镜配音 → 能量包络 → 与张口包络算相关
   const measureAlign = useCallback(async () => {
@@ -174,6 +185,9 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
     } finally { setAligning(false); }
   }, [selected]);
 
+  if(targetError) return <div role="alert" className="p-3 text-xs text-amber-200">
+    无法读取声画对齐记录。<button type="button" onClick={reloadTargets} className="underline">重新读取</button>
+  </div>;
   if (!plan || plan.lines === 0) return null;
   const lv = LEVEL_STYLE[plan.level];
   const reshoot = lipSyncReshootHints(plan); // v9.6.4 融门禁:口型对不上 → 可执行重拍提示
@@ -217,8 +231,9 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
       {/* v10.6.4 — 配音 retake 工作台:单句换情绪重录 / A·B 对比 / 不动整集 */}
       <VoiceRetakePanel projectId={projectId} />
 
-      {/* 一键全片口型:配音 → 逐镜渲染 → 写回(复用 oneclick 编排骨架) */}
-      <LipSyncBatchPanel projectId={projectId} shotNumbers={plan.perLine.map((l) => l.shotNumber)} />
+      <LipTargetReview projectId={projectId} targets={targets} approvals={approvals} canSpend={canSpend}
+        change={setApprovals} select={setSelShot} refresh={reloadTargets} />
+      <LipSyncBatchPanel projectId={projectId} approvals={approvals} />
 
       {/* 选中句:动画嘴 + 张口包络 sparkline */}
       {selected && (
@@ -232,7 +247,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
               <ellipse cx="28" cy="38" rx="9" ry={mouthRy} fill="#E86A6A" stroke="#ffffff20" />
             </svg>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 mb-1">
+              <div className="flex flex-wrap items-center gap-2 mb-1">
                 <span className="text-[11px] text-white/50">第 {selected.shotNumber} 镜</span>
                 {selected.speaker && <span className="text-[11px] text-white/70">{selected.speaker}</span>}
                 <button
@@ -244,7 +259,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
                 </button>
                 <button
                   onClick={() => renderLipSync()}
-                  disabled={rendering}
+                  disabled={rendering || !approval}
                   title={engine && !engine.configured ? (engine.hint || '') : '调用口型引擎真渲染这一镜'}
                   className="cinema-btn cinema-btn-primary !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
                 >
@@ -253,7 +268,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
                 </button>
                 <button
                   onClick={measureAlign}
-                  disabled={aligning}
+                  disabled={aligning || !target?.audio || target.view==='旁白或画外音' || target.view==='待确认说话人'}
                   title="浏览器解码该镜配音 → 测「嘴开合 vs 声音能量」对齐度"
                   className="cinema-btn !px-2 !py-1 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
                 >
@@ -273,7 +288,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
                   {alignResult.corrected && alignResult.corrected.length > 0 && (
                     <button
                       onClick={() => renderLipSync(alignResult.corrected)}
-                      disabled={rendering}
+                      disabled={rendering || !approval}
                       title={`检出漂移,平移补偿后重渲(裸对齐 ${alignResult.before}→${alignResult.after})`}
                       className="cinema-btn !px-1.5 !py-0.5 !text-[10px] inline-flex items-center gap-1 disabled:opacity-50"
                     >

@@ -655,7 +655,7 @@ async function main() {
       await createAsset({projectId, type:'voice-cast', name:'voice-cast', data:{cast:{阿雨:'original'}}});
       await createAsset({projectId, type:'script', name:'剧本', data:{shots:[
         {shotNumber:1, characters:['旁白'], dialogue:'天黑了。'},
-        {shotNumber:2, characters:['阿雨'], dialogue:'我们走。', scriptSource:{scene:3}}
+        {shotNumber:2, characters:['阿雨'], dialogue:'我们走。', duration:1, shotSize:'CU', scriptSource:{scene:3}}
       ]}});
       const {sheet} = await (await read()).json();
       assert.equal(sheet.rows[1].automatic, 'original');
@@ -705,6 +705,24 @@ async function main() {
         assert.equal((await listAssetsByType(projectId,'voice-audition')).length,1);
         assert.equal((await listAssetsByType(projectId,'shot-audio')).length,0);
         console.log('OK voice audition lock, demo cache replay and active take isolation');
+        const review = requireLocal('./app/api/projects/[id]/lipsync/route.ts');
+        const { projectRights,setRights }=requireLocal('./lib/repos/asset-rights.ts');
+        const lips = async () => (await (await review.GET(req(),context)).json()).targets;
+        await createAsset({projectId,type:'storyboard',shotNumber:2,name:'单人',
+          mediaUrls:['https://example.invalid/face.png'],data:{}});
+        await createAsset({projectId,type:'shot-audio',shotNumber:2,name:'配音',
+          mediaUrls:['https://example.invalid/voice.wav'],data:{speaker:'阿雨',text:'我们走。',durationSec:.83}});
+        const [narration,closeUp]=await lips();
+        assert.equal(narration.view,'旁白或画外音');
+        assert.equal(closeUp.view,'特写');
+        assert.equal(closeUp.problems.length,2);
+        for(const r of (await projectRights(projectId,'internal')).rows.filter(r=>r.shot===2)){
+          assert.equal(await setRights(projectId,{...r,scope:'internal',source:'原创',expires:''}),200);
+        }
+        const afterRights=(await lips())[1];
+        assert.deepEqual(afterRights.problems,[]);
+        assert.notEqual(afterRights.revision,closeUp.revision);
+        console.log('OK lip review isolates offscreen voice and binds authorized media slots');
       } finally {
         if(previousMock===undefined) delete process.env.MOCK_ENGINES;
         else process.env.MOCK_ENGINES=previousMock;

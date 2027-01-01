@@ -17,6 +17,9 @@ import { guardPaidEndpoint } from '@/lib/paid-endpoint-guard';
 import { getUserFromRequest } from '../../../../auth/lib';
 import { getDbDriver } from '@/lib/db-driver';
 import { normalizeAssetRow } from '@/lib/asset-storage';
+import { matchesApproval } from '@/lib/lip-targets';
+import { readLipReview } from '@/lib/repos/lip-targets';
+import { inventorySources } from '@/lib/project-inventory';
 import { storyboardText } from '@/lib/storyboard-text';
 import { listLatestStoryboards } from '@/lib/repos/asset-repo';
 import {
@@ -53,7 +56,28 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
 
   // storyboard assets — 图 + description
   // v13.10:每镜只审当前那行。原来同镜多行逐行审 —— 每行一次付费视觉调用,旧稿的分数还和新稿混在一起
-  const storyboards = await listLatestStoryboards(id) as any[];
+  const boards = await listLatestStoryboards(id);
+  const body = request.body ? await request.json().catch(()=>null) : {};
+  if (!body || typeof body!=='object' || Array.isArray(body))
+    return NextResponse.json({error:'质检请求无效。'},{status:400});
+  const reviewed = new Map<number,string>();
+  if ('lipApprovals' in body) {
+    const approvals:unknown=body.lipApprovals;
+    if(!Array.isArray(approvals)||!approvals.length||approvals.length>boards.length)
+      return NextResponse.json({error:'请逐镜核对后再质检。'},{status:400});
+    const {targets}=await readLipReview(id);
+    const byShot=new Map(targets.map(t=>[t.shot,t]));
+    for(const a of approvals){
+      const t=byShot.get(a?.shot);
+      if(!t?.face||!matchesApproval(t,a)||reviewed.has(t.shot))
+        return NextResponse.json({error:'本批素材或授权已变化。'},{status:409});
+      reviewed.set(t.shot,t.face);
+    }
+  }
+  const storyboards = !reviewed.size ? boards :
+    boards.filter(b=>b.shot_number!=null && reviewed.has(b.shot_number) && reviewed.get(b.shot_number)===inventorySources(b)[0]);
+  if(reviewed.size && storyboards.length!==reviewed.size)
+    return NextResponse.json({error:'分镜已变化。'},{status:409});
 
   if (storyboards.length === 0) {
     return NextResponse.json({ error: '该项目还没有分镜, 无法质检' }, { status: 400 });
@@ -77,8 +101,8 @@ async function postWithBudget(request: Request, { params }: { params: Promise<{ 
   type Task = { imageUrl: string; ctx: ShotScriptContext };
   const tasks: Task[] = [];
   for (const sb of storyboards) {
-    const { mediaUrls, persistentUrl } = normalizeAssetRow(sb);
-    const imageUrl = persistentUrl || mediaUrls?.[0];
+    const { mediaUrls, persistentUrl } = normalizeAssetRow({ ...sb, media_urls: sb.media_urls ?? undefined });
+    const imageUrl = reviewed.size ? reviewed.get(sb.shot_number!) : persistentUrl || mediaUrls?.[0];
     if (!imageUrl) continue;
     const description = storyboardText(sb.data); // v13.9:description / prompt 两种存法(重生分镜图后只有 prompt)
     const shotNumber = sb.shot_number ?? tasks.length + 1;

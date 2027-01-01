@@ -5,12 +5,10 @@
  * (`lib/lipsync-plan`)。只读,供「配音口型」视图驱动嘴部动画预览 + 提示哪些对白镜口型对不上
  * (画外音 / 景别过远 / 台词溢出)。非破坏性,不改任何生成行为。
  *
- * Auth: 与其它项目级只读报告端点(consistency / publish-readiness)一致,只读不强制登录。
+ * Auth: 与其它项目级只读报告端点(consistency / publish-readiness)一致,要求项目查看权限。
  */
-import { listAssetsByType } from '@/lib/repos/asset-repo';
-import { pickScriptAsset } from '@/lib/script-asset';
+import { readLipReview } from '@/lib/repos/lip-targets';
 import { dialogueLinesFromShots, buildLipSyncPlan } from '@/lib/lipsync-plan';
-import type { ScriptShot } from '@/types/agents';
 import { NextResponse } from 'next/server';
 import { requireProjectAccess } from '@/lib/auth-guard';
 
@@ -24,13 +22,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
 
 
-  const scriptRows = await listAssetsByType(id, 'script');
-  let script: { shots?: ScriptShot[] } = {};
-  try { script = JSON.parse(pickScriptAsset(scriptRows).row?.data || '{}'); } catch { script = {}; }
-  const shots: ScriptShot[] = Array.isArray(script.shots) ? script.shots : [];
-
+  const canSpend = (await requireProjectAccess(request,id,'spend')).ok;
+  const { shots,targets }=await readLipReview(id);
   const lines = dialogueLinesFromShots(shots);
   const plan = buildLipSyncPlan(lines);
 
-  return NextResponse.json({ projectId: id, plan, totalShots: shots.length });
+  return NextResponse.json({ projectId: id, plan, targets, canSpend, totalShots: shots.length });
 }

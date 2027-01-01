@@ -6,22 +6,20 @@
  *        lipsync-providers 调度引擎(wav2lip/SadTalker/...)产出对口型视频。
  *
  * 引擎未配置(无 LIPSYNC_API_URL)→ 200 `{configured:false}`(优雅,不报错,UI 提示如何启用)。
- * 缺脸 / 缺音 → 200 `{ok:false, message}`(可执行提示)。真实渲染消耗算力,留用户环境实测。
+ * 素材或授权缺失 → 422 `{ok:false, message}`(可执行提示)。真实渲染消耗算力,留用户环境实测。
  */
 import { NextResponse } from 'next/server';
-import { getDbDriver } from '@/lib/db-driver';
-import { listAssetsByType, createAsset, getLatestStoryboard } from '@/lib/repos/asset-repo';
+import { readLipReview } from '@/lib/repos/lip-targets';
+import { matchesApproval } from '@/lib/lip-targets';
+import { createAsset } from '@/lib/repos/asset-repo';
 import { persistAsset } from '@/lib/asset-storage';
-import { getUserFromRequest } from '../../../../auth/lib';
 import { recordCostLog, estimateLipsyncCostCny } from '@/lib/repos/cost-log-repo';
 import { dialogueLinesFromShots, planVisemes } from '@/lib/lipsync-plan';
 import {
   lipSyncEngineConfigured, listLipSyncProviders, dispatchLipSyncGenerate,
 } from '@/lib/lipsync-providers';
-import type { ScriptShot } from '@/types/agents';
 import { requireUser, requireProjectAccess } from '@/lib/auth-guard';
 import { recordPluginEvent } from '@/lib/plugin-chain-telemetry';
-import { pickScriptAsset } from '@/lib/script-asset';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,11 +36,6 @@ export async function GET(request: Request) {
   return NextResponse.json({ configured, providers, hint: configured ? undefined : SETUP_HINT });
 }
 
-function jsonArr(s: unknown): string[] {
-  if (typeof s !== 'string' || !s) return [];
-  try { const a = JSON.parse(s); return Array.isArray(a) ? a : []; } catch { return []; }
-}
-
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!lipSyncEngineConfigured()) {
@@ -50,10 +43,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   }
 
   const body = (await request.json().catch(() => ({}))) as {
-    shotNumber?: number; faceUrl?: string; audioUrl?: string;
+    shotNumber?: number; approval?: unknown; faceUrl?: string; audioUrl?: string;
     visemes?: Array<{ t: number; viseme: string; mouthOpen: number }>;
   };
-  const d = getDbDriver();
+
   // v12.233(对抗复检收尾):此前身份解析失败赋 '__no_auth__' **然后继续执行** ——
   // 即匿名请求照样调用外部 Lipsync 服务(wav2lip/SadTalker)并计费。
   // GET 要登录而 POST 裸奔,读写鉴权不对称。POST 是写操作 + 花钱 → edit 级守卫。
@@ -61,37 +54,17 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
 
-  // 1) 说话人脸:body 优先,否则取该镜分镜图
-  let faceUrl = (body.faceUrl || '').trim();
-  let faceIsVideo = false;
-  if (!faceUrl && typeof body.shotNumber === 'number') {
-    // v13.10:原来 ORDER BY version DESC —— 重生 / 选定插入的新行 version 都是 1,旧行被 upsert 刷过的 version
-    // 更大或并列(并列时按库里顺序取到旧行),本机库 53 个多行镜头一镜都取不到新行。选行口径统一由 getLatestStoryboard 判定
-    const sb = await getLatestStoryboard(id, body.shotNumber);
-    faceUrl = jsonArr(sb?.media_urls)[0] || '';
-  }
-  if (!faceUrl) return NextResponse.json({ configured: true, ok: false, message: '缺说话人脸:先生成该镜分镜图,或显式传 faceUrl' });
-
-  // 2) 配音音频:body 优先,否则自动取该镜 shot-audio 资产(v9.7.1)
-  let audioUrl = (body.audioUrl || '').trim();
-  if (!audioUrl && typeof body.shotNumber === 'number') {
-    const sa = await d.get<any>(
-      `SELECT media_urls FROM project_assets WHERE project_id = ? AND type = 'shot-audio' AND shot_number = ? ORDER BY version DESC LIMIT 1`,
-      [id, body.shotNumber],
-    );
-    audioUrl = jsonArr(sa?.media_urls)[0] || '';
-  }
-  if (!audioUrl) return NextResponse.json({ configured: true, ok: false, message: '缺配音音频:先在面板「合成配音」(或传 audioUrl)' });
-
-  // 3) viseme 轨:body 优先,否则从剧本该镜推
-  let visemes = Array.isArray(body.visemes) ? body.visemes : undefined;
-  if (!visemes && typeof body.shotNumber === 'number') {
-    const rows = await listAssetsByType(id, 'script');
-    let script: { shots?: ScriptShot[] } = {};
-    try { script = JSON.parse(pickScriptAsset(rows).row?.data || '{}'); } catch { script = {}; } // 取主稿:配音念的是它
-    const line = dialogueLinesFromShots(Array.isArray(script.shots) ? script.shots : []).find((l) => l.shotNumber === body.shotNumber);
-    if (line) visemes = planVisemes(line).map((f) => ({ t: f.t, viseme: f.viseme, mouthOpen: f.mouthOpen }));
-  }
+  if (!body || !Number.isSafeInteger(body.shotNumber) || body.faceUrl !== undefined || body.audioUrl !== undefined)
+    return NextResponse.json({ok:false, message:'请选择项目内当前分镜和配音，不能替换已审核素材。'}, {status:400});
+  const {shots,targets}=await readLipReview(id);
+  const target=targets.find(t=>t.shot===body.shotNumber);
+  if (!target?.face || !target.audio || target.problems.length)
+    return NextResponse.json({ok:false, message:target?.problems.join(' ') || '镜头或台词已变化，请重新核对。'}, {status:422});
+  if(!matchesApproval(target,body.approval))
+    return NextResponse.json({ok:false, message:'请重新核对当前镜头的单人脸、台词和发送授权。'}, {status:409});
+  const faceUrl=target.face, audioUrl=target.audio, faceIsVideo=false;
+  const line=dialogueLinesFromShots(shots).find(l=>l.shotNumber===body.shotNumber)!;
+  const visemes=Array.isArray(body.visemes) && body.visemes.length ? body.visemes : planVisemes(line);
 
   // v12.352:口型这一路**一条遥测都没有** —— admin 的 plugin-stats 面板上
   // image/video/tts 三条曲线都在,lipsync 是空的,运维看不到它的成功率与耗时。
@@ -123,7 +96,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       if (p) videoUrl = p.url;
       await createAsset({
         projectId: id, type: 'video', name: `口型 · 镜 ${body.shotNumber}`,
-        data: { source: 'lipsync', provider: result.provider, audioUrl, faceUrl, upstreamId: result.upstreamId },
+        data: { source: 'lipsync', speaker: target.speaker, reviewedRevision: target.revision, provider: result.provider, audioUrl, faceUrl, upstreamId: result.upstreamId },
         mediaUrls: [videoUrl], shotNumber: body.shotNumber, version: 1,
       });
       writtenBack = true;

@@ -247,12 +247,12 @@ async function multiRowShot(pid: string, shot: 1 | 2, opts: { aMedia?: string } 
 }
 
 /** 主项目:镜 1、2 多行,镜 3 单行;镜 2、3 有视频,镜 1 没有(导出时退回分镜图) */
-async function seedProject(title: string, opts: { videos?: boolean } = {}) {
+async function seedProject(title: string, opts: { videos?: boolean; speaker?: string } = {}) {
   const pid = (await createProject({ userId: h.uid, title, description: 'd', coverUrls: [] }) as { id: string }).id;
   await createAsset({ projectId: pid, type: 'character', name: '林晚', mediaUrls: [img('char')], data: { description: '主角' } });
   await createAsset({
     projectId: pid, type: 'script', name: '剧本',
-    data: { title, synopsis: 's', shots: [1, 2, 3].map((n) => ({ shotNumber: n, duration: 5, sceneDescription: `剧本镜 ${n}`, dialogue: n === 1 ? '你终于来了' : '' })) },
+    data: { title, synopsis: 's', shots: [1, 2, 3].map((n) => ({ shotNumber: n, duration: 5, ...(opts.speaker ? { characters:[opts.speaker] } : {}), sceneDescription: `剧本镜 ${n}`, dialogue: n === 1 ? '你终于来了' : '' })) },
   });
   const rows1 = await multiRowShot(pid, 1);
   // 镜 2 的旧行是出图失败时的示意图(mock 素材)—— 重生之后它已不在片子里,导出审计不该再算它
@@ -442,9 +442,26 @@ describe('v13.10 · 单镜重生 / 4K / 片段重拍 / 自愈:引擎收到当前
 
   it('口型渲染:说话人脸取当前那行(原来 version DESC 取到旧行)', async () => {
     const { POST } = await import('@/app/api/projects/[id]/lipsync/render/route');
-    const res = await POST(jsonReq(`http://localhost/api/projects/${P}/lipsync/render`, {
-      shotNumber: 1, audioUrl: 'https://cdn.example/a.mp3', visemes: [{ t: 0, viseme: 'A', mouthOpen: 0.5 }],
-    }), params(P));
+    const { projectRights, setRights }=await import('@/lib/repos/asset-rights');
+    const { readLipReview }=await import('@/lib/repos/lip-targets');
+    const {pid}=await seedProject('口型核对',{speaker:'林晚'});
+    await createAsset({projectId:pid,type:'shot-audio',name:'对白',shotNumber:1,
+      mediaUrls:['https://cdn.example/a.mp3'], data:{speaker:'林晚',text:'你终于来了',durationSec:2}});
+    for(const row of (await projectRights(pid,'internal')).rows.filter(r=>r.shot===1))
+      expect(await setRights(pid,{...row,source:'现场录制',scope:'internal',expires:''})).toBe(200);
+    const [target]=(await readLipReview(pid)).targets;
+    expect(target.problems).toEqual([]);
+    const approval={shot:1,speaker:'林晚',singleFace:true,allowSend:true,revision:target.revision};
+    const audit=(await import('@/app/api/projects/[id]/vision-audit/run/route')).POST;
+    const run=(list:unknown[])=>audit(jsonReq(`http://localhost/api/projects/${pid}/vision-audit/run`, {lipApprovals:list}),params(pid));
+    expect((await run([])).status).toBe(400);
+    expect((await run([{...approval,allowSend:false}])).status).toBe(409);
+    expect(h.audits).toEqual([]);
+    expect((await run([approval])).status).toBe(200);
+    expect(h.audits.map(a=>a.img)).toEqual([img('sb-1-b')]);
+    const res = await POST(jsonReq(`http://localhost/api/projects/${pid}/lipsync/render`, {
+      shotNumber: 1, approval, visemes: [{ t: 0, viseme: 'A', mouthOpen: 0.5 }],
+    }), params(pid));
     expect(res.status).toBe(502); // 假引擎记下人脸就失败
     expect(h.faces).toEqual([img('sb-1-b')]);
   }, 60_000);

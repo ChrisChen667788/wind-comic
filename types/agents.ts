@@ -140,6 +140,8 @@ export interface ScriptShot {
   emotion: string;
   characters: string[];
   dialogue?: string;
+  speaker?: string;
+  offScreen?: boolean;
   // McKee 写作扩展字段(Writer v2.1+)
   act?: number;
   storyBeat?: string;
