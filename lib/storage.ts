@@ -63,6 +63,11 @@ const localDriver: StorageDriver = {
   },
 };
 
+// A recording consented for this server must never be forwarded to the configured remote driver.
+export async function storePrivateWav(bytes: Buffer): Promise<StoragePutResult> {
+  return localDriver.put(contentHashKey(bytes), '.wav', bytes, 'audio/wav');
+}
+
 // ── SigV4(手写,零依赖)──────────────────────────────────────────────────
 
 /** RFC 3986 严格编码(AWS 要求;encodeURIComponent 会放过 !'()*) */

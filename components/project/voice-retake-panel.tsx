@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Microphone, Play, Pause, CircleNotch, ArrowsClockwise, CheckCircle, CaretDown, CaretRight } from '@phosphor-icons/react';
 import { EMOTION_LABELS } from '@/lib/tts-prosody';
+import { ManualDialogue } from './ManualDialogue';
 import { DialogueTiming } from './DialogueTiming';
 import { getToken } from '@/lib/auth';
 
@@ -158,6 +159,10 @@ export function VoiceRetakePanel({ projectId }: { projectId: string }) {
                       <DialogueTiming key={JSON.stringify([projectId, s.shotNumber, s.activeUrl, s.activeVersion])}
                         projectId={projectId} shotNumber={s.shotNumber} onSaved={refresh} />
                     )}
+                    {s.activeUrl && (
+                      <ManualDialogue key={JSON.stringify([projectId, s.shotNumber, s.activeVersion])}
+                        projectId={projectId} shotNumber={s.shotNumber} onSaved={refresh} />
+                    )}
                     {/* A/B 对比:当前版 vs 选中 take(双 audio 预载,切换即播) */}
                     <div className="flex items-center gap-2 text-[10.5px]">
                       <span className="text-white/45">A/B 试听:</span>
@@ -179,7 +184,7 @@ export function VoiceRetakePanel({ projectId }: { projectId: string }) {
                     {s.takes.length === 0 ? (
                       <p className="text-[10px] text-white/35">还没有重录版 —— 选个情绪点「重录」试试。</p>
                     ) : s.takes.map((t) => (
-                      <div key={t.id} className="flex items-center gap-2 text-[10.5px] text-white/60">
+                      <div key={t.id} className="flex flex-wrap items-center gap-2 text-[10.5px] text-white/60">
                         <button onClick={() => { setPickedTake(t.id); playSide('B', t.id); }}
                           className={`px-1.5 py-0.5 rounded border text-[10px] ${pickedTake === t.id || (!pickedTake && t === s.takes[0]) ? 'border-[#E8C547]/50 text-[#E8C547]' : 'border-white/15'}`}>
                           {t.deliveryLabel || t.emotion}{t.durationSec ? ` · ${t.durationSec}s` : ''}

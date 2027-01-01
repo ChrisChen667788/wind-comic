@@ -5,7 +5,7 @@ import { resolveFFmpegPath } from './ffmpeg-bin';
 import { readLocalMedia } from './handoff-media';
 import { getDbDriver } from './db-driver';
 import { listAssetsByType, createAsset, getAsset } from './repos/asset-repo';
-import { storagePut } from './storage';
+import { storagePut, storePrivateWav } from './storage';
 import { ACTIVE_TYPE, TAKE_TYPE, loadDialogueShots } from './voice-retake';
 import { maxFrames, monoWav, RATE, readMono, renderDelivery } from './dialogue-timing';
 
@@ -120,7 +120,9 @@ export async function saveDelivery(
     throw new RecordingError((e as Error).message, 400);
   }
   if (!mix.marks.length) throw new RecordingError('请先添加气口。', 400);
-  const saved = await storagePut(Buffer.from(monoWav(mix.pcm)), 'audio/wav', '.wav');
+  const localRecording = Boolean(source.data.manual || source.data.localRecording);
+  const wav = Buffer.from(monoWav(mix.pcm));
+  const saved = localRecording ? await storePrivateWav(wav) : await storagePut(wav, 'audio/wav', '.wav');
   const { line, data, row, url } = source;
   const result = await getDbDriver().transaction(async (tx) => {
     const check = await getAsset(row.id, tx);
@@ -168,6 +170,7 @@ export async function saveDelivery(
           emotion: data.emotion,
           provider: data.provider,
           durationSec: mix.durationMs / 1000,
+          ...(localRecording ? {localRecording:true} : {}),
           deliveryLabel: '气口版',
           delivery: { revision, marks: mix.marks, subtitleEndMs: mix.durationMs },
         },

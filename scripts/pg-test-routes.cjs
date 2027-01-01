@@ -681,6 +681,12 @@ async function main() {
       assert.equal((await fetchDictionary()).entries.length,1);
       assert.equal((await listAssetsByType(projectId,'pronunciation')).length,1);
       console.log('OK project pronunciation, protected overlapping edits');
+      const manual = requireLocal('./app/api/projects/[id]/manual-dialogue/route.ts');
+      assert.equal((await manual.POST(req('POST',{}),context)).status,422);
+      const readManual = new Request('http://localhost/?shot=1',{headers:req().headers});
+      assert.equal((await manual.GET(readManual,context)).status,409);
+      assert.equal((await listAssetsByType(projectId,'shot-audio-take')).length,0);
+      console.log('OK manual dialogue refuses missing consent or original recording');
       const previousMock = process.env.MOCK_ENGINES;
       try {
         process.env.MOCK_ENGINES='1';

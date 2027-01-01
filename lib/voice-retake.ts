@@ -171,9 +171,17 @@ export async function adoptTake(projectId: string, takeId: string): Promise<{
     }
   }
 
+  if (data.manual || data.originalFor) {
+    const { readLocalMedia } = await import('./handoff-media');
+    const { contentHashKey } = await import('./storage');
+    const input = await readLocalMedia(typeof mediaUrls[0] === 'string' ? mediaUrls[0] : '');
+    if (input.state !== 'ready' || (data.manual && contentHashKey(input.bytes) !== data.manual.key)) {
+      return { ok: false, error: '该版录音缺失或已变更，请选用另一版，当前版未更改' };
+    }
+  }
   const changed = await updateAssetBySelector(
     projectId, { type: ACTIVE_TYPE, shotNumber },
-    { mediaUrls, data, bumpVersion: true },
+    { mediaUrls, data, persistentUrl: null, bumpVersion: true },
   );
   if (changed === 0) {
     // 该镜还没合成过整集配音 → 直接建活动行
