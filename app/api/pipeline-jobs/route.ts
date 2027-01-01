@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
   const recovery = await recoveryForJobs(jobs);
   const slim = jobs.map((j) => ({
     id: j.id, type: j.type, projectId: j.projectId, state: j.state, step: j.step,
-    attempts: j.attempts, lastError: recovery.get(j.id)?.advice || '', recovery: recovery.get(j.id), heartbeatAt: j.heartbeatAt,
+    queueReason: j.queueReason, attempts: j.attempts, lastError: recovery.get(j.id)?.advice || '', recovery: recovery.get(j.id), heartbeatAt: j.heartbeatAt,
     createdAt: j.createdAt, updatedAt: j.updatedAt,
     ideaPreview: typeof j.payload?.idea === 'string' ? j.payload.idea.slice(0, 60) : '',
   }));

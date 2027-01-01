@@ -483,6 +483,7 @@ function initSchema(db: Database.Database): void {
     } catch { /* ignore */ }
   };
 
+  addColumnIfMissing('pipeline_jobs', 'short_job', 'INTEGER NOT NULL DEFAULT 0');
   addColumnIfMissing('projects', 'script_data', 'TEXT');
   addColumnIfMissing('projects', 'director_notes', 'TEXT');
   addColumnIfMissing('projects', 'pipeline_state', 'TEXT');

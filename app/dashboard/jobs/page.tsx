@@ -23,6 +23,7 @@ interface JobItem {
   step: string;
   attempts: number;
   lastError: string;
+  queueReason?: string;
   recovery?: Recovery;
   createdAt: string;
   updatedAt: string;
@@ -118,6 +119,13 @@ export default function JobsPage() {
         查看流水线进度，重投前请先核对上游受理记录和剩余额度。
       </p>
 
+      {jobs.some(j => j.state === 'queued') && (
+        <details className="mb-3 text-xs leading-6 text-white/70">
+          <summary className="cursor-pointer text-white/90">排队顺序怎么定？</summary>
+          <p>优先安排运行中任务较少的账号。每个账号最多同时执行两项，其中创作限一项。同等负载下，入队满两分钟的任务优先，其次是锁定稿单镜或单句重录，最后是常规任务。同档按入队时间排序。</p>
+          <p>暂停或待核对的任务暂不参与。短任务按镜数和句数判断，实际耗时取决于模型和素材。已开始的任务不会被中断。</p>
+        </details>
+      )}
       {!!jobs.length && <BatchRecovery ids={jobs.map(j => j.id)} refresh={refresh} />}
       <JobInbox onAccessChange={forgetJobs} />
       {feedback && <p role="status" className="my-2 text-sm">{feedback}</p>}
@@ -151,6 +159,9 @@ export default function JobsPage() {
                   <span className="text-[11px] text-white/60">尝试 {j.attempts} 次</span>
                   <span className="text-[11px] text-white/60 ml-auto">{new Date(j.updatedAt || j.createdAt).toLocaleString()}</span>
                 </div>
+                {j.state === 'queued' && j.queueReason && (
+                  <p className="mt-2 text-xs text-amber-200">{j.queueReason}</p>
+                )}
                 {j.ideaPreview && (
                   <p className="mt-1.5 text-xs text-white/70 truncate">{j.ideaPreview}</p>
                 )}

@@ -239,7 +239,8 @@ CREATE TABLE IF NOT EXISTS pipeline_jobs (
   last_error TEXT NOT NULL DEFAULT '',
   heartbeat_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL
+  updated_at TEXT NOT NULL,
+  short_job INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS pipeline_reruns (
   id TEXT PRIMARY KEY,
@@ -822,6 +823,7 @@ ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "last_error" TEXT DEFAULT '
 ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "heartbeat_at" TEXT DEFAULT '' NOT NULL;
 ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "short_job" INTEGER DEFAULT 0 NOT NULL;
 ALTER TABLE "pipeline_reruns" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "pipeline_reruns" ADD COLUMN IF NOT EXISTS "stage" TEXT;
 ALTER TABLE "pipeline_reruns" ADD COLUMN IF NOT EXISTS "invalidates" TEXT DEFAULT '[]' NOT NULL;

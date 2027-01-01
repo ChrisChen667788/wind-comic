@@ -9,6 +9,7 @@
 import { nanoid } from 'nanoid';
 import { getDbDriver, type DbExecutor } from '../db-driver';
 
+import { ACCOUNT_LIMIT, AGE_LIMIT_MS, queueReason, shortJob } from '../queue-policy';
 import { jobRecovery } from '../job-recovery';
 
 export type PipelineJobState = 'queued' | 'running' | 'done' | 'failed';
@@ -23,6 +24,7 @@ export interface PipelineJobRow {
   payload: any;
   attempts: number;
   lastError: string;
+  queueReason?: string;
   heartbeatAt: string;
   createdAt: string;
   updatedAt: string;
@@ -45,6 +47,7 @@ function rowToJob(r: any): PipelineJobRow {
   return {
     id: r.id, type: r.type, projectId: r.project_id, userId: r.user_id ?? null,
     state: r.state, step: r.step ?? '', payload,
+    ...(r.state==='queued' && r.hold !== undefined && { queueReason: queueReason(r) }),
     attempts: Number(r.attempts) || 0, lastError: r.last_error ?? '',
     heartbeatAt: r.heartbeat_at ?? '', createdAt: r.created_at, updatedAt: r.updated_at,
   };
@@ -59,9 +62,9 @@ export async function enqueuePipelineJob(input: {
   const id = 'pj_' + nanoid(12);
   const t = nowIso();
   await getDbDriver().run(
-    `INSERT INTO pipeline_jobs (id, type, project_id, user_id, state, step, payload, progress_log, attempts, last_error, heartbeat_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 'queued', '', ?, '[]', 0, '', '', ?, ?)`,
-    [id, input.type, input.projectId, input.userId ?? null, JSON.stringify(input.payload ?? {}), t, t],
+    `INSERT INTO pipeline_jobs (id, type, project_id, user_id, state, step, payload, progress_log, attempts, last_error, heartbeat_at, created_at, updated_at, short_job)
+     VALUES (?, ?, ?, ?, 'queued', '', ?, '[]', 0, '', '', ?, ?, ?)`,
+    [id, input.type, input.projectId, input.userId ?? null, JSON.stringify(input.payload ?? {}), t, t, shortJob(input.type, input.payload) ? 1 : 0],
   );
   return (await getPipelineJob(id))!;
 }
@@ -91,31 +94,40 @@ export async function getLatestJobByProject(projectId: string): Promise<Pipeline
   return r ? rowToJob(r) : null;
 }
 
-/**
- * 认领最老的 queued 任务。乐观更新(WHERE state='queued')防双拿;
- * 没有可认领的返回 null。
- */
+// Keep candidate selection, the guarded UPDATE and the owner's explanation
+// on the same predicates. Never return another account's position or load.
+function queueHold(alias: 'j' | 'pipeline_jobs') {
+  return `CASE
+    WHEN ${alias}.type='create' AND ${alias}.attempts>0 AND EXISTS (
+      SELECT 1 FROM project_video_submissions v WHERE v.project_id=${alias}.project_id
+        AND v.status IN ('sending','accepted','uncertain')) THEN 'receipt'
+    WHEN ${alias}.type='create' AND EXISTS (
+      SELECT 1 FROM project_video_controls c WHERE c.project_id=${alias}.project_id AND c.paused=1) THEN 'paused'
+    WHEN ${alias}.type='create' AND EXISTS (
+      SELECT 1 FROM pipeline_jobs busy WHERE busy.user_id=${alias}.user_id
+        AND busy.type='create' AND busy.state='running') THEN 'creator'
+    WHEN ${running(alias)} >= ${ACCOUNT_LIMIT} THEN 'full'
+    ELSE '' END`;
+}
+function running(alias: 'j' | 'pipeline_jobs') {
+  return `(SELECT COUNT(*) FROM pipeline_jobs active WHERE active.state='running' AND active.user_id=${alias}.user_id)`;
+}
+
 export async function claimNextJob(): Promise<PipelineJobRow | null> {
   const drv = getDbDriver();
-  // 同一账号的创作任务串行，避免两个 worker 同时按同一笔剩余额度放行。
-  // 先跳过忙碌账号，其他用户和非创作任务仍可执行。
-  const eligible = `(j.type <> 'create' OR j.attempts=0 OR NOT EXISTS (
-    SELECT 1 FROM project_video_submissions v WHERE v.project_id=j.project_id
-      AND v.status IN ('sending','accepted','uncertain')
-  )) AND (j.type <> 'create' OR NOT EXISTS (
-    SELECT 1 FROM project_video_controls c WHERE c.project_id=j.project_id AND c.paused=1
-  )) AND (j.type <> 'create' OR j.user_id IS NULL OR NOT EXISTS (
-    SELECT 1 FROM pipeline_jobs busy WHERE busy.user_id = j.user_id
-      AND busy.type = 'create' AND busy.state = 'running'
-  ))`;
-  const cand = await drv.get<{ id: string; user_id: string | null; type: string }>(
-    `SELECT j.id, j.user_id, j.type FROM pipeline_jobs j
-     WHERE j.state = 'queued' AND ${eligible} ORDER BY j.created_at, j.id LIMIT 1`,
+  const eligible = '(' + queueHold('j') + ")=''";
+  const cand = await drv.get<{ id: string; user_id: string | null }>(
+    `SELECT j.id, j.user_id FROM pipeline_jobs j
+     WHERE j.state = 'queued' AND ${eligible}
+     ORDER BY ${running('j')},
+       CASE WHEN j.created_at<=? THEN 0 WHEN j.short_job=1 THEN 1 ELSE 2 END,
+       j.created_at, j.id LIMIT 1`,
+    [new Date(Date.now() - AGE_LIMIT_MS).toISOString()],
   );
   if (!cand) return null;
   const claimed = await drv.transaction(async tx => {
     // PG 以账号为粒度互斥，锁只持有到认领事务提交。SQLite 单写者在 UPDATE 时复核。
-    if (drv.dialect === 'postgres' && cand.type === 'create' && cand.user_id) {
+    if (drv.dialect === 'postgres' && cand.user_id !== null) {
       await tx.get('SELECT pg_advisory_xact_lock(7824, hashtext(?))', [cand.user_id]);
     }
     const t = nowIso();
@@ -265,7 +277,8 @@ export async function listPipelineJobs(
   }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
   const rows = await getDbDriver().query<any>(
-    `SELECT * FROM pipeline_jobs ${where} ORDER BY created_at DESC LIMIT ${limit}`, params);
+    `SELECT *, CASE WHEN state='queued' THEN ${queueHold('pipeline_jobs')} ELSE '' END AS hold
+     FROM pipeline_jobs ${where} ORDER BY created_at DESC LIMIT ${limit}`, params);
   return rows.map(rowToJob);
 }
 

@@ -12,7 +12,9 @@ function historical(file) {
   return execFileSync('git', ['show', baseline + ':' + file], { cwd: root, encoding: 'utf8' });
 }
 
+const oldJob = "SELECT state,short_job FROM pipeline_jobs WHERE id='old-queue-job'";
 const fixture = [
+  "INSERT INTO pipeline_jobs(id,user_id,project_id,state,created_at,updated_at) VALUES ('old-queue-job','upgrade-user','upgrade-project','queued','2026-01-01','2026-01-01')",
   "INSERT INTO users(id,email,password_hash,name,role,budget_cap_cny,created_at) VALUES ('upgrade-user','upgrade@example.invalid','x','fixture','creator',12,'2026-01-01')",
   "INSERT INTO character_library(id,user_id,name,appearance,created_at,updated_at) VALUES ('upgrade-role','upgrade-user','雨','直发','2026-01-01','2026-01-01')",
   "INSERT INTO projects(id,user_id,title,status,created_at,updated_at) VALUES ('upgrade-project','upgrade-user','夜市','completed','2026-01-01','2026-01-02')",
@@ -72,6 +74,7 @@ function sqlite() {
       init(path.join(root, 'lib/db.ts'));
       using(file, db => {
         verifyRows(db.prepare(join).all());
+        assert.deepEqual(db.prepare(oldJob).get(), {state:'queued',short_job:0});
         assert.equal(db.prepare("SELECT model_group FROM stage_models WHERE id='upgrade-prop'").get().model_group,'');
         assert.deepEqual(db.prepare("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'").get(), {appearance:'直发', editions:null, aliases:null});
         for (const name of newTables) {
@@ -101,6 +104,7 @@ async function pgUpgrade(db, migrate) {
   for (let i = 0; i < 2; i++) {
     await migrate(require('../lib/db-schema-export.ts').buildPgMigrationDdl());
     verifyRows(await db.query(join));
+    assert.deepEqual(await db.get(oldJob), {state:'queued',short_job:0});
     assert.equal((await db.get("SELECT model_group FROM stage_models WHERE id='upgrade-prop'")).model_group,'');
     assert.deepEqual(await db.get("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'"), {appearance:'直发', editions:null, aliases:null});
     for (const name of newTables) {
@@ -116,7 +120,7 @@ async function pgUpgrade(db, migrate) {
   assert.equal(Number((await db.get('SELECT COUNT(*) AS n FROM users')).n), 1);
   verifyRows(await db.query(join));
   // The existing route suite starts with the empty-account bootstrap path.
-  for (const table of ['character_library', 'stage_models', 'cost_log', 'projects']) {
+  for (const table of ['pipeline_jobs', 'character_library', 'stage_models', 'cost_log', 'projects']) {
     await db.run("DELETE FROM " + table + " WHERE user_id = 'upgrade-user'");
   }
   await db.run("DELETE FROM users WHERE id = 'upgrade-user'");

@@ -1095,6 +1095,27 @@ async function main() {
   assert.equal(await queue.completeJob(leaseJob.id,2),true);
   await db.run('DELETE FROM pipeline_jobs WHERE id=?',[leaseJob.id]);
   console.log('OK independent worker claims and stale completion fencing');
+  {
+    const add = (userId, type, payload = {}) => queue.enqueuePipelineJob({ type, projectId: id, userId, payload });
+    for (let n=0;n<40;n++) await add(u.id,'pull-sheet');
+    const line = await add(other.id,'voice-retake',{shots:[{shotNumber:1}]});
+    assert.equal((await queue.claimNextJob()).id,line.id);
+    await queue.completeJob(line.id);
+    const active = await queue.claimNextJob();
+    const competing = await add(other.id,'pull-sheet');
+    assert.equal((await queue.claimNextJob()).id,competing.id);
+    await queue.completeJob(competing.id);
+    const claims = (await Promise.all(Array.from({length:8},()=>queue.claimNextJob()))).filter(Boolean);
+    assert.equal(claims.length,1);
+    assert.equal(await queue.claimNextJob(),null);
+    const pending = await queue.listPipelineJobs({userId:u.id,state:'queued',limit:50});
+    assert.equal(pending.length,38);
+    assert.ok(pending.every(item=>item.queueReason.includes('等待空位')));
+    await queue.completeJob(active.id);
+    assert.equal((await queue.claimNextJob()).userId,u.id);
+    await db.run('DELETE FROM pipeline_jobs WHERE project_id=?',[id]);
+    console.log('OK fair queue under contention and per-account mixed task cap');
+  }
   const review = requireLocal('./lib/review-status.ts');
   assert(
     (await review.transitionReviewStatus({ projectId: id, actorUserId: u.id, toStatus: 'in_review' })).ok,
