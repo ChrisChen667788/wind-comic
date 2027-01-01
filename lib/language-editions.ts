@@ -26,6 +26,7 @@ export type Edition = {
   source: string;
   finalized: string | null;
   active: boolean;
+  needsSync?: boolean;
   legacy: boolean;
   lines: ReviewLine[];
 };

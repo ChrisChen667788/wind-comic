@@ -82,12 +82,12 @@ function Workspace({ projectId }: { projectId: string }) {
     'min-h-10 rounded-lg border border-white/15 bg-white/5 px-3 text-xs transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-45';
   const primary =
     'min-h-10 rounded-lg bg-cyan-200 px-3 text-xs font-semibold text-slate-950 hover:bg-cyan-100 focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-45';
-  const canApprove = entry && !entry.legacy && !entry.active && history?.masterAvailable && !changes.length;
+  const canApprove = entry && !entry.legacy && (!entry.active || entry.needsSync) && history?.masterAvailable && !changes.length;
   const shown = onlyChanges && changes.length ? changes : entry?.lines;
   return (
     <section className="cinema-card mb-4 min-w-0 p-4 text-xs text-white/80" aria-label="多语版本">
       <h3 className="mb-1 text-sm font-semibold text-white">出海多语版</h3>
-      <p className="mb-3 text-white/65">各语种独立定稿。查看和定稿不调用模型，生成新译稿可能计费。</p>
+      <p className="mb-3 text-white/65">各语种独立定稿，仅供制作。发行前请另行完成文化复审。查看和定稿不调用模型，生成新译稿可能计费。</p>
       <div className="flex flex-wrap items-center gap-2">
         <select
           aria-label="目标语言"
@@ -185,7 +185,7 @@ function Workspace({ projectId }: { projectId: string }) {
             )}
             {canApprove && (
               <button className={primary} disabled={!!task || !!editing} onClick={() => setConfirm(entry.id)}>
-                选为定稿
+                {entry.active ? '按当前镜序恢复工作稿' : '选为定稿'}
               </button>
             )}
           </div>
@@ -262,14 +262,16 @@ function Workspace({ projectId }: { projectId: string }) {
           <p className="mb-2">
             {confirm === 'generate'
               ? '将调用模型翻译整份剧本，可能计费。已有定稿会保留。'
-              : '将更新该语种的工作稿。旧定稿仍可查阅，成片和配音保持原样。'}
+              : entry?.active
+                ? '将按当前镜序用定稿覆盖该语种的工作稿。请先另存未归档的修改。历史译稿、成片和配音保持原样。'
+                : '将更新该语种的工作稿。旧定稿仍可查阅，成片和配音保持原样。'}
           </p>
           <button
             className={primary}
             disabled={!!task || !!editing}
             onClick={() => update(confirm === 'generate' ? 'generate' : 'finalize')}
           >
-            {confirm === 'generate' ? '确认生成' : '确认定稿'}
+            {confirm === 'generate' ? '确认生成' : entry?.active ? '确认覆盖工作稿' : '确认定稿'}
           </button>
           <button className={button} onClick={() => setConfirm('')}>
             取消

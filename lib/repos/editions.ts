@@ -19,6 +19,7 @@ import {
 const type = LANGUAGE_EDITIONS_TYPE;
 const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest('hex');
 type RecordEntry = {
+  review?: import('../culture-review').ReviewRecord;
   id: string;
   parent: string | null;
   created: string;
@@ -35,7 +36,7 @@ function parse(data: string | null | undefined) {
     return null;
   }
 }
-function readBranch(rows: AssetRow[], lang: string): Branch {
+export function readBranch(rows: AssetRow[], lang: string): Branch {
   const matches = rows.filter((r) => r.name === lang);
   if (!matches.length) return { lang, active: null, items: [] };
   const value = parse(matches[0].data);
@@ -44,7 +45,7 @@ function readBranch(rows: AssetRow[], lang: string): Branch {
   return value;
 }
 
-async function state(id: string, user: string, tx: DbExecutor, lock = '') {
+export async function editionState(id: string, user: string, tx: DbExecutor, lock = '') {
   const project = await tx.get<{ script_data: string | null }>(
     'SELECT script_data FROM projects WHERE id=? AND user_id=?' + lock,
     [id, user],
@@ -72,8 +73,32 @@ async function state(id: string, user: string, tx: DbExecutor, lock = '') {
   ]);
   return { master, revision, rows, scripts, current, primary };
 }
+// Compare the working copy in production order while keeping the saved version immutable.
+export function matchesWorkingEdition(
+  scripts: AssetRow[], lang: string, saved: Snapshot, current: Snapshot | null,
+) {
+  const work = scripts.filter((r) => localizedLangOf(r.name) === lang);
+  if (work.length !== 1 || !current) return false;
+  try {
+    const actual = snapshot(JSON.parse(work[0].data || 'null'));
+    const targets = new Map(saved.pairs.map((l) => [l.key, l.target]));
+    return (
+      actual.ids.length === current.ids.length &&
+      actual.ids.every((id, i) => id === current.ids[i]) &&
+      actual.pairs.length === saved.pairs.length &&
+      actual.pairs.length === current.pairs.length &&
+      actual.pairs.every((line, i) => {
+        const source = current.pairs[i];
+        return line.key === source.key && line.shot === source.shot && targets.get(line.key) === line.source;
+      })
+    );
+  } catch {
+    return false;
+  }
+}
+
 export async function readEditions(id: string, user: string): Promise<History> {
-  const { rows, current, revision } = await state(id, user, getDbDriver());
+  const { rows, scripts, current, revision } = await editionState(id, user, getDbDriver());
   return {
     masterAvailable: !!current,
     revision,
@@ -83,10 +108,11 @@ export async function readEditions(id: string, user: string): Promise<History> {
       return branch.items
         .slice()
         .reverse()
-        .map(({ saved, ...item }) => ({
+        .map(({ saved, review: _review, ...item }) => ({
           ...item,
           lang: branch.lang,
           active: branch.active === item.id,
+          needsSync: branch.active === item.id && !matchesWorkingEdition(scripts, branch.lang, saved, current),
           lines: compareLines(saved, current, item.legacy),
         }));
     }),
@@ -100,7 +126,7 @@ type Action =
 export async function saveEdition(id: string, user: string, lang: string, action: Action) {
   const driver = getDbDriver();
   return driver.transaction(async (tx) => {
-    const { master, current, revision, rows, scripts, primary } = await state(
+    const { master, current, revision, rows, scripts, primary } = await editionState(
       id,
       user,
       tx,
@@ -179,6 +205,7 @@ export async function saveEdition(id: string, user: string, lang: string, action
         // A reviewer's working revision must not change the shared script until approved.
       } else {
         entry = found;
+        if (branch.active !== entry.id) delete entry.review;
         entry.finalized ??= now;
         branch.active = entry.id;
         publish = true;

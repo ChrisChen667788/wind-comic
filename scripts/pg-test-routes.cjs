@@ -894,6 +894,23 @@ async function main() {
       assert.equal((await approve('en',newer.id,revised.revision)).status,200);
       assert.equal((await working()).shots[0].dialogue,'Go.\nHurry.');
       console.log('OK bilingual manual revision retains source keys and waits for explicit approval');
+      {
+        const reviews=requireLocal('./app/api/projects/[id]/culture-review/route.ts');
+        const queue=async()=> (await reviews.GET(req(),ctx)).json();
+        const patch=(revision,data)=>reviews.PATCH(req('PATCH',{revision,edition:newer.id,...data}),ctx);
+        const first=await queue();
+        assert.equal(first.entries.find(x=>x.lang==='ja').outdated,true);
+        const item={key:'s:start/dialogue',category:'idiom'};
+        const assign=()=>patch(first.revision,{...item,action:'assign',assignee:'owner',question:'Is this idiomatic?'});
+        const concurrent=await Promise.all([assign(),assign()]);
+        assert.deepEqual(concurrent.map(r=>r.status).sort(),[200,409]);
+        const answered=await patch((await queue()).revision,{...item,action:'resolve',verdict:'pass',comment:'Reviewed.'});
+        assert.equal(answered.status,200);
+        assert.equal((await patch((await answered.json()).revision,{action:'approve'})).status,200);
+        assert.equal((await queue()).entries.find(x=>x.lang==='en').ready,true);
+        assert.equal((await read()).editions.some(row=>row.review),false);
+        console.log('OK culture review serializes assignments and approves only the current translated script');
+      }
       const terms = requireLocal('./app/api/projects/[id]/address-terms/route.ts');
       const { readAddressBook, writeAddressBook } = requireLocal('./lib/repos/address-terms.ts');
       const spoken={...original.shots[0],dialogue:'高老师，等一下。',speaker:'遥',scriptSource:{scene:2}};
