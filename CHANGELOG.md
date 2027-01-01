@@ -137,6 +137,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Change list · 按镜头和分工导出修改清单 | [v14.99.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.99.0) | [Export current revision requests by role and shot](docs/review-changes.md) |
 | Delivery confirmation · 把交付确认绑定到具体成片和字幕 | [v14.100.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.100.0) | [Confirm the exact media and caption versions](docs/film-confirmation.md) |
 | Access revocation · 成员离组前预览影响范围 | [v14.101.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.101.0) | [Preview and verify access removal before sharing new links](docs/project-offboarding.md) |
+| Role voices · 逐场核对角色音色 | [v14.102.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.102.0) | [Check voice assignments before recording](docs/voice-assignment.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

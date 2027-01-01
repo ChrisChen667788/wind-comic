@@ -32,6 +32,7 @@ export const TAKE_TYPE = 'shot-audio-take';
 export const ACTIVE_TYPE = 'shot-audio';
 
 export interface DialogueShot {
+  scene?: number;
   shotNumber: number;
   text: string;
   speaker: string;
@@ -74,6 +75,8 @@ export async function loadDialogueShots(projectId: string): Promise<DialogueShot
     .filter((s: any) => typeof s?.shotNumber === 'number' && (s.dialogue || '').trim())
     .map((s: any) => ({
       shotNumber: s.shotNumber,
+      ...(Number.isSafeInteger(s.scriptSource?.scene) && s.scriptSource.scene > 0
+        ? { scene: s.scriptSource.scene } : {}),
       text: String(s.dialogue).trim(),
       // 演示工程用单数 character 字段,主链是 characters[]
       speaker: (s.characters?.[0] || s.character || '').trim(),

@@ -53,7 +53,7 @@ export function resolveWithCast(
   /** v12.346:剧本性别线索。只影响**新角色**的分配 —— 已锁定的是成片事实,永不改。 */
   hints?: Map<string, { gender?: 'male' | 'female'; ageGroup?: string }>,
 ): CastResolution {
-  const locked = { ...(persisted || {}) };
+  const locked: Record<string, string> = Object.assign(Object.create(null), persisted);
   const map = new Map<string, string>();
   const clean = [...new Set((names || []).map((n) => (n || '').trim()).filter(Boolean))];
 
@@ -70,7 +70,7 @@ export function resolveWithCast(
   const taken = new Set(Object.values(locked));
   const routed = buildVoiceRouting(fresh, undefined, hints);
   const pool = [...new Set([...buildVoiceRouting(clean, undefined, hints).values(), ...routed.values()])];
-  const added: Record<string, string> = {};
+  const added: Record<string, string> = Object.create(null);
   for (const n of fresh) {
     let v = routed.get(n) || '';
     if (!v || taken.has(v)) {
@@ -104,7 +104,7 @@ export async function loadVoiceCast(projectId: string): Promise<Record<string, s
  */
 export async function saveVoiceCast(projectId: string, entries: Record<string, string>): Promise<Record<string, string>> {
   const existing = (await loadVoiceCast(projectId)) || {};
-  const merged = { ...existing };
+  const merged: Record<string, string> = Object.assign(Object.create(null), existing);
   let changed = false;
   for (const [name, voice] of Object.entries(entries || {})) {
     const n = (name || '').trim();
@@ -136,13 +136,14 @@ export async function resolveAndPersistCast(projectId: string, names: string[]):
 }
 
 /** 读本项目剧本的分镜,投票得出角色性别。读不到就返回空表(退回原有链路,不报错)。 */
-async function loadScriptGenderHints(
+export async function loadScriptGenderHints(
   projectId: string,
 ): Promise<Map<string, { gender?: 'male' | 'female' }> | undefined> {
   try {
-    const { db } = await import('./db');
-    const row = db.prepare('SELECT script_data FROM projects WHERE id = ?').get(projectId) as
-      { script_data?: string } | undefined;
+    const { getDbDriver } = await import('./db-driver');
+    const row = await getDbDriver().get<{ script_data?: string }>(
+      'SELECT script_data FROM projects WHERE id = ?', [projectId],
+    );
     if (!row?.script_data) return undefined;
     const shots = JSON.parse(row.script_data)?.shots;
     if (!Array.isArray(shots) || !shots.length) return undefined;

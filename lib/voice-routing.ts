@@ -68,7 +68,7 @@ export function effectiveVoice(
 ): string {
   if (opts.force && opts.force.trim()) return opts.force.trim();
   const n = (speaker || '').trim();
-  if (n && opts.overrides && opts.overrides[n]) return opts.overrides[n];
+  if (n && opts.overrides && Object.prototype.hasOwnProperty.call(opts.overrides, n) && opts.overrides[n]) return opts.overrides[n];
   if (n && opts.routing && opts.routing.has(n)) return opts.routing.get(n)!;
   return DEFAULT_VOICE_ID;
 }

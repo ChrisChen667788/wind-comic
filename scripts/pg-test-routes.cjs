@@ -646,6 +646,36 @@ async function main() {
   }
   {
     const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
+    const { createAsset, listAssetsByType } = requireLocal('./lib/repos/asset-repo.ts');
+    const voice = requireLocal('./app/api/projects/[id]/voice-overrides/route.ts');
+    const projectId = (await createProject({ userId: u.id, title: 'voice sheet' })).id;
+    const context = { params: Promise.resolve({ id: projectId }) };
+    const read = () => voice.GET(new Request('http://localhost/?plan=1', {headers: req().headers}), context);
+    try {
+      await createAsset({projectId, type:'voice-cast', name:'voice-cast', data:{cast:{阿雨:'original'}}});
+      await createAsset({projectId, type:'script', name:'剧本', data:{shots:[
+        {shotNumber:1, characters:['旁白'], dialogue:'天黑了。'},
+        {shotNumber:2, characters:['阿雨'], dialogue:'我们走。', scriptSource:{scene:3}}
+      ]}});
+      const {sheet} = await (await read()).json();
+      assert.equal(sheet.rows[1].automatic, 'original');
+      assert.deepEqual(sheet.rows[1].uses, [{shot:2, scene:3, language:'zh'}]);
+      assert.equal((await listAssetsByType(projectId,'voice-overrides')).length,0);
+      const write = value => voice.POST(req('POST',{overrides:{阿雨:value},revision:sheet.revision}),context);
+      const race = await Promise.all([write('first'),write('second')]);
+      assert.deepEqual(race.map(x=>x.status).sort(),[200,409]);
+      const current = await (await read()).json();
+      assert.equal(current.sheet.rows[1].automatic,'original');
+      assert(['first','second'].includes(current.overrides.阿雨));
+      assert.equal((await listAssetsByType(projectId,'voice-overrides')).length,1);
+      assert.deepEqual(JSON.parse((await listAssetsByType(projectId,'voice-cast'))[0].data).cast, {阿雨:'original'});
+      console.log('OK voice assignment read-only preview, cast stability and concurrent overrides');
+    } finally {
+      await deleteProjectCascade(projectId,u.id);
+    }
+  }
+  {
+    const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
     const copy = await createProject({ userId: u.id, title: 'visual cast' });
     const timeline = requireLocal('./app/api/projects/[id]/timeline/route.ts');
     const context = { params: Promise.resolve({ id: copy.id }) };
