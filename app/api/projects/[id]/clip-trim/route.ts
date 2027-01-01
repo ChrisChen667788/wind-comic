@@ -1,3 +1,4 @@
+import { makeLocalProxy } from '@/lib/clip-proxy';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { validUse } from '@/lib/asset-rights';
 import { trimSources } from '@/lib/repos/clip-trim';
@@ -35,7 +36,8 @@ export async function POST(req: Request, { params }: Ctx) {
     !validUse(body?.purpose) ||
     typeof body.ref !== 'string' ||
     typeof body.revision !== 'string' ||
-    !['preview', 'export'].includes(body.action) ||
+    !['preview', 'export', 'proxy'].includes(body.action) ||
+    (body.action === 'proxy' && (typeof body.stamp !== 'string' || body.range !== undefined)) ||
     (body.range !== undefined && typeof body.stamp !== 'string')
   )
     return reply({ message: '请选择片段并核对用途与帧号。' }, 400);
@@ -57,7 +59,8 @@ export async function POST(req: Request, { params }: Ctx) {
   };
   try {
     const { bytes, shot } = await current();
-    const result = await trimLocal(bytes, body, req.signal);
+    const proxy = body.action === 'proxy' ? await makeLocalProxy(id, bytes, body.stamp, req.signal) : null;
+    const result = proxy ? proxy.data : await trimLocal(bytes, body, req.signal);
     const latest = await current();
     if (contentStamp(latest.bytes) !== contentStamp(bytes))
       throw new TrimFailure('视频内容已变，请重新读取。', 409);
@@ -67,7 +70,9 @@ export async function POST(req: Request, { params }: Ctx) {
       headers: {
         ...headers,
         'Content-Type': 'video/mp4',
-        'Content-Disposition': 'attachment; filename="shot-' + shot + '-trim.mp4"',
+        ...(proxy
+          ? { 'Content-Disposition': 'inline', 'X-Proxy-Cache': proxy.cached ? 'hit' : 'miss' }
+          : { 'Content-Disposition': 'attachment; filename="shot-' + shot + '-trim.mp4"' }),
         'X-Content-Type-Options': 'nosniff',
       },
     });

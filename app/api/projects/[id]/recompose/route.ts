@@ -4,6 +4,7 @@ import {
   filmError, loadFilmSource, renderFilmVersion, spokenLine,
   type FilmRenderResult, type Screenplay,
 } from '@/lib/repos/film-version-repo';
+import { MissingOriginals, originalInputs } from '@/lib/recompose-originals';
 import { filterReachable, isMediaReachable } from '@/lib/media-reachable';
 import { pickShotVoice, isKnownVoiceId } from '@/lib/shot-voice';
 import { deriveProsody } from '@/lib/tts-prosody';
@@ -103,7 +104,7 @@ async function composeCut(
     listAssetsByType(id, 'timeline'),
   ]);
   if (!videoAssets.length && localized) return {ok:false, code:'NO_VIDEO'};
-  if (videoAssets.length === 0) return NextResponse.json({ message: '该项目没有可复用的镜头视频' }, { status: 400 });
+
 
   const parse = (s: string | null): any => { try { return s ? JSON.parse(s) : {}; } catch { return {}; } };
   let scriptFellBackFrom: string | null = null;
@@ -134,14 +135,16 @@ async function composeCut(
         a.updated_at.localeCompare(b.updated_at) || a.created_at.localeCompare(b.created_at) ||
         a.id.localeCompare(b.id)).map(row => [row.shot_number, row])).values()]
     : videoAssets;
-  const clips = selected
+  const missing = (error: MissingOriginals) =>
+    NextResponse.json({ message: error.message, missingShots: error.shots }, { status: 409 });
+  const candidates = selected
     .map((v) => {
       const shotNumber = v.shot_number ?? 0;
       const meta = parse(v.data);
       const sc = dlg.get(shotNumber) || {};
       return {
         shotNumber,
-        videoUrl: fullUrl(v.persistent_url || parse(v.media_urls)?.[0] || ''),
+        videoUrl: v.persistent_url || parse(v.media_urls)?.[0] || '',
         duration: meta?.duration || sc.duration || 4,
         transition: sc.transition || 'cut',
         dialogue: sc.dialogue || '',
@@ -150,17 +153,28 @@ async function composeCut(
         emotion: sc.emotion,                 // v12.400:韵律按情绪推,得先把情绪带过来
         emotionTemperature: sc.emotionTemperature,
       };
-    })
-    .filter((c) => c.videoUrl && (!keepShots || keepShots.includes(c.shotNumber)) && !dropShots.has(c.shotNumber))
-    .sort((a, b) => a.shotNumber - b.shotNumber);
+    });
+  // Confirm local originals and the complete requested set before optional TTS or any writes.
+  const expected = scriptShots.map(s => Number(s.shotNumber)).filter(n => Number.isSafeInteger(n) && n > 0);
+  // A translated cut checks the exact reviewed shot set and resolves signed
+  // source media below. It never accepts user-supplied keep/drop overrides.
+  const clips = localized ? candidates : await originalInputs(candidates, expected, keepShots, dropShots, origin).catch((error) => {
+    if (error instanceof MissingOriginals) return error;
+    throw error;
+  });
+  if (clips instanceof MissingOriginals) return missing(clips);
+  if (videoAssets.length === 0) return NextResponse.json({ message: '该项目没有可复用的镜头视频' }, { status: 400 });
 
   if (localized) {
+    // Match the reviewed film order even when the last take was added later.
+    const positions = new Map(scriptShots.map((row, i) => [row.shotNumber, i]));
+    clips.sort((a,b) => (positions.get(a.shotNumber) ?? -1) - (positions.get(b.shotNumber) ?? -1));
     // Never render a partial film or synthesize a line for an unrelated shot.
     const actual = new Set(clips.map(c => c.shotNumber));
     if (actual.size !== clips.length || clips.length !== scriptShots.length ||
         scriptShots.some(s => !actual.has(s.shotNumber))) return {ok:false,code:'SHOTS_CHANGED'};
     for (const c of clips) {
-      c.videoUrl = await resolveFilmMedia(c.videoUrl);
+      c.videoUrl = await resolveFilmMedia(fullUrl(c.videoUrl));
       if (!c.videoUrl || !isMediaReachable(c.videoUrl)) return {ok:false,code:'NO_VIDEO'};
     }
     if (!clips.some(c => c.dialogue.trim())) return {ok:false,code:'NO_DIALOGUE'};
@@ -347,6 +361,7 @@ async function composeCut(
   const { projectFilmFps } = await import('@/lib/project-format-store');
   const result = await composeVideo({
     clips,
+    requireAllClips: true,
     aspect,                                  // v12.49.0 画布跟画幅
     fps: await projectFilmFps(id),           // v13.13 成片帧率(与 EDL / AAF 时间码同一个值)
     captionStyle,                            // v12.52.0 字幕风格预设(社媒大字等)
@@ -355,7 +370,12 @@ async function composeCut(
     voiceoverClips: voiceoverClips.length > 0 ? voiceoverClips : undefined,
     musicVolume: voiceoverClips.length > 0 ? 0.2 : 0.3,
     voiceoverVolume: 0.9,
+  }).catch((error) => {
+    if (error instanceof MissingOriginals) return error;
+    throw error;
   });
+  if (result instanceof MissingOriginals)
+    return localized ? {ok:false,code:'NO_VIDEO'} : missing(result);
 
   // Versioned deliveries never write to the project's original timeline or final_video.
   if (localized) {

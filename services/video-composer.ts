@@ -109,6 +109,8 @@ export interface ComposerClip {
 }
 
 export interface ComposeOptions {
+  /** Recomposition must keep every selected original. Other callers may accept partial drafts. */
+  requireAllClips?: boolean;
   clips: ComposerClip[];
   musicUrl?: string;           // 背景配乐 URL
   voiceoverClips?: Array<{     // AI 配音片段
@@ -896,11 +898,16 @@ export async function composeVideo(options: ComposeOptions): Promise<ComposeResu
   // v12.310:**少了镜头要说出来**。此前下载失败/损坏的镜被静默丢掉,而 ComposeResult 只回
   // `clipCount = 成功数`,调用方拿它直接报「合成完成!5个片段」—— 用户看到的是成功,
   // 拿到的却是**少了一整场戏**的片子,且没有任何地方提过这件事。
-  // 这里不改成抛错:素材已经下好的部分仍然值得出片(与 v12.294「只报不拦」同一取舍),
+  // 默认不抛错，明确要求完整的重新合成除外。素材已经下好的部分仍然值得出片(与 v12.294「只报不拦」同一取舍),
   // 但必须把丢掉的镜号带出去,由调用方显式告警。
   const skippedShots: number[] = clips
     .map((c, i) => (probed[i] ? null : (c?.shotNumber ?? i + 1)))
     .filter((n): n is number => n !== null);
+  if (skippedShots.length > 0 && options.requireAllClips) {
+    cleanupOwnedTmp(tmpDir, _ownsTmp, 'compose(原片缺失)');
+    const { MissingOriginals } = await import('@/lib/recompose-originals');
+    throw new MissingOriginals([...new Set(skippedShots)]);
+  }
   if (skippedShots.length > 0) {
     console.warn(`[Composer] ⚠️ ${skippedShots.length} 个镜头未能进入成片(下载失败或视频损坏):${skippedShots.join(', ')}`);
   }

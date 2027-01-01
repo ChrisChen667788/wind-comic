@@ -806,6 +806,10 @@ async function main() {
           const input={...shot,purpose:'internal',action:'preview'};
           assert.equal((await trim.POST(req('POST',input),context)).status,422);
           assert.equal((await trim.POST(req('POST',{...input,purpose:'commercial'}),context)).status,409);
+          const proxyInput={...input,action:'proxy',stamp:'stale'};
+          assert.equal((await trim.POST(req('POST',proxyInput),context)).status,422);
+          assert.equal((await trim.POST(req('POST',{...proxyInput,revision:'old'}),context)).status,409);
+          console.log('OK clip proxies recheck remote sources and revision without fetching');
           console.log('OK shot trim rejects remote media and stale permission scope without fetching');
         }
       } finally {

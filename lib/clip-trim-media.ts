@@ -24,7 +24,7 @@ const safe = (signal?: AbortSignal) => ({
   maxBuffer: 2 * 1024 * 1024,
   killSignal: 'SIGKILL' as const,
 });
-async function probe(file: string, signal?: AbortSignal) {
+export async function probeTrimVideo(file: string, signal?: AbortSignal) {
   const result = await promisify(execFile)(
     resolveFFprobePath(),
     [
@@ -119,7 +119,7 @@ export async function trimLocal(
   try {
     const input = join(dir, 'source.mp4');
     await writeFile(input, bytes, { mode: 0o600, signal });
-    const info: TrimInfo = { ...(await probe(input, signal)), stamp };
+    const info: TrimInfo = { ...(await probeTrimVideo(input, signal)), stamp };
     const { rate, sound, frames } = info;
     const range = request.range === undefined ? { start: 0, end: frames } : request.range;
     if (!validRange(range, frames)) throw new TrimFailure('请保留至少一帧，且不要超出原片。', 400);
@@ -218,7 +218,7 @@ export async function trimLocal(
       safe(signal),
     );
     if ((await stat(output)).size > 48 * 1024 * 1024) throw new TrimFailure('输出超过 48 MiB，请缩短范围。');
-    const check = await probe(output, signal);
+    const check = await probeTrimVideo(output, signal);
     if (check.rate !== rate || check.frames !== end - start || check.sound !== sound)
       throw new TrimFailure('输出帧数、帧率或声轨不符，已停止下载。');
     return await readFile(output, { signal });

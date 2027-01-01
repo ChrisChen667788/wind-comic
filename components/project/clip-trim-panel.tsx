@@ -18,6 +18,14 @@ export function ClipTrimPanel({
   const [preview, display] = useState<TrimPreview | null>(null);
   const [range, setRange] = useState<ClipRange>({ start: 0, end: 0 });
   const [history, retain] = useState<ClipRange[]>([]);
+  const [proxy, setProxy] = useState<{ url: string; cached: boolean; bytes: number } | null>(null);
+  const player = useRef<HTMLVideoElement>(null);
+  useEffect(
+    () => () => {
+      if (proxy) URL.revokeObjectURL(proxy.url);
+    },
+    [proxy],
+  );
   const [error, fail] = useState('');
   const [notice, say] = useState('');
   const [busy, mark] = useState(false);
@@ -31,6 +39,7 @@ export function ClipTrimPanel({
   const item = sources?.find((s) => s.ref === selected);
   const ready = preview && preview.start === range.start && preview.end === range.end;
   const reset = (ref: string) => {
+    setProxy(null);
     select(ref);
     display(null);
     retain([]);
@@ -49,7 +58,7 @@ export function ClipTrimPanel({
     fail('');
     say('');
   };
-  async function act(action: 'list' | 'preview' | 'export') {
+  async function act(action: 'list' | 'preview' | 'proxy' | 'export') {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -71,12 +80,13 @@ export function ClipTrimPanel({
                 revision: item?.revision,
                 action,
                 purpose,
-                ...(preview ? { range, stamp: preview.stamp } : {}),
+                ...(preview ? { ...(action === 'proxy' ? {} : { range }), stamp: preview.stamp } : {}),
               }),
             }),
       });
       if (!res.ok) {
-        if ([401, 403, 409].includes(res.status)) {
+        setProxy(null);
+        if ([401, 403, 409, 422].includes(res.status)) {
           list(null);
           reset('');
         }
@@ -95,6 +105,10 @@ export function ClipTrimPanel({
         const blob = await res.blob();
         controller.signal.throwIfAborted();
         const url = URL.createObjectURL(blob);
+        if (action === 'proxy') {
+          setProxy({ url, cached: res.headers.get('X-Proxy-Cache') === 'hit', bytes: blob.size });
+          return;
+        }
         const a = document.createElement('a');
         a.href = url;
         a.download = 'shot-' + item?.shot + '-' + range.start + '-' + (range.end - 1) + '.mp4';
@@ -103,6 +117,7 @@ export function ClipTrimPanel({
         say('已导出 ' + (range.end - range.start) + ' 帧 · ' + useLabels[purpose] + '。原片未修改。');
       }
     } catch (e) {
+      if (!controller.signal.aborted) setProxy(null);
       if (!controller.signal.aborted) fail(e instanceof Error ? e.message : '操作失败，请重试。');
     } finally {
       pending.current = null;
@@ -233,6 +248,63 @@ export function ClipTrimPanel({
               {rates[preview.rate]} fps · 原片 {preview.frames} 帧 · 保留 {range.end - range.start} 帧 ·{' '}
               {(((range.end - range.start) * d) / n).toFixed(3)} 秒 · {preview.sound ? '带原声' : '无音轨'}
             </p>
+            <div className="space-y-2 rounded-lg bg-white/5 p-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" className={button} onClick={() => act('proxy')}>
+                  {proxy ? '重新核对代理片' : '低码率预览'}
+                </button>
+                {proxy && (
+                  <button type="button" className={button} onClick={() => setProxy(null)}>
+                    关闭代理片
+                  </button>
+                )}
+              </div>
+              <p className="text-white/70">代理片仅供查看完整镜头。修剪下载和重新合成都使用原片。</p>
+              {proxy && (
+                <>
+                  <p role="status">
+                    {proxy.cached ? '复用本机代理片' : '已生成代理片'} · {Math.ceil(proxy.bytes / 1024)} KiB ·{' '}
+                    {preview.frames} 帧
+                  </p>
+                  <video
+                    ref={player}
+                    aria-label="完整镜头代理片"
+                    className="block w-full max-h-60 rounded bg-black"
+                    controls
+                    playsInline
+                    preload="metadata"
+                    src={proxy.url}
+                    onError={() => {
+                      setProxy(null);
+                      fail('浏览器无法播放代理片，请尝试其他浏览器。');
+                    }}
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    {(
+                      [
+                        ['跳到首帧', range.start],
+                        ['跳到末帧', range.end - 1],
+                      ] as const
+                    ).map(([label, frame]) => (
+                      <button
+                        type="button"
+                        key={label}
+                        className={button}
+                        onClick={() => {
+                          const v = player.current;
+                          if (v) {
+                            v.pause();
+                            v.currentTime = ((frame + 0.5) * d) / n;
+                          }
+                        }}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              )}
+            </div>
             <div className="grid min-w-0 gap-3 sm:grid-cols-2">
               {edge(true)}
               {edge(false)}

@@ -163,3 +163,153 @@ it('decodes a true trim, blocks changed bytes and checks the caller again after 
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it('checks the original, purpose and current grant even on a proxy cache hit', async () => {
+  const { id, editor, reader, ctx, request } = setup();
+  const dir = mkdtempSync(join(tmpdir(), 'wc-proxy-test-'));
+  try {
+    const filename = join(dir, 'sample.mp4');
+    execFileSync(resolveFFmpegPath(), [
+      '-nostdin',
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=960x540:d=0.5:r=24',
+      '-threads',
+      '1',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      filename,
+    ]);
+    const original = readFileSync(filename);
+    await createAsset({
+      projectId: id,
+      type: 'video',
+      shotNumber: 3,
+      mediaUrls: [serveFilePathUrl(filename)],
+      name: 'shot',
+      data: {},
+    });
+    for (const row of (await projectRights(id, 'internal')).rows)
+      await setRights(id, { ...row, scope: 'internal', source: '原创', expires: '' });
+    const { items } = await (await GET(request(editor), ctx)).json();
+    const payload = {
+      ref: items[0].ref,
+      revision: items[0].revision,
+      action: 'proxy',
+      purpose: 'internal',
+      stamp: media.contentStamp(original),
+    };
+    const send = (extra = {}, who = editor) => POST(request(who, { ...payload, ...extra }), ctx);
+    expect((await send({ stamp: undefined })).status).toBe(400);
+    expect((await send({ range: { start: 0, end: 2 } })).status).toBe(400);
+    const first = await send();
+    expect(first.status).toBe(200);
+    expect(first.headers.get('x-proxy-cache')).toBe('miss');
+    expect(first.headers.get('cache-control')).toContain('no-store');
+    const data = Buffer.from(await first.arrayBuffer());
+    const next = await send();
+    expect(next.headers.get('x-proxy-cache')).toBe('hit');
+    expect(Buffer.from(await next.arrayBuffer()).equals(data)).toBe(true);
+    const { makeLocalProxy } = await import('@/lib/clip-proxy');
+    expect((await makeLocalProxy('other-' + id, original, payload.stamp)).cached).toBe(false);
+    expect((await send({ purpose: 'commercial' })).status).toBe(409);
+    expect((await send({}, reader)).status).toBe(403);
+    writeFileSync(filename, Buffer.concat([original, Buffer.from([0])]));
+    expect((await send()).status).toBe(409);
+    expect(
+      (await send({ stamp: media.contentStamp(readFileSync(filename)) })).headers.get('x-proxy-cache'),
+    ).toBe('miss');
+    rmSync(filename);
+    expect((await send()).status).toBe(422);
+    expect((await send({ action: 'export', range: { start: 0, end: 3 } })).status).toBe(422);
+    writeFileSync(filename, original);
+    db.prepare('DELETE FROM project_collaborators WHERE project_id=? AND user_id=?').run(id, editor);
+    expect((await send()).status).toBe(403);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);
+
+it('refuses missing, invalid and corrupt originals without touching a delivered film', async () => {
+  const { id, owner, ctx, request } = setup();
+  const dir = mkdtempSync(join(tmpdir(), 'wc-orig-test-'));
+  try {
+    const filename = join(dir, 'source.mp4');
+    const { POST: render } = await import('@/app/api/projects/[id]/recompose/route');
+    const { listAssetsByType } = await import('@/lib/repos/asset-repo');
+    const send = (body: object) => render(request(owner, body), ctx);
+    await createAsset({
+      projectId: id,
+      type: 'script',
+      name: '剧本',
+      data: {
+        shots: [
+          { shotNumber: 2, duration: 3, dialogue: '雨停了。' },
+          { shotNumber: 4, duration: 3 },
+        ],
+      },
+    });
+    await createAsset({
+      projectId: id,
+      type: 'final_video',
+      name: '之前的成片',
+      mediaUrls: ['https://example.invalid/old.mp4'],
+      data: {},
+    });
+    const previous = await listAssetsByType(id, 'final_video');
+    const none = await send({});
+    expect(none.status).toBe(409);
+    expect(await none.json()).toMatchObject({ missingShots: [2, 4] });
+    await createAsset({
+      projectId: id,
+      type: 'video',
+      shotNumber: 2,
+      name: 'test',
+      mediaUrls: [serveFilePathUrl(filename)],
+      data: {},
+    });
+    const missing = await send({ regenVoiceover: true, dropShots: [4] });
+    expect(missing.status).toBe(409);
+    expect(await missing.json()).toMatchObject({ missingShots: [2] });
+    expect((await send({ keepShots: [4], dropShots: [4] })).status).toBe(400);
+    writeFileSync(filename, Buffer.alloc(18));
+    const usable = join(dir, 'valid.mp4');
+    execFileSync(resolveFFmpegPath(), [
+      '-nostdin',
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=96x64:d=1:r=24',
+      '-threads',
+      '1',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      usable,
+    ]);
+    await createAsset({
+      projectId: id,
+      type: 'video',
+      shotNumber: 4,
+      name: 'valid',
+      mediaUrls: [serveFilePathUrl(usable)],
+      data: {},
+    });
+    const corrupt = await send({ keepShots: [2, 4] });
+    expect(corrupt.status).toBe(409);
+    const info = await corrupt.json();
+    expect(info.missingShots).toEqual([2]);
+    expect(JSON.stringify(info)).not.toContain(filename);
+    expect(await listAssetsByType(id, 'final_video')).toEqual(previous);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 30000);
