@@ -1116,6 +1116,27 @@ async function main() {
     await db.run('DELETE FROM pipeline_jobs WHERE project_id=?',[id]);
     console.log('OK fair queue under contention and per-account mixed task cap');
   }
+  {
+    const notices = requireLocal('./lib/repos/job-notice-repo.ts');
+    const fetchNotices = () => notices.jobNotices(u.id,false,10);
+    await Promise.all(Array.from({length:4},()=>notices.setJobNotice(u.id,'done',true)));
+    const item = await enqueue(u.id);
+    assert.equal((await queue.claimNextJob()).id,item.id);
+    await queue.completeJob(item.id);
+    const polls = await Promise.all([fetchNotices(),fetchNotices()]);
+    assert.deepEqual(polls[0],polls[1]);
+    assert.equal(polls[0].unread,1);
+    const notice = polls[0].rows[0];
+    assert.equal(notice.type,'job_done');
+    assert.equal(await notices.readJobNotice(other.id,notice.id),0);
+    const writes = await Promise.all([notices.readJobNotice(u.id,notice.id),notices.readJobNotice(u.id,notice.id)]);
+    assert.equal(writes[0]+writes[1],1);
+    assert.equal((await fetchNotices()).unread,0);
+    await notices.setJobNotice(u.id,'done',false);
+    assert.equal((await fetchNotices()).rows.length,0);
+    await db.run('DELETE FROM pipeline_jobs WHERE id=?',[item.id]);
+    console.log('OK opt-in job notices deduplicate concurrent reads and reject other users');
+  }
   const review = requireLocal('./lib/review-status.ts');
   assert(
     (await review.transitionReviewStatus({ projectId: id, actorUserId: u.id, toStatus: 'in_review' })).ok,

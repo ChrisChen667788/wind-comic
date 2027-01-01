@@ -11,7 +11,7 @@
  *   - badge 在 ≥1 时显示数字 (>99 → "99+")
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { Bell, Check, At as AtSign, ChatCircle as MessageCircle, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import {
@@ -25,7 +25,7 @@ import { getToken } from '@/lib/auth';
 
 interface NotificationItem {
   id: string;
-  type: 'mention' | 'reply' | 'project_invite' | 'weekly_digest'; // v10.5.4: 周报
+  type: 'mention' | 'reply' | 'project_invite' | 'weekly_digest' | 'job_done' | 'job_failed' | 'job_review'; // v10.5.4: 周报
   sourceUserId: string;
   sourceUserName: string;
   projectId: string | null;
@@ -55,6 +55,9 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { t } = useLocale();
+  const [enabled, setEnabled] = useState<string[]>([]);
+  const [saving, setSaving] = useState(false);
+  const request = useRef(0);
   // v10.2.4: 带登录 token → 通知按当前登录用户取(不再走服务端 demo 兜底取最早用户)。
   const authHeaders = (): Record<string, string> => {
     const tok = getToken();
@@ -62,10 +65,13 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
   };
 
   const refresh = useCallback(async () => {
+    const sequence = ++request.current;
     setLoading(true);
     try {
       const res = await fetch('/api/notifications?limit=30', { headers: authHeaders() });
+      if (sequence !== request.current) return;
       if (res.status === 401) {
+        setEnabled([]);
         // 未登录 — 静默关闭轮询, bell 不显示 badge
         setItems([]);
         setUnreadCount(0);
@@ -73,14 +79,24 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
         return;
       }
       const body = await res.json();
+      if (sequence !== request.current) return;
       if (!res.ok) throw new Error(body?.error || `HTTP ${res.status}`);
-      setItems(Array.isArray(body?.notifications) ? body.notifications : []);
+      setEnabled(Array.isArray(body?.jobNotices) ? body.jobNotices : []);
+      // The notification API historically uses database column names.
+      setItems(Array.isArray(body?.notifications) ? body.notifications.map((n: NotificationItem & Record<string, string>) => ({
+        ...n, sourceUserName: n.sourceUserName ?? n.source_user_name, sourceUserId: n.sourceUserId ?? n.source_user_id,
+        projectId: n.projectId ?? n.project_id, commentId: n.commentId ?? n.comment_id,
+        readAt: n.readAt ?? n.read_at, createdAt: n.createdAt ?? n.created_at,
+      })) : []);
       setUnreadCount(typeof body?.unreadCount === 'number' ? body.unreadCount : 0);
       setError(null);
     } catch (e) {
+      if (sequence !== request.current) return;
+      setItems([]);
+      setUnreadCount(0);
       setError(e instanceof Error ? e.message : 'fetch failed');
     } finally {
-      setLoading(false);
+      if (sequence === request.current) setLoading(false);
     }
   }, []);
 
@@ -97,34 +113,32 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
     return () => { sub.close(); if (timer) clearInterval(timer); };
   }, [refresh, pollIntervalMs]);
 
-  const markRead = async (id: string) => {
+  const update = async (body: Record<string, unknown>) => {
+    setSaving(true);
     try {
-      await fetch('/api/notifications', {
+      const res = await fetch('/api/notifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ action: 'markRead', id }),
+        body: JSON.stringify(body),
       });
-      setItems((prev) => prev.map((n) => (n.id === id ? { ...n, readAt: new Date().toISOString() } : n)));
-      setUnreadCount((n) => Math.max(0, n - 1));
-    } catch {/* swallow */}
-  };
-
-  const markAllRead = async () => {
-    try {
-      await fetch('/api/notifications', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...authHeaders() },
-        body: JSON.stringify({ action: 'markAllRead' }),
-      });
-      setItems((prev) => prev.map((n) => ({ ...n, readAt: n.readAt || new Date().toISOString() })));
-      setUnreadCount(0);
-    } catch {/* swallow */}
+      if (!res.ok) throw new Error();
+      await refresh();
+    } catch {
+      setError('操作未确认，请重新打开通知核对。');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const badgeText = unreadCount === 0 ? null : unreadCount > 99 ? '99+' : String(unreadCount);
 
   return (
-    <Popover>
+    <Popover onOpenChange={(open) => {
+      if (open) {
+        setItems([]);
+        void refresh();
+      }
+    }}>
       <PopoverTrigger
         className="relative cinema-btn-ghost cinema-btn !p-2"
         title={t.collab.notifTitle}
@@ -137,12 +151,13 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
           </span>
         )}
       </PopoverTrigger>
-      <PopoverContent className="w-80 p-0 max-h-[480px] overflow-hidden flex flex-col">
+      <PopoverContent className="w-80 max-w-[calc(100vw-24px)] p-0 max-h-[min(480px,80vh)] overflow-hidden flex flex-col">
         <div className="px-3 py-2 flex items-center justify-between border-b border-[var(--cinema-border)]">
           <div className="cinema-eyebrow">NOTIFICATIONS</div>
           {unreadCount > 0 && (
             <button
-              onClick={markAllRead}
+              disabled={saving}
+              onClick={() => void update({action: 'markAllRead'})}
               className="cinema-mono text-[10px] opacity-60 hover:text-[var(--cinema-amber)] inline-flex items-center gap-1"
             >
               <Check className="w-2.5 h-2.5" />
@@ -151,6 +166,19 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
           )}
         </div>
         <div className="flex-1 overflow-y-auto custom-scrollbar">
+          <details className="border-b border-white/10 px-3 py-2 text-xs">
+            <summary className="cursor-pointer">制作任务提醒 · 已选 {enabled.length} 类</summary>
+            <p className="my-2 text-[11px] leading-5 opacity-75">只在应用内显示开启后的最新结果。重投后，上一轮提醒会消失。</p>
+            <fieldset disabled={saving || loading || !!error} aria-label="任务提醒类别">
+              {([['done','任务完成'],['failed','任务异常'],['review','视频订单待核对']] as const).map(([kind,label])=>(
+                <label key={kind} className="flex min-h-10 cursor-pointer items-center gap-2">
+                  <input type="checkbox" checked={enabled.includes(kind)}
+                    onChange={e => void update({action:'jobNotice',kind,enabled:e.target.checked})} />
+                  {label}
+                </label>
+              ))}
+            </fieldset>
+          </details>
           {loading && items.length === 0 ? (
             <div className="px-3 py-6 cinema-mono text-[11px] opacity-50 text-center inline-flex items-center justify-center gap-2 w-full">
               <Loader2 className="w-3 h-3 animate-spin" /> {t.common.loading}
@@ -165,7 +193,8 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
             <div>
               {items.map((n) => {
                 const isUnread = !n.readAt;
-                const href = n.projectId
+                const task = n.type.startsWith('job_');
+                const href = task && n.type !== 'job_done' ? '/dashboard/jobs' : n.projectId
                   ? `/projects/${n.projectId}${n.commentId ? `#comment-${n.commentId}` : ''}`
                   : '#';
                 const Icon = n.type === 'mention' ? AtSign : MessageCircle; // weekly_digest 也走 MessageCircle,动词置空
@@ -173,7 +202,7 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
                   <Link
                     key={n.id}
                     href={href}
-                    onClick={() => isUnread && markRead(n.id)}
+                    onClick={() => { if (isUnread) void update({action:'markRead', id:n.id}); }}
                     className={`block px-3 py-2 border-b border-white/5 hover:bg-white/5 ${isUnread ? 'bg-[var(--cinema-amber)]/5' : ''}`}
                   >
                     <div className="flex items-start gap-2">
@@ -182,7 +211,7 @@ export function NotificationBell({ pollIntervalMs = 60_000 }: NotificationBellPr
                         <div className="cinema-mono text-[11px]">
                           <span className="font-medium">{n.sourceUserName}</span>
                           <span className="opacity-70">
-                            {n.type === 'mention' ? ` ${t.collab.mentioned}` : n.type === 'weekly_digest' ? '' : ` ${t.collab.replied}`}
+                            {n.type === 'mention' ? ` ${t.collab.mentioned}` : task || n.type === 'weekly_digest' ? '' : ` ${t.collab.replied}`}
                           </span>
                         </div>
                         {n.preview && (

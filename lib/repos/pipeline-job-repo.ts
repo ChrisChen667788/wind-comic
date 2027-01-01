@@ -71,7 +71,7 @@ export async function enqueuePipelineJob(input: {
 
 // Queue entries can outlive project membership. Recheck the current owner or
 // editing grant on user-facing reads and on the actual retry, including legacy rows.
-const currentAccess = ` AND EXISTS (
+export const currentJobAccess = ` AND EXISTS (
   SELECT 1 FROM projects p WHERE p.id = pipeline_jobs.project_id AND
     (p.user_id=pipeline_jobs.user_id OR EXISTS (
       SELECT 1 FROM project_collaborators c WHERE c.project_id=p.id
@@ -80,7 +80,7 @@ const currentAccess = ` AND EXISTS (
 )`;
 
 export async function getPipelineJob(id: string, reader?: string, db: DbExecutor = getDbDriver()): Promise<PipelineJobRow | null> {
-  const r = await db.get<any>('SELECT * FROM pipeline_jobs WHERE id = ?' + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
+  const r = await db.get<any>('SELECT * FROM pipeline_jobs WHERE id = ?' + (reader === undefined ? '' : ' AND user_id=?' + currentJobAccess),
     reader === undefined ? [id] : [id, reader]);
   return r ? rowToJob(r) : null;
 }
@@ -132,7 +132,7 @@ export async function claimNextJob(): Promise<PipelineJobRow | null> {
     }
     const t = nowIso();
     const result = await tx.run(
-      `UPDATE pipeline_jobs AS j SET state = 'running', step = CASE WHEN step IN ('video-paused','video-review') THEN 'video' ELSE step END, attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
+      `UPDATE pipeline_jobs AS j SET state = 'running', notice_read_at=NULL, step = CASE WHEN step IN ('video-paused','video-review') THEN 'video' ELSE step END, attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
        WHERE j.id = ? AND j.state = 'queued' AND ${eligible}`,
       [t, t, cand.id],
     );
@@ -272,7 +272,7 @@ export async function listPipelineJobs(
   if (opts?.state) { conds.push('state = ?'); params.push(opts.state); }
   if (!opts?.allUsers) {
     // 未显式要全量 → 必须按 user 过滤;没给 userId 就用查不到的哨兵(空集,绝不泄露)
-    conds.push('user_id = ?' + (opts?.currentAccessOnly ? currentAccess : ''));
+    conds.push('user_id = ?' + (opts?.currentAccessOnly ? currentJobAccess : ''));
     params.push(opts?.userId || '__no_auth__');
   }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
@@ -292,10 +292,10 @@ export async function requeueJob(id: string, reader?: string, expectedUpdate?: s
   if (!job || job.state !== 'failed' || (expectedUpdate !== undefined && job.updatedAt !== expectedUpdate)) return false;
   if (!jobRecovery(job.lastError, job.updatedAt).retry) return false;
   const r = await db.run(
-    `UPDATE pipeline_jobs SET state = 'queued', last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'
+    `UPDATE pipeline_jobs SET state = 'queued', notice_read_at=NULL, last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'
       AND updated_at=? AND attempts=? AND COALESCE(last_error,'')=?
       AND (type <> 'create' OR (NOT ${protectedVideo} AND NOT ${pausedProject}))`
-      + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
+      + (reader === undefined ? '' : ' AND user_id=?' + currentJobAccess),
     [nowIso(), id, job.updatedAt, job.attempts, job.lastError, ...(reader === undefined ? [] : [reader])],
   );
   return (r.changes ?? 0) > 0;

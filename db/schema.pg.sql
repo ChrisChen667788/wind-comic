@@ -206,6 +206,12 @@ CREATE TABLE IF NOT EXISTS model_overrides (
   prev_value TEXT,
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS job_notice_preferences (
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  enabled_at TEXT NOT NULL,
+  PRIMARY KEY(user_id,kind)
+);
 CREATE TABLE IF NOT EXISTS notifications (
   id TEXT PRIMARY KEY,
   recipient_user_id TEXT NOT NULL,
@@ -240,7 +246,8 @@ CREATE TABLE IF NOT EXISTS pipeline_jobs (
   heartbeat_at TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL,
-  short_job INTEGER NOT NULL DEFAULT 0
+  short_job INTEGER NOT NULL DEFAULT 0,
+  notice_read_at TEXT
 );
 CREATE TABLE IF NOT EXISTS pipeline_reruns (
   id TEXT PRIMARY KEY,
@@ -797,6 +804,7 @@ ALTER TABLE "invite_codes" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "model_overrides" ADD COLUMN IF NOT EXISTS "value" TEXT;
 ALTER TABLE "model_overrides" ADD COLUMN IF NOT EXISTS "prev_value" TEXT;
 ALTER TABLE "model_overrides" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "job_notice_preferences" ADD COLUMN IF NOT EXISTS "enabled_at" TEXT;
 ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "recipient_user_id" TEXT;
 ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "type" TEXT;
 ALTER TABLE "notifications" ADD COLUMN IF NOT EXISTS "source_user_id" TEXT;
@@ -824,6 +832,7 @@ ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "heartbeat_at" TEXT DEFAULT
 ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "short_job" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "pipeline_jobs" ADD COLUMN IF NOT EXISTS "notice_read_at" TEXT;
 ALTER TABLE "pipeline_reruns" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "pipeline_reruns" ADD COLUMN IF NOT EXISTS "stage" TEXT;
 ALTER TABLE "pipeline_reruns" ADD COLUMN IF NOT EXISTS "invalidates" TEXT DEFAULT '[]' NOT NULL;

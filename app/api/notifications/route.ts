@@ -4,13 +4,16 @@
  * GET /api/notifications?unread=1&limit=N
  *   → { notifications: NotificationRow[], unreadCount: number }
  *
- * POST /api/notifications  body: { action: 'markRead', id?: string }  (id 不传 = markAllRead)
+ * POST /api/notifications  body: { action: 'markRead', id?: string }  (省略 id 仅标记原有协作通知)
+ * POST /api/notifications  body: { action: 'markAllRead' }  (含当前可见的任务提醒)
  *   → { updated: N }
  *
  * 鉴权: 都要登录, 按 recipient_user_id 严格隔离.
  */
 
+import { getDbDriver } from '@/lib/db-driver';
 import { NextRequest, NextResponse } from 'next/server';
+import { jobNotices, readJobNotice, setJobNotice, validNoticeKind } from '@/lib/repos/job-notice-repo';
 import { requireUser } from '@/lib/auth-guard';
 // v4.2.5: 读 + 写全走 async repo (DbDriver 双驱动), 不再依赖同步 lib/notifications
 import {
@@ -37,12 +40,17 @@ export async function GET(request: NextRequest) {
 
   const unreadOnly = request.nextUrl.searchParams.get('unread') === '1';
   const limitStr = request.nextUrl.searchParams.get('limit');
-  const limit = limitStr ? parseInt(limitStr, 10) : 30;
+  const limit = Math.max(1, Math.min(200, Number.parseInt(limitStr || '30', 10) || 30));
 
   const notifications = await listNotifications(userId, { unreadOnly, limit });
   const unreadCount = await countUnreadAsync(userId);
 
-  return NextResponse.json({ notifications, unreadCount });
+  const jobs = await jobNotices(userId, unreadOnly, limit);
+  const merged = [...notifications, ...jobs.rows].sort((a,b) =>
+    b.created_at.localeCompare(a.created_at) || b.id.localeCompare(a.id)).slice(0, limit);
+  return NextResponse.json({
+    notifications: merged, unreadCount: unreadCount + jobs.unread, jobNotices: jobs.enabled,
+  }, {headers:{'Cache-Control':'private, no-store'}});
 }
 
 export async function POST(request: NextRequest) {
@@ -54,20 +62,47 @@ export async function POST(request: NextRequest) {
   if (!_g.ok) return NextResponse.json({ message: _g.message }, { status: _g.status });
   const userId = _g.userId;
 
-  let body: any = {};
-  try { body = await request.json(); } catch { /* allow empty body for markAllRead */ }
-
-  const action = String(body?.action || 'markRead');
-  if (action !== 'markRead' && action !== 'markAllRead') {
-    return NextResponse.json({ error: `invalid action: ${action}` }, { status: 400 });
+  const invalid = () => NextResponse.json({ error: 'Invalid notification request' }, { status: 400 });
+  let body: Record<string, unknown>;
+  try {
+    const text = await request.text();
+    // An empty body was the original inbox-only bulk action. A failed parse
+    // must never be treated as an instruction to clear unread items.
+    const data = text === '' ? {} : JSON.parse(text);
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return invalid();
+    body = data;
+  } catch {
+    return invalid();
   }
 
-  if (action === 'markAllRead' || !body?.id) {
-    const n = await markAllRead(userId);
-    return NextResponse.json({ updated: n });
+  const action = body.action === undefined ? 'markRead' : body.action;
+  if (action === 'jobNotice') {
+    if (!validNoticeKind(body.kind) || typeof body.enabled !== 'boolean') {
+      return NextResponse.json({ error: 'Invalid preference' }, { status: 400 });
+    }
+    await setJobNotice(userId, body.kind, body.enabled);
+    return NextResponse.json({ ok: true });
   }
-
-  const id = String(body.id);
+  if (action === 'markAllRead') {
+    if (Object.keys(body).some((key) => key !== 'action')) return invalid();
+    try {
+      const updated = await getDbDriver().transaction(async (tx) => {
+        const inbox = await markAllRead(userId, tx);
+        return inbox + await readJobNotice(userId, undefined, tx);
+      });
+      return NextResponse.json({ updated });
+    } catch {
+      return NextResponse.json({ error: 'Could not mark notifications read' }, { status: 503 });
+    }
+  }
+  if (action !== 'markRead') return invalid();
+  const id = body.id;
+  if (id === undefined) {
+    if (Object.keys(body).some((key) => key !== 'action')) return invalid();
+    return NextResponse.json({ updated: await markAllRead(userId) });
+  }
+  if (typeof id !== 'string' || !id.trim()) return invalid();
+  if (id.startsWith('job:')) return NextResponse.json({ updated: await readJobNotice(userId,id) });
   const ok = await markRead(id, userId);
   return NextResponse.json({ updated: ok ? 1 : 0 });
 }

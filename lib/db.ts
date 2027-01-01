@@ -484,6 +484,7 @@ function initSchema(db: Database.Database): void {
   };
 
   addColumnIfMissing('pipeline_jobs', 'short_job', 'INTEGER NOT NULL DEFAULT 0');
+  addColumnIfMissing('pipeline_jobs', 'notice_read_at', 'TEXT');
   addColumnIfMissing('projects', 'script_data', 'TEXT');
   addColumnIfMissing('projects', 'director_notes', 'TEXT');
   addColumnIfMissing('projects', 'pipeline_state', 'TEXT');
@@ -886,6 +887,12 @@ function initSchema(db: Database.Database): void {
   `);
 
   db.exec(`
+  CREATE TABLE IF NOT EXISTS job_notice_preferences (
+    user_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    enabled_at TEXT NOT NULL,
+    PRIMARY KEY(user_id,kind)
+  );
   CREATE TABLE IF NOT EXISTS notifications (
     id TEXT PRIMARY KEY,
     recipient_user_id TEXT NOT NULL,

@@ -125,6 +125,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Batch recovery · 勾选需要恢复的任务，确认预计费用 | [v14.87.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.87.0) | [Select tasks to retry and review the estimate before confirming](app/dashboard/jobs/batch-recovery.tsx) |
 | Worker leases · 工作进程失联后先查受理状态 | [v14.88.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.88.0) | [Keep one worker in charge and check upstream receipts after a lost heartbeat](lib/pipeline-worker.ts) |
 | Queue fairness · 小任务不再排在整批长任务之后 | [v14.89.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.89.0) | [Balance short, long and waiting work across accounts](lib/queue-policy.ts) |
+| Task notifications · 按需接收长任务进展 | [v14.90.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.90.0) | [Opt into completion, failure and review notifications](components/collab/notification-bell.tsx) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

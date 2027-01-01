@@ -12,7 +12,7 @@ function historical(file) {
   return execFileSync('git', ['show', baseline + ':' + file], { cwd: root, encoding: 'utf8' });
 }
 
-const oldJob = "SELECT state,short_job FROM pipeline_jobs WHERE id='old-queue-job'";
+const oldJob = "SELECT state,short_job,notice_read_at FROM pipeline_jobs WHERE id='old-queue-job'";
 const fixture = [
   "INSERT INTO pipeline_jobs(id,user_id,project_id,state,created_at,updated_at) VALUES ('old-queue-job','upgrade-user','upgrade-project','queued','2026-01-01','2026-01-01')",
   "INSERT INTO users(id,email,password_hash,name,role,budget_cap_cny,created_at) VALUES ('upgrade-user','upgrade@example.invalid','x','fixture','creator',12,'2026-01-01')",
@@ -28,7 +28,7 @@ const join = `SELECT u.budget_cap_cny, p.title, c.cost_cny, m.name, m.tags, m.he
 function verifyRows(rows) {
   assert.deepEqual(rows, [{ budget_cap_cny: 12, title: '夜市', cost_cny: 1.25, name: '灯笼', tags: '["节日"]', height_m: 1.75 }]);
 }
-const newTables = ['project_video_controls', 'project_video_submissions', 'project_board_locks', 'project_asset_rights', 'series_pilots', 'series_looks', 'series_facts', 'budget_holds', 'stage_model_jobs', 'stage_model_credit_events', 'handoff_imports', 'project_media_index'];
+const newTables = ['job_notice_preferences', 'project_video_controls', 'project_video_submissions', 'project_board_locks', 'project_asset_rights', 'series_pilots', 'series_looks', 'series_facts', 'budget_holds', 'stage_model_jobs', 'stage_model_credit_events', 'handoff_imports', 'project_media_index'];
 // Previous receipt-only schema: a pending task must survive the cost column upgrade.
 const oldReceipts = [
   'CREATE TABLE project_video_submissions(id TEXT PRIMARY KEY, run_digest TEXT NOT NULL, project_id TEXT NOT NULL, shot_number INTEGER NOT NULL, provider TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL, accepted_at TEXT, receipt_digest TEXT, updated_at TEXT NOT NULL)',
@@ -74,7 +74,7 @@ function sqlite() {
       init(path.join(root, 'lib/db.ts'));
       using(file, db => {
         verifyRows(db.prepare(join).all());
-        assert.deepEqual(db.prepare(oldJob).get(), {state:'queued',short_job:0});
+        assert.deepEqual(db.prepare(oldJob).get(), {state:'queued',short_job:0,notice_read_at:null});
         assert.equal(db.prepare("SELECT model_group FROM stage_models WHERE id='upgrade-prop'").get().model_group,'');
         assert.deepEqual(db.prepare("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'").get(), {appearance:'直发', editions:null, aliases:null});
         for (const name of newTables) {
@@ -104,7 +104,7 @@ async function pgUpgrade(db, migrate) {
   for (let i = 0; i < 2; i++) {
     await migrate(require('../lib/db-schema-export.ts').buildPgMigrationDdl());
     verifyRows(await db.query(join));
-    assert.deepEqual(await db.get(oldJob), {state:'queued',short_job:0});
+    assert.deepEqual(await db.get(oldJob), {state:'queued',short_job:0,notice_read_at:null});
     assert.equal((await db.get("SELECT model_group FROM stage_models WHERE id='upgrade-prop'")).model_group,'');
     assert.deepEqual(await db.get("SELECT appearance,editions,aliases FROM character_library WHERE id='upgrade-role'"), {appearance:'直发', editions:null, aliases:null});
     for (const name of newTables) {

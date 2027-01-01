@@ -7,7 +7,7 @@
  */
 
 import { nanoid } from 'nanoid';
-import { getDbDriver } from '../db-driver';
+import { getDbDriver, type DbExecutor } from '../db-driver';
 
 export interface NotificationRow {
   id: string;
@@ -80,8 +80,8 @@ export async function markRead(id: string, userId: string): Promise<boolean> {
 }
 
 /** 全部标记已读. 返回标记数. */
-export async function markAllRead(userId: string): Promise<number> {
-  const r = await getDbDriver().run(
+export async function markAllRead(userId: string, db: DbExecutor = getDbDriver()): Promise<number> {
+  const r = await db.run(
     `UPDATE notifications SET read_at = ? WHERE recipient_user_id = ? AND read_at IS NULL`,
     [new Date().toISOString(), userId],
   );
