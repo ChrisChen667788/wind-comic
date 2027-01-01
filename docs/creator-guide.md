@@ -280,3 +280,7 @@ npm run -s queue:drill -- --html > queue-drill.html
 ## 指定镜头审片
 
 只希望对方看部分镜头时，使用[限时审片邀请](screening.md)。先检查预览再发链接。已有全项目分享需单独撤销。
+
+## 逐帧批注
+
+在[源帧画面上标出修改区域](frame-notes.md)，换片后回看原批注。

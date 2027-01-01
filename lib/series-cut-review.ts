@@ -1,17 +1,11 @@
-import { execFile } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { promisify } from 'node:util';
-import { resolveFFmpegPath, resolveFFprobePath } from './ffmpeg-bin';
-import { readLocalMedia } from './handoff-media';
 import { projectTextFilter } from './project-handoff';
 import { listAssetsByType, type AssetRow } from './repos/asset-repo';
 import { pickScriptAsset } from './script-asset';
 import { loadVoiceCast } from './voice-cast';
 import { getDbDriver } from './db-driver';
 
-const run = promisify(execFile);
+import { decodedPicture as picture } from './decoded-picture';
+export { cutTiming } from './decoded-picture';
 function parse(raw?: string | null) {
   try {
     return JSON.parse(raw || 'null');
@@ -35,88 +29,6 @@ export function finalSource(rows: AssetRow[]) {
   );
 }
 type Edge = 'first' | 'last';
-type Probe = { streams?: { time_base?: string }[]; frames?: { best_effort_timestamp?: number }[] };
-export function cutTiming(probe: Probe, edge: Edge) {
-  const base = probe.streams?.[0]?.time_base ?? '';
-  const frames = probe.frames ?? [];
-  const ordinal = edge === 'first' ? 0 : frames.length - 1;
-  const start = frames[0]?.best_effort_timestamp;
-  const pts = frames[ordinal]?.best_effort_timestamp;
-  if (
-    !/^[1-9]\d*\/[1-9]\d*$/.test(base) ||
-    start == null ||
-    pts == null ||
-    !Number.isSafeInteger(start) ||
-    !Number.isSafeInteger(pts) ||
-    pts < start
-  )
-    return null;
-  const [num, den] = base.split('/').map(Number);
-  if (!Number.isSafeInteger(num) || !Number.isSafeInteger(den) || !Number.isSafeInteger((pts - start) * num))
-    return null;
-  return { ordinal, pts, base, seconds: ((pts - start) * num) / den };
-}
-type Picture =
-  | { state: 'ready'; image: string; timing: NonNullable<ReturnType<typeof cutTiming>> }
-  | { state: 'missing' | 'external' | 'too-large' | 'unsupported' };
-async function picture(url: string, edge: Edge, signal: AbortSignal): Promise<Picture> {
-  const source = await readLocalMedia(url, signal);
-  if (source.state !== 'ready') return source;
-  if (source.bytes.toString('ascii', 4, 8) !== 'ftyp') return { state: 'unsupported' };
-  const dir = await mkdtemp(path.join(tmpdir(), 'wc-cut-'));
-  try {
-    const file = path.join(dir, 'cut.mp4');
-    await writeFile(file, source.bytes, { flag: 'wx', mode: 0o600 });
-    const args = ['-v', 'error', '-threads', '1', '-protocol_whitelist', 'file', '-f', 'mov', '-i', file];
-    const { stdout, stderr } = await run(
-      resolveFFprobePath(),
-      [
-        ...args,
-        '-select_streams',
-        'V:0',
-        '-show_entries',
-        'frame=best_effort_timestamp:stream=time_base',
-        '-of',
-        'json',
-      ],
-      { timeout: 20000, signal, maxBuffer: 4 * 1024 * 1024 },
-    );
-    const timing = cutTiming(JSON.parse(stdout), edge);
-    if (!timing || stderr.trim()) return { state: 'unsupported' };
-    // Count decoded display frames from this stream. Seeking by seconds or using an average frame rate would miss VFR edges.
-    const result = await run(
-      resolveFFmpegPath(),
-      [
-        '-nostdin',
-        '-xerror',
-        ...args,
-        '-map',
-        '0:V:0',
-        '-vf',
-        'select=eq(n\\,' + timing.ordinal + '),scale=480:480:force_original_aspect_ratio=decrease',
-        '-frames:v',
-        '1',
-        '-map_metadata',
-        '-1',
-        '-threads',
-        '1',
-        '-f',
-        'image2pipe',
-        '-c:v',
-        'mjpeg',
-        'pipe:1',
-      ],
-      { timeout: 20000, signal, maxBuffer: 1024 * 1024, encoding: 'buffer' },
-    );
-    if (!result.stdout.length) return { state: 'unsupported' };
-    return { state: 'ready', image: 'data:image/jpeg;base64,' + result.stdout.toString('base64'), timing };
-  } catch {
-    signal.throwIfAborted();
-    return { state: 'unsupported' };
-  } finally {
-    await rm(dir, { recursive: true, force: true });
-  }
-}
 type Line = { number: number; dialogue: string; speaker: string; voice: string; recorded: string };
 async function dialogue(id: string, edge: Edge): Promise<Line | null> {
   const script = pickScriptAsset(recent(await listAssetsByType(id, 'script'))).row;

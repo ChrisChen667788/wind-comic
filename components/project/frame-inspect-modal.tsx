@@ -18,6 +18,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { FrameNotes } from './FrameNotes';
 import { SegmentRetakePanel } from './segment-retake-panel';
 import { getToken } from '@/lib/auth';
 
@@ -135,6 +136,8 @@ export function FrameInspectModal({
         </header>
 
         <div className="min-h-0 flex-1 overflow-auto p-4">
+          <FrameNotes key={projectId+'-'+shotNumber} projectId={projectId} shot={shotNumber}
+            at={data?.frames.find(f=>f.frameIndex===lo)?.atSec} />
           {loading && <p className="text-sm text-neutral-400">正在抽帧…</p>}
           {error && (
             <p className="rounded border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>

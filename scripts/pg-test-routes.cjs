@@ -257,6 +257,25 @@ async function main() {
       assert.equal((await route.DELETE(req('DELETE',{id:draft.draft}),ep)).status,200);
       assert.equal((await open()).status,404);
       console.log('OK scoped screening proxy publish race and revocation');
+      const notes=requireLocal('./app/api/projects/[id]/frame-notes/route.ts');
+      const readNotes=async(query='')=>(await notes.GET(new Request('http://localhost/?shot=7'+query,{headers:req().headers}),ep)).json();
+      const ref=(await readNotes()).choices[0].ref;
+      const original=await readNotes('&ref='+ref+'&at=0.25');
+      assert.equal(original.ordinal,6);
+      assert.equal(original.seconds,0.25);
+      const annotate=()=>notes.POST(req('POST',{ref,shot:7,ordinal:6,revision:original.revision,request:'check colour',
+        area:{x:6,y:15,w:40,h:30}}),ep);
+      assert.equal((await annotate()).status,201);
+      require('node:child_process').execFileSync(requireLocal('./lib/ffmpeg-bin.ts').resolveFFmpegPath(),
+        ['-nostdin','-v','error','-y','-f','lavfi','-i','color=red:s=96x64:r=24:d=0.5','-c:v','libx264',source]);
+      assert.equal((await annotate()).status,409);
+      const fresh=await readNotes('&ref='+ref+'&frame=6');
+      assert.notEqual(fresh.revision,original.revision);
+      assert.notEqual(fresh.image,original.image);
+      const history=(await readNotes()).notes;
+      assert.equal(history.length,1);
+      assert.deepEqual(history[0].frame,original);
+      console.log('OK frame annotation persists across in-place media replacement');
     } finally {
       await requireLocal('./lib/repos/project-repo.ts').deleteProjectCascade(parent,u.id);
       fs.rmSync(dir,{recursive:true,force:true});
