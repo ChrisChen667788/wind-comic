@@ -7,7 +7,7 @@
  * (v10.4.2 幂等续跑消费)。单进程 worker 假设(与 event-bus 同款取舍,多实例待 Redis)。
  */
 import { nanoid } from 'nanoid';
-import { getDbDriver } from '../db-driver';
+import { getDbDriver, type DbExecutor } from '../db-driver';
 
 import { jobRecovery } from '../job-recovery';
 
@@ -76,8 +76,8 @@ const currentAccess = ` AND EXISTS (
     ))
 )`;
 
-export async function getPipelineJob(id: string, reader?: string): Promise<PipelineJobRow | null> {
-  const r = await getDbDriver().get<any>('SELECT * FROM pipeline_jobs WHERE id = ?' + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
+export async function getPipelineJob(id: string, reader?: string, db: DbExecutor = getDbDriver()): Promise<PipelineJobRow | null> {
+  const r = await db.get<any>('SELECT * FROM pipeline_jobs WHERE id = ?' + (reader === undefined ? '' : ' AND user_id=?' + currentAccess),
     reader === undefined ? [id] : [id, reader]);
   return r ? rowToJob(r) : null;
 }
@@ -213,10 +213,10 @@ const protectedVideo = `EXISTS (SELECT 1 FROM project_video_submissions s
 const pausedProject = `EXISTS (SELECT 1 FROM project_video_controls c
   WHERE c.project_id=pipeline_jobs.project_id AND c.paused=1)`;
 
-export async function recoveryForJobs(jobs: PipelineJobRow[]) {
+export async function recoveryForJobs(jobs: PipelineJobRow[], db: DbExecutor = getDbDriver()) {
   const failed = jobs.filter(j => j.state === 'failed');
   const ids = failed.filter(j => j.type === 'create').map(j => j.id);
-  const guards = ids.length ? await getDbDriver().query<{id: string; hold: string}>(
+  const guards = ids.length ? await db.query<{id: string; hold: string}>(
     `SELECT id, CASE WHEN ${protectedVideo} THEN 'VIDEO_SUBMISSION_PENDING'
       WHEN ${pausedProject} THEN 'VIDEO_SUBMISSION_PAUSED' ELSE '' END AS hold
      FROM pipeline_jobs WHERE id IN (${ids.map(() => '?').join(',')})`, ids) : [];
@@ -257,11 +257,11 @@ export async function listPipelineJobs(
  * 保留 attempts(>1 → worker 走续跑断点装载,不重复生成);清 last_error。
  * 每次手动重投给一次新机会:下次失败 attempts 已超限 → 直接回死信。
  */
-export async function requeueJob(id: string, reader?: string, expectedUpdate?: string): Promise<boolean> {
-  const job = await getPipelineJob(id, reader);
+export async function requeueJob(id: string, reader?: string, expectedUpdate?: string, db: DbExecutor = getDbDriver()): Promise<boolean> {
+  const job = await getPipelineJob(id, reader, db);
   if (!job || job.state !== 'failed' || (expectedUpdate !== undefined && job.updatedAt !== expectedUpdate)) return false;
   if (!jobRecovery(job.lastError, job.updatedAt).retry) return false;
-  const r = await getDbDriver().run(
+  const r = await db.run(
     `UPDATE pipeline_jobs SET state = 'queued', last_error = '', updated_at = ? WHERE id = ? AND state = 'failed'
       AND updated_at=? AND attempts=? AND COALESCE(last_error,'')=?
       AND (type <> 'create' OR (NOT ${protectedVideo} AND NOT ${pausedProject}))`

@@ -9,6 +9,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import { BatchRecovery } from './batch-recovery';
 import { JobInbox } from './job-inbox';
 import { ArrowsClockwise as RefreshCw, Queue as QueueIcon, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import type { Recovery } from '@/lib/job-recovery';
@@ -116,6 +117,7 @@ export default function JobsPage() {
         查看流水线进度，重投前请先核对上游受理记录和剩余额度。
       </p>
 
+      {!!jobs.length && <BatchRecovery ids={jobs.map(j => j.id)} refresh={refresh} />}
       <JobInbox onAccessChange={forgetJobs} />
       {feedback && <p role="status" className="my-2 text-sm">{feedback}</p>}
 

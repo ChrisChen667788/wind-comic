@@ -404,6 +404,18 @@ async function main() {
       assert.deepEqual((await Promise.all([tryRecovery(),tryRecovery()])).sort(),[false,true]);
       await db.run('DELETE FROM pipeline_jobs WHERE id=?',[recoveryJob.id]);
       console.log('OK failed job recovery rejects transfers and stale updates before requeue');
+      const batch=requireLocal('./lib/repos/batch-recovery-repo.ts');
+      const batched=await jobsApi.enqueuePipelineJob({type:'create',projectId:id,userId:u.id,payload:{idea:'demo',videoProvider:'veo'}});
+      await db.run("UPDATE pipeline_jobs SET state='failed',attempts=1,last_error='连接中断' WHERE id=?",[batched.id]);
+      const preview=await batch.previewRecovery(u.id,[batched.id]);
+      assert.equal(preview.rows[0].group,'ready');
+      assert.equal((await jobsApi.getPipelineJob(batched.id)).state,'failed');
+      const confirmBatch=()=>batch.applyRecovery(u.id,[batched.id],preview);
+      const attempts=await Promise.allSettled([confirmBatch(),confirmBatch()]);
+      assert.equal(attempts.filter(x=>x.status==='fulfilled'&&x.value===1).length,1);
+      assert.equal(attempts.filter(x=>x.status==='rejected'&&x.reason instanceof batch.RecoveryChanged).length,1);
+      await db.run('DELETE FROM pipeline_jobs WHERE id=?',[batched.id]);
+      console.log('OK batch recovery previews once and only one concurrent confirmation requeues');
 
     }
 
