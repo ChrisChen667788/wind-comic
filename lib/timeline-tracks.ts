@@ -55,8 +55,8 @@ interface TrackEditRow {
   updated_at: string;
 }
 
-export async function readTrackEdits(projectId: string): Promise<Map<string, TrackEditRow>> {
-  const rows = await getDbDriver().query<TrackEditRow>(
+export async function readTrackEdits(projectId: string, executor: DbExecutor = getDbDriver()): Promise<Map<string, TrackEditRow>> {
+  const rows = await executor.query<TrackEditRow>(
     `SELECT * FROM project_track_edits WHERE project_id = ?`, [projectId]);
   const out = new Map<string, TrackEditRow>();
   for (const r of rows) {
@@ -281,4 +281,9 @@ export async function resetTrackEdit(projectId: string, trackType: TrackType, se
 export async function clearAllTrackEdits(projectId: string): Promise<number> {
   const r = await getDbDriver().run(`DELETE FROM project_track_edits WHERE project_id = ?`, [projectId]);
   return r.changes;
+}
+
+/** Read the saved dialogue track only, without opening media or mixing in narration. */
+export async function savedDialogueTrack(projectId: string, shots: ScriptShot[], tx: DbExecutor) {
+  return applyOverrides('subtitle', deriveSubtitleSegments(shots), await readTrackEdits(projectId, tx));
 }

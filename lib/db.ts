@@ -518,6 +518,15 @@ function initSchema(db: Database.Database): void {
     cohort TEXT NOT NULL,
     PRIMARY KEY (user_id, series_id)
   )`);
+  // 空 project_id 表示全剧样式，其他行只存该集确认的对白颜色。
+  db.exec(`CREATE TABLE IF NOT EXISTS series_caption_styles (
+    user_id TEXT NOT NULL,
+    series_id TEXT NOT NULL,
+    project_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    data TEXT NOT NULL,
+    PRIMARY KEY (user_id, series_id, project_id)
+  )`);
   db.exec(`CREATE TABLE IF NOT EXISTS series_looks (
     user_id TEXT NOT NULL,
     series_id TEXT NOT NULL,

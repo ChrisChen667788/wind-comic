@@ -22,6 +22,7 @@ import { SeriesPilot, type Trial } from '@/components/series/SeriesPilot';
 import type { SeriesPilot as Pilot } from '@/lib/repos/series-pilot';
 import { SeriesContinuity } from '@/components/series/SeriesContinuity';
 import { RecapReview } from '@/components/series/RecapReview';
+import { SeriesCaptions } from '@/components/series/SeriesCaptions';
 import { SeriesLooks } from '@/components/series/SeriesLooks';
 import { SeriesFacts } from '@/components/series/SeriesFacts';
 import { DramaPackageButton } from '@/components/project/drama-package-button';
@@ -325,6 +326,7 @@ export default function SeriesPanel() {
       {episodes.length > 0 && <SeriesContinuity key={`continuity-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <RecapReview key={`recap-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesLooks key={`looks-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
+      {episodes.length > 0 && <SeriesCaptions key={`captions-${seriesId}`} seriesId={seriesId} auth={authHeaders} />}
       {episodes.length > 0 && <SeriesFacts key={'facts-' + seriesId} seriesId={seriesId} auth={authHeaders}
         numbers={episodes.flatMap(e => e.episode_number ? [e.episode_number] : [])} />}
       {loading ? (

@@ -1359,10 +1359,27 @@ async function main() {
     await assert.rejects(()=>claimSeriesSelection(seriesId,u.id,eps,[two],null));
     console.log('OK removing the approved pilot keeps the batch closed');
     console.log('OK pilot rejection blocks subsequent episodes, stale approval and concurrent batch');
+    const captions=requireLocal('./app/api/series/[id]/captions/route.ts');
+    const [,,lastEpisode]=await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id);
+    await createAsset({projectId:lastEpisode.id,type:'script',name:'剧本',data:{shots:[
+      {shotNumber:1,shotId:'last-line',dialogue:'再会。',characters:['秋'],duration:4},
+    ]}});
+    const readCaptions=()=>requireLocal('./lib/repos/series-captions.ts').readCaptions(u.id,seriesId,lastEpisode.id);
+    const change=(v,patch)=>captions.PATCH(req('PATCH',{project:lastEpisode.id,revision:v.revision,...patch}),ctx);
+    const before=await readCaptions();
+    const pin={action:'confirm',key:before.lines[0].key,color:'#123456'};
+    assert.deepEqual((await Promise.all([change(before,pin),change(before,pin)])).map(r=>r.status).sort(),[200,409]);
+    const themed=await change(await readCaptions(),{action:'theme',font:'serif',color:'#ABCDEF'});
+    assert.equal(themed.status,200);
+    const after=await readCaptions();
+    assert.equal(after.colors[0].color,'#123456');
+    assert.equal(after.theme.font,'serif');
+    console.log('OK subtitle style inheritance, confirmed color and concurrent writers');
     for(const ep of await requireLocal('./lib/repos/series-repo.ts').listSeriesEpisodes(seriesId,u.id))
       assert(await deleteProjectCascade(ep.id,u.id));
     assert.equal((await db.query('SELECT series_id FROM series_facts WHERE series_id=?',[seriesId])).length,0);
     assert.equal((await db.query('SELECT series_id FROM series_looks WHERE series_id=?',[seriesId])).length,0);
+    assert.equal((await db.query('SELECT series_id FROM series_caption_styles WHERE series_id=?',[seriesId])).length,0);
     assert.equal((await db.query('SELECT series_id FROM series_pilots WHERE series_id=?',[seriesId])).length,0);
     console.log('OK series story day, earlier reference, stale write and cleanup');
     console.log('OK episode fact ranges, stale writes and final episode deletion');

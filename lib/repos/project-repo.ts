@@ -114,6 +114,7 @@ export async function deleteProject(id: string, userId: string): Promise<boolean
       await tx.run('DELETE FROM project_frame_notes WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_screenings WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_asset_rights WHERE project_id=?', [id]);
+      await tx.run('DELETE FROM series_caption_styles WHERE project_id=?', [id]);
       await clearSeriesFacts(tx,owner);
     }
     return r.changes > 0;
@@ -126,6 +127,7 @@ async function clearSeriesFacts(tx:DbExecutor, owner:SeriesOwner) {
   const pair=[owner.user_id,owner.series_id];
   await tx.run('DELETE FROM series_facts WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
   await tx.run('DELETE FROM series_looks WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
+  await tx.run('DELETE FROM series_caption_styles WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
   await tx.run('DELETE FROM series_pilots WHERE user_id=? AND series_id=? AND NOT EXISTS (SELECT 1 FROM projects WHERE user_id=? AND series_id=?)', [...pair,...pair]);
 }
 
@@ -135,7 +137,7 @@ const PROJECT_CHILD_TABLES = [
   'project_board_locks', 'project_asset_rights', 'project_screenings', 'project_frame_notes', 'project_media_index',
   'project_assets', 'project_quality_scores', 'shot_vision_audits', 'cost_log',
   'api_usage_events', 'generations', 'chat_messages', 'comments', 'notifications',
-  'project_review_status', 'project_track_edits', 'project_share_tokens',
+  'project_review_status', 'project_track_edits', 'series_caption_styles', 'project_share_tokens',
   'project_collaborators', 'pipeline_reruns', 'pipeline_jobs',
   'project_locked_characters', // v12.2.5 锁脸角色归一表
   'publish_records',           // v12.3.1 发布记录

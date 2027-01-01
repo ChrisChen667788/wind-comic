@@ -29,19 +29,22 @@ const short = (value: unknown, limit = 60): value is string =>
   !/[\u0000-\u001f\u007f]/.test(value);
 const clean = (s: string) => s.trim().normalize('NFC');
 const sceneNumber = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) > 0;
+export function dialogueSpeaker(s: Pick<SpokenShot, 'characters' | 'character' | 'speaker'>) {
+  const cast = Array.isArray(s.characters) ? s.characters : [];
+  // In an ensemble shot the visual order is not evidence of who is speaking.
+  const speaker = short(s.speaker)
+    ? s.speaker
+    : short(s.character)
+      ? s.character
+      : cast.length === 1
+        ? cast[0]
+        : null;
+  return short(speaker) ? clean(speaker) : '';
+}
 export function addressLines(script: ScriptText): AddressLine[] {
   const { ids } = snapshot(script);
   return script.shots.flatMap((s: SpokenShot, i) => {
     if (!s.dialogue?.trim()) return [];
-    const cast = Array.isArray(s.characters) ? s.characters : [];
-    // In an ensemble shot the visual order is not evidence of who is speaking.
-    const speaker = short(s.speaker)
-      ? s.speaker
-      : short(s.character)
-        ? s.character
-        : cast.length === 1
-          ? cast[0]
-          : null;
     const scene = s.scriptSource?.scene;
     return [
       {
@@ -49,7 +52,7 @@ export function addressLines(script: ScriptText): AddressLine[] {
         shot: s.shotNumber,
         source: s.dialogue,
         scene: sceneNumber(scene) ? scene : null,
-        speaker: short(speaker) ? clean(speaker) : '',
+        speaker: dialogueSpeaker(s),
       },
     ];
   });

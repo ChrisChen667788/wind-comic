@@ -28,7 +28,7 @@ const join = `SELECT u.budget_cap_cny, p.title, c.cost_cny, m.name, m.tags, m.he
 function verifyRows(rows) {
   assert.deepEqual(rows, [{ budget_cap_cny: 12, title: '夜市', cost_cny: 1.25, name: '灯笼', tags: '["节日"]', height_m: 1.75 }]);
 }
-const newTables = ['project_frame_notes', 'project_screenings', 'job_notice_preferences', 'project_video_controls', 'project_video_submissions', 'project_board_locks', 'project_asset_rights', 'series_pilots', 'series_looks', 'series_facts', 'budget_holds', 'stage_model_jobs', 'stage_model_credit_events', 'handoff_imports', 'project_media_index'];
+const newTables = ['project_frame_notes', 'project_screenings', 'job_notice_preferences', 'project_video_controls', 'project_video_submissions', 'project_board_locks', 'project_asset_rights', 'series_pilots', 'series_caption_styles', 'series_looks', 'series_facts', 'budget_holds', 'stage_model_jobs', 'stage_model_credit_events', 'handoff_imports', 'project_media_index'];
 // Previous receipt-only schema: a pending task must survive the cost column upgrade.
 const oldReceipts = [
   'CREATE TABLE project_video_submissions(id TEXT PRIMARY KEY, run_digest TEXT NOT NULL, project_id TEXT NOT NULL, shot_number INTEGER NOT NULL, provider TEXT NOT NULL, status TEXT NOT NULL, submitted_at TEXT NOT NULL, accepted_at TEXT, receipt_digest TEXT, updated_at TEXT NOT NULL)',
