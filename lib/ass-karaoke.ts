@@ -9,6 +9,7 @@
  * 零外部依赖,视觉上与配音同步(精度到句级,字内为线性扫光)。纯函数产 ASS 文本,libass(ffmpeg 已用)渲染。
  */
 
+import { karaokeFontSize } from './caption-style';
 import { timeCues, type CuesOf } from './text-fit';
 import { stripNonDialogueBrackets } from './text-control';
 
@@ -37,7 +38,7 @@ export interface KaraokeAssOptions {
 }
 
 /** 未缩放的字号(libass 的 FontSize = 行高,像素)。竖屏 ~7.5%H、横屏 ~6%H。 */
-export const karaokeFontSize = (h: number, vertical: boolean): number => Math.round(h * (vertical ? 0.075 : 0.06));
+export { karaokeFontSize };
 
 /**
  * 各镜台词 → 折好行、排好时间的扫光字幕。长台词拆成前后几条,扫光一条接一条,在说话的那段时间里扫完。

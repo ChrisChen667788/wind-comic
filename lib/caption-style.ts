@@ -60,3 +60,6 @@ export function captionSafeBottomRatio(platform: CaptionPlatform | undefined, ve
   if (platform === 'douyin') return 0.20;
   return 0.17; // xiaohongshu
 }
+
+/** 预览和合成共用的扫光字幕行高，单位为画面像素。 */
+export const karaokeFontSize = (h: number, vertical: boolean): number => Math.round(h * (vertical ? 0.075 : 0.06));

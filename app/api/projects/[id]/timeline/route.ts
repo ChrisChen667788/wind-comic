@@ -5,6 +5,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
+import { projectFilmFps } from '@/lib/project-format-store';
+import { getProject } from '@/lib/repos/project-repo';
 import { getDbDriver } from '@/lib/db-driver';
 import type { Script, ScriptShot } from '@/types/agents';
 import { computeTracks, applyTrackEdits, resetTrackEdit, type SegmentOverride } from '@/lib/timeline-tracks';
@@ -128,7 +130,11 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   const totalDuration = shots.reduce((sum, s) => sum + (s.duration || 0), 0);
   // v3.1 F.1: 派生 BGM + subtitle 轨道
   const tracks = await computeTracks(projectId, script);
-  return NextResponse.json({ shots, totalDuration, tracks, revision: revisionOf(row) });
+  const [fps, aspect] = await Promise.all([
+    projectFilmFps(projectId),
+    getProject(projectId).then((project) => project?.aspect).catch(() => undefined),
+  ]);
+  return NextResponse.json({ shots, totalDuration, tracks, revision: revisionOf(row), fps, aspect });
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {

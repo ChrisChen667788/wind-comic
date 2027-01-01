@@ -151,6 +151,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Forms of address · 按人物关系复核译名称谓 | [v14.113.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.113.0) | [Review names and forms of address in context](docs/language-editions.md) |
 | Translation segments · 逐句拆分与合并译文 | [v14.114.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.114.0) | [Split and merge translations without replacing approved text](docs/language-editions.md) |
 | Reading speed · 按语言定位读不完的字幕 | [v14.115.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.115.0) | [Find captions that exceed the reading limit](docs/subtitle-speed.md) |
+| Caption overlaps · 逐帧检查字幕与画面遮挡 | [v14.116.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.116.0) | [Inspect captions against overlay regions](docs/subtitle-mask.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
