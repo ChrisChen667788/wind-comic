@@ -5,7 +5,15 @@ export class SubmissionPending extends Error {
     super(proofMessage);
   }
 }
+// Also stops every fallback path that already protects an unresolved receipt.
+export class SubmissionPaused extends SubmissionPending {
+  constructor(completed: import('@/types/agents').VideoClip[] = []) {
+    super(completed);
+    this.message = '已暂停新视频提交。在途订单仍可能计费，请到项目监看台查看。';
+  }
+}
 export type SubmissionScope = {
+  seconds?: number;
   projectId: string;
   run: string;
   shot: number;

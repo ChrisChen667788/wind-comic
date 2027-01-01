@@ -87,6 +87,10 @@ async function postWithBudget(request: NextRequest, hold: BudgetHold) {
       const { requireProjectAccess } = await import('@/lib/auth-guard');
       const g = await requireProjectAccess(request as any, String(clientProjectId), 'edit');
       if (!g.ok) return new Response(JSON.stringify({ error: '无权在该项目上创作', code: 'forbidden' }), { status: 403, headers: { 'Content-Type': 'application/json' } });
+      const { videoPaused } = await import('@/lib/repos/video-control-repo');
+      if (await videoPaused(String(clientProjectId))) {
+        return Response.json({ error: '本项目已暂停新视频提交。请先到监看台解除暂停。', code: 'VIDEO_SUBMISSION_PAUSED' }, { status: 409 });
+      }
     }
   }
 

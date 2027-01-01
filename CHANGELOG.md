@@ -120,6 +120,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Task inbox · 按剧集和镜头接手待办 | [v14.82.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.82.0) | [Filter unresolved tasks by episode, shot, stage and assignee](app/dashboard/jobs/job-inbox.tsx) |
 | Video retrieval · 取回失败时只重试下载 | [v14.83.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.83.0) | [Recover an accepted video without submitting a second generation](components/project/video-receipts-panel.tsx) |
 | Rough cut · 只看已到片段也能检查镜序 | [v14.84.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.84.0) | [Preview available shots in sequence and keep missing shots visible](components/project/rough-cut.tsx) |
+| Submission controls · 分别控制新提交和已受理任务 | [v14.85.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.85.0) | [Pause new work and track cancellation requests independently](components/project/video-control.tsx) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

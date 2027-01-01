@@ -1,4 +1,4 @@
-import { SubmissionPending } from './video-submission';
+import { SubmissionPending, SubmissionPaused } from './video-submission';
 import { HardBudgetError, stopOnHardBudget } from '@/lib/production-limit';
 /**
  * lib/create-pipeline (v10.4.1) — create-stream 主流水线本体(从 route 原样提取)。
@@ -969,7 +969,7 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
         const made = await orchestrator.runVideoProducer(pendingBoards, activeProvider, characters, scenes, script, input.videoRunId)
           .catch((error: unknown) => {
             if (!(error instanceof HardBudgetError || error instanceof SubmissionPending)) throw error;
-            stopped = error instanceof SubmissionPending ? new SubmissionPending() : new HardBudgetError();
+            stopped = error instanceof SubmissionPaused ? error : error instanceof SubmissionPending ? new SubmissionPending() : new HardBudgetError();
             return error.completed;
           });
         // Reconcile only results from this run. A checkpoint is a lossy projection
@@ -1246,6 +1246,10 @@ export async function runCreatePipeline(input: CreatePipelineInput, emit: Pipeli
     send('complete', { projectId, plan, script, characters, scenes, storyboards: finalStoryboards, videos: finalVideos, editResult, review, stageTiming });
 
   } catch (error) {
+    if (error instanceof SubmissionPaused) {
+      send('error', { code: 'VIDEO_SUBMISSION_PAUSED', stage: 'video', message: error.message, userMsg: error.message, retryable: false });
+      return;
+    }
     console.error('[Stream] Fatal error:', error);
     const payload = toSsePayload(error);
     // 兼容旧客户端: 同时发 { message } 与结构化 {code,userMsg,retryable,stage}

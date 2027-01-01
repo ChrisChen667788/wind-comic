@@ -390,6 +390,11 @@ CREATE TABLE IF NOT EXISTS project_track_edits (
   updated_at TEXT NOT NULL,
   UNIQUE(project_id, track_type, segment_key)
 );
+CREATE TABLE IF NOT EXISTS project_video_controls (
+  project_id TEXT PRIMARY KEY,
+  paused INTEGER NOT NULL DEFAULT 0,
+  revision INTEGER NOT NULL DEFAULT 0
+);
 CREATE TABLE IF NOT EXISTS project_video_submissions (
   id TEXT PRIMARY KEY,
   run_digest TEXT NOT NULL,
@@ -401,7 +406,7 @@ CREATE TABLE IF NOT EXISTS project_video_submissions (
   accepted_at TEXT,
   receipt_digest TEXT,
   updated_at TEXT NOT NULL,
-  cost_evidence TEXT, result_digest TEXT
+  cost_evidence TEXT, result_digest TEXT, estimate_cny REAL, cancellation TEXT
 );
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
@@ -910,6 +915,8 @@ ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "start_offset_sec" RE
 ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "duration_override_sec" REAL;
 ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "custom_text" TEXT;
 ALTER TABLE "project_track_edits" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "project_video_controls" ADD COLUMN IF NOT EXISTS "paused" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "project_video_controls" ADD COLUMN IF NOT EXISTS "revision" INTEGER DEFAULT 0 NOT NULL;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "run_digest" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "project_id" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "shot_number" INTEGER;
@@ -921,6 +928,8 @@ ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "receipt_digest
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "cost_evidence" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "result_digest" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "estimate_cny" REAL;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "cancellation" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "description" TEXT;

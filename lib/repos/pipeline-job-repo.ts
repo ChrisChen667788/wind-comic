@@ -97,7 +97,9 @@ export async function claimNextJob(): Promise<PipelineJobRow | null> {
   const drv = getDbDriver();
   // 同一账号的创作任务串行，避免两个 worker 同时按同一笔剩余额度放行。
   // 先跳过忙碌账号，其他用户和非创作任务仍可执行。
-  const eligible = `(j.type <> 'create' OR j.user_id IS NULL OR NOT EXISTS (
+  const eligible = `(j.type <> 'create' OR NOT EXISTS (
+    SELECT 1 FROM project_video_controls c WHERE c.project_id=j.project_id AND c.paused=1
+  )) AND (j.type <> 'create' OR j.user_id IS NULL OR NOT EXISTS (
     SELECT 1 FROM pipeline_jobs busy WHERE busy.user_id = j.user_id
       AND busy.type = 'create' AND busy.state = 'running'
   ))`;
@@ -113,7 +115,7 @@ export async function claimNextJob(): Promise<PipelineJobRow | null> {
     }
     const t = nowIso();
     const result = await tx.run(
-      `UPDATE pipeline_jobs AS j SET state = 'running', attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
+      `UPDATE pipeline_jobs AS j SET state = 'running', step = CASE WHEN step='video-paused' THEN 'video' ELSE step END, attempts = attempts + 1, heartbeat_at = ?, updated_at = ?
        WHERE j.id = ? AND j.state = 'queued' AND ${eligible}`,
       [t, t, cand.id],
     );
@@ -122,13 +124,24 @@ export async function claimNextJob(): Promise<PipelineJobRow | null> {
   return claimed ? getPipelineJob(cand.id) : null;
 }
 
+// Keep the original job identity, receipt scope and attempts so the next claim
+// resumes from saved assets. A stale worker must not requeue a newer claim.
+export async function parkVideoJob(id: string, attempt: number): Promise<boolean> {
+  const result = await getDbDriver().run(
+    `UPDATE pipeline_jobs SET state='queued', step='video-paused', updated_at=?
+     WHERE id=? AND attempts=? AND type='create' AND state='running'`,
+    [nowIso(), id, attempt],
+  );
+  return result.changes === 1;
+}
+
 export async function heartbeatJob(id: string): Promise<void> {
   const t = nowIso();
   await getDbDriver().run('UPDATE pipeline_jobs SET heartbeat_at = ?, updated_at = ? WHERE id = ?', [t, t, id]);
 }
 
 export async function setJobStep(id: string, step: string): Promise<void> {
-  await getDbDriver().run('UPDATE pipeline_jobs SET step = ?, updated_at = ? WHERE id = ?', [String(step).slice(0, 60), nowIso(), id]);
+  await getDbDriver().run("UPDATE pipeline_jobs SET step = ?, updated_at = ? WHERE id = ? AND step <> 'video-paused'", [String(step).slice(0, 60), nowIso(), id]);
 }
 
 // v11.0.3: 进程内事件序号 —— job 同一时刻只被一个 worker 认领(claim 乐观锁),

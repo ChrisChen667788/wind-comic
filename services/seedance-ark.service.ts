@@ -1,4 +1,5 @@
-import { canRetryRejectedVideo, beganVideoRequest, acceptedVideoRequest, rejectedVideoRequest } from '@/lib/repos/video-submission-repo';
+import { SubmissionPaused } from '@/lib/video-submission';
+import { checkVideoRequest, canRetryRejectedVideo, beganVideoRequest, acceptedVideoRequest, rejectedVideoRequest } from '@/lib/repos/video-submission-repo';
 /**
  * services/seedance-ark — Seedance 2.x 视频,走火山方舟的「视频生成任务」接口(官方方舟或同格式的网关都行)。
  *
@@ -215,6 +216,7 @@ export class SeedanceArkService {
       //  - 官方:2.x 不收含真人人脸的参考图(InputImageSensitiveContentDetected.PrivacyInformation)
       //  - 网关:参考图只收公网地址,而这次带的是本机图片(内嵌图)
       const msg = e instanceof Error ? e.message : String(e);
+      if (e instanceof SubmissionPaused) throw e;
       const refs = [o.firstFrame, ...(o.subjects || []).map((x) => x.imageUrl), ...(o.referenceImages || [])];
       const hasRefs = !!(o.subjects?.length || o.referenceImages?.length);
       const why: RefsDropReason | undefined = !hasRefs || !canRetryRejectedVideo() ? undefined
@@ -228,6 +230,7 @@ export class SeedanceArkService {
       console.warn(`[Seedance] 角色图带不上(${why === 'privacy' ? '判含真人脸' : '网关的参考图不收本机图片'}:${this.managed ? "已隐藏" : msg.slice(0, 120)}),只用分镜图再出一次`);
       o.onProgress?.(5, `seedance: 角色图带不上(${why}),改用分镜图作首帧`);
       const r = await this.run(prompt, { ...o, subjects: undefined, referenceImages: undefined }).catch(error => {
+        if (error instanceof SubmissionPaused) throw error;
         if (this.managed) throw Error('Seedance 首帧重试失败，请核对任务记录');
         throw error;
       });
@@ -242,6 +245,7 @@ export class SeedanceArkService {
     if (payload.length > MAX_BODY_BYTES) {
       throw new Error(`Seedance 请求体 ${Math.round(payload.length / 1048576)}MB,超过方舟 64MB 上限(内嵌图太大或太多),这一条没发`);
     }
+    await checkVideoRequest();
     beganVideoRequest();
     const res = await this.request(`${this.base}/contents/generations/tasks`, {
       method: 'POST',

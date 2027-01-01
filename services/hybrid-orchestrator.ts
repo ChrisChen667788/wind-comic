@@ -1,6 +1,6 @@
 import { migrateAttempts } from '@/lib/video-migration';
 import { projectVideoMigration } from '@/lib/repos/video-migration-repo';
-import { SubmissionPending, lostVideoResponse } from '@/lib/video-submission';
+import { SubmissionPaused, SubmissionPending, lostVideoResponse } from '@/lib/video-submission';
 import { loadReviewExclusions } from '@/lib/repos/cast-review';
 import { visualCast, screenDirection, pairFor } from '@/lib/screen-pair';
 import { hasStoryboardImage, type CreationRequirements } from '@/lib/creation-requirements';
@@ -2968,10 +2968,10 @@ ${shots.map((s, i) => {
     const budgeted = process.env.MOCK_ENGINES !== '1' && this.taskBudget.snapshot().limitCny > 0;
     const CONCURRENCY = budgeted ? 1 : resolveConcurrency('video'); // v12.32.0 可调:GEN_CONCURRENCY_VIDEO(默认 2)
     const migration = await projectVideoMigration(this.projectId);
-    const run = submissionRun || (migration ? crypto.randomUUID() : undefined);
+    const run = submissionRun || (this.projectId ? crypto.randomUUID() : undefined);
     const scopeFor = (shot: number) =>
       run && this.projectId && process.env.MOCK_ENGINES !== '1'
-        ? { projectId: this.projectId, run, shot, migration }
+        ? { projectId: this.projectId, run, shot, migration, seconds: script?.shots?.find(s => s.shotNumber === shot)?.duration }
         : undefined;
     const submitLegacy = async (shot: number, provider: string, phase: 'legacy' | 'retry-a' | 'retry-b', generate: () => Promise<string>) => {
       const scope = scopeFor(shot);
@@ -3717,6 +3717,7 @@ ${shots.map((s, i) => {
     const videos: VideoClip[] = new Array(storyboards.length);
     let completedCount = 0;
     let receiptBlocked = false;
+    let paused = false;
     const queue = storyboards.map((board, i) => ({ board, i }));
     const workers: Promise<void>[] = [];
 
@@ -3731,7 +3732,8 @@ ${shots.map((s, i) => {
           } catch (e) {
             if (e instanceof SubmissionPending) {
               queue.length = 0;
-              receiptBlocked = true;
+              if (e instanceof SubmissionPaused) paused = true;
+              else receiptBlocked = true;
               return;
             }
             if (isHardBudget(e)) {
@@ -3762,6 +3764,7 @@ ${shots.map((s, i) => {
     }
     await Promise.all(workers);
     if (receiptBlocked) throw new SubmissionPending(videos.filter(v => v?.videoUrl));
+    if (paused) throw new SubmissionPaused(videos.filter(v => v?.videoUrl));
 
     // ═══ 失败镜头二次重试（2026-04-20 重构：三级策略，显著降低 Ken Burns 兜底率）═══
     //
@@ -3846,7 +3849,8 @@ ${shots.map((s, i) => {
               } catch (e) {
                 if (e instanceof SubmissionPending) {
                   retryQueue.length = 0;
-                  receiptBlocked = true;
+                  if (e instanceof SubmissionPaused) paused = true;
+                  else receiptBlocked = true;
                   return;
                 }
                 if (isHardBudget(e)) {
@@ -3921,7 +3925,8 @@ ${shots.map((s, i) => {
               } catch (e) {
                 if (e instanceof SubmissionPending) {
                   retryQueue.length = 0;
-                  receiptBlocked = true;
+                  if (e instanceof SubmissionPaused) paused = true;
+                  else receiptBlocked = true;
                   return;
                 }
                 if (isHardBudget(e)) {
@@ -3938,6 +3943,7 @@ ${shots.map((s, i) => {
       }
       await Promise.all(retryWorkers);
       if (receiptBlocked) throw new SubmissionPending(videos.filter(v => v?.videoUrl));
+      if (paused) throw new SubmissionPaused(videos.filter(v => v?.videoUrl));
     }
 
     // ═══ 终极降级：animatic 滞帧式成片 ═══

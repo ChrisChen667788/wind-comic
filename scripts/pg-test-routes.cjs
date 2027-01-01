@@ -361,6 +361,38 @@ async function main() {
         await db.run('DELETE FROM projects WHERE id=?',[cutProject]);
       }
       console.log('OK rough cut keeps script gaps and rejects stale clips');
+      const controls=requireLocal('./app/api/projects/[id]/video-control/route.ts');
+      const updateControl=async body=>(await controls.PATCH(req('PATCH',body),ctx)).status;
+      const readControl=async ()=>(await controls.GET(req(),ctx)).json();
+      let reserved=0;
+      const late={projectId:id,shot:812,run:randomUUID(),seconds:5};
+      await repo.submitVideoOnce(late,'veo',0,async()=>{
+        reserved++;
+        await repo.acceptedVideoRequest('temporary');
+        const pause={paused:true,revision:0};
+        assert.deepEqual((await Promise.all([updateControl(pause),updateControl(pause)])).sort(),[200,409]);
+        const page=await readControl();
+        assert.equal(page.paused,true);
+        assert.equal(page.estimate,1.5);
+        const pending=page.rows.find(r=>r.shot_number===812);
+        assert.equal(pending.status,'accepted');
+        const note={id:pending.id,updated:pending.updated_at,checked:true};
+        assert.equal(await updateControl({...note,note:'confirmed'}),409);
+        assert.equal(await updateControl({...note,note:'requested'}),200);
+        assert.equal(await updateControl({...note,note:'confirmed'}),200);
+        await assert.rejects(()=>repo.submitVideoOnce({...late,shot:813},'veo',0,async()=>{reserved++;}),/暂停/);
+        return {videoUrl:'https://example.invalid/done.mp4',provider:'veo',upstreamId:'temporary',estCostCny:1.43};
+      });
+      assert.equal(reserved,1);
+      const afterPause=await readControl();
+      assert.equal(afterPause.total,0);
+      assert.equal(afterPause.rows[0].status,'finished');
+      assert.equal(afterPause.rows[0].cancellation,'confirmed');
+      assert.equal((await repo.videoReceipts(id)).find(r=>r.shot_number===812).cost.cny,1.43);
+      assert.equal(await updateControl({paused:false,revision:1}),200);
+      await db.run('DELETE FROM project_video_submissions WHERE project_id=?',[id]);
+      await db.run('DELETE FROM project_video_controls WHERE project_id=?',[id]);
+      console.log('OK video pause blocks new submissions and retains late receipts after manual cancellation notes');
 
     }
 

@@ -1032,6 +1032,12 @@ function initSchema(db: Database.Database): void {
     PRIMARY KEY (user_id,project_id,item_id,event_version)
   );
 
+  CREATE TABLE IF NOT EXISTS project_video_controls (
+    project_id TEXT PRIMARY KEY,
+    paused INTEGER NOT NULL DEFAULT 0,
+    revision INTEGER NOT NULL DEFAULT 0
+  );
+
   CREATE TABLE IF NOT EXISTS project_video_submissions (
     id TEXT PRIMARY KEY,
     run_digest TEXT NOT NULL,
@@ -1122,6 +1128,8 @@ function initSchema(db: Database.Database): void {
   `);
   addColumnIfMissing('project_video_submissions', 'cost_evidence', 'TEXT');
   addColumnIfMissing('project_video_submissions', 'result_digest', 'TEXT');
+  addColumnIfMissing('project_video_submissions', 'estimate_cny', 'REAL');
+  addColumnIfMissing('project_video_submissions', 'cancellation', 'TEXT');
   addColumnIfMissing('project_assets', 'video_transfer', 'TEXT');
   addColumnIfMissing('stage_models', 'model_group', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'desktop_mode', "TEXT NOT NULL DEFAULT ''");

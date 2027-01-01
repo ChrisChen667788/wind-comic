@@ -1,3 +1,5 @@
+import { requireOpenVideo, estimateOpenVideo, withVideoControl } from './video-control-repo';
+import { SubmissionPaused } from '../video-submission';
 import { videoCostEvidence, readVideoCost } from '../video-cost-evidence';
 import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -51,9 +53,13 @@ export async function markVideoReviewed(project: string, id: string, revision: s
   );
   return res.changes === 1;
 }
-type Ticket = { id: string; sent: boolean; accepted: boolean; rejected: boolean; acceptedDigest?: string };
+type Ticket = { project: string; id: string; sent: boolean; accepted: boolean; rejected: boolean; acceptedDigest?: string };
 const context = new AsyncLocalStorage<Ticket>();
 // A custom plugin never receives a project, account, database handle or idempotency key.
+export async function checkVideoRequest() {
+  const ticket = context.getStore();
+  if (ticket) await requireOpenVideo(ticket.project);
+}
 export function beganVideoRequest() {
   const ticket = context.getStore();
   if (ticket) {
@@ -107,14 +113,19 @@ export async function submitVideoOnce(
   const id = digest(JSON.stringify([scope.projectId, scope.run, scope.shot, provider, attempt]));
   const labelId = typeof attempt === 'number' ? provider : videoProviderFamily(provider);
   const at = now();
-  const ticket: Ticket = { id, sent: false, accepted: false, rejected: false };
+  const ticket: Ticket = { project: scope.projectId, id, sent: false, accepted: false, rejected: false };
   try {
-    await getDbDriver().run(
-      `INSERT INTO project_video_submissions(id,run_digest,project_id,shot_number,provider,status,submitted_at,updated_at)
-      VALUES(?,?,?,?,?,'sending',?,?)`,
-      [id, digest(scope.run), scope.projectId, scope.shot, publicVideoLabels([{ id: labelId }])[0], at, at],
-    );
-  } catch {
+    await withVideoControl(scope.projectId, async (tx) => {
+      await requireOpenVideo(scope.projectId,tx);
+      await tx.run(
+        `INSERT INTO project_video_submissions(id,run_digest,project_id,shot_number,provider,status,submitted_at,updated_at,estimate_cny)
+        VALUES(?,?,?,?,?,'sending',?,?,?)`,
+        [id, digest(scope.run), scope.projectId, scope.shot, publicVideoLabels([{ id: labelId }])[0], at, at,
+          estimateOpenVideo(provider,scope.seconds)],
+      );
+    });
+  } catch (error) {
+    if (error instanceof SubmissionPaused) throw error;
     // Includes both duplicate operation IDs and another run with an unresolved send.
     throw new SubmissionPending();
   }

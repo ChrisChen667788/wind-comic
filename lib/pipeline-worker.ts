@@ -14,6 +14,7 @@ import { withBudgetHold, type BudgetHold } from './budget-hold';
 import { runCreatePipeline, type CreatePipelineInput } from './create-pipeline';
 import {
   claimNextJob,
+  parkVideoJob,
   heartbeatJob,
   setJobStep,
   appendJobProgress,
@@ -87,9 +88,11 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
   // 刻意不看 retryable:那个字段的语义是「能否只重试这一步」(见 lib/pipeline-error.ts 头注释),
   // 欠费/限流/无 key 等早就带 retryable:false,拿它判终态会顺手改掉那些错误的重试行为。
   let fatalTerminal = false;
+  let videoPaused = false;
   const emit = (type: string, data: unknown) => {
     emitPipeline(job.id, type, data);
     if (type === 'error') {
+      if ((data as { code?: unknown })?.code === 'VIDEO_SUBMISSION_PAUSED') videoPaused = true;
       if ((data as { terminal?: unknown })?.terminal === true) fatalTerminal = true;
       fatalError = String((data as { message?: unknown })?.message ?? 'pipeline error');
     }
@@ -134,6 +137,10 @@ async function runJobWithBudget(job: NonNullable<Awaited<ReturnType<typeof claim
       await runCreatePipeline({ ...(job.payload as CreatePipelineInput), actorId: job.userId || undefined }, emit, { resume: job.attempts > 1 || job.payload?.resumeSeriesEpisode === true });
     }
     await appendChain; // 进度全部落库后再标完成
+    if (videoPaused && job.type === 'create') {
+      await parkVideoJob(job.id, job.attempts);
+      return;
+    }
     if (fatalError) {
       const state = await failJob(job.id, fatalError, { terminal: fatalTerminal });
       await markProjectFailedIfTerminal(job, state);
