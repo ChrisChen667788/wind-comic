@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — One line of text. One finished short drama." width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v14.112</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.112.1</sup></sub></h1>
 
 <p align="center">
   <b>Take a scene from script to final cut. Retake one shot and keep the rest.</b><br/>
@@ -13,7 +13,7 @@
   <a href="#quick-start">Try without keys</a> · <a href="docs/creator-guide.md">Five production workflows</a> · <a href="docs/DEPLOYMENT.md">Deploy &amp; upgrade</a> · <a href="CHANGELOG.md">Release notes</a>
 </p>
 
-[v14.112.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.0) · `ghcr.io/chrischen667788/wind-comic:14.112.0` <!-- release-tag -->
+[v14.112.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.1) · `ghcr.io/chrischen667788/wind-comic:14.112.1` <!-- release-tag -->
 
 > Import the demo project to practice a single retake with placeholders. The Red Coat below is a separately produced example. Live generation may incur provider charges.
 

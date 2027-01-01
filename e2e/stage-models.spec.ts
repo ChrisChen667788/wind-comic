@@ -83,6 +83,8 @@ async function diff(a: Buffer, b: Buffer) {
 }
 
 test.describe('3D 模型素材库', () => {
+  // 页面跟随浏览器语言。这里用中文可访问名称定位控件。
+  test.use({ locale: 'zh-CN' });
   test.setTimeout(240_000);
   test.use({ actionTimeout: 30_000 });   // 找不到按钮就早点红,别等满整条用例的时限
   test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'desktop', '桌面验收'); });
@@ -265,5 +267,26 @@ test.describe('3D 模型素材库', () => {
       await expect(page.locator('[data-stage3d-view] canvas')).toBeVisible();
       await expect(page.locator('[data-stage3d-label]').filter({ hasText: '林晚' })).toBeVisible();
     } finally { cleanup(); }
+  });
+});
+
+test.describe('English stage entry points', () => {
+  test.use({ locale: 'en-US' });
+  test('follows the browser language for storyboard and model search', async ({ page, request }) => {
+    const { pid, token, user, cleanup } = await seed(request);
+    try {
+      await signIn(page, token, user);
+      await page.goto(`/projects/${pid}`);
+      const storyboard = page.getByRole('tab', { name: /Storyboard/ });
+      await expect(storyboard).toBeVisible({ timeout: 60_000 });
+      await storyboard.click();
+      await expect(page.getByTitle(/^Director's desk/).first()).toBeVisible();
+      await page.goto('/dashboard/assets');
+      await expect(page.getByRole('tab', { name: 'Creations' })).toBeVisible();
+      await page.getByRole('tab', { name: '3D Models' }).click();
+      await expect(page.getByRole('searchbox', { name: 'Search Model' })).toBeVisible();
+    } finally {
+      cleanup();
+    }
   });
 });

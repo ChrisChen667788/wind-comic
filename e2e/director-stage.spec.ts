@@ -76,6 +76,8 @@ const directive = async (page: Page) => {
 };
 
 test.describe('导演台走查(真浏览器)', () => {
+  // 页面跟随浏览器语言。这里用中文可访问名称定位控件。
+  test.use({ locale: 'zh-CN' });
   test.setTimeout(600_000);
   test.beforeEach(({}, testInfo) => { test.skip(testInfo.project.name !== 'desktop', '桌面验收'); });
 

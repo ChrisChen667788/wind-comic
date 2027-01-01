@@ -117,6 +117,12 @@ describe('Workbench UI localization', () => {
       }
     }
     expect(invalid).toEqual([]);
+    expect(LOCALES.map((locale) => workbenchText(locale, '3D 模型'))).toEqual([
+      '3D 模型', '3D 模型', '3D Models', '3D モデル', '3D 모델', '3D-модели',
+    ]);
+    expect(LOCALES.map((locale) => workbenchText(locale, '创作产出'))).toEqual([
+      '创作产出', '創作產出', 'Creations', '制作物', '창작물', 'Работы',
+    ]);
     expect(workbenchText('ko', '保存')).toBe('저장');
     expect(workbenchText('ru', '保存')).toBe('Сохранить');
     expect(workbenchText('en', '试拍 1 镜')).toBe('Test one shot');

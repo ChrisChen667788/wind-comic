@@ -147,7 +147,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Dialogue mix · 按对白入点压低背景声 | [v14.109.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.109.0) | [Preview background levels around dialogue](docs/dialogue-mix.md) |
 | Audio inspection · 定位削波和异常静音 | [v14.110.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.110.0) | [Locate clipping and silence in the mix](docs/audio-measure.md) |
 | Audio stems · 分轨交付对白、环境声与配乐 | [v14.111.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.111.0) | [Deliver separate tracks with timing and missing file notes](docs/audio-stems.md) |
-| Language editions · 分别维护译稿与译制成片 | [v14.112.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.0) | [Compare language editions and keep separate cuts](docs/language-editions.md) |
+| Language editions · 分别维护译稿与译制成片 | [v14.112.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.0) | [Compare language editions and keep separate cuts](docs/language-editions.md) [Asset labels and stage checks · 素材库标签与导演台走查](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.1) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

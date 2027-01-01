@@ -160,7 +160,7 @@ export default function AssetsPage() {
           {([['made', '创作产出'], ['models', '3D 模型']] as const).map(([id, label]) => (
             <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium ${view === id ? 'bg-[#E8C547]/20 text-[#E8C547]' : 'text-gray-400 hover:text-white'}`}>
-              {label}
+              {uiText(label)}
             </button>
           ))}
         </div>

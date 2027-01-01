@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v14.112</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.112.1</sup></sub></h1>
 
 <p align="center">
   <b>把一场戏从剧本做到成片，改动一个镜头时保留其他镜头。</b><br/>
@@ -13,7 +13,7 @@
   <a href="#quick-start">零密钥试用</a> · <a href="docs/creator-guide.md">五类制作流程</a> · <a href="docs/DEPLOYMENT.md">部署与升级</a> · <a href="CHANGELOG.md">版本说明</a>
 </p>
 
-[v14.112.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.0) · `ghcr.io/chrischen667788/wind-comic:14.112.0` <!-- release-tag -->
+[v14.112.1](https://github.com/ChrisChen667788/wind-comic/tree/v14.112.1) · `ghcr.io/chrischen667788/wind-comic:14.112.1` <!-- release-tag -->
 
 > 第一次使用可以导入《雨夜信号》，练习修改一个镜头。演示模式使用占位素材。下方《红雨衣》是独立制作的样片，真实生成按所选服务计费。
 
