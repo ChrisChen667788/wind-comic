@@ -22,6 +22,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleNotch as Loader2, DotsSixVertical as GripVertical, Clock, FloppyDisk as Save, FilmStrip as Film, Chat as MessageSquare, MusicNotes as Music, SpeakerHigh as Volume2, SpeakerSlash as VolumeX, Pencil, ArrowCounterClockwise as RotateCcw, ArrowUUpLeft as Undo2, ArrowUUpRight as Redo2, Magnet, Microphone, Play } from '@phosphor-icons/react';
+import { SubtitleSpeedPanel } from './subtitle-speed-panel';
 import { visibleRange, shouldVirtualize } from '@/lib/timeline-virtual';
 import { useYjs } from '@/hooks/use-yjs';
 import { useAudioWaveform, sliceWaveform } from '@/hooks/use-audio-waveform';
@@ -868,6 +869,13 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
         </div>
       </div>
 
+      <SubtitleSpeedPanel key={projectId} cues={data.tracks.subtitle} onLocate={(id) => {
+        const target = Array.from(tracksContainerRef.current?.querySelectorAll<HTMLElement>('[data-subtitle-id]') ?? [])
+          .find((element) => element.dataset.subtitleId === id);
+        if (!target) return;
+        target.scrollIntoView({ block: 'center', inline: 'center' });
+        target.focus({ preventScroll: true });
+      }} />
       {/* v3.1.2 P4: BGM + Subtitle 轨道 + 实时光标 overlay 包成一个 ref 容器 */}
       <div
         ref={tracksContainerRef}
@@ -1190,8 +1198,10 @@ function TrackRow({
             return (
               <div
                 key={seg.id}
+                data-subtitle-id={trackType === 'subtitle' ? seg.id : undefined}
+                tabIndex={trackType === 'subtitle' ? -1 : undefined}
                 title={tooltip}
-                className={`absolute top-1 bottom-1 rounded border group/seg ${
+                className={`absolute top-1 bottom-1 rounded border group/seg focus:outline-2 focus:outline-offset-2 focus:outline-cyan-200 ${
                   seg.muted ? 'opacity-40' : ''
                 } ${seg.isEdited ? 'ring-1 ring-[var(--cinema-amber)]/40' : ''} ${
                   snapFlashId === seg.id ? 'ring-2 ring-white/80 transition-shadow' : ''
