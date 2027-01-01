@@ -15,6 +15,8 @@
  */
 
 import { useState } from 'react';
+import { textAction, type TextPurpose } from '@/lib/storyboard-text-purpose';
+import { StoryboardTextAction } from './storyboard-text-action';
 import { CastBlocking } from './cast-blocking';
 import { StoryboardReferenceCheck, useReferenceReview } from './storyboard-reference-check';
 import { X, CircleNotch as Loader2, ArrowsClockwise as RefreshCw, Sparkle as Sparkles, ImageBroken as ImageOff, Upload, Image as ImagePlus } from '@phosphor-icons/react';
@@ -52,11 +54,15 @@ export function StoryboardRegenModal({
   const [sketchLock, setSketchLock] = useState(false);
   const [sketchBusy, setSketchBusy] = useState(false);
 
+  const [purpose, setPurpose] = useState<TextPurpose>('none');
+  const [wording, setWording] = useState('');
   const referenceInput = {
+    ...(purpose === 'frame' ? { textPurpose: 'frame' as const } : {}),
     shotNumber, useStyleBible, useCref, referenceImageUrl: refImageUrl || undefined,
     sketchLock: sketchLock && !!sketchUrl, sketchUrl: sketchLock && sketchUrl ? sketchUrl : undefined,
   };
   const review = useReferenceReview(projectId, referenceInput);
+  const textAllowed = textAction(purpose, wording, review.report?.glyph).generate;
   const handleGenSketch = async () => {
     if (sketchBusy || busy) return;
     const scene = prompt.trim();
@@ -138,7 +144,7 @@ export function StoryboardRegenModal({
   };
 
   const handleRegen = async () => {
-    if (busy || uploading || sketchBusy || savingCast || !review.report) return;
+    if (busy || uploading || sketchBusy || savingCast || !review.report || !textAllowed) return;
     const trimmed = prompt.trim();
     if (trimmed.length < 5) {
       setError('prompt 不能短于 5 字');
@@ -155,6 +161,7 @@ export function StoryboardRegenModal({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            ...(purpose === 'frame' ? { onScreenText: wording.trim() } : {}),
             ...referenceInput, referenceReview: review.report, customPrompt: trimmed, aspectRatio,
           }),
         },
@@ -164,7 +171,8 @@ export function StoryboardRegenModal({
           setError('参考图可用情况已变，未发起生成。请重新核对角色、参考图和草图后再提交。');
           review.retry();
         } else {
-          setError('重生请求失败 (' + res.status + ')，请检查项目权限和输入后重试。');
+          if (res.status === 402) setError('本次重生超出预算，未调用引擎。请先检查预算。');
+          else setError('重生请求失败 (' + res.status + ')，请检查项目权限和输入后重试。');
         }
         return;
       }
@@ -269,6 +277,9 @@ export function StoryboardRegenModal({
               className="w-full px-3 py-2 cinema-mono text-[12px] bg-[var(--cinema-surface-2)] border border-[var(--cinema-border)] rounded focus:outline-none focus:border-[var(--cinema-amber)] resize-y disabled:opacity-50"
             />
           </div>
+
+          <StoryboardTextAction purpose={purpose} value={wording} select={setPurpose} edit={setWording}
+            choice={review.report?.glyph} disabled={busy} shot={shotNumber}/>
 
           {/* v2.24 B: 用户上传参考图 (拖拽或点击) — 优先级高于 Style Bible */}
           <div
@@ -422,7 +433,7 @@ export function StoryboardRegenModal({
           </div>
 
           <CastBlocking key={JSON.stringify([projectId, shotNumber])} projectId={projectId} shotNumber={shotNumber} enabled={useCref} disabled={busy} saving={setSavingCast} refresh={review.retry} />
-          <StoryboardReferenceCheck {...review} />
+          {(purpose === 'none' || purpose === 'frame') && <StoryboardReferenceCheck {...review} />}
           {/* 状态 / 错误 */}
           {busy && (
             <div className="cinema-card p-3 border-[var(--cinema-amber)]/30 inline-flex items-center gap-2">
@@ -452,7 +463,7 @@ export function StoryboardRegenModal({
             </button>
             <button
               onClick={handleRegen}
-              disabled={busy || uploading || sketchBusy || savingCast || !review.report || prompt.trim().length < 5 || prompt.trim().length > 2000}
+              disabled={busy || uploading || sketchBusy || savingCast || !review.report || !textAllowed || prompt.trim().length < 5 || prompt.trim().length > 2000}
               className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
             >
               {busy ? (

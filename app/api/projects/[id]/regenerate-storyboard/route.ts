@@ -36,6 +36,8 @@ export const dynamic = 'force-dynamic';
 
 interface RegenInput {
   previewReferences?: boolean;
+  textPurpose?: 'frame';
+  onScreenText?: string;
   referenceReview?: unknown;
   shotNumber: number;
   customPrompt: string;
@@ -92,7 +94,7 @@ async function getProjectContext(projectId: string): Promise<ProjectContext & { 
   return { ...ctx, styleAnchorUrl };
 }
 
-async function persistStoryboard(projectId: string, shotNumber: number, imageUrl: string, prompt: string, referenceTrace: ReferenceTrace): Promise<void> {
+async function persistStoryboard(projectId: string, shotNumber: number, imageUrl: string, prompt: string, referenceTrace: ReferenceTrace, onScreenText?: string): Promise<void> {
   try {
     // v12.343:名叫 persistStoryboard,却只写了 DB 行 —— 图片本身从没落过盘。
     // 存进去的是引擎外链(hailuo-*.aliyuncs.com 之类),几天后 403,于是「重生成功」
@@ -108,7 +110,7 @@ async function persistStoryboard(projectId: string, shotNumber: number, imageUrl
       id, projectId, type: 'storyboard', name: `Shot ${shotNumber} (re-gen)`,
       mediaUrls: [finalUrl],
       persistentUrl: persisted?.url || null,
-      data: { prompt, referenceTrace, regenerated: true, regeneratedAt: new Date().toISOString() },
+      data: { prompt, referenceTrace, ...(onScreenText ? { onScreenText } : {}), regenerated: true, regeneratedAt: new Date().toISOString() },
       shotNumber,
     });
   } catch (e) {
@@ -132,6 +134,13 @@ export async function POST(
 
   const { shotNumber, customPrompt, useStyleBible, useCref, aspectRatio, referenceImageUrl, sketchLock, sketchUrl: bodySketchUrl, sketchMeta, repair } = body;
   const preview = body.previewReferences === true;
+  const inFrame = body.textPurpose === 'frame';
+  const wording = typeof body.onScreenText === 'string' ? body.onScreenText.trim() : '';
+  let requestedGlyph: import('@/lib/text-in-frame').GlyphEngine | undefined;
+  if ((!inFrame && (body.textPurpose !== undefined || body.onScreenText !== undefined))
+    || (inFrame && (repair || (!preview && (!wording || wording.length > 160 || !body.referenceReview))))) {
+    return new Response('Invalid text purpose or content', { status: 400 });
+  }
   if (!Number.isInteger(shotNumber) || shotNumber < 1) {
     return new Response('shotNumber required', { status: 400 });
   }
@@ -191,6 +200,14 @@ export async function POST(
           style: useStyleBible !== false ? ctx.styleAnchorUrl || undefined : undefined,
           sketchLock: sketchLock === true, sketch: effectiveSketchUrl },
       );
+      if (inFrame) {
+        const { storyboardGlyph } = await import('@/services/storyboard-glyph');
+        const { collectValidRefs } = await import('@/lib/image-router');
+        const choice = storyboardGlyph(collectValidRefs({ ...result.refs, allowInline: true }), sketchLock === true, result.receipt.missing);
+        result.receipt.glyph = choice;
+        if (!preview && !choice.engine) return NextResponse.json({ message: choice.reason }, { status: 409 });
+        requestedGlyph = choice.engine || undefined;
+      }
       if (preview) return NextResponse.json(result.receipt, { headers: { 'Cache-Control': 'private, no-store' } });
       const { isDeepStrictEqual } = await import('node:util');
       if (!isDeepStrictEqual(body.referenceReview, result.receipt)) {
@@ -204,136 +221,152 @@ export async function POST(
   }
 
 
-  const encoder = new TextEncoder();
-  const stream = new ReadableStream({
-    async start(controller) {
-      const send = (type: string, data: any) => {
-        try { controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`)); } catch {}
-      };
+  const { withBudgetHold } = await import('@/lib/budget-hold');
+  return withBudgetHold(async reservation => {
+    if (requestedGlyph) {
+      const { assertBudget } = await import('@/lib/budget-enforce');
+      const { estimateImageCostCny } = await import('@/lib/repos/cost-log-repo');
+      const budget = await assertBudget({ userId: _g.userId, pendingCostCny: estimateImageCostCny(), hold: reservation });
+      if (!budget.allow) return NextResponse.json({ code: 'budget_exceeded' }, { status: 402 });
+    }
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream({
+      start: controller => reservation.run(async () => {
+        const send = (type: string, data: any) => {
+          try { controller.enqueue(encoder.encode(`data: ${JSON.stringify({ type, data })}\n\n`)); } catch {}
+        };
 
-      try {
-        send('status', { message: `重生 Shot ${shotNumber} (新 prompt)...` });
+        try {
+          send('status', { message: `重生 Shot ${shotNumber} (新 prompt)...` });
 
-        // 用 orchestrator 的 generateImage 走完整路由 (multi-ref router / style anchor / 等)
-        const { HybridOrchestrator } = await import('@/services/hybrid-orchestrator');
-        const orchestrator = new HybridOrchestrator();
-        orchestrator.onProgress = (type, data) => { if (type === 'status') send('status', data); };   // 「角色参考没送到」这类提示
-        if (ctx.styleId) orchestrator.setUserStyle(ctx.styleId);
-        if (useStyleBible !== false && ctx.styleAnchorUrl) {
-          // setPreviewSeedImage 复用 (它内部存到 styleAnchorImageUrl 兼容路径? 不, 我们要 setter)
-          // 直接走属性注入: 内部 generateImage 会消费 this.styleAnchorImageUrl
-          (orchestrator as any).styleAnchorImageUrl = ctx.styleAnchorUrl;
-        }
-        // v12.467:没传画幅时用项目画幅。此前缺省 16:9 —— 一键成片面板的自动重拍从不传,9:16 项目重拍出横图
-        const effectiveAspect: string = aspectRatio || ctx.aspect || '16:9';
-        orchestrator.setAspect(effectiveAspect);
+          // 用 orchestrator 的 generateImage 走完整路由 (multi-ref router / style anchor / 等)
+          const { HybridOrchestrator } = await import('@/services/hybrid-orchestrator');
+          const orchestrator = new HybridOrchestrator();
+          if (requestedGlyph) {
+            orchestrator.setUserId(_g.userId);
+            orchestrator.setProjectId(projectId);
+          }
+          orchestrator.onProgress = (type, data) => { if (type === 'status') send('status', data); };   // 「角色参考没送到」这类提示
+          if (ctx.styleId) orchestrator.setUserStyle(ctx.styleId);
+          if (useStyleBible !== false && ctx.styleAnchorUrl) {
+            // setPreviewSeedImage 复用 (它内部存到 styleAnchorImageUrl 兼容路径? 不, 我们要 setter)
+            // 直接走属性注入: 内部 generateImage 会消费 this.styleAnchorImageUrl
+            (orchestrator as any).styleAnchorImageUrl = ctx.styleAnchorUrl;
+          }
+          // v12.467:没传画幅时用项目画幅。此前缺省 16:9 —— 一键成片面板的自动重拍从不传,9:16 项目重拍出横图
+          const effectiveAspect: string = aspectRatio || ctx.aspect || '16:9';
+          orchestrator.setAspect(effectiveAspect);
 
-        send('status', { message: `调用图像引擎...` });
+          send('status', { message: `调用图像引擎...` });
 
-        // 用户的 customPrompt 先经 sanitize + 加 --no text 等通用负向 prompt
-        const { optimizeMidjourneyPrompt, toPlainPrompt } = await import('@/lib/prompt-filter');
-        // v12.462:整张重生要带导演台站位。修前只有出视频的路径读舞台(v12.440 接了五条),
-        // 分镜图重生直接拿用户那句 prompt 出图 —— 而导演台保存后说的是「该镜后续出片会带上这份站位」,
-        // 草图锁的提示也是「重生该镜分镜图时开启草图锁即用它」。站位句要在 optimize 之前加:
-        // 它会在末尾追加 `--no text …` 参数,站位句落在参数后面会被当成参数的一部分。
-        const { withStageDirective } = await import('@/lib/stage-scene-store');
-        // v12.466:项目色彩空间同样在 optimize 之前写;用户这句常是上次落库的成品,旧色彩段会被换掉而不是叠加。
-        const { withColorSpace } = await import('@/lib/project-format-store');
-        const finalPrompt = optimizeMidjourneyPrompt(await withColorSpace(projectId, await withStageDirective(projectId, shotNumber, customPrompt.trim())));
+          // 用户的 customPrompt 先经 sanitize + 加 --no text 等通用负向 prompt
+          const { optimizeMidjourneyPrompt, toPlainPrompt } = await import('@/lib/prompt-filter');
+          // v12.462:整张重生要带导演台站位。修前只有出视频的路径读舞台(v12.440 接了五条),
+          // 分镜图重生直接拿用户那句 prompt 出图 —— 而导演台保存后说的是「该镜后续出片会带上这份站位」,
+          // 草图锁的提示也是「重生该镜分镜图时开启草图锁即用它」。站位句要在 optimize 之前加:
+          // 它会在末尾追加 `--no text …` 参数,站位句落在参数后面会被当成参数的一部分。
+          const { withStageDirective } = await import('@/lib/stage-scene-store');
+          // v12.466:项目色彩空间同样在 optimize 之前写;用户这句常是上次落库的成品,旧色彩段会被换掉而不是叠加。
+          const { withColorSpace } = await import('@/lib/project-format-store');
+          const scene = await withColorSpace(projectId, await withStageDirective(projectId, shotNumber, customPrompt.trim()));
+          const { splitMjParams } = await import('@/lib/midjourney-params');
+          const finalPrompt = requestedGlyph ? splitMjParams(optimizeMidjourneyPrompt(scene)).text : optimizeMidjourneyPrompt(scene);
 
-        // ── v12.409:审计驱动的修复先走局部重绘 ──────────────────────────
-        // 整张重生会把这一镜里**本来已经对的部分**(角色长相、光线、构图)
-        // 一起重新掷骰子,常见结果是「修好了动作、人却变样了」。
-        // 局部重绘保住已对的部分,也更便宜。
-        // 失败则**自动回落整张重生** —— 修不成不能变成这一镜没了。
-        const repairBase = await toEngineRef(repair?.baseImageUrl);   // 本机存的底图转成引擎取得到的形式(原来只认 http,本机存储的部署从来走不到局部重绘)
-        if (repair && repairBase) {
-          const { chooseRepairStrategy } = await import('@/lib/repair-strategy');
-          const decision = chooseRepairStrategy({
-            shotNumber,
-            score: Number(repair.score) || 0,
-            priority: 1,
-            weakestDimension: repair.weakestDimension ?? null,
-            // v13.18:没给 focusHint 时拿的是用户那句出图提示词(`… --ar 16:9 --no text`),局部重绘的 Kontext
-            // 不走图像注册表、不认 MJ 参数语法 —— 先转纯文本,`--no X` 改写成「no X」留在原处
-            focusHint: toPlainPrompt(repair.focusHint || customPrompt),
-          } as any);
+          // ── v12.409:审计驱动的修复先走局部重绘 ──────────────────────────
+          // 整张重生会把这一镜里**本来已经对的部分**(角色长相、光线、构图)
+          // 一起重新掷骰子,常见结果是「修好了动作、人却变样了」。
+          // 局部重绘保住已对的部分,也更便宜。
+          // 失败则**自动回落整张重生** —— 修不成不能变成这一镜没了。
+          const repairBase = await toEngineRef(repair?.baseImageUrl);   // 本机存的底图转成引擎取得到的形式(原来只认 http,本机存储的部署从来走不到局部重绘)
+          if (repair && repairBase) {
+            const { chooseRepairStrategy } = await import('@/lib/repair-strategy');
+            const decision = chooseRepairStrategy({
+              shotNumber,
+              score: Number(repair.score) || 0,
+              priority: 1,
+              weakestDimension: repair.weakestDimension ?? null,
+              // v13.18:没给 focusHint 时拿的是用户那句出图提示词(`… --ar 16:9 --no text`),局部重绘的 Kontext
+              // 不走图像注册表、不认 MJ 参数语法 —— 先转纯文本,`--no X` 改写成「no X」留在原处
+              focusHint: toPlainPrompt(repair.focusHint || customPrompt),
+            } as any);
 
-          send('status', { message: `Shot ${shotNumber}:${decision.mode === 'edit' ? '局部重绘' : '整张重生'} — ${decision.reason}` });
+            send('status', { message: `Shot ${shotNumber}:${decision.mode === 'edit' ? '局部重绘' : '整张重生'} — ${decision.reason}` });
 
-          if (decision.mode === 'edit' && decision.editPrompt) {
-            try {
-              const { FalFluxService } = await import('@/services/fal-flux.service');
-              const edited = await new FalFluxService().editImage(repairBase, decision.editPrompt, { aspectRatio: effectiveAspect as any });
-              if (edited && !edited.startsWith('data:')) {
-                await persistStoryboard(projectId, shotNumber, edited, decision.editPrompt,
-                  traceReferences(projectId,[repair.baseImageUrl],[['repair',repair.baseImageUrl,shotNumber]]));
-                send('complete', { shotNumber, imageUrl: edited, prompt: decision.editPrompt, mode: 'edit' });
-                controller.close();
-                return;
+            if (decision.mode === 'edit' && decision.editPrompt) {
+              try {
+                const { FalFluxService } = await import('@/services/fal-flux.service');
+                const edited = await new FalFluxService().editImage(repairBase, decision.editPrompt, { aspectRatio: effectiveAspect as any });
+                if (edited && !edited.startsWith('data:')) {
+                  await persistStoryboard(projectId, shotNumber, edited, decision.editPrompt,
+                    traceReferences(projectId,[repair.baseImageUrl],[['repair',repair.baseImageUrl,shotNumber]]));
+                  send('complete', { shotNumber, imageUrl: edited, prompt: decision.editPrompt, mode: 'edit' });
+                  controller.close();
+                  return;
+                }
+                send('status', { message: '局部重绘返回空 — 回落整张重生' });
+              } catch (e) {
+                send('status', { message: `局部重绘失败(${e instanceof Error ? e.message.slice(0, 80) : e})— 回落整张重生` });
               }
-              send('status', { message: '局部重绘返回空 — 回落整张重生' });
-            } catch (e) {
-              send('status', { message: `局部重绘失败(${e instanceof Error ? e.message.slice(0, 80) : e})— 回落整张重生` });
             }
           }
-        }
 
-        // 走 orchestrator 的 generateImage (private), 用 hack 暴露
-        const imageUrl = await (orchestrator as any).generateImage(finalPrompt, {
-          aspectRatio: effectiveAspect,
-          label: `Shot ${shotNumber} (manual regen${referenceImageUrl ? ' + userRef' : ''}${effectiveSketchUrl && sketchLock ? ' + sketchLock' : ''})`,
-          cref: refs.cref,
-          ...(refs.cw ? { cw: refs.cw } : {}),
-          sref: effectiveSref,
-          referenceImages: refImages.length > 0 ? refImages : undefined,
-          ...prepared,
-          sketchUrl: sketchLock === true ? effectiveSketchUrl : undefined, // v12.135 generateImage 消费
-          sketchLock: sketchLock === true ? true : undefined,
-          sketchMeta: sketchMeta && typeof sketchMeta === 'object' ? sketchMeta : undefined,
-        });
-
-        if (!imageUrl || imageUrl.startsWith('data:')) {
-          // v12.371:原文案是「请稍后再试」——**对多数真实原因都是错的建议**:
-          // 额度耗尽、prompt 被判敏感、网关分组受限,重试同样的东西都不会成功。
-          // 而原因**早就写进 api_usage_events 了**,只是没人交回给用户。
-          const { recentImageFailure } = await import('@/lib/recent-failure');
-          const hint = await recentImageFailure();
-          send('error', {
-            message: hint?.advice
-              ? `图像生成失败(${hint.provider}):${hint.advice}`
-              : hint?.raw
-                ? `所有图像引擎都失败了 —— 最近一次上游报错(${hint.provider}):${hint.raw}`
-                : '所有图像引擎都失败了(返回 mock 或空),且未取到上游报错;请查看服务日志',
-            ...(hint ? { upstream: hint.raw, provider: hint.provider } : {}),
+          // 走 orchestrator 的 generateImage (private), 用 hack 暴露
+          const imageUrl = await (orchestrator as any).generateImage(finalPrompt, {
+            aspectRatio: effectiveAspect,
+            label: `Shot ${shotNumber} (manual regen${referenceImageUrl ? ' + userRef' : ''}${effectiveSketchUrl && sketchLock ? ' + sketchLock' : ''})`,
+            cref: refs.cref,
+            ...(refs.cw ? { cw: refs.cw } : {}),
+            sref: effectiveSref,
+            referenceImages: refImages.length > 0 ? refImages : undefined,
+            ...prepared,
+            ...(requestedGlyph ? { requestedGlyph, onScreenText: wording } : {}),
+            sketchUrl: sketchLock === true ? effectiveSketchUrl : undefined, // v12.135 generateImage 消费
+            sketchLock: sketchLock === true ? true : undefined,
+            sketchMeta: sketchMeta && typeof sketchMeta === 'object' ? sketchMeta : undefined,
           });
+
+          if (!imageUrl || imageUrl.startsWith('data:')) {
+            // v12.371:原文案是「请稍后再试」——**对多数真实原因都是错的建议**:
+            // 额度耗尽、prompt 被判敏感、网关分组受限,重试同样的东西都不会成功。
+            // 而原因**早就写进 api_usage_events 了**,只是没人交回给用户。
+            const { recentImageFailure } = await import('@/lib/recent-failure');
+            const hint = await recentImageFailure();
+            send('error', {
+              message: hint?.advice
+                ? `图像生成失败(${hint.provider}):${hint.advice}`
+                : hint?.raw
+                  ? `所有图像引擎都失败了 —— 最近一次上游报错(${hint.provider}):${hint.raw}`
+                  : '所有图像引擎都失败了(返回 mock 或空),且未取到上游报错;请查看服务日志',
+              ...(hint ? { upstream: hint.raw, provider: hint.provider } : {}),
+            });
+            controller.close();
+            return;
+          }
+
+          const layout = sketchLock === true ? effectiveSketchUrl : undefined;
+          await persistStoryboard(projectId, shotNumber, imageUrl, finalPrompt,
+            traceReferences(projectId,[...refImages,layout],[
+              ['upload',referenceImageUrl], ['cast',[refs.cref,...refs.extras]],
+              ['library',ctx.lockedCharacters?.map(c=>c.imageUrl)], ['layout',layout],
+              ['style',useStyleBible !== false ? ctx.styleAnchorUrl : undefined],
+            ]), requestedGlyph ? wording : undefined);
+          send('complete', { shotNumber, imageUrl, prompt: finalPrompt });
           controller.close();
-          return;
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          console.error('[regen-sb] failed:', msg);
+          send('error', { message: msg.slice(0, 200) });
+          controller.close();
         }
+      }),
+    });
 
-        const layout = sketchLock === true ? effectiveSketchUrl : undefined;
-        await persistStoryboard(projectId, shotNumber, imageUrl, finalPrompt,
-          traceReferences(projectId,[...refImages,layout],[
-            ['upload',referenceImageUrl], ['cast',[refs.cref,...refs.extras]],
-            ['library',ctx.lockedCharacters?.map(c=>c.imageUrl)], ['layout',layout],
-            ['style',useStyleBible !== false ? ctx.styleAnchorUrl : undefined],
-          ]));
-        send('complete', { shotNumber, imageUrl, prompt: finalPrompt });
-        controller.close();
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        console.error('[regen-sb] failed:', msg);
-        send('error', { message: msg.slice(0, 200) });
-        controller.close();
-      }
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache, no-transform',
-      'Connection': 'keep-alive',
-    },
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        'Connection': 'keep-alive',
+      },
+    });
   });
 }

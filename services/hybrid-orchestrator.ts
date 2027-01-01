@@ -1079,6 +1079,8 @@ export class HybridOrchestrator {
     aspectRatio?: string; label?: string;
     cref?: string; sref?: string; cw?: number; crefAlt?: string; // crefAlt:cref 送不进去时的替补(定妆图,公网地址),只有 MJ 用
     referenceImages?: string[];
+    requestedGlyph?: import('@/lib/text-in-frame').GlyphEngine;
+    onScreenText?: string;
     sketchUrl?: string; sketchLock?: boolean; sketchMeta?: { shotSize?: string; angle?: string; movement?: string }; // v12.135 镜头语言草图锁
   }): Promise<string> {
     // 参考图先换成引擎取得到的形式:本机存储的图(用户上传的角色、Gemini / Seedream 出的图)外部引擎打不开,原来在半路被静默丢掉
@@ -1093,7 +1095,9 @@ export class HybridOrchestrator {
     // primary    → 先试 plugin, 失败才落老主路径.
     // 老主路径整段塞进 doLegacyGenerateImage 闭包, 不动一行业务逻辑.
     const { withImagePlugin } = await import('@/lib/plugin-chain-router');
-    const url = await withImagePlugin(
+    const url = opts?.requestedGlyph
+      ? await this.doLegacyGenerateImage(prompt, opts)
+      : await withImagePlugin(
       {
         prompt,
         aspectRatio: opts?.aspectRatio as any,
@@ -1118,7 +1122,9 @@ export class HybridOrchestrator {
         this.emit('agentTalk', { role: AgentRole.DIRECTOR, text: `⏸ ${_imgGate.message}` });
         throw new Error(`任务预算暂停:${_imgGate.message}`);
       }
-      void recordCostLog({ userId: this.userId, projectId: this.projectId, engine: 'image', costCny: _imgCost, metadata: { label: opts?.label } });
+      const charge = recordCostLog({ userId: this.userId, projectId: this.projectId, engine: 'image', costCny: _imgCost,
+        metadata: { label: opts?.label, ...(opts?.requestedGlyph ? { glyphEngine: opts.requestedGlyph, basis: 'estimate' } : {}) } });
+      if (opts?.requestedGlyph) await charge;
     }
     // GPT Image / Gemini 经注册表返回 base64 真图:先落盘换站内地址(调用方一直拿 data: 判「占位图」,真图被当失败丢掉);占位图不是 base64,原样返回
     return (await import('@/lib/inline-image')).persistInlineImage(url);
@@ -1144,6 +1150,7 @@ export class HybridOrchestrator {
     cref?: string; sref?: string; cw?: number; crefAlt?: string; // crefAlt:cref 送不进去时的替补(定妆图,公网地址),只有 MJ 用
     referenceImages?: string[];
     sketchUrl?: string; sketchLock?: boolean; sketchMeta?: { shotSize?: string; angle?: string; movement?: string }; layoutRef?: string; layoutEngines?: ImageEngine[]; // v12.135 草图锁;layout*:v12.465 草图(引擎可取的形式)+ 能按它构图的引擎
+    requestedGlyph?: import('@/lib/text-in-frame').GlyphEngine;
     /** v12.416:这一镜要在**画面里**渲染的确切文字(片头字卡/对白框/招牌)。
      *  没有确切文字就无从验证画对没有,那会退化成「让模型自由发挥写点像字的东西」。 */
     onScreenText?: string;
@@ -1292,19 +1299,30 @@ export class HybridOrchestrator {
       description: prompt,
       onScreenText: opts?.onScreenText,
     });
+    if (opts?.requestedGlyph) {
+      const { storyboardGlyph } = await import('./storyboard-glyph');
+      const choice = storyboardGlyph(validRefs, !!opts.sketchLock, 0);
+      if (choice.engine !== opts.requestedGlyph || textNeed.kind === 'none') throw Error('字形配置已变，请重新核对。');
+    }
     if (textNeed.kind !== 'none') {
       const { glyphCandidates } = await import('./qwen-glyph');
       const canSeed = !!qytKey && process.env.IMAGE_SEEDREAM_DISABLE !== '1' && !(await import('@/lib/gateway-budget')).isGatewayOutOfCredits(qytBase);
       const candidates = glyphCandidates(canSeed, hasRefImages);
-      const textRoute = routeTextInFrame(textNeed, candidates);
+      const textRoute = routeTextInFrame(textNeed, opts?.requestedGlyph ? [opts.requestedGlyph] : candidates);
       console.log(`[TextInFrame] ${label}: ${textRoute.reason}`);
       if (textRoute.engine) {
         route.fallbacks = [...new Set([...candidates as ImageEngine[], route.primary, ...route.fallbacks])].filter(e => e !== textRoute.engine && (canSeed || e !== 'seedream'));
         route.primary = textRoute.engine as typeof route.primary;
-        if (textRoute.promptSuffix) prompt = `${prompt}\n${textRoute.promptSuffix}`;
+        if (textRoute.promptSuffix && !opts?.requestedGlyph) prompt = `${prompt}\n${textRoute.promptSuffix}`;
       }
     }
 
+    // Confirmed text is literal. Add it after stripping scene flags, and never
+    // forward it to an unrelated model on failure.
+    if (opts?.requestedGlyph) {
+      const { buildGlyphPrompt } = await import('@/lib/text-in-frame');
+      prompt = toPlainPrompt(prompt) + '\n' + buildGlyphPrompt(textNeed);
+    }
     console.log(`[ImageRouter] ${label}: refs=${validRefs.length} → primary=${route.primary} fallbacks=[${route.fallbacks.join(',')}] (${route.reason})`);
 
     // engine 执行器 — 每个 engine 抽成一个 thunk, router 按顺序串行 try
@@ -1364,6 +1382,7 @@ export class HybridOrchestrator {
               const { ensureImageAspect } = await import('@/lib/image-aspect-guard');
               return await ensureImageAspect(u, opts?.aspectRatio || '16:9', label);
             } catch (e) {
+              if (opts?.requestedGlyph) throw Error('字形引擎未能保留参考图。');
               console.warn(`[ImageRouter] seedream i2i 失败,退回 t2i:`, e instanceof Error ? e.message.slice(0, 80) : e);
             }
           }
@@ -1374,6 +1393,10 @@ export class HybridOrchestrator {
 
     // 给 fal 的顺序:构图草图 → 角色 → 其余(画风、场景、前几镜)。原来画风图排第一,而 Kontext 主要照第一张画
     const falRefs = () => refsForEngine([...new Set([opts?.layoutRef, opts?.cref, ...(opts?.referenceImages || []), opts?.sref])], 'falflux').slice(0, 4);
+    if (opts?.requestedGlyph) {
+      try { return await tryEngine(opts.requestedGlyph); }
+      catch { throw Error('画面文字生成未完成，已停止。请核对上游任务和费用后再试。'); }
+    }
     const engineChain: ImageEngine[] = [route.primary, ...route.fallbacks];
     let lastErr: unknown = null; const mjLocked = prompt, lockedPrompt = toPlainPrompt(prompt); // v12.465:没拿到草图的引擎不带草图锁那句(Seedream 额度耗尽退到 MiniMax 时,提示词还在说「按草图」);v12.471:MJ 语法只给 MJ(出口再挪到末尾、去重),其余引擎与下面的兜底档收纯文本
     for (const eng of engineChain) {

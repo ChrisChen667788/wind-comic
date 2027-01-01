@@ -214,7 +214,7 @@ export function ShotWorkshopTab({
             return (
               <div
                 key={v.shotNumber}
-                className="cinema-card-hi p-3 flex items-center gap-3"
+                className="cinema-card-hi grid grid-cols-[3.5rem_minmax(0,1fr)] items-center gap-3 p-3 xl:grid-cols-[3.5rem_minmax(0,1fr)_auto]"
               >
                 {/* v12.41 方形中性框 + object-contain:任意画幅(含 9:16 竖屏)整帧显示,不再被裁切变形 */}
                 <div className="w-14 h-14 bg-black/40 rounded overflow-hidden flex-shrink-0 grid place-items-center">
@@ -227,8 +227,8 @@ export function ShotWorkshopTab({
                 </div>
 
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="cinema-mono text-[11px] tracking-widest opacity-60">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span id={`workshop-shot-${v.shotNumber}`} className="cinema-mono text-[11px] tracking-widest opacity-60">
                       SHOT {String(v.shotNumber).padStart(2, '0')}
                     </span>
                     {currentQuality === '4k' ? (
@@ -248,20 +248,24 @@ export function ShotWorkshopTab({
                           style={{ width: `${progress.pct}%` }}
                         />
                       </div>
-                      <span className="cinema-mono text-[10px] opacity-60 whitespace-nowrap">
+                      <span className="cinema-mono text-[10px] opacity-60 break-words max-w-full">
                         {progress.pct}% · {progress.msg}
                       </span>
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2 flex-shrink-0">
+                <div
+                  role="group"
+                  aria-labelledby={`workshop-shot-${v.shotNumber}`}
+                  className="col-span-full grid min-w-0 grid-cols-2 gap-2 [overflow-wrap:anywhere] sm:grid-cols-4 xl:col-span-1"
+                >
                   {/* v2.23 P0.2: 改 prompt 重生分镜图 */}
                   <button
                     onClick={() => setRegenModalShot(v.shotNumber)}
                     disabled={busyShot !== null}
                     title="改 prompt 重生这一镜的分镜图 (走 image 路由, 不重生视频)"
-                    className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
                   >
                     <Pencil className="w-3 h-3" />
                     改 prompt 重生
@@ -272,7 +276,7 @@ export function ShotWorkshopTab({
                     disabled={busyShot !== null}
                     data-ref-video-open={v.shotNumber}
                     title="给这一镜挂一段动作参考视频(只有 MiniMax H3 能用,H3 只能按量付费)"
-                    className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
                   >
                     <FilmSlate className="w-3 h-3" />
                     动作参考
@@ -282,7 +286,7 @@ export function ShotWorkshopTab({
                     onClick={() => setGridModalShot(v.shotNumber)}
                     disabled={busyShot !== null}
                     title="一镜出 4/6/9 个构图各异的候选帧,挑最优作首帧 seed(走 image 路由)"
-                    className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
+                    className="cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40"
                   >
                     <Grid className="w-3 h-3" />
                     九宫格选帧
@@ -291,7 +295,7 @@ export function ShotWorkshopTab({
                     onClick={() => regenAt4K(v.shotNumber)}
                     disabled={isBusy || busyShot !== null}
                     title={canDo4K ? '4K 重新渲染这一镜(配了 Seedance 会带上这一镜的角色图,要几分钟)' : '需要 pro 档及以上'}
-                    className={`cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40 ${
+                    className={`cinema-btn min-h-10 justify-center !px-1.5 sm:!px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40 ${
                       canDo4K ? '' : 'opacity-60'
                     }`}
                   >

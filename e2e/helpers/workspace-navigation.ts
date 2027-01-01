@@ -39,3 +39,26 @@ export async function checkWorkspaceNavigation(page: Page) {
     if (original) await page.setViewportSize(original);
   }
 }
+
+/** Narrow layouts must expose every shot action without scrolling sideways. */
+export async function checkWorkshopActions(page: Page) {
+  const original = page.viewportSize();
+  await page.getByRole('tab', { name: /精修/ }).click();
+  await page.getByRole('tab', { name: /镜头工坊/ }).click();
+  const first = page.getByRole('group', { name: /^SHOT \d+$/ }).first();
+  const actions = first.getByRole('button');
+  await expect(actions).toHaveCount(4);
+  try {
+    for (const width of [320, 360, 640, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 920 });
+      await expect.poll(() => actions.evaluateAll(nodes => nodes.every(node => {
+        const box = node.getBoundingClientRect();
+        return box.left >= 0 && box.right <= innerWidth && box.height >= 40 &&
+          node.scrollWidth === node.clientWidth && node.scrollHeight === node.clientHeight;
+      }))).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  } finally {
+    if (original) await page.setViewportSize(original);
+  }
+}

@@ -6,6 +6,7 @@ export function useReferenceReview(
   projectId: string,
   input: {
     shotNumber: number;
+    textPurpose?: 'frame';
     useStyleBible: boolean;
     useCref: boolean;
     referenceImageUrl?: string;
@@ -91,7 +92,7 @@ export function StoryboardReferenceCheck({ report: r, retry }: ReturnType<typeof
       <p className="opacity-80">
         角色 {r.characters} · 风格 {r.style} · 手动上传 {r.upload}。同图可兼用。外链未试取。
       </p>
-      {r.orderedEdits && (r.orderedEdits.length > 0 ? (
+      {!r.glyph && r.orderedEdits && (r.orderedEdits.length > 0 ? (
         <p>多图编辑可用方式 · {r.orderedEdits.map(kind => kind === 'h3' ? 'H3 图片列表' : 'Gemini 内嵌图片').join('、')}。
           按上传图、画风、角色顺序去重。可在提示词中指定图 1、图 2。外链能否读取以提交时为准。</p>
       ) : (
@@ -111,7 +112,7 @@ export function StoryboardReferenceCheck({ report: r, retry }: ReturnType<typeof
           {r.layoutDropped > 0 && '合入草图时，参考列表限 4 张，另有 ' + r.layoutDropped + ' 张会被截断。'}
         </p>
       )}
-      {r.mode === 'demo' ? (
+      {r.glyph ? <p>{r.glyph.engine ? '画面内文字只使用已核对的字形引擎。' : '请先检查上方文字用途提示，尚未生成。'}</p> : r.mode === 'demo' ? (
         <p>演示模式不会提交给外部图像引擎。</p>
       ) : (
         <>

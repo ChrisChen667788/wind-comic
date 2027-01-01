@@ -9,6 +9,7 @@ export interface StoryboardReceipt {
   mode: 'demo' | 'plugin' | 'fallback' | 'legacy';
   revision: string;
   textFallback: boolean;
+  glyph?: import('./storyboard-text-purpose').FrameChoice;
   orderedEdits?: ('h3' | 'gemini')[];
   unique: number;
   inline: number;
