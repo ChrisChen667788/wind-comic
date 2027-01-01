@@ -103,3 +103,61 @@ it('protects an in-place edit during storage, even on a legacy candidate batch',
   expect((await post({ shotNumber, pickedId: 'a', setId: set.id })).status).toBe(409);
   expect((await getLatestStoryboard(pid, shotNumber))?.media_urls).toBe('["replacement"]');
 });
+
+
+describe('concurrent candidate decisions',()=>{
+  it('preserves the first proposal, limits override to production and rejects stale picks',async()=>{
+    const {GET,PATCH}=await import('@/app/api/projects/[id]/candidates/review/route');
+    const owner=auth.user;
+    const project=pid+'-review', params=Promise.resolve({id:project});
+    db.prepare("INSERT INTO projects (id,user_id,title,status,created_at,updated_at) VALUES (?,?,'review','draft',?,?)")
+      .run(project,owner,now(),now());
+    for(const role of ['editor','editor2','commenter','viewer']){
+      db.prepare("INSERT INTO users (id,email,password_hash,name,role,created_at) VALUES (?,?,'x','a','user',?)")
+        .run(project+role,project+role+'@example.invalid',now());
+      db.prepare('INSERT INTO project_collaborators(id,project_id,user_id,role,joined_at) VALUES(?,?,?,?,?)')
+        .run(project+role,project,project+role,role==='editor2'?'editor':role,now());
+    }
+    const row=await createAsset({projectId:project,type:'candidate_set',name:'choice',shotNumber,
+      data:{referenceTrace:'private',candidates:['left','right'].map(id=>({id,variantLabel:id,prompt:'private',imageUrl:id}))}});
+    const read=(suffix='')=>GET(new Request('http://localhost/review?shot=3'+suffix),{params});
+    const propose=(pickedId:string,revision:string)=>PATCH(new Request('http://localhost/review',{method:'PATCH',
+      body:JSON.stringify({shot:3,pickedId,revision,setId:row.id})}),{params});
+    const use=(pickedId:string,revision:string)=>POST(new Request('http://localhost/pick',{method:'POST',
+      body:JSON.stringify({shotNumber,pickedId,revision,setId:row.id})}) as any,{params});
+    try{
+      for(const user of [project+'viewer',project+'commenter','unrelated']){
+        auth.user=user;
+        expect((await read()).ok).toBe(false);
+        expect((await propose('left','bad')).ok).toBe(false);
+      }
+      auth.user=project+'editor';
+      expect((await read('&setId='+a)).status).toBe(404);
+      const initial=await (await read()).json();
+      expect(initial).toMatchObject({setId:row.id,owner:false,proposed:null,current:null});
+      expect(JSON.stringify(initial)).not.toContain('private');
+      expect((await propose('other',initial.revision)).status).toBe(400);
+      const first=propose('left',initial.revision);
+      auth.user=project+'editor2';
+      const results=await Promise.all([first,propose('right',initial.revision)]);
+      expect(results.map(r=>r.status).sort()).toEqual([200,409]);
+      const fresh=await (await read()).json();
+      const losing=fresh.proposed==='left'?'right':'left';
+      expect((await propose(losing,fresh.revision)).status).toBe(409);
+      expect((await use(losing,fresh.revision)).status).toBe(403);
+      expect(await getLatestStoryboard(project,3)).toBeNull();
+      auth.user=owner;
+      expect((await use(losing,initial.revision)).status).toBe(409);
+      expect((await POST(new Request('http://localhost/pick',{method:'POST',
+        body:JSON.stringify({shotNumber,pickedId:losing,setId:row.id})}) as any,{params})).status).toBe(409);
+      const race=await Promise.all([use('left',fresh.revision),use('right',fresh.revision)]);
+      expect(race.map(r=>r.status).sort()).toEqual([200,409]);
+      const win=await race.find(r=>r.ok)!.json();
+      expect((await getLatestStoryboard(project,3))?.id).toBe(win.receipt);
+      expect((await propose(losing,fresh.revision)).status).toBe(409);
+      const reverse=await POST(new Request('http://localhost/pick',{method:'POST',body:JSON.stringify({shotNumber,undoReceipt:win.receipt})}) as any,{params});
+      expect(reverse.ok).toBe(true);
+      expect(await getLatestStoryboard(project,3)).toBeNull();
+    }finally{auth.user=owner}
+  });
+});

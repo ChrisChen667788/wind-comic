@@ -6,19 +6,23 @@ vi.mock('@/lib/auth',()=>({getToken:()=>null}));
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 
 const candidates = Array.from({length:4},(_,i)=>({id:'c'+i,index:i,imageUrl:'/c'+i,variantLabel:'构图'+i}));
-function mount(kind:'ok'|'incomplete'|'budget'|'stale'='ok') {
+function mount(kind:'ok'|'incomplete'|'budget'|'stale'|'compare'='ok') {
   const onPick=vi.fn();
   const writes:unknown[]=[];
   const mock=vi.fn(async (_url:string,init:RequestInit)=>{
+    if (_url.includes('review?')) {
+      expect(new URL(_url,'http://localhost').searchParams.get('setId')).toBe('set-2');
+      return Response.json({setId:'set-2',owner:true,tiles:candidates,revision:'reviewed',current:'/existing',proposed:'c1'});
+    }
     const data=JSON.parse(String(init.body));
     if (data.pickedId || data.undoReceipt) {
       writes.push(data);
-      if (kind==='stale') return Response.json({error:'分镜已改变，请刷新。'},{status:409});
+      if (kind==='stale'||(kind==='compare' && writes.length===1)) return Response.json({error:'分镜已改变，请刷新。'},{status:409});
       return Response.json(data.undoReceipt ? {undone:true,imageUrl:'/old'} : {imageUrl:'/new',receipt:'saved'});
     }
     if (kind==='budget') return new Response('budget',{status:402});
     const events:unknown[]=candidates.map(candidate=>({type:'candidate',data:{candidate}}));
-    if (kind!=='incomplete') events.push({type:'complete',data:{setId:'set-2',candidates,settings:{
+    if (kind!=='incomplete') events.push({type:'complete',data:{setId:'set-2',revision:kind==='compare'?'original':undefined,candidates,settings:{
       aspectRatio:'9:16',count:4,estimatedUnitCny:.3,referenceCount:2,styleReference:false,
     }}});
     return new Response(events.map(e=>'data: '+JSON.stringify(e)+'\n\n').join(''));
@@ -64,4 +68,18 @@ it('does not report success after a stale pick',async()=>{
   fireEvent.click(await screen.findByText('采用选中帧'));
   expect((await screen.findByRole('alert')).textContent).toContain('分镜已改变');
   expect(onPick).not.toHaveBeenCalled();
+});
+
+it('keeps the losing tile and requires a new decision on the refreshed revision',async()=>{
+  const {writes,onPick}=mount('compare');
+  fireEvent.click(await screen.findByRole('button',{name:'构图3'}));
+  fireEvent.click(screen.getByText('采用选中帧'));
+  expect((await screen.findByAltText('团队推荐')).getAttribute('src')).toBe('/c1');
+  expect(screen.getByAltText('我的选择').getAttribute('src')).toBe('/c3');
+  expect(screen.getByAltText('当前分镜').getAttribute('src')).toBe('/existing');
+  expect(onPick).not.toHaveBeenCalled();
+  expect(writes).toEqual([{shotNumber:5,setId:'set-2',pickedId:'c3',revision:'original'}]);
+  fireEvent.click(screen.getByText('采用我的选择'));
+  await waitFor(()=>expect(onPick).toHaveBeenCalledWith('/new'));
+  expect(writes[1]).toEqual({shotNumber:5,setId:'set-2',pickedId:'c3',revision:'reviewed'});
 });

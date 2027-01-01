@@ -132,6 +132,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Frame notes · 直接在问题帧上标记修改区域 | [v14.94.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.94.0) | [Keep each note tied to a frame and media version](docs/frame-notes.md) |
 | Revision review · 退回时指定责任人和复审要求 | [v14.95.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.95.0) | [Compare the original note with the replacement frame](docs/frame-review.md) |
 | Parallel review · 美术、声音和导演分别审片 | [v14.96.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.96.0) | [Track art, sound and director decisions separately](docs/parallel-review.md) |
+| Selection conflicts · 保留发生冲突的两份选片意见 | [v14.97.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.97.0) | [Resolve competing selections without losing either choice](docs/candidate-review.md) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

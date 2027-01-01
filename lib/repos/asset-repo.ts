@@ -66,6 +66,14 @@ export async function getLatestStoryboard(projectId: string, shotNumber: number,
   return latestStoryboardByShot(rows)[0] ?? null;
 }
 
+export async function getLatestCandidateSet(projectId: string, shotNumber: number, exec?: DbExecutor): Promise<AssetRow | null> {
+  return (exec ?? getDbDriver()).get<AssetRow>(
+    `SELECT ${COLS} FROM project_assets WHERE project_id = ? AND type = 'candidate_set' AND shot_number = ?
+     ORDER BY created_at DESC, id DESC LIMIT 1`,
+    [projectId, shotNumber],
+  );
+}
+
 export async function getAsset(id: string, exec?: DbExecutor): Promise<AssetRow | null> {
   // v12.303:可传 executor —— 事务内插入后要用**同一连接**回读,
   // 否则 PG 会从池里另取 client,看不到未提交的行(SQLite 同连接侥幸能过,双驱动下就是坑)。

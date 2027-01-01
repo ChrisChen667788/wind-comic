@@ -743,6 +743,24 @@ async function main() {
         assert.equal((await apply({pickedId:'tile',setId:stale.id})).status,409);
         assert.equal((await getLatestStoryboard(sample.id,shotNumber)).id,before.id);
         console.log('OK candidate exact set, stale selection, scoped undo and replay rejection');
+        const review=requireLocal('./app/api/projects/[id]/candidates/review/route.ts');
+        const pair=await createAsset({projectId:sample.id,type:'candidate_set',shotNumber,name:'compare',
+          data:{candidates:['red','blue'].map(id=>({...JSON.parse(batch.data).candidates[0],id,variantLabel:id}))}});
+        const readChoice=async()=> (await review.GET(new Request('http://localhost/review?shot=5&setId='+pair.id,{headers:req().headers}),context)).json();
+        const initial=await readChoice();
+        assert.ok(initial.owner && initial.revision);
+        const recommend=await Promise.all(['red','blue'].map(pickedId=>review.PATCH(req('PATCH',{
+          shot:5,pickedId,setId:pair.id,revision:initial.revision}),context)));
+        assert.deepEqual(recommend.map(r=>r.status).sort(),[200,409]);
+        const fresh=await readChoice();
+        assert.notEqual(fresh.revision,initial.revision);
+        const race=await Promise.all(['red','blue'].map(pickedId=>apply({pickedId,setId:pair.id,revision:fresh.revision})));
+        assert.deepEqual(race.map(r=>r.status).sort(),[200,409]);
+        const winner=await race.find(r=>r.ok).json();
+        assert.equal((await getLatestStoryboard(sample.id,shotNumber)).id,winner.receipt);
+        assert.equal((await apply({undoReceipt:winner.receipt})).status,200);
+        assert.equal((await getLatestStoryboard(sample.id,shotNumber)).id,before.id);
+        console.log('OK concurrent candidate recommendations and picks, one winner and safe undo');
       }
       const mark=async intentionalCrossing=>await (await stage.POST(req('POST',{
         shotNumber:1,camera:{x:0,z:0,yawDeg:0},actors:[],intentionalCrossing

@@ -8,11 +8,12 @@
  * 200 → { ok:true, shotNumber, pickedId, imageUrl }
  * 400 非法 id / 404 无候选集 / 401 未登录 / 403 非属主
  */
+import {candidateRevision} from '@/lib/candidate-decision';
 import { readTrace } from '@/lib/reference-trace';
 import { randomUUID } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { getDbDriver, type DbExecutor } from '@/lib/db-driver';
-import { listAssetsByType, createAsset, getLatestStoryboard, getAsset } from '@/lib/repos/asset-repo';
+import { getLatestCandidateSet, createAsset, getLatestStoryboard, getAsset } from '@/lib/repos/asset-repo';
 import { getUserFromRequest } from '../../../../auth/lib';
 import { storyboardBaseline } from '@/lib/candidate-baseline';
 import { validatePick } from '@/lib/candidate-grid';
@@ -22,7 +23,7 @@ export const dynamic = 'force-dynamic';
 
 interface StoredCandidate { id: string; index?: number; variantLabel?: string; prompt?: string; imageUrl: string }
 
-function parseData(raw: unknown): { candidates?: StoredCandidate[]; storyboardBaseline?: string | null; referenceTrace?: unknown } {
+function parseData(raw: unknown): { candidates?: StoredCandidate[]; storyboardBaseline?: string | null; referenceTrace?: unknown; reviewChoice?: {id?: string} } {
   if (!raw) return {};
   if (typeof raw === 'object') return raw as { candidates?: StoredCandidate[] };
   if (typeof raw === 'string') { try { return JSON.parse(raw) ?? {}; } catch { return {}; } }
@@ -78,21 +79,24 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     });
 
     // Older clients omit setId. Resolve their latest batch only once, before persisting any image.
-    const batch = setId ? await getAsset(setId) : (await listAssetsByType(projectId,'candidate_set'))
-      .filter(row=>row.shot_number===shotNumber)
-      .sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at)) || b.id.localeCompare(a.id))[0];
+    const batch = setId ? await getAsset(setId) : await getLatestCandidateSet(projectId, shotNumber);
     if (!batch || batch.project_id !== projectId || batch.type !== 'candidate_set' || batch.shot_number !== shotNumber) {
       return NextResponse.json({error:'找不到这一镜的候选集。'}, {status:404});
     }
     const stored = parseData(batch.data);
     const candidates = stored.candidates ?? [];
+    const { reviewChoice } = stored;
     try { validatePick(candidates,pickedId); } catch {
       return NextResponse.json({error:'无效候选。'}, {status:400});
     }
     const picked = candidates.find(c=>c.id === pickedId);
     if (!picked?.imageUrl) return NextResponse.json({error:'选中候选缺图。'}, {status:400});
-    const baseline = storyboardBaseline(await getLatestStoryboard(projectId, shotNumber));
+    const currentBoard = await getLatestStoryboard(projectId, shotNumber);
+    const baseline = storyboardBaseline(currentBoard);
     if (stored.storyboardBaseline !== undefined && stored.storyboardBaseline !== baseline) return stale();
+    const seen=candidateRevision(batch,currentBoard);
+    // Legacy clients cannot compare a pending team recommendation.
+    if ((reviewChoice?.id || body.revision !== undefined) && body.revision !== seen) return stale();
     const { persistAsset } = await import('@/lib/asset-storage');
     const pickedPersisted = await persistAsset(picked.imageUrl).catch(() => null);
     if (!pickedPersisted) console.warn('[candidates/pick] 落盘失败，回退外链，图片会过期。');
@@ -104,6 +108,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
           snapshot.type !== 'candidate_set' || snapshot.data !== batch.data) throw new StalePick();
       const previous = await getLatestStoryboard(projectId,shotNumber,tx);
       if (storyboardBaseline(previous) !== baseline) throw new StalePick();
+      if(candidateRevision(snapshot,previous)!==seen)throw new StalePick();
       const receipt = 'sb-pick-' + randomUUID();
       await createAsset({
         id: receipt, projectId, type:'storyboard', name:`Shot ${shotNumber}(九宫格选定 ${pickedId})`,

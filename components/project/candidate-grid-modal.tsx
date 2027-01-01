@@ -10,6 +10,7 @@
  */
 
 import { useRef, useState } from 'react';
+import { CandidateReview } from './CandidateReview';
 import { X, CircleNotch as Loader2, SquaresFour as Grid, Check, ImageBroken as ImageOff, Sparkle as Sparkles } from '@phosphor-icons/react';
 import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { PROJECT_ASPECTS, normalizeVideoAspect } from '@/lib/video-aspect';
@@ -26,6 +27,7 @@ export interface CandidateGridModalProps {
 }
 
 interface Batch {
+  revision?: string;
   setId:string;
   settings:{aspectRatio:string; count:number; estimatedUnitCny:number; referenceCount:number; styleReference:boolean};
 }
@@ -36,6 +38,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
   // v12.468:默认取项目画幅(修前没有调用方传它,9:16 项目也默认 16:9);只给引擎出得了的三种
   const [aspectRatio, setAspectRatio] = useState<string>(normalizeVideoAspect(defaultAspectRatio));
   const [cells, setCells] = useState<Cell[]>([]);
+  const [conflict,setConflict] = useState('');
   const [batch,setBatch] = useState<Batch | null>(null);
   const [selection,select] = useState('');
   const [receipt,setReceipt] = useState('');
@@ -60,7 +63,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
     if (busy || picking || receipt) return;
     const trimmed = (basePrompt || '').trim();
     if (trimmed.length < 5) { setError('该镜基础 prompt 太短(<5 字),先在分镜里补全描述'); return; }
-    setBatch(null); select('');
+    setBatch(null); setConflict(''); select('');
     setBusy(true); setError(null); setCells([]); setStatus(`生成 ${count} 个候选…`);
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/candidates`, {
@@ -94,7 +97,7 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
             } else if (evt.type === 'complete') {
               const {setId,settings,candidates} = evt.data;
               if (typeof setId === 'string' && settings && candidates?.length) {
-                setBatch({setId,settings});
+                setBatch({setId,settings,revision:evt.data.revision});
                 setStatus('');
                 select(candidates[0].id);
                 terminated = true;
@@ -118,10 +121,11 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/candidates/pick`, {
         method: 'POST', headers: authHeaders(),
-        body: JSON.stringify(undo ? {shotNumber,undoReceipt:receipt} : {shotNumber,pickedId:selection,setId:batch.setId}),
+        body: JSON.stringify(undo ? {shotNumber,undoReceipt:receipt} : {shotNumber,pickedId:selection,setId:batch.setId,revision:batch.revision}),
       });
       const body = await res.json();
       if (!res.ok || (undo ? !body.undone : !body.imageUrl || !body.receipt)) {
+        if (res.status===409) { setConflict(selection); setReceipt(''); }
         setError(body?.error || '操作未确认，请刷新核对分镜。'); return;
       }
       setReceipt(undo ? '' : body.receipt);
@@ -187,7 +191,11 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
 
         {/* grid body */}
         <div className="min-h-0 flex-1 overflow-y-auto p-3 sm:p-5">
-          {cells.length === 0 && !busy ? (
+          {!busy && (!cells.length || conflict) && (
+            <CandidateReview key={JSON.stringify([projectId,shotNumber,batch?.setId])} projectId={projectId} shotNumber={shotNumber}
+              setId={batch?.setId} draft={conflict} onPick={url=>{setError(null);onPick(url);}} />
+          )}
+          {conflict ? null : cells.length === 0 && !busy ? (
             <div className="text-center py-12 cinema-mono text-[12px] opacity-50">
               点「生成候选」一次出 {count} 个候选构图，比较后再选择首帧。
             </div>
@@ -224,9 +232,9 @@ export function CandidateGridModal({ projectId, shotNumber, basePrompt, defaultA
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--cinema-border)] px-4 py-3 text-xs">
           <span role="status" className="min-w-0 flex-1 basis-40 break-words">
-            {busy || receipt || status ? status : batch ? `${ready} 张可选 · 方向键比较 · ${selected?.variantLabel || ''}` : '先比较，再采用'}
+            {conflict ? '请在上方核对本批候选' : busy || receipt || status ? status : batch ? `${ready} 张可选 · 方向键比较 · ${selected?.variantLabel || ''}` : '先比较，再采用'}
           </span>
-          {batch && <button type="button" onClick={()=>handlePick(!!receipt)} disabled={busy || !!picking || !selected?.imageUrl}
+          {batch && !conflict && <button type="button" onClick={()=>handlePick(!!receipt)} disabled={busy || !!picking || !selected?.imageUrl}
             className="cinema-btn cinema-btn-primary !px-3 !py-1.5 disabled:opacity-40">
             {picking ? '处理中…' : receipt ? '撤回采用' : '采用选中帧'}
           </button>}

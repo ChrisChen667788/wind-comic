@@ -21,6 +21,7 @@ import { NextRequest } from 'next/server';
 import { getDbDriver } from '@/lib/db-driver';
 import { createAsset, getLatestStoryboard } from '@/lib/repos/asset-repo';
 import { storyboardBaseline } from '@/lib/candidate-baseline';
+import {candidateRevision} from '@/lib/candidate-decision';
 import { getUserFromRequest } from '../../../auth/lib';
 import { assertBudget } from '@/lib/budget-enforce';
 import { buildCandidatePrompts, clampCandidateCount, gridDimensions } from '@/lib/candidate-grid';
@@ -159,14 +160,16 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
         if (done.length === 0) { send('error', { message: '所有候选都生成失败,请稍后再试' }); controller.close(); return; }
 
         // 候选集落库(供 /pick 服务端权威校验 + 取图)
+        let revision:string;
         try {
-          await createAsset({
+          const saved=await createAsset({
             id: setId,
             projectId, type: 'candidate_set', name: `Shot ${shotNumber} 候选集(${done.length})`,
             mediaUrls: done.map((d) => d.imageUrl),
             data: { shotNumber, settings, storyboardBaseline: baseline, candidates: done, referenceTrace },
             shotNumber,
           });
+          revision=candidateRevision(saved,await getLatestStoryboard(projectId,shotNumber));
         } catch {
           send('error', {message:'候选集没有保存成功，当前图片仅供查看。请检查存储，重新生成会再次计费。'});
           controller.close();
@@ -174,7 +177,7 @@ async function postWithBudget(request: NextRequest, { params }: { params: Promis
         }
 
         const ordered = done.sort((a, b) => a.index - b.index);
-        send('complete', { shotNumber, setId, settings, grid: gridDimensions(n), candidates: ordered });
+        send('complete', { shotNumber, setId, revision, settings, grid: gridDimensions(n), candidates: ordered });
         controller.close();
       } catch (e) {
         send('error', { message: '候选生成过程已中断，请核对任务记录。' });
