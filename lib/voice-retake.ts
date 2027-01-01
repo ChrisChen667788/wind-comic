@@ -163,6 +163,14 @@ export async function adoptTake(projectId: string, takeId: string): Promise<{
   const mediaUrls = parseJson(take.media_urls) || [];
   const data = { ...(parseJson(take.data) || {}), adoptedTakeId: takeId };
 
+  if (data.deliveryLabel) {
+    const lines = (await loadDialogueShots(projectId)).filter((s) => s.shotNumber === shotNumber);
+    if (lines.length !== 1 || lines[0].text !== String(data.text || '').trim() ||
+        lines[0].speaker !== String(data.speaker || '').trim()) {
+      return { ok: false, error: '对白或角色已变更，请核对气口版与原稿' };
+    }
+  }
+
   const changed = await updateAssetBySelector(
     projectId, { type: ACTIVE_TYPE, shotNumber },
     { mediaUrls, data, bumpVersion: true },
@@ -199,7 +207,7 @@ export interface RetakeShotState {
   activeUrl: string | null;
   activeEmotion: string | null;
   activeVersion: number | null;
-  takes: Array<{ id: string; audioUrl: string | null; emotion: string; durationSec?: number; createdAt: string; adopted: boolean }>;
+  takes: Array<{ deliveryLabel?: string; id: string; audioUrl: string | null; emotion: string; durationSec?: number; createdAt: string; adopted: boolean }>;
 }
 
 /** 面板数据:逐对白镜的活动版 + take 历史(新→旧)。 */
@@ -222,6 +230,7 @@ export async function listRetakeState(projectId: string): Promise<RetakeShotStat
         return {
           id: r.id,
           audioUrl: (parseJson(r.media_urls) || [])[0] ?? null,
+          ...(typeof d.deliveryLabel === 'string' ? { deliveryLabel: d.deliveryLabel } : {}),
           emotion: d.emotion || '',
           durationSec: d.durationSec,
           createdAt: r.created_at,

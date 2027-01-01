@@ -10,9 +10,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Microphone, Play, Pause, CircleNotch, ArrowsClockwise, CheckCircle, CaretDown, CaretRight } from '@phosphor-icons/react';
 import { EMOTION_LABELS } from '@/lib/tts-prosody';
+import { DialogueTiming } from './DialogueTiming';
 import { getToken } from '@/lib/auth';
 
-interface TakeRow { id: string; audioUrl: string | null; emotion: string; durationSec?: number; createdAt: string; adopted: boolean }
+interface TakeRow { deliveryLabel?: string; id: string; audioUrl: string | null; emotion: string; durationSec?: number; createdAt: string; adopted: boolean }
 interface ShotState {
   shotNumber: number; text: string; speaker: string; scriptEmotion: string;
   activeUrl: string | null; activeEmotion: string | null; activeVersion: number | null;
@@ -153,6 +154,10 @@ export function VoiceRetakePanel({ projectId }: { projectId: string }) {
 
                 {isExpanded && (
                   <div className="mt-2 pl-6 space-y-1.5">
+                    {s.activeUrl && (
+                      <DialogueTiming key={JSON.stringify([projectId, s.shotNumber, s.activeUrl, s.activeVersion])}
+                        projectId={projectId} shotNumber={s.shotNumber} onSaved={refresh} />
+                    )}
                     {/* A/B 对比:当前版 vs 选中 take(双 audio 预载,切换即播) */}
                     <div className="flex items-center gap-2 text-[10.5px]">
                       <span className="text-white/45">A/B 试听:</span>
@@ -162,7 +167,7 @@ export function VoiceRetakePanel({ projectId }: { projectId: string }) {
                       </button>
                       <button onClick={() => playSide('B', take?.id)} disabled={!take?.audioUrl}
                         className={`px-2 py-0.5 rounded border text-[10px] inline-flex items-center gap-1 disabled:opacity-40 ${abSide === 'B' ? 'border-[#E8C547]/60 text-[#E8C547]' : 'border-white/15 text-white/60'}`}>
-                        {abSide === 'B' ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}B · 重录版{take ? `(${take.emotion})` : ''}
+                        {abSide === 'B' ? <Pause className="w-2.5 h-2.5" /> : <Play className="w-2.5 h-2.5" />}B · 重录版{take ? `(${take.deliveryLabel || take.emotion})` : ''}
                       </button>
                       {s.activeUrl && <audio ref={audioA} src={s.activeUrl} preload="auto" />}
                       {s.takes.map((t) => t.audioUrl && (
@@ -177,7 +182,7 @@ export function VoiceRetakePanel({ projectId }: { projectId: string }) {
                       <div key={t.id} className="flex items-center gap-2 text-[10.5px] text-white/60">
                         <button onClick={() => { setPickedTake(t.id); playSide('B', t.id); }}
                           className={`px-1.5 py-0.5 rounded border text-[10px] ${pickedTake === t.id || (!pickedTake && t === s.takes[0]) ? 'border-[#E8C547]/50 text-[#E8C547]' : 'border-white/15'}`}>
-                          {t.emotion}{t.durationSec ? ` · ${t.durationSec}s` : ''}
+                          {t.deliveryLabel || t.emotion}{t.durationSec ? ` · ${t.durationSec}s` : ''}
                         </button>
                         {t.adopted ? (
                           <span className="inline-flex items-center gap-1 text-emerald-300"><CheckCircle className="w-3 h-3" />已采用</span>
