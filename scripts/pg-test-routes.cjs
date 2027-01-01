@@ -645,6 +645,26 @@ async function main() {
     console.log('OK timeline insertion and stale writer');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const timeline=requireLocal('./app/api/projects/[id]/timeline/route.ts');
+    const projectId=(await createProject({userId:u.id,title:'caption timing'})).id;
+    const context={params:Promise.resolve({id:projectId})};
+    await requireLocal('./lib/repos/asset-repo.ts').createAsset({projectId,type:'script',name:'剧本',
+      data:{shots:[{shotNumber:1,shotId:'stable',duration:4,dialogue:'原文'}]}});
+    const read=async()=> (await timeline.GET(req(),context)).json();
+    const save=(data,text)=>timeline.POST(req('POST',{revision:data.revision,captionRevision:data.captionRevision,
+      shotOrder:[1],trackEdits:[{trackType:'subtitle',segmentKey:'subtitle-shot-1',customText:text}]}),context);
+    const current=await read();
+    assert.equal((await save(current,'一\n二')).status,200);
+    const after=await read();
+    assert.equal(after.tracks.subtitle[0].label,'一\n二');
+    assert.notEqual(current.captionRevision,after.captionRevision);
+    assert.equal((await save({...after,captionRevision:current.captionRevision},'stale')).status,409);
+    assert.equal((await read()).tracks.subtitle[0].label,'一\n二');
+    await deleteProjectCascade(projectId,u.id);
+    console.log('OK caption-only updates preserve line breaks and reject stale track edits');
+  }
+  {
     const { createProject, deleteProjectCascade } = requireLocal('./lib/repos/project-repo.ts');
     const { createAsset, listAssetsByType } = requireLocal('./lib/repos/asset-repo.ts');
     const voice = requireLocal('./app/api/projects/[id]/voice-overrides/route.ts');

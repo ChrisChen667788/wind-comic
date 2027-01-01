@@ -4,12 +4,13 @@
  * Script, track edits and shot references commit together.
  */
 
+import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { projectFilmFps } from '@/lib/project-format-store';
 import { getProject } from '@/lib/repos/project-repo';
 import { getDbDriver } from '@/lib/db-driver';
 import type { Script, ScriptShot } from '@/types/agents';
-import { computeTracks, applyTrackEdits, resetTrackEdit, type SegmentOverride } from '@/lib/timeline-tracks';
+import { computeTracks, savedDialogueTrack, type TrackSegment, applyTrackEdits, resetTrackEdit, type SegmentOverride } from '@/lib/timeline-tracks';
 import {
   identityOf,
   revisionOf,
@@ -81,6 +82,13 @@ async function loadShotMedia(
   return out;
 }
 
+// Script revisions alone cannot detect another editor changing just a subtitle.
+function captionRevision(track: TrackSegment[]) {
+  const dialogue = track.filter(s => s.id.startsWith('subtitle-shot-'))
+    .map(s => [s.id, s.label, s.muted, s.startSec, s.durationSec]);
+  return createHash('sha256').update(JSON.stringify(dialogue)).digest('hex');
+}
+
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id: projectId } = await params;
   // v12.230(鉴权复扫收口):本 GET 此前无鉴权 —— 知道 projectId 即可读取他人项目数据。
@@ -134,7 +142,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     projectFilmFps(projectId),
     getProject(projectId).then((project) => project?.aspect).catch(() => undefined),
   ]);
-  return NextResponse.json({ shots, totalDuration, tracks, revision: revisionOf(row), fps, aspect });
+  return NextResponse.json({ shots, totalDuration, tracks, revision: revisionOf(row), captionRevision: captionRevision(tracks.subtitle), fps, aspect });
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -170,6 +178,10 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
         [data, new Date().toISOString(), row.id, projectId, row.data],
       );
       if (!update.changes) throw new TimelineConflict();
+      if (body.captionRevision !== undefined) {
+        const old = await savedDialogueTrack(projectId, JSON.parse(row.data).shots, tx);
+        if (body.captionRevision !== captionRevision(old)) throw new TimelineConflict();
+      }
       // The current UI submits track keys and durations from the original timeline.
       if (Array.isArray(body.trackEdits)) {
         const valid: SegmentOverride[] = body.trackEdits.filter(
@@ -204,6 +216,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   const tracks = await computeTracks(projectId, script);
   return NextResponse.json({
     revision: revisionOf(row),
+    captionRevision: captionRevision(tracks.subtitle),
     shots: script.shots.map((s) => ({
       shotId: s.shotId,
       shotNumber: s.shotNumber,

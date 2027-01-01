@@ -22,6 +22,8 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CircleNotch as Loader2, DotsSixVertical as GripVertical, Clock, FloppyDisk as Save, FilmStrip as Film, Chat as MessageSquare, MusicNotes as Music, SpeakerHigh as Volume2, SpeakerSlash as VolumeX, Pencil, ArrowCounterClockwise as RotateCcw, ArrowUUpLeft as Undo2, ArrowUUpRight as Redo2, Magnet, Microphone, Play } from '@phosphor-icons/react';
+import { CaptionFilePanel } from './caption-file-panel';
+import type { CaptionChange } from '@/lib/caption-files';
 import { WordTimingPanel } from './word-timing-panel';
 import { SubtitleMaskPanel } from './subtitle-mask-panel';
 import { SubtitleSpeedPanel } from './subtitle-speed-panel';
@@ -62,6 +64,7 @@ interface TrackSegment {
 }
 
 interface TimelineData {
+  captionRevision?: string;
   aspect?: string;
   fps?: number;
   revision?: string;
@@ -183,6 +186,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
   const [alignGuideSec, setAlignGuideSec] = useState<number | null>(null);
 
   type TimelineSnapshot = {
+    dirty: boolean;
     data: TimelineData | null;
     pendingEdits: Map<string, PendingTrackEdit>;
     pendingResets: Set<string>;
@@ -190,12 +194,13 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
 
   /** 抓当前可编辑状态的深拷贝快照. */
   const snapshotNow = useCallback((): TimelineSnapshot => ({
+    dirty,
     data: data ? (typeof structuredClone === 'function'
       ? structuredClone(data)
       : JSON.parse(JSON.stringify(data))) : null,
     pendingEdits: new Map(pendingEdits),
     pendingResets: new Set(pendingResets),
-  }), [data, pendingEdits, pendingResets]);
+  }), [data, dirty, pendingEdits, pendingResets]);
 
   /** 一次编辑前调: 把当前状态压入 undo 栈. */
   const pushHistory = useCallback(() => {
@@ -207,7 +212,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
     setData(s.data);
     setPendingEdits(new Map(s.pendingEdits));
     setPendingResets(new Set(s.pendingResets));
-    setDirty(true);
+    setDirty(s.dirty);
   }, []);
 
   const doUndo = useCallback(() => {
@@ -635,7 +640,7 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/timeline`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ revision: data.revision, insertions, shotOrder, durations, trackEdits, trackResets }),
+        body: JSON.stringify({ revision: data.revision, captionRevision: data.captionRevision, insertions, shotOrder, durations, trackEdits, trackResets }),
       });
       const body = await res.json();
       if (!res.ok) {
@@ -707,6 +712,33 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
 
   // 计算"px / sec" 给轨道段渲染用
   const totalWidth = data.shots.length * (SHOT_CARD_WIDTH + SHOT_CARD_GAP);
+  const stageCaptions = (changes: CaptionChange[]) => {
+    if (!canEdit || dirty || saving || narrating || insertion || editingSub || trackDrag) return false;
+    const locked = changes.some(({ id }) => {
+      const lock = segLocks.locks[id];
+      return !!lock && lock.userId !== currentUser?.id;
+    });
+    if (locked || !changes.length) return false;
+    const byId = new Map(changes.map(c => [c.id, c]));
+    const edits = new Map(pendingEdits);
+    const subtitle = data.tracks.subtitle.map(seg => {
+      const row = byId.get(seg.id);
+      if (!row) return seg;
+      const startSec = row.startMs / 1000;
+      const durationSec = (row.endMs - row.startMs) / 1000;
+      const patch: PendingTrackEdit = { trackType: 'subtitle', segmentKey: seg.id };
+      if (row.label !== seg.label) patch.customText = row.label;
+      if (row.startMs !== Math.round(seg.startSec * 1000)) patch.startOffsetSec = startSec - seg.derivedStartSec;
+      if (Math.abs(durationSec - seg.durationSec) > 1e-8) patch.durationOverrideSec = durationSec;
+      edits.set('subtitle:' + seg.id, patch);
+      return { ...seg, label: row.label, startSec, durationSec, isEdited: true };
+    });
+    pushHistory();
+    setPendingEdits(edits);
+    setData({ ...data, tracks: { ...data.tracks, subtitle } });
+    setDirty(true);
+    return true;
+  };
   const locateSubtitle = (id: string) => {
     const target = Array.from(tracksContainerRef.current?.querySelectorAll<HTMLElement>('[data-subtitle-id]') ?? [])
       .find((element) => element.dataset.subtitleId === id);
@@ -883,6 +915,9 @@ export function CinemaTimeline({ projectId, currentUser, onSaved, canEdit = true
       <SubtitleSpeedPanel key={projectId} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
       <SubtitleMaskPanel key={JSON.stringify([projectId, data.aspect, data.fps])} aspect={data.aspect}
         fps={data.fps} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
+      <CaptionFilePanel key={'files-' + projectId} cues={data.tracks.subtitle} total={data.totalDuration}
+        canEdit={canEdit} blocked={dirty || saving || narrating || !!insertion || !!editingSub || !!trackDrag}
+        apply={stageCaptions} />
       <WordTimingPanel key={"words-" + projectId} cues={data.tracks.subtitle} onLocate={locateSubtitle} />
       {/* v3.1.2 P4: BGM + Subtitle 轨道 + 实时光标 overlay 包成一个 ref 容器 */}
       <div

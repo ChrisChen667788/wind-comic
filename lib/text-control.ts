@@ -89,10 +89,12 @@ export function buildSrtEntry(
   text: string,
 ): string {
   const fmtTime = (s: number): string => {
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    const sec = Math.floor(s % 60);
-    const ms = Math.round((s - Math.floor(s)) * 1000);
+    // Round the full timestamp first so a fractional carry never prints as ",1000".
+    const totalMs = Math.round(s * 1000);
+    const h = Math.floor(totalMs / 3600000);
+    const m = Math.floor(totalMs / 60000) % 60;
+    const sec = Math.floor(totalMs / 1000) % 60;
+    const ms = totalMs % 1000;
     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')},${String(ms).padStart(3, '0')}`;
   };
   // SRT 不允许 \r\n 之外的换行, 折行用 \n
