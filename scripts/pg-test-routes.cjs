@@ -1156,10 +1156,34 @@ async function main() {
       await edit({...shot,action:'remove',revision:2});
       assert.equal((await read()).boards[0].angle,undefined);
       assert.equal((await readProductLock(id,kit.id)).revision,1);
+      const {versions,decideVersion,VersionChanged}=requireLocal('./lib/repos/client-versions.ts');
+      const {runFfmpeg}=requireLocal('./lib/ffmpeg-bin.ts');
+      const clip=path.join(temp,'proof.mp4');
+      await runFfmpeg(['-v','error','-y','-f','lavfi','-i','testsrc2=size=320x180:rate=24:duration=1','-c:v','libx264','-threads','2',clip]);
+      await createAsset({projectId:id,type:'final_video',name:'base',data:{brandRun:{...kit,run:'sample'}},mediaUrls:[serveFilePathUrl(clip)]});
+      for(const r of (await rows()).filter(r=>r.state!=='ok'))assert.equal(await setRights(id,{...r,source:'Test',scope:'commercial',expires:''}),200);
+      const current=async()=>(await versions(id,kit.id,true)).report;
+      const choose=v=>decideVersion(id,kit.id,true,v);
+      const {film}=await current();
+      const goal={market:'Japan',language:'ja',channel:'store',aspect:'16:9',limit:5};
+      const proposal={kitId:kit.id,revision:0,action:'submit',stamp:film.stamp,target:goal,note:'internal'};
+      const both=await Promise.allSettled([choose(proposal),choose(proposal)]);
+      assert.equal(both.filter(e=>e.status==='fulfilled').length,1);
+      assert(both.find(e=>e.status==='rejected').reason instanceof VersionChanged);
+      const line=(await current()).events[0];
+      const accept={kitId:kit.id,slot:line.slot,sequence:1,stamp:film.stamp,action:'approve',revision:1,note:'approved'};
+      await choose(accept);
+      const payload={...accept,action:'export',sequence:2,revision:2};
+      assert.deepEqual((await choose(payload)).card.target,goal);
+      await choose({...payload,action:'withdraw',note:'correction'});
+      await assert.rejects(choose(payload),VersionChanged);
+
 
       assert(await deleteProjectCascade(id,u.id));
       assert.equal(await readProductLock(id,kit.id),null);
       assert.equal(await db.get('SELECT kit_id FROM project_product_views WHERE project_id=?',[id]),null);
+      assert.equal(await db.get('SELECT kit_id FROM project_client_versions WHERE project_id=?',[id]),null);
+      console.log('OK client versions concurrent submission, export, withdrawal and cascade');
       console.log('OK product views CAS, editor selection, approved PNG, independent slots and removal');
       console.log('OK product protection concurrent approval, PNG and cascade');
     }finally{await fs.rm(temp,{recursive:true,force:true})}

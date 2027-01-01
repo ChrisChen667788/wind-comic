@@ -837,3 +837,137 @@ it('produces three verified internal comparisons from one unchanged local film a
     await rm(temp, { recursive: true, force: true });
   }
 }, 60000);
+
+import {
+  GET as versionGet,
+  POST as versionPost,
+} from '@/app/api/projects/[id]/brand-kits/[kitId]/versions/route';
+import { decideVersion, DecisionDenied, VersionChanged } from '@/lib/repos/client-versions';
+import { currentVersions, type ClientVersionReport } from '@/lib/client-versions';
+it('keeps decisions isolated by client and market, probes the actual cut and exports one approved card without comments', async () => {
+  const a = await setup(),
+    kit = await a.add();
+  const other = await (await a.save({ ...a.spec, client: '另一客户' })).json();
+  const ctx = (kitId = kit.id) => ({ params: Promise.resolve({ id: a.id, kitId }) });
+  const get = async (kitId = kit.id) => versionGet(new Request('http://localhost'), ctx(kitId));
+  const read = async () => (await (await get()).json()) as ClientVersionReport;
+  const send = (body: unknown, kitId = kit.id) => versionPost(a.post(body), ctx(kitId));
+  const dir = await mkdtemp(join(tmpdir(), 'version-proof-'));
+  try {
+    const file = join(dir, 'base.mp4');
+    await runFfmpeg([
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=320x180:rate=24:duration=2',
+      '-c:v',
+      'libx264',
+      '-threads',
+      '2',
+      file,
+    ]);
+    const cut = await createAsset({
+      projectId: a.id,
+      type: 'final_video',
+      name: 'base',
+      data: { brandRun: { ...kit, run: 'run-A' }, duration: 1 },
+      mediaUrls: [serveFilePathUrl(file)],
+    });
+    const confirm = async () => {
+      for (const row of (await a.load()).rights.rows.filter((r) => r.state !== 'ok'))
+        expect(await setRights(a.id, { ...row, source: '品牌实拍', scope: 'commercial', expires: '' })).toBe(
+          200,
+        );
+    };
+    await confirm();
+    const { film, pending } = await read();
+    expect(film).toMatchObject({ width: 320, height: 180, milliseconds: 2000 });
+    expect(pending).toBe(0);
+    expect((await (await get(other.id)).json()).film).toBeNull();
+    const jp = { market: '日本', channel: 'feed', aspect: '16:9', limit: 2, language: 'ja' };
+    const req = {
+      action: 'submit',
+      kitId: kit.id,
+      stamp: film!.stamp,
+      target: jp,
+      revision: 0,
+      note: '内部提交依据',
+    };
+    expect((await send({ ...req, target: { ...jp, aspect: '9:16' } })).status).toBe(400);
+    expect((await send({ ...req, target: { ...jp, limit: 1 } })).status).toBe(400);
+    expect((await send({ ...req, note: '/Users/fixture/customer' })).status).toBe(400);
+    expect((await send(req, other.id)).status).toBe(409);
+    actor.sub = a.viewer;
+    expect((await get()).status).toBe(403);
+    expect((await send(req)).status).toBe(403);
+    db.prepare("UPDATE project_collaborators SET role='editor' WHERE project_id=? AND user_id=?").run(
+      a.id,
+      a.viewer,
+    );
+    expect((await Promise.all([send(req), send(req)])).map((x) => x.status).sort()).toEqual([200, 409]);
+    const first = (await read()).events[0];
+    const decide = {
+      action: 'approve',
+      kitId: kit.id,
+      sequence: 1,
+      revision: 1,
+      slot: first.slot,
+      stamp: film!.stamp,
+      note: '客户已确认，仅限此市场',
+    };
+    expect((await send(decide)).status).toBe(403);
+    actor.sub = a.owner;
+    expect((await send(decide)).status).toBe(200);
+    expect(
+      (await send({ ...req, revision: 2, target: { ...jp, market: '韩国', language: 'ko' } })).status,
+    ).toBe(200);
+    const second = (await read()).events[2];
+    const card = { ...decide, action: 'export', revision: 3, sequence: 2 };
+    expect((await send({ ...card, slot: second.slot })).status).toBe(409);
+    expect((await send({ ...card, sequence: 3, slot: second.slot })).status).toBe(409);
+    expect((await send({ ...card, target: { ...jp, market: '别处' } })).status).toBe(409);
+    expect((await send(card, other.id)).status).toBe(409);
+    await expect(
+      decideVersion(a.id, kit.id, true, card, undefined, async () => false),
+    ).rejects.toBeInstanceOf(DecisionDenied);
+    const out = await send(card);
+    expect(out.status).toBe(200);
+    const data = await out.json();
+    expect(data.target).toEqual(jp);
+    expect(data.media.sha256).toBe(film!.digest);
+    expect(JSON.stringify(data)).not.toMatch(/韩国|另一客户|内部提交|客户已确认|run-A|serve-file|base\.mp4/);
+    await expect(
+      decideVersion(a.id, kit.id, true, card, undefined, async () => {
+        expect((await send({ ...card, action: 'withdraw', note: '更正' })).status).toBe(200);
+        return true;
+      }),
+    ).rejects.toBeInstanceOf(VersionChanged);
+    expect((await send({ ...card, revision: 4 })).status).toBe(409);
+    expect((await send({ ...req, revision: 4 })).status).toBe(200);
+    expect((await send({ ...decide, sequence: 5, revision: 5 })).status).toBe(200);
+    const events = (await read()).events;
+    expect(events.map((e) => e.action)).toEqual([
+      'submit',
+      'approve',
+      'submit',
+      'withdraw',
+      'submit',
+      'approve',
+    ]);
+    expect(currentVersions(events).map((e) => e.sequence)).toEqual([6, 3]);
+    await writeFile(file, Buffer.concat([await readFile(file), Buffer.from('different')]));
+    expect((await send({ ...card, revision: 6, sequence: 6 })).status).toBe(409);
+    await updateAsset(cut.id, { data: { brandRun: { ...other, run: 'run-B' } } });
+    expect((await read()).film).toBeNull();
+    expect((await send({ ...card, revision: 6, sequence: 6 })).status).toBe(409);
+    expect(await deleteProjectCascade(a.id, a.owner)).toBe(true);
+    expect(
+      db.prepare('SELECT COUNT(*) AS n FROM project_client_versions WHERE project_id=?').get(a.id),
+    ).toEqual({ n: 0 });
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+}, 60000);

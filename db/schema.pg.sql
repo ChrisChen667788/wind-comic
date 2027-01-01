@@ -383,6 +383,13 @@ CREATE TABLE IF NOT EXISTS project_review_status (
   review_note TEXT,                              
   updated_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS project_client_versions (
+  project_id TEXT NOT NULL,
+  kit_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  entries TEXT NOT NULL,
+  PRIMARY KEY (project_id, kit_id)
+);
 CREATE TABLE IF NOT EXISTS project_fact_sheets (
   project_id TEXT NOT NULL,
   kit_id TEXT NOT NULL,
@@ -969,6 +976,8 @@ ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "reviewed_by_user_i
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "reviewed_at" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "review_note" TEXT;
 ALTER TABLE "project_review_status" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
+ALTER TABLE "project_client_versions" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_client_versions" ADD COLUMN IF NOT EXISTS "entries" TEXT;
 ALTER TABLE "project_fact_sheets" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_fact_sheets" ADD COLUMN IF NOT EXISTS "entries" TEXT;
 ALTER TABLE "project_product_views" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
