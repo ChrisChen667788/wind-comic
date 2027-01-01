@@ -66,6 +66,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const dialogueShots = shots.filter((s) => (s.dialogue || '').trim());
   if (!dialogueShots.length) return NextResponse.json({ ok: false, message: '无对白镜 —— 无需合成配音' });
 
+  let speak: (text: string) => string;
+  try {
+    const { projectReader } = await import('@/lib/repos/pronunciation');
+    speak = await projectReader(id);
+  } catch {
+    return NextResponse.json({ ok: false, message: '发音词典不可用，原配音已保留。' }, { status: 503 });
+  }
+
   // 角色 → 音色路由(首次出现顺序 + 性别池轮转,稳定互异);forceVoice 时不用
   // v10.6.4: speaker 提取与 lib/voice-retake.loadDialogueShots 完全对齐(单数 character
   // 回退 + trim)—— 否则演示工程(单数字段)整集合成全落默认音色,retake 却走轮转,两路打架
@@ -101,7 +109,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       // 与 lib/narration-synth.ts 同一口径(那处 v12.6.1 就修过,这条路径漏了)。
       // issue #2:台词和项目语言对得上就用项目语言;对不上(翻译稿)仍按台词判。
       const _lang = ttsLangCode(lineLanguage(projectLanguage, s.dialogue!));
-      const r = await dispatchTTSGenerate({ text: s.dialogue!, voiceId, language: _lang, speed: prosody.speed, pitch: prosody.pitch });
+      const spoken = speak(s.dialogue!);
+      const r = await dispatchTTSGenerate({ text: spoken, voiceId, language: _lang, speed: prosody.speed, pitch: prosody.pitch });
       if (!r.result) { results.push({ shotNumber: s.shotNumber, ok: false, error: 'no-engine' }); continue; }
       const p = await persistAsset(r.result.audioUrl, { ext: '.mp3', contentType: 'audio/mpeg' });
       if (!p) { results.push({ shotNumber: s.shotNumber, ok: false, error: 'persist-failed' }); continue; }
@@ -116,7 +125,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       await recordCostLog({
         userId, projectId: id, engine: `tts-${r.result.provider}`,
         durationSec: r.result.duration,
-        costCny: estimateTtsCostCny(r.result.duration, (s.dialogue || '').length),
+        costCny: estimateTtsCostCny(r.result.duration, spoken.length),
         metadata: { kind: 'shot-audio', shotNumber: s.shotNumber, voiceId },
       });
     } catch (e) {

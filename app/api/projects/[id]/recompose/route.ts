@@ -210,6 +210,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       console.warn('[recompose] 读手动音色覆盖失败,本次用自动分配:', e instanceof Error ? e.message : e);
     }
     if (overrideCount) console.log(`[recompose] 应用了 ${overrideCount} 条手动音色覆盖`);
+    const { projectReader } = await import('@/lib/repos/pronunciation');
+    const speak = await projectReader(id);
     const { dispatchTTSGenerate } = await import('@/lib/tts-providers/registry');
     const { ttsLangCode } = await import('@/lib/language-detect');
     for (const c of clips) {
@@ -231,7 +233,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         // 7 种传参形态,而 shot-audio 与 voice-retake 都传 speed/pitch,只有这里没有。
         const prosody = deriveProsody({ emotion: c.emotion, emotionTemperature: c.emotionTemperature });
         const d = await dispatchTTSGenerate({
-          text: line, voiceId, language: ttsLang,
+          text: speak(line), voiceId, language: ttsLang,
           speed: prosody.speed, pitch: prosody.pitch,
         });
         if (d.result?.audioUrl) {

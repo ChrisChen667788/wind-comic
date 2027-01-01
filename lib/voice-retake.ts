@@ -118,8 +118,10 @@ export async function synthesizeRetake(input: RetakeInput): Promise<RetakeResult
     const { lineLanguage, parseStoredLanguage } = await import('./project-language');
     const { getProjectLanguage } = await import('./repos/project-repo');
     const projectLanguage = parseStoredLanguage(await getProjectLanguage(projectId));
+    const { projectReader } = await import('@/lib/repos/pronunciation');
+    const spoken = (await projectReader(projectId))(shot.text);
     const r = await dispatchTTSGenerate({
-      text: shot.text, voiceId, language: ttsLangCode(lineLanguage(projectLanguage, shot.text)), speed: prosody.speed, pitch: prosody.pitch,
+      text: spoken, voiceId, language: ttsLangCode(lineLanguage(projectLanguage, shot.text)), speed: prosody.speed, pitch: prosody.pitch,
     });
     if (!r.result) return { ok: false, shotNumber, error: 'TTS 无可用引擎(需配 MINIMAX_API_KEY)' };
 
@@ -140,7 +142,7 @@ export async function synthesizeRetake(input: RetakeInput): Promise<RetakeResult
     await recordCostLog({
       userId: input.userId ?? null, projectId, engine: `tts-${r.result.provider}`,
       durationSec: r.result.duration,
-      costCny: estimateTtsCostCny(r.result.duration, shot.text.length),
+      costCny: estimateTtsCostCny(r.result.duration, spoken.length),
       metadata: { kind: 'voice-retake', shotNumber, voiceId, emotion },
     });
     return { ok: true, shotNumber, takeId, audioUrl: p.url, emotion, prosody };

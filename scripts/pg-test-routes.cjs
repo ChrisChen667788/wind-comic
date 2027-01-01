@@ -670,6 +670,17 @@ async function main() {
       assert.equal((await listAssetsByType(projectId,'voice-overrides')).length,1);
       assert.deepEqual(JSON.parse((await listAssetsByType(projectId,'voice-cast'))[0].data).cast, {阿雨:'original'});
       console.log('OK voice assignment read-only preview, cast stability and concurrent overrides');
+      const dictionary = requireLocal('./app/api/projects/[id]/pronunciation/route.ts');
+      const fetchDictionary = async () => (await dictionary.GET(req(),context)).json();
+      const empty = await fetchDictionary();
+      assert.deepEqual(empty.entries, []);
+      const entries=[{word:'天黑',reading:'天黑',region:'示例',example:'天黑了。'}];
+      const submit=reading=>dictionary.POST(req('POST',{entries:[{...entries[0],reading}],revision:empty.revision}),context);
+      const results=await Promise.all([submit('天黑'),submit('添黑')]);
+      assert.deepEqual(results.map(x=>x.status).sort(),[200,409]);
+      assert.equal((await fetchDictionary()).entries.length,1);
+      assert.equal((await listAssetsByType(projectId,'pronunciation')).length,1);
+      console.log('OK project pronunciation, protected overlapping edits');
     } finally {
       await deleteProjectCascade(projectId,u.id);
     }

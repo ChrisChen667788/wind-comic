@@ -62,7 +62,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
   // issue #2:解说按项目的剧本语言配(文字对不上时仍按文字判,见 lib/project-language 的 lineLanguage)
   const projectLanguage = parseStoredLanguage(await getProjectLanguage(id));
-  const rendered = await synthesizeNarrationTrack(plan, { concurrency: 4, projectLanguage });
+  const rendered = await synthesizeNarrationTrack(plan, { concurrency: 4, projectLanguage, projectId: id });
 
   // 1) 每段音频落盘
   let persistedAudio = 0;

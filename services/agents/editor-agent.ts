@@ -387,6 +387,8 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
         ctx.emit('agentTalk', { role: AgentRole.EDITOR, text: `🎧 ${nativeDialogueShots.length} 个镜头用引擎原生音频(跳过 TTS,音画一体)` });
       }
       if (dialogueShots.length > 0) {
+        const { projectReader } = await import('@/lib/repos/pronunciation');
+        const speak = await projectReader(opts?.projectId || ctx.projectId);
         ctx.update(AgentRole.EDITOR, { progress: 30, currentTask: `生成 ${dialogueShots.length} 段 AI 配音...` });
         ctx.emit('agentTalk', { role: AgentRole.EDITOR, text: `正在为 ${dialogueShots.length} 个有台词的镜头生成 AI 配音 🎙️` });
 
@@ -434,7 +436,7 @@ transitionDuration: 0.0-1.5 (cut 类用 0, fade 类用 0.5-1.2)`,
                 out.skippedText = /\p{L}/u.test(spokenDialogue);
                 return out;
               }
-              const cleanedDialogue = voiced.text;
+              const cleanedDialogue = speak(voiced.text);
               const _ttsLang = ttsLangCode(voiced.language);
 
               // v2.9 Bug 3: 从 emotion + emotionTemperature 推导 speed/pitch/vol

@@ -11,6 +11,7 @@ import { Microphone, Play, Stop, ArrowsClockwise, FilmSlate, CircleNotch, Speake
 import { lipSyncReshootHints } from '@/lib/lipsync-plan';
 import { rmsEnvelope, scoreLipAudioAlignment, autoAlignVisemes, shiftVisemeTrack } from '@/lib/lipsync-align';
 import { LipSyncBatchPanel } from './lipsync-batch-panel';
+import { PronunciationPanel } from './PronunciationPanel';
 import { VoiceShelf } from './voice-shelf';
 import { VoiceRetakePanel } from './voice-retake-panel';
 
@@ -211,6 +212,7 @@ export function LipSyncPanel({ projectId, onJumpToWorkshop }: { projectId: strin
       </div>
 
       {/* 角色音色货架:手动挑 / 试听,覆盖自动路由 */}
+      <PronunciationPanel projectId={projectId} />
       <VoiceShelf projectId={projectId} characters={plan.perLine.map((l) => l.speaker || '')} />
       {/* v10.6.4 — 配音 retake 工作台:单句换情绪重录 / A·B 对比 / 不动整集 */}
       <VoiceRetakePanel projectId={projectId} />
