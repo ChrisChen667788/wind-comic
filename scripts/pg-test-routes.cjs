@@ -810,6 +810,16 @@ async function main() {
           assert.equal((await trim.POST(req('POST',proxyInput),context)).status,422);
           assert.equal((await trim.POST(req('POST',{...proxyInput,revision:'old'}),context)).status,409);
           console.log('OK clip proxies recheck remote sources and revision without fetching');
+          const speed=requireLocal('./lib/repos/clip-speed.ts');
+          const clipInfo={frames:48,rate:'24/1',sound:true,stamp:'local-fixture'};
+          const plan={audio:'follow',points:[{frame:0,speed:1},{frame:12,speed:0.5},{frame:36,speed:2}]};
+          const savedSpeed=await speed.storeSpeed(projectId,u.id,shot.ref,clipInfo,'',plan);
+          assert.deepEqual((await speed.speedSnapshot(projectId,shot.ref,clipInfo.stamp)).plan,plan);
+          assert.equal((await speed.speedSnapshot(projectId,shot.ref,'replaced')).changed,true);
+          await assert.rejects(speed.storeSpeed(projectId,u.id,shot.ref,clipInfo,'',plan),e=>e.status===409);
+          const changedSpeed=await speed.storeSpeed(projectId,u.id,shot.ref,clipInfo,savedSpeed.revision,{...plan,audio:'mute'});
+          assert.notEqual(changedSpeed.revision,savedSpeed.revision);
+          console.log('OK clip speed settings respect revisions and changed media');
           console.log('OK shot trim rejects remote media and stale permission scope without fetching');
         }
       } finally {

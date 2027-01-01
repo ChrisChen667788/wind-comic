@@ -1,3 +1,5 @@
+import { speedSnapshot, storeSpeed } from '@/lib/repos/clip-speed';
+import { renderSpeed } from '@/lib/clip-speed-media';
 import { makeLocalProxy } from '@/lib/clip-proxy';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { validUse } from '@/lib/asset-rights';
@@ -36,7 +38,11 @@ export async function POST(req: Request, { params }: Ctx) {
     !validUse(body?.purpose) ||
     typeof body.ref !== 'string' ||
     typeof body.revision !== 'string' ||
-    !['preview', 'export', 'proxy'].includes(body.action) ||
+    !['preview', 'export', 'proxy', 'speed-save', 'speed-export'].includes(body.action) ||
+    (['speed-save', 'speed-export'].includes(body.action) &&
+      (typeof body.stamp !== 'string' ||
+        typeof body.speedRevision !== 'string' ||
+        body.range !== undefined)) ||
     (body.action === 'proxy' && (typeof body.stamp !== 'string' || body.range !== undefined)) ||
     (body.range !== undefined && typeof body.stamp !== 'string')
   )
@@ -59,20 +65,49 @@ export async function POST(req: Request, { params }: Ctx) {
   };
   try {
     const { bytes, shot } = await current();
+    const saving = body.action === 'speed-save';
+    const exporting = body.action === 'speed-export';
+    const stamp = contentStamp(bytes);
+    if ((saving || exporting) && stamp !== body.stamp)
+      throw new TrimFailure('视频内容已变，请重新读取。', 409);
+    const readPlan = () => speedSnapshot(id, body.ref, stamp);
     const proxy = body.action === 'proxy' ? await makeLocalProxy(id, bytes, body.stamp, req.signal) : null;
-    const result = proxy ? proxy.data : await trimLocal(bytes, body, req.signal);
+    async function speedOutput() {
+      const stored = await readPlan();
+      if (!stored.plan || stored.revision !== body.speedRevision)
+        throw new TrimFailure('原片或速度设置已变，请重新读取。', 409);
+      return renderSpeed(bytes, stamp, stored.plan, req.signal);
+    }
+    const result = exporting
+      ? await speedOutput()
+      : proxy
+        ? proxy.data
+        : await trimLocal(bytes, saving ? { action: 'preview', stamp } : body, req.signal);
     const latest = await current();
     if (contentStamp(latest.bytes) !== contentStamp(bytes))
       throw new TrimFailure('视频内容已变，请重新读取。', 409);
     if (!(await requireProjectAccess(req, id, 'export')).ok) throw new TrimFailure('导出权限已变化。', 403);
-    if (!Buffer.isBuffer(result)) return reply(result);
+    if (!Buffer.isBuffer(result)) {
+      if (saving) {
+        const editor = await requireProjectAccess(req, id, 'edit');
+        if (!editor.ok) throw new TrimFailure('编辑权限已变化。', 403);
+        req.signal.throwIfAborted();
+        return reply(await storeSpeed(id, editor.userId, body.ref, result, body.speedRevision, body.plan));
+      }
+      return reply({ ...result, speed: await readPlan() });
+    }
+    if (exporting && (await readPlan()).revision !== body.speedRevision)
+      throw new TrimFailure('变速设置已更新，请重新读取。', 409);
     return new Response(new Uint8Array(result), {
       headers: {
         ...headers,
         'Content-Type': 'video/mp4',
         ...(proxy
           ? { 'Content-Disposition': 'inline', 'X-Proxy-Cache': proxy.cached ? 'hit' : 'miss' }
-          : { 'Content-Disposition': 'attachment; filename="shot-' + shot + '-trim.mp4"' }),
+          : {
+              'Content-Disposition':
+                'attachment; filename="shot-' + shot + (exporting ? '-speed.mp4"' : '-trim.mp4"'),
+            }),
         'X-Content-Type-Options': 'nosniff',
       },
     });

@@ -1,5 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { ClipSpeedPanel } from './clip-speed-panel';
+import type { SpeedPlan, SpeedSnapshot } from '@/lib/clip-speed';
 import { rates } from '@/lib/edit-timebase';
 import { rightsUses, useLabels, type RightsUse } from '@/lib/asset-rights';
 import { trimSnap, validRange, type ClipRange, type TrimSource, type TrimPreview } from '@/lib/clip-trim';
@@ -15,7 +17,7 @@ export function ClipTrimPanel({
   const [purpose, setPurpose] = useState<RightsUse>('internal');
   const [sources, list] = useState<TrimSource[] | null>(null);
   const [selected, select] = useState('');
-  const [preview, display] = useState<TrimPreview | null>(null);
+  const [preview, display] = useState<(TrimPreview & { speed: SpeedSnapshot }) | null>(null);
   const [range, setRange] = useState<ClipRange>({ start: 0, end: 0 });
   const [history, retain] = useState<ClipRange[]>([]);
   const [proxy, setProxy] = useState<{ url: string; cached: boolean; bytes: number } | null>(null);
@@ -58,7 +60,10 @@ export function ClipTrimPanel({
     fail('');
     say('');
   };
-  async function act(action: 'list' | 'preview' | 'proxy' | 'export') {
+  async function act(
+    action: 'list' | 'preview' | 'proxy' | 'export' | 'speed-save' | 'speed-export',
+    settings?: { speedRevision: string; plan?: SpeedPlan },
+  ): Promise<SpeedSnapshot | void> {
     if (pending.current) return;
     const controller = new AbortController();
     pending.current = controller;
@@ -78,9 +83,12 @@ export function ClipTrimPanel({
               body: JSON.stringify({
                 ref: item?.ref,
                 revision: item?.revision,
+                ...settings,
                 action,
                 purpose,
-                ...(preview ? { ...(action === 'proxy' ? {} : { range }), stamp: preview.stamp } : {}),
+                ...(preview
+                  ? { ...(action === 'proxy' || settings ? {} : { range }), stamp: preview.stamp }
+                  : {}),
               }),
             }),
       });
@@ -92,12 +100,13 @@ export function ClipTrimPanel({
         }
         throw Error((await res.json()).message || '无法处理片段。');
       }
+      if (action === 'speed-save') return (await res.json()) as SpeedSnapshot;
       if (action === 'list') {
         const { items }: { items: TrimSource[] } = await res.json();
         list(items);
         reset((items.find((r) => !r.issue) ?? items[0])?.ref ?? '');
       } else if (action === 'preview') {
-        const result: TrimPreview = await res.json();
+        const result: TrimPreview & { speed: SpeedSnapshot } = await res.json();
         display(result);
         setRange({ start: result.start, end: result.end });
       } else {
@@ -111,9 +120,16 @@ export function ClipTrimPanel({
         }
         const a = document.createElement('a');
         a.href = url;
-        a.download = 'shot-' + item?.shot + '-' + range.start + '-' + (range.end - 1) + '.mp4';
+        a.download =
+          action === 'speed-export'
+            ? 'shot-' + item?.shot + '-speed.mp4'
+            : 'shot-' + item?.shot + '-' + range.start + '-' + (range.end - 1) + '.mp4';
         a.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+        if (action === 'speed-export') {
+          say('已导出变速副本，原片与成片未修改。');
+          return;
+        }
         say('已导出 ' + (range.end - range.start) + ' 帧 · ' + useLabels[purpose] + '。原片未修改。');
       }
     } catch (e) {
@@ -341,6 +357,14 @@ export function ClipTrimPanel({
                 下载修剪片段
               </button>
             </div>
+            {preview.speed && (
+              <ClipSpeedPanel
+                key={selected + preview.stamp}
+                initial={preview.speed}
+                info={preview}
+                act={act}
+              />
+            )}
           </>
         )}
       </fieldset>

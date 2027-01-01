@@ -313,3 +313,107 @@ it('refuses missing, invalid and corrupt originals without touching a delivered 
     rmSync(dir, { recursive: true, force: true });
   }
 }, 30000);
+
+it('restores speed settings by project and clip, rejects stale edits, and encodes from the original only', async () => {
+  const { id, editor, owner, reader, ctx, request } = setup();
+  const dir = mkdtempSync(join(tmpdir(), 'wc-speed-'));
+  try {
+    const path = join(dir, 'in.mp4');
+    execFileSync(resolveFFmpegPath(), [
+      '-nostdin',
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=160x90:d=2:r=24',
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=500:sample_rate=48000:duration=2',
+      '-c:a',
+      'aac',
+      '-c:v',
+      'libx264',
+      '-threads',
+      '1',
+      '-pix_fmt',
+      'yuv420p',
+      path,
+    ]);
+    const bytes = readFileSync(path);
+    await createAsset({
+      projectId: id,
+      type: 'video',
+      shotNumber: 3,
+      mediaUrls: [serveFilePathUrl(path)],
+      name: 'shot',
+      data: {},
+    });
+    for (const row of (await projectRights(id, 'internal')).rows)
+      await setRights(id, { ...row, scope: 'internal', source: '原创', expires: '' });
+    const { items } = await (await GET(request(editor), ctx)).json();
+    const preview = async () =>
+      (await POST(request(editor, { ...items[0], purpose: 'internal', action: 'preview' }), ctx)).json();
+    const first = await preview();
+    expect(first.speed).toEqual({ revision: '', plan: null, changed: false });
+    const plan = {
+      audio: 'follow',
+      points: [
+        { frame: 0, speed: 1 },
+        { frame: 12, speed: 0.5 },
+        { frame: 36, speed: 2 },
+      ],
+    };
+    const save = (speedRevision: string, by = editor, audio = 'follow') =>
+      POST(
+        request(by, {
+          ...items[0],
+          purpose: 'internal',
+          stamp: first.stamp,
+          action: 'speed-save',
+          speedRevision,
+          plan: { ...plan, audio },
+        }),
+        ctx,
+      );
+    const render = (speedRevision: string) =>
+      POST(
+        request(owner, {
+          ...items[0],
+          purpose: 'internal',
+          stamp: first.stamp,
+          action: 'speed-export',
+          speedRevision,
+          plan: { audio: 'mute', points: [] },
+        }),
+        ctx,
+      );
+    expect((await save('', reader)).status).toBe(403);
+    expect((await render('')).status).toBe(409);
+    const saved = await save('');
+    expect(saved.status).toBe(200);
+    const { revision } = await saved.json();
+    expect((await preview()).speed).toEqual({ revision, plan, changed: false });
+    expect((await save('', owner)).status).toBe(409);
+    const reply = await render(revision);
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get('content-disposition')).toContain('-speed.mp4');
+    const verify = async (r: Response) =>
+      media.trimLocal(Buffer.from(await r.arrayBuffer()), { action: 'preview' });
+    expect(await verify(reply)).toMatchObject({ frames: 66, rate: '24/1', sound: true });
+    const muted = await (await save(revision, owner, 'mute')).json();
+    expect((await render(revision)).status).toBe(409);
+    expect(await verify(await render(muted.revision))).toMatchObject({
+      frames: 66,
+      rate: '24/1',
+      sound: false,
+    });
+    expect(readFileSync(path).equals(bytes)).toBe(true);
+    writeFileSync(path, Buffer.concat([bytes, Buffer.from([0])]));
+    expect((await render(muted.revision)).status).toBe(409);
+    expect((await preview()).speed).toEqual({ revision: muted.revision, plan: null, changed: true });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 40000);

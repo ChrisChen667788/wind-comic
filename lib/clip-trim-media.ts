@@ -102,7 +102,7 @@ export async function probeTrimVideo(file: string, signal?: AbortSignal) {
     )
   )
     throw new TrimFailure('视频存在坏帧、变帧率或跳时，不能保证单帧修剪。');
-  return { rate, frames: pts.length, sound: !!a };
+  return { rate, frames: pts.length, sound: !!a, audioSeconds: Number(a?.duration) || 0 };
 }
 export async function trimLocal(
   bytes: Buffer,
@@ -119,8 +119,8 @@ export async function trimLocal(
   try {
     const input = join(dir, 'source.mp4');
     await writeFile(input, bytes, { mode: 0o600, signal });
-    const info: TrimInfo = { ...(await probeTrimVideo(input, signal)), stamp };
-    const { rate, sound, frames } = info;
+    const { rate, sound, frames } = await probeTrimVideo(input, signal);
+    const info: TrimInfo = { rate, sound, frames, stamp };
     const range = request.range === undefined ? { start: 0, end: frames } : request.range;
     if (!validRange(range, frames)) throw new TrimFailure('请保留至少一帧，且不要超出原片。', 400);
     const { start, end } = range;
