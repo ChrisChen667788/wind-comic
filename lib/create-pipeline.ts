@@ -23,6 +23,7 @@ import { nameKey } from '@/lib/name-key';
 import { storyTemplates } from '@/lib/story-templates';
 import { toSsePayload } from '@/lib/pipeline-error';
 import { persistAsset } from '@/lib/asset-storage';
+import { transferVideo, videoTransferStart } from '@/lib/repos/video-transfer-repo';
 import { scoreFinalVideo } from '@/lib/editor-score';
 import { insertQualityScore } from '@/lib/quality-scores';
 import { enrichScenesFromWriterScript } from '@/lib/scene-enrich';
@@ -1288,16 +1289,26 @@ async function saveAsset(projectId: string, type: string, name: string, data: an
     }
 
     // v10.4.2: 幂等写 —— 同 (type, shot|name) 不再重复 INSERT(续跑/重跑自然去重)
+    const transfer = type === 'video' && shotNumber != null && /^https?:\/\//.test(mediaUrls?.[0] || '')
+      ? videoTransferStart(mediaUrls![0]) : null;
     const action = await upsertAsset({
       projectId, type, name, data: data || {},
       mediaUrls: mediaUrls || [], shotNumber: shotNumber ?? null,
+      ...(transfer ? { videoTransfer: transfer, persistentUrl: null } : {}),
     });
     console.log(`[DB] Asset ${action === 'created' ? 'saved' : 'upserted'}: ${type}/${name}`);
 
     // 后台持久化第一张有效 URL, 不 await —— 慢 fetch 不能阻塞 SSE 流
     if (mediaUrls && mediaUrls.length > 0) {
       const sel = shotNumber != null ? { type, shotNumber } : { type, name };
-      void persistFirstValid(mediaUrls).then(async (url) => {
+      if (transfer) {
+        void transferVideo(projectId, { initial: transfer }).catch(() => {
+          console.warn('[DB] 视频转存中断，请从项目回执重新取回。');
+        });
+        return;
+      }
+      // Secondary video URLs are covers, never substitutes for a failed clip.
+      void persistFirstValid(type === 'video' ? mediaUrls.slice(0, 1) : mediaUrls).then(async (url) => {
         if (!url) return;
         try {
           await updateAssetBySelector(projectId, sel, { persistentUrl: url });

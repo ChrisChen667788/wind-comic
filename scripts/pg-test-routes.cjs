@@ -319,6 +319,25 @@ async function main() {
       await db.run('DELETE FROM pipeline_jobs WHERE id=?',[stale.id]);
       await db.run('DELETE FROM project_job_inbox WHERE project_id=?',[id]);
       console.log('OK project job inbox enforces owner revision and concurrent initial read');
+      const transfer=requireLocal('./lib/repos/video-transfer-repo.ts');
+      const videoAssets=requireLocal('./lib/repos/asset-repo.ts');
+      const url='https://example.invalid/archive-unavailable';
+      const initial=transfer.videoTransferStart(url);
+      const input={projectId:id,type:'video',name:'test clip',shotNumber:720,mediaUrls:[url],videoTransfer:initial,persistentUrl:null};
+      await videoAssets.upsertAsset(input);
+      const seen=await transfer.videoTransfers(id,true);
+      const fresh=seen.find(x=>x.shot===720);
+      assert(fresh&&!fresh.canRetry&&fresh.step==='waiting');
+      assert.equal(await transfer.transferVideo(id,{assetId:fresh.assetId,version:fresh.version,owner:randomUUID()}),'stale');
+      const failed=JSON.stringify({...JSON.parse(initial),step:'fetch_failed'});
+      await db.run('UPDATE project_assets SET video_transfer=? WHERE id=?',[failed,fresh.assetId]);
+      assert((await transfer.videoTransfers(id,true)).find(x=>x.shot===720).canRetry);
+      assert(!(await transfer.videoTransfers(id,false)).find(x=>x.shot===720).canRetry);
+      await videoAssets.upsertAsset({...input,videoTransfer:transfer.videoTransferStart(url)});
+      assert.equal(await transfer.transferVideo(id,{initial}),'stale');
+      await db.run('DELETE FROM project_assets WHERE id=?',[fresh.assetId]);
+      console.log('OK video transfer state survives restarts and stale downloads are rejected');
+
     }
 
 

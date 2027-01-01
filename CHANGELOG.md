@@ -118,6 +118,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Engine migration · 停服前预览受影响的项目 | [v14.80.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.80.0) | [Preview affected projects and undo a selected engine replacement](lib/video-migration.ts) |
 | Trial reports · 用已有样本比较视频服务 | [v14.81.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.81.0) | [Compare usable outputs and elapsed time from existing trial reports](lib/video-trials.ts) |
 | Task inbox · 按剧集和镜头接手待办 | [v14.82.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.82.0) | [Filter unresolved tasks by episode, shot, stage and assignee](app/dashboard/jobs/job-inbox.tsx) |
+| Video retrieval · 取回失败时只重试下载 | [v14.83.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.83.0) | [Recover an accepted video without submitting a second generation](components/project/video-receipts-panel.tsx) |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

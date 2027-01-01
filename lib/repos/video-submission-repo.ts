@@ -92,9 +92,9 @@ async function settle(ticket: Ticket, status: SubmissionRecord['status'], submis
     ticket.acceptedDigest && ticket.acceptedDigest !== returned ? undefined : submission,
   );
   const result = await getDbDriver().run(
-    `UPDATE project_video_submissions SET status=?,updated_at=?,receipt_digest=COALESCE(receipt_digest,?),cost_evidence=?
+    `UPDATE project_video_submissions SET status=?,updated_at=?,receipt_digest=COALESCE(receipt_digest,?),cost_evidence=?,result_digest=?
     WHERE id=? AND status IN ('sending','accepted')`,
-    [status, now(), returned, JSON.stringify(evidence), ticket.id],
+    [status, now(), returned, JSON.stringify(evidence), status === 'finished' && submission?.videoUrl ? digest(submission.videoUrl) : null, ticket.id],
   );
   if (result.changes !== 1) throw new SubmissionPending();
 }

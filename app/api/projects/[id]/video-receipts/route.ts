@@ -1,3 +1,4 @@
+import { videoTransferPage, transferVideo } from '@/lib/repos/video-transfer-repo';
 import { requireProjectAccess } from '@/lib/auth-guard';
 import { getOwnedProject } from '@/lib/repos/project-repo';
 import { markVideoReviewed, videoReceipts } from '@/lib/repos/video-submission-repo';
@@ -9,12 +10,19 @@ export async function GET(req: Request, ctx: Context) {
   const { id } = await ctx.params;
   const g = await requireProjectAccess(req, id, 'view');
   if (!g.ok) return denial(g.status);
+  const pages = new URL(req.url).searchParams.getAll('transferPage');
+  const page = pages[0] ?? '1';
+  if (pages.length > 1 || !/^[1-9][0-9]*$/.test(page) || !Number.isSafeInteger(Number(page) * 200))
+    return Response.json({}, { status: 400 });
   const owner = !!(await getOwnedProject(id, g.userId));
   const receipts = (await videoReceipts(id)).map((row) => ({
     ...row,
     reviewable: owner && canReviewSubmission(row),
   }));
-  return Response.json({ receipts }, { headers: { 'Cache-Control': 'private, no-store' } });
+  return Response.json(
+    { receipts, ...(await videoTransferPage(id, owner, Number(page))) },
+    { headers: { 'Cache-Control': 'private, no-store' } },
+  );
 }
 export async function PATCH(req: Request, ctx: Context) {
   const { id } = await ctx.params;
@@ -22,6 +30,19 @@ export async function PATCH(req: Request, ctx: Context) {
   if (!g.ok) return denial(g.status);
   if (!(await getOwnedProject(id, g.userId))) return denial(403);
   const body = await req.json().catch(() => null);
+  if (body?.action === 'retrieve') {
+    if (
+      typeof body.assetId !== 'string' ||
+      !body.assetId ||
+      body.assetId.length > 180 ||
+      typeof body.version !== 'string' ||
+      body.version.length > 80 ||
+      Object.keys(body).length !== 3
+    )
+      return Response.json({}, { status: 400 });
+    const step = await transferVideo(id, { assetId: body.assetId, version: body.version, owner: g.userId });
+    return Response.json({ step }, { status: step === 'stale' ? 409 : 200 });
+  }
   if (
     body?.verified !== true ||
     typeof body.id !== 'string' ||

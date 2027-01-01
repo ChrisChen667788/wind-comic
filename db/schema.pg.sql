@@ -294,7 +294,7 @@ CREATE TABLE IF NOT EXISTS project_assets (
   shot_number INTEGER,
   version INTEGER DEFAULT 1,
   created_at TEXT NOT NULL,
-  updated_at TEXT NOT NULL, confirmed INTEGER DEFAULT 0, persistent_url TEXT, stale INTEGER NOT NULL DEFAULT 0
+  updated_at TEXT NOT NULL, confirmed INTEGER DEFAULT 0, persistent_url TEXT, stale INTEGER NOT NULL DEFAULT 0, video_transfer TEXT
 );
 CREATE TABLE IF NOT EXISTS project_board_locks (
   project_id TEXT NOT NULL,
@@ -401,7 +401,7 @@ CREATE TABLE IF NOT EXISTS project_video_submissions (
   accepted_at TEXT,
   receipt_digest TEXT,
   updated_at TEXT NOT NULL,
-  cost_evidence TEXT
+  cost_evidence TEXT, result_digest TEXT
 );
 CREATE TABLE IF NOT EXISTS projects (
   id TEXT PRIMARY KEY,
@@ -858,6 +858,7 @@ ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "confirmed" INTEGER DEFAULT 0;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "persistent_url" TEXT;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "stale" INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "video_transfer" TEXT;
 ALTER TABLE "project_board_locks" ADD COLUMN IF NOT EXISTS "fingerprint" TEXT;
 ALTER TABLE "project_board_locks" ADD COLUMN IF NOT EXISTS "approved" TEXT DEFAULT '[]' NOT NULL;
 ALTER TABLE "project_board_locks" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
@@ -919,6 +920,7 @@ ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "accepted_at" T
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "receipt_digest" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "updated_at" TEXT;
 ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "cost_evidence" TEXT;
+ALTER TABLE "project_video_submissions" ADD COLUMN IF NOT EXISTS "result_digest" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "user_id" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "title" TEXT;
 ALTER TABLE "projects" ADD COLUMN IF NOT EXISTS "description" TEXT;

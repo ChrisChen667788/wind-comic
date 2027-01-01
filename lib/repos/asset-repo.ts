@@ -84,6 +84,7 @@ export interface CreateAssetInput {
   id?: string;
   /** v9.0.1: 落库持久化副本 URL */
   persistentUrl?: string | null;
+  videoTransfer?: string;
 }
 
 export async function createAsset(input: CreateAssetInput, exec?: DbExecutor): Promise<AssetRow> {
@@ -97,12 +98,12 @@ export async function createAsset(input: CreateAssetInput, exec?: DbExecutor): P
     mediaUrls: input.mediaUrls, persistentUrl: input.persistentUrl,
   });
   await driver.run(
-    `INSERT INTO project_assets (id, project_id, type, name, data, media_urls, persistent_url, shot_number, version, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO project_assets (id, project_id, type, name, data, media_urls, persistent_url, shot_number, version, created_at, updated_at, video_transfer)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       id, input.projectId, input.type, input.name,
       JSON.stringify(data), JSON.stringify(input.mediaUrls ?? []),
-      input.persistentUrl ?? null, input.shotNumber ?? null, input.version ?? 1, ts, ts,
+      input.persistentUrl ?? null, input.shotNumber ?? null, input.version ?? 1, ts, ts, input.videoTransfer ?? null,
     ],
   );
   const row = await getAsset(id, exec);
@@ -142,7 +143,7 @@ export async function updateAssetDataInProject(id: string, projectId: string, da
 export async function updateAssetBySelector(
   projectId: string,
   sel: { type: string; shotNumber?: number | null; name?: string },
-  patch: { mediaUrls?: string[]; persistentUrl?: string | null; data?: unknown; bumpVersion?: boolean },
+  patch: { videoTransfer?: string; mediaUrls?: string[]; persistentUrl?: string | null; data?: unknown; bumpVersion?: boolean },
   /** v12.303:可传入事务内的 executor —— upsert 要把「更新+插入」两步放进同一事务 */
   exec?: DbExecutor,
 ): Promise<number> {
@@ -150,6 +151,7 @@ export async function updateAssetBySelector(
   const params: unknown[] = [];
   if (patch.mediaUrls !== undefined) { sets.push('media_urls = ?'); params.push(JSON.stringify(patch.mediaUrls)); }
   if (patch.persistentUrl !== undefined) { sets.push('persistent_url = ?'); params.push(patch.persistentUrl); }
+  if (patch.videoTransfer !== undefined) { sets.push('video_transfer = ?'); params.push(patch.videoTransfer); }
   if (patch.data !== undefined) { sets.push('data = ?'); params.push(JSON.stringify(patch.data)); }
   if (patch.bumpVersion) sets.push('version = version + 1');
   if (sets.length === 0) return 0;
@@ -185,6 +187,33 @@ async function readProvenanceBySelector(
   } catch { return null; }   // 坏数据不该让写入整个失败
 }
 
+function assetPatch(input: CreateAssetInput) {
+  const patch: { videoTransfer?: string; data?: unknown; mediaUrls?: string[]; persistentUrl?: string | null; bumpVersion?: boolean } = {
+    data: input.data ?? {},
+    bumpVersion: true,
+  };
+  if (input.mediaUrls && input.mediaUrls.length > 0) patch.mediaUrls = input.mediaUrls;
+  // v12.26.0(评审):透传 persistentUrl(原 upsert 更新路径漏传 → 重导/重生不更新持久 URL)
+  if (input.persistentUrl !== undefined) patch.persistentUrl = input.persistentUrl;
+  if (input.videoTransfer !== undefined) patch.videoTransfer = input.videoTransfer;
+  return patch;
+}
+
+async function preserveSavedClip(input: CreateAssetInput, patch: ReturnType<typeof assetPatch>, tx: DbExecutor) {
+  // A resumed pipeline can save the same completed clip again. Preserve its
+  // durable copy even if the original download URL has expired.
+  if (input.type === 'video' && input.videoTransfer && input.shotNumber != null) {
+    const saved = await tx.get<{id:string}>(`SELECT id FROM project_assets
+      WHERE project_id=? AND type='video' AND shot_number=? AND media_urls=?
+        AND persistent_url IS NOT NULL AND video_transfer IS NOT NULL LIMIT 1`,
+      [input.projectId, input.shotNumber, JSON.stringify(input.mediaUrls ?? [])]);
+    if (saved) {
+      delete patch.persistentUrl;
+      delete patch.videoTransfer;
+    }
+  }
+}
+
 /**
  * v10.4.2: 幂等写 —— 按 (project, type, shot|name) 先更新,没命中再插入。
  * 流水线续跑/重跑时同一产物不再重复 INSERT(v10.4.1 已知限位:重跑资产 ×2)。
@@ -195,13 +224,7 @@ export async function upsertAsset(input: CreateAssetInput): Promise<'created' | 
   const sel = input.shotNumber != null
     ? { type: input.type, shotNumber: input.shotNumber }
     : { type: input.type, name: input.name };
-  const patch: { data?: unknown; mediaUrls?: string[]; persistentUrl?: string | null; bumpVersion?: boolean } = {
-    data: input.data ?? {},
-    bumpVersion: true,
-  };
-  if (input.mediaUrls && input.mediaUrls.length > 0) patch.mediaUrls = input.mediaUrls;
-  // v12.26.0(评审):透传 persistentUrl(原 upsert 更新路径漏传 → 重导/重生不更新持久 URL)
-  if (input.persistentUrl !== undefined) patch.persistentUrl = input.persistentUrl;
+  const patch = assetPatch(input);
   // 整个「先更新、没命中再插入」必须在**同一个事务**里,否则两步之间没有互斥。
   return getDbDriver().transaction(async (tx) => {
   // v12.427:data 是**整体覆盖写**。分镜要写两次(规划一次、渲染再一次),
@@ -214,6 +237,7 @@ export async function upsertAsset(input: CreateAssetInput): Promise<'created' | 
   patch.data = applyProvenance(patch.data, {
     mediaUrls: patch.mediaUrls, persistentUrl: patch.persistentUrl, previousProvenance: prev,
   });
+  await preserveSavedClip(input, patch, tx);
   const changes = await updateAssetBySelector(input.projectId, sel, patch, tx);
   if (changes > 0) return 'updated' as const;
 

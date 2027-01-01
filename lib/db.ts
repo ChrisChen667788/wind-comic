@@ -1121,6 +1121,8 @@ function initSchema(db: Database.Database): void {
   CREATE INDEX IF NOT EXISTS idx_stage_model_jobs_user ON stage_model_jobs(user_id, created_at);
   `);
   addColumnIfMissing('project_video_submissions', 'cost_evidence', 'TEXT');
+  addColumnIfMissing('project_video_submissions', 'result_digest', 'TEXT');
+  addColumnIfMissing('project_assets', 'video_transfer', 'TEXT');
   addColumnIfMissing('stage_models', 'model_group', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'desktop_mode', "TEXT NOT NULL DEFAULT ''");
   addColumnIfMissing('stage_model_jobs', 'credit_channel', "TEXT NOT NULL DEFAULT 'api'");
