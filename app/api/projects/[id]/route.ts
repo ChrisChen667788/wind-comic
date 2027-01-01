@@ -96,7 +96,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     assets: parsedAssets,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
-  });
+  }, {headers:{'Cache-Control':'private, no-store'}});
 }
 
 export async function PATCH(request: Request, { params }: { params: Promise<{ id: string }> }) {

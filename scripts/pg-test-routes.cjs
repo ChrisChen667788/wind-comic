@@ -355,6 +355,24 @@ async function main() {
       assert.equal(changed.film,inspect.film);
       assert.notEqual(changed.subtitles,inspect.subtitles);
       console.log('OK film receipt concurrency and subtitle-only invalidation');
+      const offboard=requireLocal('./app/api/projects/[id]/offboarding/route.ts');
+      const links=requireLocal('./lib/project-share.ts');
+      const legacy=await links.createProjectShareToken({projectId:parent,ownerUserId:u.id,role:'editor'});
+      const queueRepo=requireLocal('./lib/repos/pipeline-job-repo.ts');
+      const priorJob=await queueRepo.enqueuePipelineJob({type:'create',projectId:parent,userId:reviewer.id,payload:{}});
+      await db.run("UPDATE pipeline_jobs SET state='failed' WHERE id=?",[priorJob.id]);
+      assert(await queueRepo.getPipelineJob(priorJob.id,reviewer.id));
+      const impact=await (await offboard.POST(req('POST',{member:reviewer.id}),ep)).json();
+      assert.equal(impact.invitations,1);
+      const revoke=()=>offboard.PATCH(req('PATCH',{member:reviewer.id,revision:impact.revision,revokeLinks:true}),ep);
+      assert.deepEqual((await Promise.all([revoke(),revoke()])).map(x=>x.status).sort(),[200,409]);
+      assert.equal(await links.projectSeat(parent,reviewer.id),null);
+      assert.equal((await links.acceptProjectInvite({token:legacy.token,userId:reviewer.id})).ok,false);
+      assert.equal(await queueRepo.getPipelineJob(priorJob.id,reviewer.id),null);
+      assert(await queueRepo.getPipelineJob(priorJob.id));
+      assert.equal((await status()).state,'changed');
+      console.log('OK project offboarding races, former links and jobs denied, history retained');
+      await db.run('DELETE FROM pipeline_jobs WHERE id=?',[priorJob.id]);
       await db.run('DELETE FROM users WHERE id=?',[reviewer.id]);
     } finally {
       await requireLocal('./lib/repos/project-repo.ts').deleteProjectCascade(parent,u.id);

@@ -32,6 +32,7 @@ import { ShotWorkshopTab, toWorkshopStoryboards } from '@/components/project/sho
 import { CommentThread } from '@/components/collab/comment-thread';
 import { PresenceAvatars } from '@/components/collab/presence-avatars';
 import { buildTargetId } from '@/lib/comments-shared';
+import {useProjectAccess} from '@/hooks/use-project-access';
 import { useAuth } from '@/components/auth-provider';
 import { PacingChart } from '@/components/project/pacing-chart';
 import { ReviewChanges } from '@/components/project/ReviewChanges';
@@ -91,6 +92,7 @@ export default function ProjectDetailPage() {
   const params = useParams();
   const id = params.id as string;
   const { user } = useAuth();
+  const revoked=useProjectAccess(id,user?.id);
   const { showToast } = useToast();   // v12.300:失败要让用户看见,不能只进 console
   const [project, setProject] = useState<any>(null);
   // v10.6.0 竖屏优先:项目级画幅驱动预览框(旧项目无列值 → 16:9 零回归);字幕安全区可开关
@@ -376,6 +378,9 @@ export default function ProjectDetailPage() {
     }
   };
 
+  if (revoked) return <main className="min-h-screen grid place-items-center text-white">
+    <p role="alert">项目权限已收回。请联系制片人重新邀请。</p>
+  </main>;
   if (loading) return (
     <div className="min-h-screen bg-[var(--background)] text-white grid place-items-center">
       <div className="flex flex-col items-center gap-3">

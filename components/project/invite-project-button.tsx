@@ -10,9 +10,10 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { UserPlus, Copy, Check, Trash as Trash2, CircleNotch as Loader2, X as XIcon } from '@phosphor-icons/react';
+import { UserPlus, Copy, Check, Trash as Trash2, CircleNotch as Loader2 } from '@phosphor-icons/react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 
+import {OffboardMember} from './OffboardMember';
 import {ScreeningInvite} from './ScreeningInvite';
 import {getToken} from '@/lib/auth';
 import {projectActions, teamLabels, allowsProjectAction, type ProjectAction, type ProjectSeat} from '@/lib/project-permissions';
@@ -65,6 +66,7 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
   const [role, setRole] = useState<ProjectRole>('viewer');
   const [expiresInDays, setExpiresInDays] = useState<string>('7'); // '0' = 永久
   const [busy, setBusy] = useState(false);
+  const [offboarded, setOffboarded] = useState(false);
   const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -128,18 +130,6 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
     } catch { setError('修改未确认，请重新打开核对。'); }
   };
 
-  const removeCollab = async (userId: string, userName: string) => {
-    if (!confirm(`从协作者中移除 ${userName}? 已写入的评论不会删除.`)) return;
-    try {
-      const res = await fetch(
-        `/api/projects/${encodeURIComponent(projectId)}/invite?userId=${encodeURIComponent(userId)}`,
-        { method: 'DELETE',headers:credentials() },
-      );
-      if(!res.ok)throw new Error();
-      await refresh();
-    } catch { setError('修改未确认，请重新打开核对。'); }
-  };
-
   const updateCollabRole = async (userId: string, newRole: ProjectRole) => {
     try {
       const res = await fetch(`/api/projects/${encodeURIComponent(projectId)}/invite`, {
@@ -177,7 +167,8 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
           PROJECT COLLABORATORS
         </div>
 
-        <ScreeningInvite key={projectId} projectId={projectId} />
+        {offboarded&&<p role="status" className="text-xs text-amber-200">已移除成员并收回预览中列出的链接。</p>}
+        <ScreeningInvite key={JSON.stringify([projectId,data?.collaborators.map(c=>c.id)])} projectId={projectId} />
         <details className="rounded-md border border-white/15 p-2 text-xs">
           <summary className="cursor-pointer font-medium">角色权限 · 谁能付费和导出？</summary>
           <table className="my-2 w-full text-center leading-7">
@@ -217,13 +208,8 @@ export function InviteProjectButton({ projectId, isOwner }: InviteProjectButtonP
                   <option value="commenter">{ROLE_LABEL.commenter}</option>
                   <option value="editor">{ROLE_LABEL.editor}</option>
                 </select>
-                <button
-                  onClick={() => removeCollab(c.userId, c.userName)}
-                  className="opacity-60 hover:opacity-100 hover:text-[var(--cinema-red)]"
-                  title="移除"
-                >
-                  <XIcon className="w-3 h-3" />
-                </button>
+                <OffboardMember key={c.id} projectId={projectId} member={c.userId} name={c.userName}
+                  onDone={()=>{setOffboarded(true);setData(null);setCopiedToken(null);void refresh()}}/>
               </div>
             ))}
           </div>

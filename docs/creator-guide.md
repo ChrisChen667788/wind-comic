@@ -298,3 +298,7 @@ npm run -s queue:drill -- --html > queue-drill.html
 ## 成片签收
 
 项目通过审批后，由本轮审批人[核对成片与字幕版本](film-confirmation.md)。交付前重新核对，防止同一路径下的文件已经被替换。
+
+## 成员离组
+
+制片人先[预览会失效的链接](project-offboarding.md)，确认后移除成员并收回本项目全部已发链接。其他已加入成员仍可继续工作。
