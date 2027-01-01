@@ -4,6 +4,8 @@ import {
   filmError, loadFilmSource, renderFilmVersion, spokenLine,
   type FilmRenderResult, type Screenplay,
 } from '@/lib/repos/film-version-repo';
+import { randomUUID } from 'node:crypto';
+import { brandEndCard } from '@/lib/repos/brand-kits';
 import { MissingOriginals, originalInputs } from '@/lib/recompose-originals';
 import { filterReachable, isMediaReachable } from '@/lib/media-reachable';
 import { pickShotVoice, isKnownVoiceId } from '@/lib/shot-voice';
@@ -43,6 +45,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
   const body = await request.json().catch(() => ({} as any));
   if (body?.versionId !== undefined) {
+    // Do not silently discard a requested brand revision or bypass its approval.
+    if (body.brandKit !== undefined) {
+      return NextResponse.json({ message: '请分别提交译制成片与品牌版本。' }, { status: 400 });
+    }
     const language = typeof body.language === 'string' ? matchLanguage(body.language) : null;
     if (!language || language === 'zh' || !Object.hasOwn(SUPPORTED_LANGUAGES, language)) return filmError('INVALID_LANGUAGE',400);
     if (typeof body.versionId !== 'string' || !body.versionId) return filmError('VERSION_REQUIRED',400);
@@ -79,12 +85,21 @@ async function composeCut(
 ): Promise<Response | FilmRenderResult> {
   const id = project.id;
 
+  const branded = body?.brandKit !== undefined;
+  if (branded) {
+    const card = await brandEndCard(id, body.brandKit);
+    if (!card) return NextResponse.json({ message: '品牌资料或授权发生变化，请重新核对。' }, { status: 409 });
+    body.endCard = card;
+  }
   // v12.470:没指定画幅 → 用项目自己的画幅。原来缺省写死 16:9,而对话式编辑只有「改画幅」意图
   // 才带 aspect —— 9:16 项目只删一镜 / 换字幕风格,成片就被重合成成横屏。
   // 两头都归到合成画布真有的三档,成片记录里的 aspect 与实际宽高才对得上(原来 '2.35:1' 会照记,画布却是 1280x720)。
   const aspect: string = parseRequestedAspect(body?.aspect) ?? parseProjectAspect(project.aspect) ?? '16:9';
   const keepShots: number[] | undefined = Array.isArray(body?.keepShots) ? body.keepShots.map(Number) : undefined;
   const dropShots: Set<number> = new Set((Array.isArray(body?.dropShots) ? body.dropShots : []).map(Number));
+  const brandRun = branded ? {id: body.brandKit.id, revision: body.brandKit.revision, run: randomUUID()} : undefined;
+  const brandInfo = brandRun ? {brandRun} : {};
+  const brandChanged = () => NextResponse.json({message:'品牌片尾未完成或授权发生变化，请核对后重试。'}, {status:409});
   const endCard = body?.endCard && typeof body.endCard === 'object' ? body.endCard : undefined;
   const regenVoiceover: boolean = body?.regenVoiceover === true; // 重生 TTS(原配音临时音频过期时自愈)
   const captionStyle = ['clean', 'social', 'bold', 'karaoke'].includes(body?.captionStyle) ? body.captionStyle : undefined; // v12.52.0/54 字幕风格
@@ -438,6 +453,7 @@ async function composeCut(
     });
     outputPath = card.outputPath;
     cardAppended = card.appended;
+    if (brandRun && !card.appended) return brandChanged();
   }
 
   // v12.69.0 批量 Hook 变体(A/B):同一主体成片 + N 个不同 Hook 开场(≤3),每变体独立落
@@ -454,13 +470,15 @@ async function composeCut(
       const hk = await prependHookCard(vPath, { title: hv.title, slogan: hv.slogan, w, h, durationSec: hv.durationSec, bg: 'blur' });
       vPath = hk.outputPath;
       if (endCard && (endCard.title || endCard.slogan)) {
-        const ec = await appendEndCard(vPath, { title: endCard.title, slogan: endCard.slogan, w, h, durationSec: endCard.durationSec, bg: endCard.bg === 'solid' ? 'solid' : 'blur' });
+        const ec = await appendEndCard(vPath, { title: endCard.title, slogan: endCard.slogan, accentColor: endCard.accentColor, w, h, durationSec: endCard.durationSec, bg: endCard.bg === 'solid' ? 'solid' : 'blur' });
+        if (brandRun && !ec.appended) continue;
         vPath = ec.outputPath;
       }
+      if (brandRun && !(await brandEndCard(id, brandRun))) return brandChanged();
       const vUrl = `${serveFilePathUrl(vPath)}`;
       await upsertAsset({
         projectId: id, type: 'ab_variant', name: `Hook变体${vi + 1}: ${hv.title.slice(0, 20)}`,
-        data: { hookTitle: hv.title, aspect, width: w, height: h }, mediaUrls: [vUrl], persistentUrl: vUrl, shotNumber: vi + 1,
+        data: { ...brandInfo, hookTitle: hv.title, aspect, width: w, height: h }, mediaUrls: [vUrl], persistentUrl: vUrl, shotNumber: vi + 1,
       });
       variants.push({ title: hv.title, url: vUrl });
     } catch (e) {
@@ -468,14 +486,15 @@ async function composeCut(
     }
   }
 
+  if (brandRun && !(await brandEndCard(id, brandRun))) return brandChanged();
   const serveUrl = `${serveFilePathUrl(outputPath)}`;
   await upsertAsset({
     projectId: id, type: 'final_video', name: '最终成片',
-    data: { duration: result.totalDuration, hasBgm: result.hasMusic, hasVoiceover: result.hasVoiceover, audible: !!(result.hasMusic || result.hasVoiceover), aspect, width: w, height: h, recomposed: true, hookCard: hookAppended, endCard: cardAppended },
+    data: { ...brandInfo, duration: result.totalDuration, hasBgm: result.hasMusic, hasVoiceover: result.hasVoiceover, audible: !!(result.hasMusic || result.hasVoiceover), aspect, width: w, height: h, recomposed: true, hookCard: hookAppended, endCard: cardAppended },
     mediaUrls: [serveUrl], persistentUrl: serveUrl,
   });
 
-  return NextResponse.json({ ok: true, finalVideoUrl: serveUrl, aspect, width: w, height: h, clips: clips.length, voiceover: voiceoverClips.length, voiceoverDropped, musicDropped,
+  return NextResponse.json({ ...brandInfo, ok: true, finalVideoUrl: serveUrl, aspect, width: w, height: h, clips: clips.length, voiceover: voiceoverClips.length, voiceoverDropped, musicDropped,
       scriptFellBackFrom,   // v12.381:请求了某语种却只有中文稿时如实告知
       voiceoverFailed: voiceoverFailed.length ? voiceoverFailed : undefined, hookCard: hookAppended, endCard: cardAppended, variants: variants.length > 0 ? variants : undefined });
 }

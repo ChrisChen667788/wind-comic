@@ -1054,6 +1054,33 @@ async function main() {
     console.log('OK rights registration concurrency, expiry, privacy, replacement and cascade');
   }
   {
+    const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
+    const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
+    const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const {readBrands,saveBrand,brandEndCard}=requireLocal('./lib/repos/brand-kits.ts');
+    const {id}=await createProject({userId:u.id,title:'brand kit'});
+    for(const name of ['mark','font']){
+      await createAsset({projectId:id,type:'prop',name,mediaUrls:['https://example.invalid/'+name+'.png']});
+    }
+    const rights=async()=>(await projectRights(id,'commercial')).rows;
+    for(const row of await rights())assert.equal(await setRights(id,{...row,source:'Studio',scope:'commercial',expires:''}),200);
+    const [mark,license]=await rights();
+    const spec={client:'studio',brand:'one',product:'pack',color:'#998877',font:'example',revision:0,mark,license};
+    const initial=await Promise.all([saveBrand(id,spec),saveBrand(id,spec)]);
+    assert.equal(initial.filter(Boolean).length,1);
+    const pick=initial.find(Boolean);
+    assert.deepEqual(await brandEndCard(id,pick),{title:'one',slogan:'pack',accentColor:'#998877'});
+    const updated=await Promise.all(['#123123','#321321'].map(color=>saveBrand(id,{...spec,...pick,color})));
+    assert.equal(updated.filter(Boolean).length,1);
+    assert.equal(await brandEndCard(id,pick),null);
+    assert.equal(await setRights(id,{...license,source:'Studio',expires:'2000-01-01'}),200);
+    assert.equal((await readBrands(id)).kits[0].ready,false);
+    assert.equal(await brandEndCard(id,updated.find(Boolean)),null);
+    assert(await deleteProjectCascade(id,u.id));
+    assert.equal(await db.get('SELECT kit_id FROM project_brand_kits WHERE project_id=?',[id]),null);
+    console.log('OK brand kit version, concurrent updates, expiry and cascade');
+  }
+  {
     const {createProject,deleteProjectCascade} = requireLocal('./lib/repos/project-repo.ts');
     const {createAsset} = requireLocal('./lib/repos/asset-repo.ts');
     const {recastPreview,recast} = requireLocal('./lib/repos/recast.ts');

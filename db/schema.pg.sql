@@ -304,6 +304,13 @@ CREATE TABLE IF NOT EXISTS project_assets (
   created_at TEXT NOT NULL,
   updated_at TEXT NOT NULL, confirmed INTEGER DEFAULT 0, persistent_url TEXT, stale INTEGER NOT NULL DEFAULT 0, video_transfer TEXT
 );
+CREATE TABLE IF NOT EXISTS project_brand_kits (
+  project_id TEXT NOT NULL,
+  kit_id TEXT NOT NULL,
+  revision INTEGER NOT NULL,
+  spec TEXT NOT NULL,
+  PRIMARY KEY (project_id, kit_id)
+);
 CREATE TABLE IF NOT EXISTS project_board_locks (
   project_id TEXT NOT NULL,
   shot_number INTEGER NOT NULL,
@@ -904,6 +911,8 @@ ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "confirmed" INTEGER DEFAUL
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "persistent_url" TEXT;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "stale" INTEGER DEFAULT 0 NOT NULL;
 ALTER TABLE "project_assets" ADD COLUMN IF NOT EXISTS "video_transfer" TEXT;
+ALTER TABLE "project_brand_kits" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_brand_kits" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_board_locks" ADD COLUMN IF NOT EXISTS "fingerprint" TEXT;
 ALTER TABLE "project_board_locks" ADD COLUMN IF NOT EXISTS "approved" TEXT DEFAULT '[]' NOT NULL;
 ALTER TABLE "project_board_locks" ADD COLUMN IF NOT EXISTS "revision" INTEGER;

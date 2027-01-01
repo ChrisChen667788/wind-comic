@@ -362,3 +362,16 @@ describe('reviewed film deliveries', () => {
     expect((await call(id)).versions[0]).toMatchObject({ status: 'failed', error: 'OUTPUT_MISSING' });
   }, 60_000);
 });
+
+it('rejects a brand request attached to a reviewed translation before rendering', async () => {
+  const id = await project();
+  const { version } = await generate(id);
+  const { POST: makeCut } = await import('@/app/api/projects/[id]/recompose/route');
+  const body = { language: 'en', versionId: version.id, brandKit: { id: 'draft', revision: 1 } };
+  const req = new Request('http://localhost/api/projects/' + id + '/recompose', {
+    method: 'POST', body: JSON.stringify(body),
+  });
+  expect((await makeCut(req, params(id))).status).toBe(400);
+  expect(m.voice).not.toHaveBeenCalled();
+  expect(m.compose).not.toHaveBeenCalled();
+});

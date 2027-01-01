@@ -1,3 +1,5 @@
+import { sameBrandRun } from '@/lib/brand-kits';
+import { brandEndCard } from '@/lib/repos/brand-kits';
 import { NextResponse } from 'next/server';
 import { getUserFromRequest } from '@/app/api/auth/lib';
 import { getOwnedProject } from '@/lib/repos/project-repo';
@@ -31,6 +33,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   const finals = await listAssetsByType(id, 'final_video');
   const prevUrl = finals[0]?.persistent_url || parse(finals[0]?.media_urls)?.[0] || null;
   const vData = parse(v.data);
+  const active = parse(finals[0]?.data)?.brandRun;
+  if (!sameBrandRun(active, vData?.brandRun) || !sameBrandRun(active, body?.brandRun) ||
+      (active && !(await brandEndCard(id, active)))) {
+    return NextResponse.json({message:'品牌、授权或包装批次已变更，请刷新后重新选择。'}, {status:409});
+  }
 
   await upsertAsset({
     projectId: id, type: 'final_video', name: '最终成片',

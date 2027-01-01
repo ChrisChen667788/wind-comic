@@ -115,9 +115,9 @@ export async function projectRights(
   project: string,
   purpose: RightsUse,
   editable = false,
+  db: DbExecutor = getDbDriver(),
 ): Promise<RightsReport> {
-  const db = getDbDriver(),
-    today = new Date().toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
   const stored = await db.query<Saved>(
     'SELECT ' + readFields + ' FROM project_asset_rights WHERE project_id=?',
     [project],

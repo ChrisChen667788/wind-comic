@@ -1,3 +1,5 @@
+import { brandCopy, sameBrandRun } from '@/lib/brand-kits';
+import { brandEndCard } from '@/lib/repos/brand-kits';
 /**
  * /api/projects/[id]/publish-package (v12.3.0) — 一键成片打包(阶段二十二)。
  *
@@ -40,7 +42,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     ? (distData.platforms.find((p: any) => p?.platform === platform) ?? null) : null;
 
   // 成片
-  const finalRow = await getDbDriver().get(`SELECT media_urls, persistent_url FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any;
+  const finalRow = await getDbDriver().get(`SELECT media_urls, persistent_url, data FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any;
   const finalUrls = parse(finalRow?.media_urls) || [];
   const finalVideoUrl = finalRow?.persistent_url || finalUrls[0] || null;
 
@@ -56,7 +58,6 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   });
   const coverUrl = coverChain.url;
 
-  const bundle = buildPublishPackage(spec, pack, { finalVideoUrl, coverUrl });
 
   // ═══ v12.90.0 广告工厂产物并包 ═══
   // 散落的新件一站取齐:发布文案(v12.84)/发布预检+质检健康分(v12.85/66)/A-B 变体与选胜(v12.69/88)。
@@ -66,8 +67,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const qualityReport = parse(qrRow?.data) || null;
   const preflight = qualityReport?.preflight?.find?.((p: any) => p.platform === platform) || null;
   const varRows = await getDbDriver().query(`SELECT shot_number, name, persistent_url, media_urls, data FROM project_assets WHERE project_id = ? AND type = 'ab_variant' ORDER BY shot_number ASC`, [id]) as any[];
-  const finalData = parse((await getDbDriver().get(`SELECT data FROM project_assets WHERE project_id = ? AND type = 'final_video' ORDER BY version DESC LIMIT 1`, [id]) as any)?.data);
-  const abVariants = varRows.map((v) => ({
+  const finalData = parse(finalRow?.data);
+  const brandRun = finalData?.brandRun;
+  const card = brandRun === undefined ? null : await brandEndCard(id, brandRun);
+  if (brandRun !== undefined && !card) {
+    return NextResponse.json({message:'品牌资料或授权已变动，请核对后重新制作。'}, {status:409});
+  }
+  // Covers, freeform copy and quality reports from a different cut have no brand provenance.
+  const copy = card ? brandCopy(card) : publishCopy;
+  const scopedPack: PlatformPack | null = card
+    ? { platform: spec.id, label: spec.label, titles: copy.titles, tags: [], description: '', hook: '', tips: '' }
+    : pack;
+  const bundle = buildPublishPackage(spec, scopedPack, {finalVideoUrl, coverUrl:card ? null : coverUrl});
+  const abVariants = varRows.filter(v => sameBrandRun(brandRun, parse(v.data)?.brandRun)).map((v) => ({
     variant: v.shot_number,
     hookTitle: parse(v.data)?.hookTitle || v.name,
     url: v.persistent_url || (parse(v.media_urls) || [])[0] || null,
@@ -76,12 +88,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
   return NextResponse.json({
     ...bundle,
-    hasDistributionPack: !!pack,
-    publishCopy,                                     // v12.84 标题/话题/封面题(已合规净化)
-    preflight,                                       // v12.85 该平台硬指标核对(可能 null=未预检)
-    qualityHealthScore: qualityReport?.healthScore ?? null, // v12.66 质检健康分
+    ...(brandRun ? {brandRun} : {}),
+    hasDistributionPack: !card && !!pack,
+    publishCopy: copy,                                     // v12.84 标题/话题/封面题(已合规净化)
+    preflight: card ? null : preflight,                                       // v12.85 该平台硬指标核对(可能 null=未预检)
+    qualityHealthScore: card ? null : qualityReport?.healthScore ?? null, // v12.66 质检健康分
     abVariants,                                      // v12.69/88 变体清单 + 谁被选胜
-    coverSource: coverChain.source,                  // v12.114 封面来源(chosen/anytext/candidate)
+    coverSource: card ? null : coverChain.source,                  // v12.114 封面来源(chosen/anytext/candidate)
     // 让前端一键导出该平台 aspect 成片(带平台字幕样式)
     exportHint: { endpoint: `/api/projects/${id}/export-platform`, method: 'POST', body: { aspect: spec.aspect, subtitlePlatform: 'default' } },
   });

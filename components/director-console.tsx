@@ -10,6 +10,8 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
  */
 
 import { useState } from 'react';
+import { BrandKitPanel, type BrandChoice } from './project/brand-kit-panel';
+import type { BrandRun } from '@/lib/brand-kits';
 import { latestStoryboardByShot, type StoryboardRowLike } from '@/lib/storyboard-latest';
 
 /** v12.356:导演评审结论(与 director-review 的 `review` 事件同形)。 */
@@ -85,6 +87,8 @@ export function DirectorConsole({
   const [rerunning, setRerunning] = useState<StageId | null>(null);
   const [rerunMsg, setRerunMsg] = useState('');
   // v12.100:一键广告包装车间(hook 弹药→变体+双卡→文案→并包)
+  const [brandChoice, pickBrand] = useState<BrandChoice>();
+  const activeBrand = brandChoice?.project === projectId ? brandChoice : undefined;
   const [workshopBusy, setWorkshopBusy] = useState(false);
   const [workshopMsg, setWorkshopMsg] = useState('');
   // v12.470:出片画幅可选,默认跟随项目。原来写死 9:16 —— 16:9 项目点一下,正式成片就被裁成竖屏
@@ -95,6 +99,7 @@ export function DirectorConsole({
     : null;
   // v12.116:包装结果结构化面板(变体可点/健康分/文案标题),不再只有一行文本
   const [workshopResult, setWorkshopResult] = useState<{
+    brandRun?: BrandRun;
     finalVideoUrl?: string | null;
     variants: Array<{ variant: number; hookTitle?: string; url: string | null; chosen?: boolean }>;
     title?: string;
@@ -138,7 +143,7 @@ export function DirectorConsole({
     try {
       const res = await fetch(`/api/projects/${projectId}/ab-variant/choose`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ variant }),
+        body: JSON.stringify({ variant, ...(workshopResult?.brandRun ? {brandRun: workshopResult.brandRun} : {}) }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.message || '选定失败');
@@ -158,11 +163,13 @@ export function DirectorConsole({
 
   const doWorkshop = async () => {
     if (!projectId || workshopBusy) return;
+    setWorkshopResult(null);
     setWorkshopBusy(true); setWorkshopMsg('包装中…(hook→变体→文案→并包,约 1-3 分钟)');
     try {
       const res = await fetch(`/api/projects/${projectId}/ad-workshop`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ platform: 'douyin', ...(workshopAspect ? { aspect: workshopAspect } : {}) }),
+        body: JSON.stringify({ platform: 'douyin', ...(workshopAspect ? { aspect: workshopAspect } : {}),
+          ...(activeBrand ? {brandKit: { id: activeBrand.id, revision: activeBrand.revision }} : {}) }),
       });
       const d = await res.json();
       if (!res.ok) throw new Error(d.message || '包装失败');
@@ -175,6 +182,7 @@ export function DirectorConsole({
         `${st.package?.ok ? ' · 并包✓' : ' · 并包✗'}`,
       );
       setWorkshopResult({
+        brandRun: st.recompose?.brandRun,
         finalVideoUrl: st.recompose?.finalVideoUrl || null,
         variants: Array.isArray(st.package?.abVariants) ? st.package.abVariants : [],
         title: st.publishCopy?.copy?.titles?.[0] || '',
@@ -302,6 +310,9 @@ export function DirectorConsole({
                 <option value="">{uiFormat('projectAspect')}{projectTier ? `(${projectTier})` : ''}</option>
                 {PROJECT_ASPECTS.map((a) => <option key={a} value={a}>{uiFormat(ASPECT_LABEL[a])}</option>)}
               </select>
+              <BrandKitPanel key={'brand-' + projectId} projectId={projectId} choice={activeBrand}
+                disabled={workshopBusy || choosingVariant !== null}
+                choose={option => {pickBrand(option); setWorkshopResult(null); setWorkshopMsg('');}} />
               <button
                 onClick={doWorkshop}
                 disabled={workshopBusy}

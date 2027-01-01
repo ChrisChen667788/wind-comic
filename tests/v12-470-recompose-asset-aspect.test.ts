@@ -16,6 +16,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest';
 
 const h = vi.hoisted(() => ({
   uid: 'u-v12470',
+  brandCards: [] as Array<{ title?: string; slogan?: string; accentColor?: string }>,
   composed: [] as Array<{ aspect?: string; clips: number }>,
   cards: [] as Array<{ w: number; h: number }>,
   images: [] as Array<{ prompt: string; aspectRatio?: string; sref?: string }>,
@@ -42,7 +43,7 @@ vi.mock('@/services/video-composer', async (importOriginal) => {
       h.composed.push({ aspect: opts.aspect, clips: opts.clips.length });
       return { outputPath: '/tmp/qf-v12470-final.mp4', totalDuration: 8, hasMusic: false, hasVoiceover: false, renderedTransitions: [] };
     },
-    appendEndCard: async (p: string, o: { w: number; h: number }) => { h.cards.push({ w: o.w, h: o.h }); return { outputPath: p, appended: true }; },
+    appendEndCard: async (p: string, o: { w: number; h: number; accentColor?: string }) => { h.brandCards.push(o); h.cards.push({ w: o.w, h: o.h }); return { outputPath: p, appended: true }; },
     prependHookCard: async (p: string, o: { w: number; h: number }) => { h.cards.push({ w: o.w, h: o.h }); return { outputPath: p, appended: true }; },
   };
 });
@@ -95,7 +96,7 @@ beforeAll(async () => {
   projects['9:16'] = await seedProject('9:16');
   projects['16:9'] = await seedProject('16:9');
 });
-beforeEach(() => { h.composed.length = 0; h.cards.length = 0; h.images.length = 0; });
+beforeEach(() => { h.brandCards.length = 0; h.composed.length = 0; h.cards.length = 0; h.images.length = 0; });
 
 const jsonReq = (url: string, body: unknown) => new Request(url, {
   method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
@@ -147,7 +148,7 @@ describe('v12.470 · 重合成成片按项目画幅', () => {
 
     it('请求里的画幅认不出(空串 / 非比例)→ 按项目画幅,不再落到 16:9', async () => {
       for (const bad of ['', 'vertical', 916]) {
-        h.composed.length = 0;
+        h.brandCards.length = 0; h.composed.length = 0;
         await recompose(pid(), { aspect: bad });
         expect(h.composed[0].aspect, `aspect=${JSON.stringify(bad)}`).toBe(aspect);
       }
@@ -166,13 +167,17 @@ describe('v12.470 · 重合成成片按项目画幅', () => {
 
 describe('v12.470 · 广告包装车间:画幅可选,不选就跟随项目(原写死 9:16)', () => {
   /** ad-workshop 经 fetch 打本站接口:recompose 转给真路由,其余三步给个空壳 */
-  async function workshop(pid: string, body: unknown) {
+  async function workshop(pid: string, body: unknown, realPackage = false) {
     const recomposeRoute = await import('@/app/api/projects/[id]/recompose/route');
     const sent: Array<Record<string, unknown>> = [];
     vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).endsWith(`/api/projects/${pid}/recompose`)) {
         sent.push(JSON.parse(String(init?.body || '{}')));
         return recomposeRoute.POST(jsonReq(String(url), JSON.parse(String(init?.body || '{}'))), params(pid));
+      }
+      if (realPackage && String(url).includes('/publish-package?')) {
+        const pkg = await import('@/app/api/projects/[id]/publish-package/route');
+        return pkg.GET(new Request(url), params(pid));
       }
       const stub = String(url).includes('hook-ideas') ? { ok: true, hooks: ['钩子一', '钩子二'] } : { ok: true };
       return new Response(JSON.stringify(stub), { status: 200, headers: { 'Content-Type': 'application/json' } });
@@ -185,6 +190,29 @@ describe('v12.470 · 广告包装车间:画幅可选,不选就跟随项目(原�
       vi.unstubAllGlobals();
     }
   }
+
+  it('用同一份品牌登记制作主片与两个候选的片尾，合成与交付读取相同批次', async () => {
+    const pid = await seedProject('9:16');
+    const { projectRights, setRights } = await import('@/lib/repos/asset-rights');
+    const { saveBrand } = await import('@/lib/repos/brand-kits');
+    const rights = async () => (await projectRights(pid, 'commercial')).rows.filter(r => r.kind === 'prop');
+    for (const name of ['商标', '字体授权']) {
+      await createAsset({ projectId: pid, type: 'prop', name, mediaUrls: ['https://example.invalid/' + name + '.png'] });
+    }
+    for (const row of await rights()) {
+      expect(await setRights(pid, {...row, source: '自有', scope: 'commercial', expires: ''})).toBe(200);
+    }
+    const [mark, license] = await rights();
+    const brandKit = await saveBrand(pid, {client:'山原',brand:'南桥',product:'焙茶',color:'#2D7469',font:'样例字体',mark,license,revision:0});
+    expect(brandKit).toBeTruthy();
+    const {json} = await workshop(pid,{brandKit, endCard:{title:'不得覆盖'}}, true);
+    expect(json.steps?.recompose?.brandRun, JSON.stringify(json)).toMatchObject(brandKit as object);
+    expect(json.steps.package.abVariants).toHaveLength(2);
+    expect(h.brandCards).toHaveLength(3);
+    for (const card of h.brandCards) {
+      expect(card).toMatchObject({title:'南桥',slogan:'焙茶',accentColor:'#2D7469'});
+    }
+  });
 
   describe.each(ASPECTS)('%s 项目', (aspect) => {
     it('不选画幅(导演控制台默认「跟随项目」)→ 按项目画幅包装,结果里回报实际画幅', async () => {

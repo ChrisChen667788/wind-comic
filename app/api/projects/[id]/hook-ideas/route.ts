@@ -8,6 +8,7 @@ import { listAssetsByType } from '@/lib/repos/asset-repo';
 import { buildHookIdeasPrompt, parseHookIdeas } from '@/lib/publish-copy';
 import { callLLMWithFallback } from '@/lib/llm-client';
 
+import { brandEndCard } from '@/lib/repos/brand-kits';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -29,9 +30,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
   // issue #2:Hook 烧进片头卡给观众看,跟项目的剧本语言走;请求里显式给了认得的语言就用它
   const body = await request.json().catch(() => ({} as any));
   const language = matchLanguage(body?.language) ?? parseStoredLanguage(await getProjectLanguage(id));
-  if (!plan.genre && !script.synopsis) return NextResponse.json({ message: '项目缺 plan/script' }, { status: 422 });
+  const card = body?.brandKit === undefined ? null : await brandEndCard(id, body.brandKit);
+  if (body?.brandKit !== undefined && !card) return NextResponse.json({message:'品牌资料已变动。'}, {status:409});
+  if (!card && !plan.genre && !script.synopsis) return NextResponse.json({ message: '项目缺 plan/script' }, { status: 422 });
 
-  const { system, user } = buildHookIdeasPrompt({ idea: script.title || plan.title, genre: plan.genre, synopsis: script.synopsis, language });
+  const { system, user } = buildHookIdeasPrompt(card
+    ? { idea:card.title, synopsis:card.slogan, language }
+    : { idea: script.title || plan.title, genre: plan.genre, synopsis: script.synopsis, language });
   const r = await callLLMWithFallback({ system, user, useCreative: false, jsonMode: true, maxTokens: 300, timeoutMs: 60_000 });
   if (!r.ok || !r.content) return NextResponse.json({ message: `LLM 失败: ${(r.error || '').slice(0, 120)}` }, { status: 502 });
 
