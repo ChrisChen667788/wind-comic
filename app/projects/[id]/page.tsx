@@ -74,6 +74,7 @@ import { ItineraryPanel } from '@/components/project/itinerary';
 import { ClimatePanel } from '@/components/project/climate-review';
 import { HistoricalSources } from '@/components/project/historical-sources';
 import { FilmingPermits } from '@/components/project/filming-permits';
+import { CommandSearch } from '@/components/dashboard/command-search';
 import { useShotPosition } from '@/hooks/use-shot-position';
 import { DocumentaryArchive } from '@/components/project/documentary-archive';
 import { DocumentaryReview } from '@/components/project/documentary-review';
@@ -145,6 +146,29 @@ export default function ProjectDetailPage() {
     node?.focus({ preventScroll: true });
     node?.scrollIntoView({ block: 'start' });
   }, [activeTab, loading, id]);
+  // A result in this project should move focus without reloading an in-progress edit.
+  useEffect(() => {
+    if (loading || revoked || project?.id !== id) return;
+    const jump = () => {
+      const hash=window.location.hash;
+      if (hash.startsWith('#cast-')) {
+        let target: string;
+        try { target=decodeURIComponent(hash.slice(6)); } catch { return; }
+        if (project.assets?.some((a:any)=>a.type==='character' && a.id===target)) {
+          setActiveTab('characters');
+          setJumpAsset({project:id,target});
+        }
+      } else if (/^#series-shot-[1-9]\d*$/.test(hash)) {
+        setActiveTab('script');
+        const node=document.getElementById(hash.slice(1));
+        node?.focus({preventScroll:true});
+        node?.scrollIntoView({block:'center'});
+      }
+    };
+    if (location.hash.startsWith('#cast-')) jump();
+    window.addEventListener('hashchange',jump);
+    return ()=>window.removeEventListener('hashchange',jump);
+  }, [id,loading,revoked,project?.id]);
   // The script is loaded after navigation. Native anchor scrolling may have already run.
   useEffect(() => {
     if (loading || activeTab !== 'script') return;
@@ -521,6 +545,7 @@ export default function ProjectDetailPage() {
             <Link href="/dashboard/projects" className="cinema-btn-ghost cinema-btn !p-2">
               <ArrowLeft className="w-4 h-4" />
             </Link>
+            {user && <CommandSearch key={user.id} compact />}
             <div className="min-w-0">
               <div className="flex items-center gap-2 mb-0.5">
                 <span className="cinema-eyebrow">PROJECT</span>

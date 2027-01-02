@@ -88,6 +88,19 @@ export default function JobsPage() {
     return () => clearInterval(t);
   }, [refresh]);
 
+  useEffect(()=>{
+    if (!jobs.length) return;
+    function jump(){
+      if(!/^#job-[a-zA-Z0-9_-]+$/.test(location.hash))return;
+      const row=document.getElementById(location.hash.slice(1));
+      row?.focus({preventScroll:true});
+      row?.scrollIntoView({block:'center'});
+    }
+    jump();
+    window.addEventListener('hashchange',jump);
+    return ()=>window.removeEventListener('hashchange',jump);
+  },[jobs.length>0]);
+
   const retry = async (job: JobItem) => {
     if (retrying || !job.recovery?.retry || !window.confirm('已核对上游尚未受理、限制已解除且预算充足？重新排队可能计费。')) return;
     setRetrying(job.id);
@@ -152,7 +165,7 @@ export default function JobsPage() {
           {jobs.map((j) => {
             const meta = STATE_META[j.state];
             return (
-              <div key={j.id} className="rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
+              <div key={j.id} id={'job-'+j.id} tabIndex={-1} className="target:ring-2 target:ring-amber-200 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
                 <div className="flex items-center gap-3 flex-wrap">
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.cls}`}>{meta.label}</span>
                   <span className="text-[11px] text-white/60 font-mono">{j.id}</span>

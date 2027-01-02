@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/components/auth-provider';
 import { WorkbenchLabel } from '@/hooks/use-workbench-text';
+import { CommandSearch } from '@/components/dashboard/command-search';
 import { Sidebar } from '@/components/sidebar';
 import { ApiQuotaBanner } from '@/components/dashboard/api-quota-banner';
 import { NotificationBell } from '@/components/collab/notification-bell';
@@ -50,7 +51,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {/* v2.17 P0.3: API 配额告警 banner — 任意上游配额耗尽 / 上游饱和时可见 */}
         <ApiQuotaBanner />
         {/* v3.0 P0.1: 通知 bell — 浮在右上角, dashboard 任意页都可见 */}
-        <div className="absolute top-4 right-5 z-30">
+        <div className="absolute top-4 right-5 z-30 flex items-center gap-1">
+          <CommandSearch key={user.id}/>
           <NotificationBell />
         </div>
         <div className="relative z-10 p-5 lg:p-7">

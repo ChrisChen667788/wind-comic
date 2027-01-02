@@ -1355,6 +1355,11 @@ async function main() {
 
 
 
+      const {searchWorkbench}=requireLocal('./lib/repos/workbench-find.ts');
+      const found=await searchWorkbench(u.id,'Stone arches',0);
+      assert(found.items.some(item=>item.href==='/projects/'+id+'#series-shot-1'));
+      assert(!JSON.stringify(found).includes('Stone arches'));
+      console.log('OK workbench find on a primary script without leaking dialogue');
       assert(await deleteProjectCascade(id,u.id));
       assert.equal((await readLocations(id,false)).cards.length,0);
       console.log('OK location namesakes, project scope, conflicting edits, source and cascade');
