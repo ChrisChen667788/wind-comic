@@ -812,6 +812,23 @@ MOCK_ENGINES=1
 
 10. APP_URL（无 NEXT_PUBLIC_ 前缀）和 NEXT_PUBLIC_APP_URL 是两个不同变量：前者用于 mock provider 内部拼 URL，后者用于 Stripe 回调，生产部署时两者通常应该设成相同的域名值。
 
+### 备份数据库和本地媒体
+
+运行服务的同一环境中，准备好独立、仅管理员可访问的备份卷。备份含账号、项目记录、用户素材和文件名，**不要上传到公共仓库**。使用加密卷并单独保管凭据。以下路径仅为示例，目录须已存在并可写。容器需额外挂载仓库以外的目标目录。
+
+```sh
+npm run backup:local -- create /mnt/backup
+# 使用上一步返回的 directory 作为实际子目录名
+npm run backup:local -- verify /mnt/backup/wc-snapshot-示例
+npm run backup:local -- stage /mnt/backup/wc-snapshot-示例 /mnt/rehearsal
+```
+
+1. SQLite 通过在线备份读取 `data/qfmj.db`，包含已提交的 WAL 记录。PostgreSQL 需要与服务端匹配的 `pg_dump`、既有的 `DATABASE_URL` 和 `DB_DRIVER=pg`。运行镜像可能没有 PostgreSQL 客户端，请在有该工具且可读取相同数据卷的受控环境中执行。数据库参数不写入命令行。自定义 TLS 证书环境须另做连通性验证。
+2. 本地媒体范围为 `composed`、`exports`、`media`、`storage/assets`、`covers`、`cutouts`、`fonts`。只复制普通文件，拒绝链接、异常路径和过大清单。跳过写入中的导出暂存目录。数据库快照前后比较文件清单、大小、设备、文件编号和纳秒时间。遇到变化最多尝试 3 次。频繁变更或挂载卷无法可靠标识文件时请停写后备份。
+3. 成功目录包含私有清单 `manifest.json`、清单摘要和不带路径的 `report.html` 结果页。中断遗留的 `.wc-partial-*` 不可用于恢复。摘要用于检查损坏，不能证明备份来自可信来源。只在隔离环境内打开自己生成的可信备份。
+4. `stage` 重新核对并展开到全新子目录，不写入当前实例。SQLite 可将该目录挂到隔离实例的 `data`。PG 的 `wind.pgdump` 需使用匹配版本的 `pg_restore --no-owner --no-privileges --exit-on-error` 单独还原到新建空库，再挂载媒体。禁用外部任务，核对记录与媒体后才能判断恢复成功。
+5. 这份备份不含对象存储、外部地址、环境文件、服务设置和媒体复核记录。对象存储模式会停止本地备份。请另存配置和密钥。需要保留原机隔离标记时，请停服后完整备份专用数据卷。
+
 ### 只读预览本机媒体清理
 
 服务启动后，在同一网络命名空间运行 `npm run media:preview`。运行脚本的终端需通过环境变量提供与服务一致的 `CRON_SECRET` 和端口 `PORT`（默认 3000）。请勿把凭据写进 URL、命令行参数或仓库。

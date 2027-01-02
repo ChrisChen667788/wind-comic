@@ -22,3 +22,9 @@ playwright-report
 data/.provider-settings/
 
 data/.media-review/
+
+wc-snapshot-*/
+wc-restore-*/
+.wc-check-*/
+.wc-partial-*/
+*.pgdump
