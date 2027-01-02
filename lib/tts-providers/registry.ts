@@ -13,9 +13,13 @@ import type {
 } from './types';
 import { isProviderHealthy, markProviderDownIfFatal } from '../provider-health-cache';
 
+import { readyForChain } from '../plugin-contract';
+import { discoverPlugins, stagePlugin } from '../plugin-discovery';
+
 const providers = new Map<string, TTSProvider>();
 
 export function registerTTSProvider(p: TTSProvider): void {
+  if (stagePlugin('tts', p)) return;
   if (!p || !p.id || typeof p.generate !== 'function') {
     throw new Error('[TTSProviders] register: missing required fields (id / generate)');
   }
@@ -49,13 +53,13 @@ export function getTTSProvider(id: string): TTSProvider | undefined {
 /** v12.7.0: 是否至少有一个可用 TTS provider(供 orchestrator 判断要不要走配音路径)。 */
 export function ttsEngineConfigured(): boolean {
   return [...providers.values()].some((p) => {
-    try { return p.available(); } catch { return false; }
+    return readyForChain('tts', p);
   });
 }
 
 export function selectProviders(input: TTSSelectInput): TTSProvider[] {
   let chain = listTTSProviders().filter((p) => {
-    if (!p.available()) return false;
+    if (!readyForChain('tts', p)) return false;
     if (!isProviderHealthy(p.id)) return false; // v12.8.0: 软熔断 —— 冷却中的 provider 跳过
     if (input.requiresEmotion && !p.supportsEmotion) return false;
     if (input.requiresCloning && !p.supportsCloning) return false;
@@ -122,31 +126,5 @@ export async function dispatchTTSGenerate(
 }
 
 export async function autoDiscoverProviders(dir: string): Promise<number> {
-  if (typeof window !== 'undefined') {
-    console.warn('[TTSProviders] autoDiscoverProviders called in browser — skipping');
-    return 0;
-  }
-  let imported = 0;
-  try {
-    const { readdirSync, statSync } = await import('fs');
-    const { resolve, join } = await import('path');
-    const abs = resolve(dir);
-    const before = providers.size;
-    const entries = readdirSync(abs).filter((f) =>
-      /\.(mjs|js|cjs|ts)$/i.test(f) && !f.endsWith('.d.ts'),
-    );
-    for (const f of entries) {
-      const full = join(abs, f);
-      if (!statSync(full).isFile()) continue;
-      try {
-        await import(full);
-      } catch (e) {
-        console.warn(`[TTSProviders] auto-import failed for ${f}:`, e instanceof Error ? e.message : e);
-      }
-    }
-    imported = providers.size - before;
-  } catch (e) {
-    console.warn(`[TTSProviders] autoDiscoverProviders("${dir}") failed:`, e instanceof Error ? e.message : e);
-  }
-  return imported;
+  return discoverPlugins(dir, 'tts', providers);
 }

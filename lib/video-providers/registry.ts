@@ -17,9 +17,13 @@ import type {
 import { isProviderHealthy, markProviderDownIfFatal } from '../provider-health-cache';
 import { toPlainPrompt } from '../midjourney-params';
 
+import { readyForChain } from '../plugin-contract';
+import { discoverPlugins, stagePlugin } from '../plugin-discovery';
+
 const providers = new Map<string, VideoProvider>();
 
 export function registerVideoProvider(p: VideoProvider): void {
+  if (stagePlugin('video', p)) return;
   if (!p || !p.id || typeof p.generate !== 'function') {
     throw new Error('[VideoProviders] register: missing required fields (id / generate)');
   }
@@ -64,7 +68,7 @@ export function selectProviders(input: VideoSelectInput): VideoProvider[] {
   const want = input.durationSec;
 
   let chain = listVideoProviders().filter((p) => {
-    if (!p.available()) return false;
+    if (!readyForChain('video', p)) return false;
     if (!isProviderHealthy(p.id)) return false; // v12.8.0: 软熔断 —— 冷却中的 provider 跳过
     if (wantI2V && !p.supportsImage2Video) return false;
     if (wantT2V && !p.supportsText2Video) return false;
@@ -125,7 +129,7 @@ export interface EmptyChainDiagnosis {
 export function diagnoseEmptyChain(input: VideoSelectInput): EmptyChainDiagnosis {
   const all = listVideoProviders();
   const avail = all.filter((p) => {
-    try { return p.available(); } catch { return false; }
+    return readyForChain('video', p);
   });
 
   // 把「时长」这一条摘掉再选一次 —— 若这样就有了,那时长就是唯一原因
@@ -320,31 +324,5 @@ async function runChain(
  * 配合 hybrid-orchestrator constructor 末尾 fire-and-forget 即可.
  */
 export async function autoDiscoverProviders(dir: string): Promise<number> {
-  if (typeof window !== 'undefined') {
-    console.warn('[VideoProviders] autoDiscoverProviders called in browser — skipping');
-    return 0;
-  }
-  let imported = 0;
-  try {
-    const { readdirSync, statSync } = await import('fs');
-    const { resolve, join } = await import('path');
-    const abs = resolve(dir);
-    const before = providers.size;
-    const entries = readdirSync(abs).filter((f) =>
-      /\.(mjs|js|cjs|ts)$/i.test(f) && !f.endsWith('.d.ts'),
-    );
-    for (const f of entries) {
-      const full = join(abs, f);
-      if (!statSync(full).isFile()) continue;
-      try {
-        await import(full);
-      } catch (e) {
-        console.warn(`[VideoProviders] auto-import failed for ${f}:`, e instanceof Error ? e.message : e);
-      }
-    }
-    imported = providers.size - before;
-  } catch (e) {
-    console.warn(`[VideoProviders] autoDiscoverProviders("${dir}") failed:`, e instanceof Error ? e.message : e);
-  }
-  return imported;
+  return discoverPlugins(dir, 'video', providers);
 }

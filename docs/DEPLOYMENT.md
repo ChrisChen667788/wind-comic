@@ -586,7 +586,7 @@ fallbackApiKey  = LLM_FALLBACK_API_KEY || MINIMAX_API_KEY
 | `JIMENG_REGION` | 可选 | `cn-north-1` | 即梦服务区域 |
 | `JIMENG_SERVICE` | 可选 | `cv` | 即梦服务名称 |
 | `BANANA_API_KEY` | 可选 | — | MJ 聚合网关旧版别名（向后兼容，脚本中读取） |
-| `IMAGE_PROVIDERS_DIR` | 可选 | — | 自定义图像提供商插件目录路径（热加载 .ts/.js 文件） |
+| `IMAGE_PROVIDERS_DIR` | 可选 | — | [自定义图像插件目录](plugin-compatibility.md)（.js / .mjs / .cjs） |
 
 ## 模块三：视频生成
 

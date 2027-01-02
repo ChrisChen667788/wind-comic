@@ -7,9 +7,13 @@
  */
 import type { LipSyncProvider, LipSyncSelectInput, LipSyncGenerateInput, LipSyncGenerateResult } from './types';
 
+import { readyForChain } from '../plugin-contract';
+import { stagePlugin } from '../plugin-discovery';
+
 const providers = new Map<string, LipSyncProvider>();
 
 export function registerLipSyncProvider(p: LipSyncProvider): void {
+  if (stagePlugin('lipsync', p)) return;
   if (!p || !p.id || typeof p.generate !== 'function') {
     throw new Error('[LipSyncProviders] register: missing required fields (id / generate)');
   }
@@ -38,7 +42,7 @@ export function lipSyncEngineConfigured(): boolean {
 }
 
 function safeAvailable(p: LipSyncProvider): boolean {
-  try { return p.available(); } catch { return false; }
+  return readyForChain('lipsync', p);
 }
 
 /** 过滤(available + 视频底板能力)+ 排序(prefer 顶头 → priority 升序)。 */

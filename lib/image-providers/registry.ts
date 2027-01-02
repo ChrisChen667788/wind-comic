@@ -16,12 +16,16 @@ import type { ImageProvider, SelectInput, ImageGenerateInput, ImageGenerateResul
 import { isProviderHealthy, markProviderDownIfFatal } from '../provider-health-cache';
 import { toPlainPrompt } from '../midjourney-params';
 
+import { readyForChain } from '../plugin-contract';
+import { discoverPlugins, stagePlugin } from '../plugin-discovery';
+
 const providers = new Map<string, ImageProvider>();
 
 /**
  * 注册一个 provider. 同 id 重复注册 = 覆盖 (允许 reload).
  */
 export function registerImageProvider(p: ImageProvider): void {
+  if (stagePlugin('image', p)) return;
   if (!p.id || !p.generate) throw new Error('provider must have id + generate()');
   providers.set(p.id, p);
   if (process.env.NODE_ENV !== 'test') {
@@ -58,9 +62,11 @@ export function selectProviders(input: SelectInput,
   const all = Array.from(providers.values());
   const filtered = all.filter((p) => {
     if (input.exclude?.has(p.id)) return false;
-    if (!p.available()) return false;
+    if (!readyForChain('image', p)) return false;
     if (!isProviderHealthy(p.id)) return false; // v12.8.0: 软熔断 —— 冷却中的 provider 跳过
-    if (refs && p.acceptsReferenceSet && !p.acceptsReferenceSet(refs)) return false;
+    try {
+      if (refs && p.acceptsReferenceSet && p.acceptsReferenceSet(refs) !== true) return false;
+    } catch { return false; }
     if (input.refCount > p.maxRefImages) return false;
     // v12.371:下界。少了它,0 参考图的场景生成会先白试一次 multi-ref 再必然失败。
     if (input.refCount < (p.minRefImages ?? 0)) return false;
@@ -159,23 +165,5 @@ export async function dispatchImageGenerate(
  * 不在 client / browser bundle 跑 — 需要 fs/path. 调用方负责 SSR/server-only.
  */
 export async function autoDiscoverProviders(dir: string): Promise<number> {
-  if (typeof window !== 'undefined') return 0;
-  const fs = await import('fs');
-  const path = await import('path');
-  const url = await import('url');
-  if (!fs.existsSync(dir)) return 0;
-  const files = fs.readdirSync(dir).filter((f) => /\.(mjs|js|cjs)$/.test(f));
-  let loaded = 0;
-  for (const f of files) {
-    try {
-      const abs = path.resolve(dir, f);
-      // dynamic import — 在 ESM 环境用 file:// URL
-      const fileUrl = url.pathToFileURL(abs).href;
-      await import(fileUrl);
-      loaded++;
-    } catch (e) {
-      console.warn(`[ImageProviders] auto-discover failed for ${f}:`, e instanceof Error ? e.message : e);
-    }
-  }
-  return loaded;
+  return discoverPlugins(dir, 'image', providers);
 }

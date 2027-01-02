@@ -14,6 +14,8 @@
 
 ## 环境变量
 
+安装目录模块之前，请阅读[插件兼容检查](plugin-compatibility.md)，同时核对配套声明、权限、单价、覆盖测试和同名冲突。
+
 ```bash
 # 切换 mode
 PLUGIN_CHAIN_MODE=off           # off | shadow | primary

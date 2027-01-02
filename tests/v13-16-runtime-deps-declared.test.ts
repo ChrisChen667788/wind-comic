@@ -139,9 +139,7 @@ const DEV_ONLY: Record<string, { files: string[]; why: string }> = {
 const NON_LITERAL: Record<string, string> = {
   'lib/db-driver.ts': "变量里是 'pg'(已在 dependencies);用变量是为了不让打包器在构建期解析",
   'lib/telemetry.ts': '@sentry/nextjs:可选、未声明;只在配了 SENTRY_DSN 时加载,失败被 .catch 兜住',
-  'lib/image-providers/registry.ts': '用户放在本地的插件文件(file:// URL),不是 npm 包',
-  'lib/tts-providers/registry.ts': '用户放在本地的插件文件,不是 npm 包',
-  'lib/video-providers/registry.ts': '用户放在本地的插件文件,不是 npm 包',
+  'lib/plugin-discovery.ts': '图像、语音和视频注册表共用本地目录扫描，仅从普通文件的 file URL 加载',
 };
 
 const declared = new Set([...Object.keys(PKG.dependencies ?? {}), ...Object.keys(PKG.optionalDependencies ?? {})]);
@@ -241,6 +239,12 @@ describe('v13.16 运行时代码 import 的包都已声明', () => {
 
   it('说明符不是字面量的动态加载只出现在登记过的文件里', () => {
     expect([...scanRuntime().nonLiteral.keys()].sort()).toEqual(Object.keys(NON_LITERAL).sort());
+    const discovery = 'lib/plugin-discovery.ts';
+    expect(scanRuntime().nonLiteral.get(discovery)).toHaveLength(1);
+    for (const kind of ['image', 'tts', 'video']) {
+      const registry = read('lib/' + kind + '-providers/registry.ts');
+      expect(registry).toContain("discoverPlugins(dir, '" + kind + "', providers)");
+    }
     expect(PKG.dependencies.pg, "lib/db-driver.ts 用变量加载 'pg',它必须已声明").toBeDefined();
   });
 });
