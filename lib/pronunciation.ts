@@ -64,3 +64,28 @@ export function readingFor(entries: Reading[]) {
     return output;
   };
 }
+
+export const readingUses = ['地名', '非遗名称', '方言段落'] as const;
+export type ApprovedReading = {
+  word: string;
+  category: (typeof readingUses)[number];
+  startMs: number;
+  endMs: number;
+};
+export type ReadingDecision = ({ action: 'confirm' } & ApprovedReading) | { action: 'unlock'; word: string };
+export function readingDecision(input: unknown): ReadingDecision | null {
+  const x = input as ReadingDecision;
+  if (!x || typeof x.word !== 'string' || !x.word.trim() || x.word.length > 48) return null;
+  if (x.action === 'unlock') return { action: 'unlock', word: x.word };
+  if (
+    x.action !== 'confirm' ||
+    !readingUses.includes(x.category) ||
+    !Number.isSafeInteger(x.startMs) ||
+    !Number.isSafeInteger(x.endMs) ||
+    x.startMs < 0 ||
+    x.endMs <= x.startMs ||
+    x.endMs > 120000
+  )
+    return null;
+  return { action: 'confirm', word: x.word, category: x.category, startMs: x.startMs, endMs: x.endMs };
+}

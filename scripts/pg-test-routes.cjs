@@ -701,6 +701,17 @@ async function main() {
       assert.equal((await fetchDictionary()).entries.length,1);
       assert.equal((await listAssetsByType(projectId,'pronunciation')).length,1);
       console.log('OK project pronunciation, protected overlapping edits');
+      const version=await fetchDictionary();
+      const decide=(action,revision)=>dictionary.PATCH(req('PATCH',{revision,decision:{action,word:'天黑',category:'方言段落',startMs:0,endMs:300}}),context);
+      const approvals=await Promise.all([decide('confirm',version.revision),decide('confirm',version.revision)]);
+      assert.deepEqual(approvals.map(r=>r.status).sort(),[200,409]);
+      const confirmed=await fetchDictionary();
+      assert.equal(confirmed.approved[0].word,'天黑');
+      assert.equal((await dictionary.POST(req('POST',{entries:[],revision:confirmed.revision}),context)).status,409);
+      assert.equal((await decide('unlock',confirmed.revision)).status,200);
+      assert.deepEqual((await fetchDictionary()).approved,[]);
+      console.log('OK pronunciation approval protects the word until explicitly unlocked');
+
       const manual = requireLocal('./app/api/projects/[id]/manual-dialogue/route.ts');
       assert.equal((await manual.POST(req('POST',{}),context)).status,422);
       const readManual = new Request('http://localhost/?shot=1',{headers:req().headers});

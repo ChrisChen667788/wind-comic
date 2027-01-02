@@ -167,3 +167,74 @@ it('retains narration subtitle cues and language while sending only the revised 
   expect(audio.subtitle[0].text).toBe(line);
   expect(audio.segments[0].text).toBe(line);
 });
+
+it('keeps a confirmed local reading through polishing and dictionary edits until an explicit unlock', async () => {
+  const { PATCH, POST, GET } = await import('@/app/api/projects/[id]/pronunciation/route');
+  const { owner, editor, reader, ctx, request, id } = setup();
+  const patch = (decision: unknown, revision: string, user = editor) =>
+    PATCH(request(user, { decision, revision }), ctx);
+  const edit = (entries: unknown, revision: string) => POST(request(owner, { entries, revision }), ctx);
+  const original = await (await edit([term], 'empty')).json();
+  const decision = { word: term.word, action: 'confirm', category: '地名', startMs: 10, endMs: 460 };
+  expect((await patch(decision, original.revision, reader)).status).toBe(403);
+  for (const wrong of [
+    { category: '其他' },
+    { word: 'unknown' },
+    { startMs: -1 },
+    { endMs: 5 },
+    { endMs: 120001 },
+    { startMs: 1.5 },
+    { endMs: '460' },
+  ]) {
+    expect((await patch({ ...decision, ...wrong }, original.revision)).status).toBe(400);
+  }
+  const saved = await (
+    await patch({ ...decision, privateFile: 'recording.wav', audio: 'private bytes' }, original.revision)
+  ).json();
+  expect(saved.approved).toEqual([{ word: term.word, category: '地名', startMs: 10, endMs: 460 }]);
+  expect((await patch(decision, original.revision)).status).toBe(409);
+  expect((await edit([], saved.revision)).status).toBe(409);
+  expect((await edit([{ ...term, reading: '别的音' }], saved.revision)).status).toBe(409);
+  const changed = await (
+    await edit(
+      [
+        { ...term, example: '舟行乐山。' },
+        { ...term, word: '其他', reading: '其他' },
+      ],
+      saved.revision,
+    )
+  ).json();
+  expect(changed.approved).toEqual(saved.approved);
+  await createAsset({
+    projectId: id,
+    type: 'script',
+    name: '剧本',
+    data: { shots: [{ shotNumber: 1, narration: '再次来到乐山。' }] },
+  });
+  const { projectReader } = await import('@/lib/repos/pronunciation');
+  expect((await projectReader(id))('再次来到乐山。')).toBe('再次来到勒山。');
+  const current = await (await GET(request(reader), ctx)).json();
+  expect(current.approved).toEqual(saved.approved);
+  const rows = await listAssetsByType(id, 'pronunciation');
+  expect(JSON.stringify(rows)).not.toMatch(/recording.wav|private bytes/);
+  const unlocked = await (await patch({ word: term.word, action: 'unlock' }, changed.revision)).json();
+  expect(unlocked.approved).toEqual([]);
+  expect((await edit([], unlocked.revision)).status).toBe(200);
+});
+it('supports a local heritage term and dialect, rejecting simultaneous approval of the same version', async () => {
+  const { PATCH, POST } = await import('@/app/api/projects/[id]/pronunciation/route');
+  const { owner, ctx, request } = setup();
+  const original = await (await POST(request(owner, { entries: [term], revision: 'empty' }), ctx)).json();
+  const checks = await Promise.all(
+    ['非遗名称', '方言段落'].map((category) =>
+      PATCH(
+        request(owner, {
+          decision: { action: 'confirm', category, word: term.word, startMs: 0, endMs: 4000 },
+          revision: original.revision,
+        }),
+        ctx,
+      ),
+    ),
+  );
+  expect(checks.map((x) => x.status).sort()).toEqual([200, 409]);
+});

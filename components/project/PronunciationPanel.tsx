@@ -1,9 +1,12 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { DialectAudition } from './dialect-audition';
+import type { ApprovedReading, ReadingDecision } from '@/lib/pronunciation';
 import { MAX_READINGS, parseReadings, readingFor, type Reading } from '@/lib/pronunciation';
 
 type Sheet = {
+  approved?: ApprovedReading[];
   edit: boolean;
   revision: string;
   entries: Reading[];
@@ -98,10 +101,39 @@ function Dictionary({ projectId }: { projectId: string }) {
         return;
       }
       if (!data?.revision || !parseReadings(data.entries)) throw Error();
-      useSheet({ ...sheet, entries: data.entries, revision: data.revision });
+      useSheet({ ...sheet, entries: data.entries, approved: data.approved ?? [], revision: data.revision });
       setMessage('已保存。下次配音生效，现有录音未更改。');
     } catch {
       setError('无法确认是否保存，请重新读取并核对。');
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function decide(decision: ReadingDecision) {
+    if (!sheet?.edit || busy || changed || latest) return;
+    setBusy(true);
+    setError('');
+    setMessage('');
+    try {
+      const response = await fetch(path, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, revision: sheet.revision }),
+      });
+      if (lostAccess(response)) return;
+      const v = await response.json();
+      if (!response.ok || !v.revision || !parseReadings(v.entries) || !Array.isArray(v.approved)) {
+        setError(v.message || '请重新读取词典。');
+        return;
+      }
+      useSheet({ ...sheet, revision: v.revision, entries: v.entries, approved: v.approved });
+      setMessage(
+        decision.action === 'confirm'
+          ? '读音已确认。原字幕和现有配音保持不变。'
+          : '已解锁。现在可以修改读音。',
+      );
+    } catch {
+      setError('未能核对保存结果，请重新读取。');
     } finally {
       setBusy(false);
     }
@@ -160,6 +192,16 @@ function Dictionary({ projectId }: { projectId: string }) {
       )}
       {sheet && (
         <>
+          {!!sheet.entries.length && (
+            <DialectAudition
+              key={sheet.revision}
+              entries={sheet.entries}
+              approved={sheet.approved ?? []}
+              editable={sheet.edit}
+              blocked={busy || changed || !!latest}
+              onDecision={decide}
+            />
+          )}
           {!draft.length && <p className="py-2">暂无词条，配音沿用原文。</p>}
           <fieldset disabled={busy || !sheet.edit || !!latest} className="min-w-0 space-y-3">
             {draft.map((row, i) => (
@@ -175,6 +217,7 @@ function Dictionary({ projectId }: { projectId: string }) {
                       className="mt-1 block w-full min-w-0 rounded-md border border-white/20 bg-black/25 px-2 py-2 text-sm text-white"
                       maxLength={maxLength}
                       value={row[key]}
+                      disabled={key !== 'example' && sheet.approved?.some((x) => x.word === row.word)}
                       placeholder={placeholder}
                       onChange={(e) =>
                         update(draft.map((r, n) => (i === n ? { ...r, [key]: e.target.value } : r)))
@@ -189,6 +232,7 @@ function Dictionary({ projectId }: { projectId: string }) {
                   <button
                     className="justify-self-start py-1 text-rose-200"
                     type="button"
+                    disabled={sheet.approved?.some((x) => x.word === row.word)}
                     onClick={() => update(draft.filter((_, n) => n !== i))}
                   >
                     移除词条 {i + 1}
