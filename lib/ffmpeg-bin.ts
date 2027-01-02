@@ -90,7 +90,7 @@ function findOnPath(tool: Tool | string): string | null {
 
 const warned = new Set<string>();
 function warnOnce(msg: string): void {
-  if (warned.has(msg)) return;
+  if (process.env.WC_QUIET_MEDIA_TOOLS === '1' || warned.has(msg)) return;
   warned.add(msg);
   console.warn(msg);
 }
@@ -241,7 +241,7 @@ export function runFfmpeg(args: string[], opts: { timeoutMs?: number } = {}): Pr
 // fluent-ffmpeg 的二进制路径是进程级全局的(模块里一个 cache 对象),在这里设一次,所有用它的模块都从这里拿。
 fluentFfmpeg.setFfmpegPath(resolveFFmpegPath());
 fluentFfmpeg.setFfprobePath(resolveFFprobePath());
-if (process.env.NODE_ENV !== 'test') {
+if (process.env.NODE_ENV !== 'test' && process.env.WC_QUIET_MEDIA_TOOLS !== '1') {
   const ff = locateFFmpeg();
   const fp = locateFFprobe();
   console.log(`[FFmpeg] Using binary: ${ff ? `${ff.path} (from ${ff.source})` : 'ffmpeg (not found)'}`);
