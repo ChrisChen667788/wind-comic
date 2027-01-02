@@ -197,6 +197,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Thumbnail loading · 按需加载分镜缩略图 | [v14.159.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.159.0) | Browse a long storyboard while loading only nearby thumbnails. |
 | Offline editing · 断线暂存译句 | [v14.160.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.160.0) | Compare edits after reconnecting and recover a recent draft without rerunning generation. |
 | Creator benchmark · 测量五条创作路径 | [v14.161.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.161.0) | Measure five workflows under matching conditions and inspect failures separately. |
+| Deployment checks · 部署预检 | [v14.162.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.162.0) | Check storage, tools and database readiness without changing the deployment. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

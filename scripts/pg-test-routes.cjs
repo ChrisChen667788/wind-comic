@@ -102,6 +102,16 @@ async function main() {
     });
   }
   {
+    const check = requireLocal('./lib/deployment-check.ts');
+    const report = await check.checkDeployment(db);
+    assert.equal(report.driver, 'postgres');
+    assert.equal(report.checks.database.state, 'ok');
+    assert.ok(!JSON.stringify(report).includes('/'));
+    const route = requireLocal('./app/api/admin/deployment/route.ts');
+    assert.equal((await route.GET(req())).status, 403);
+    console.log('OK deployment readiness uses live PostgreSQL and rejects ordinary sessions');
+  }
+  {
     const repo = requireLocal('./lib/repos/character-repo.ts');
     const role = await repo.createCharacter({userId:u.id,name:'档案',appearance:'直发',imageUrls:['fixture'],aliases:['小云']});
     const route = requireLocal('./app/api/characters/[id]/editions/route.ts');

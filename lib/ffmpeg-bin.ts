@@ -99,15 +99,23 @@ function warnOnce(msg: string): void {
  * 读一个「指定二进制」的环境变量。没设 / 空串 → null;设了但用不了 → warn 后 null。
  * 值里带路径分隔符就当路径(相对路径按 cwd),否则当 PATH 上的命令名(`FFMPEG_PATH=ffmpeg8` 也行)。
  */
-function fromEnv(name: 'FFMPEG_PATH' | 'LIPSYNC_FFMPEG_PATH' | 'FFPROBE_PATH', value: string | undefined): string | null {
+function fromEnv(name: 'FFMPEG_PATH' | 'LIPSYNC_FFMPEG_PATH' | 'FFPROBE_PATH', value: string | undefined, quiet = false): string | null {
   const raw = (value || '').trim();
   if (!raw) return null;
   const looksLikePath = raw.includes('/') || (IS_WIN && raw.includes('\\'));
   const hit = looksLikePath
     ? (isExecutableFile(path.resolve(raw)) ? path.resolve(raw) : null)
     : findOnPath(raw);
-  if (!hit) {
-    warnOnce(`[FFmpeg] ${name}=${raw} 不存在、不是文件或没有执行权限 —— 已忽略,按默认顺序继续找(见 lib/ffmpeg-bin.ts)`);
+  if (!hit && !quiet) {
+    let reason = '在 PATH 中找不到可执行文件';
+    if (looksLikePath) {
+      try {
+        reason = fs.statSync(path.resolve(raw)).isFile() ? '文件没有执行权限' : '目标不是文件';
+      } catch {
+        reason = '文件不存在或无法访问';
+      }
+    }
+    warnOnce(`[FFmpeg] ${name} 配置无效，${reason}，已按默认顺序继续查找`);
   }
   return hit;
 }
@@ -170,10 +178,10 @@ function fromSystem(tool: Tool): LocatedBinary | null {
 }
 
 /** 按解析顺序找 ffmpeg;一个都没有 → null。每次调用都重新看 env 和文件系统(几次 stat,开销可忽略)。 */
-export function locateFFmpeg(): LocatedBinary | null {
-  const env = fromEnv('FFMPEG_PATH', process.env.FFMPEG_PATH);
+export function locateFFmpeg(options?: { quiet?: boolean }): LocatedBinary | null {
+  const env = fromEnv('FFMPEG_PATH', process.env.FFMPEG_PATH, options?.quiet);
   if (env) return { path: env, source: 'FFMPEG_PATH' };
-  const legacy = fromEnv('LIPSYNC_FFMPEG_PATH', process.env.LIPSYNC_FFMPEG_PATH);
+  const legacy = fromEnv('LIPSYNC_FFMPEG_PATH', process.env.LIPSYNC_FFMPEG_PATH, options?.quiet);
   if (legacy) return { path: legacy, source: 'LIPSYNC_FFMPEG_PATH' };
   const bundled = fromFfmpegStatic();
   if (bundled) return { path: bundled, source: 'ffmpeg-static' };
@@ -181,8 +189,8 @@ export function locateFFmpeg(): LocatedBinary | null {
 }
 
 /** 按解析顺序找 ffprobe;一个都没有 → null。 */
-export function locateFFprobe(): LocatedBinary | null {
-  const env = fromEnv('FFPROBE_PATH', process.env.FFPROBE_PATH);
+export function locateFFprobe(options?: { quiet?: boolean }): LocatedBinary | null {
+  const env = fromEnv('FFPROBE_PATH', process.env.FFPROBE_PATH, options?.quiet);
   if (env) return { path: env, source: 'FFPROBE_PATH' };
   const bundled = fromFfprobeStatic();
   if (bundled) return { path: bundled, source: 'ffprobe-static' };
@@ -241,3 +249,27 @@ if (process.env.NODE_ENV !== 'test') {
 }
 
 export { fluentFfmpeg as ffmpeg };
+
+/** Read-only deployment inspection. Never expose paths, run tools or log a bad override. */
+function toolStatus(tool: 'ffmpeg' | 'ffprobe'): { state: 'ok' | 'missing' | 'fallback' | 'unknown' } {
+  try {
+    const found = tool === 'ffmpeg' ? locateFFmpeg({ quiet: true }) : locateFFprobe({ quiet: true });
+    if (!found) return { state: 'missing' };
+    const requested =
+      tool === 'ffmpeg'
+        ? process.env.FFMPEG_PATH?.trim()
+          ? 'FFMPEG_PATH'
+          : process.env.LIPSYNC_FFMPEG_PATH?.trim()
+            ? 'LIPSYNC_FFMPEG_PATH'
+            : null
+        : process.env.FFPROBE_PATH?.trim()
+          ? 'FFPROBE_PATH'
+          : null;
+    return { state: requested && found.source !== requested ? 'fallback' : 'ok' };
+  } catch {
+    return { state: 'unknown' };
+  }
+}
+export function inspectMediaTools() {
+  return { ffmpeg: toolStatus('ffmpeg'), ffprobe: toolStatus('ffprobe') };
+}

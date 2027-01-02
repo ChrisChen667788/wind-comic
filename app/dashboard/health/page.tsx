@@ -1,5 +1,6 @@
 'use client';
 
+import { DeploymentPanel } from './deployment-panel';
 import { useWorkbenchText } from '@/hooks/use-workbench-text';
 
 /**
@@ -178,6 +179,7 @@ export default function HealthPage() {
         </div>
       </div>
 
+      {data?.admin && <DeploymentPanel />}
       {data && <ShotCapabilitiesPanel locale={locale} refresh={data} />}
       {data && <VideoMigrationPanel locale={locale} />}
       {data?.admin && <ArkSettingsPanel onChange={() => void load(true)} />}

@@ -105,7 +105,8 @@ describe('v13.8 · 解析顺序:FFMPEG_PATH → LIPSYNC_FFMPEG_PATH → ffmpeg-s
     const hit = locateFFmpeg();
     expect(hit?.source).toBe('ffmpeg-static');
     const said = warn.mock.calls.map((c) => String(c[0])).join('\n');
-    expect(said).toContain(`FFMPEG_PATH=${bad}`);
+    expect(said).toContain('FFMPEG_PATH');
+    expect(said).not.toContain(bad);
   });
 
   it('FFMPEG_PATH 是空串或空白:等于没设,不报警', () => {
