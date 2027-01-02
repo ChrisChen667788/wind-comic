@@ -5,6 +5,12 @@ import type { Locale } from './i18n';
 type Gloss = [string, string, string, string, string];
 const column = { 'zh-TW': 0, en: 1, ja: 2, ko: 3, ru: 4 } as const;
 export const workbenchStrings = {
+  "已完成": ["已完成", "Completed", "完了", "완료", "Готово"],
+  "排队中": ["排隊中", "Queued", "順番待ち", "대기 중", "В очереди"],
+  "执行中": ["執行中", "Running", "実行中", "실행 중", "В работе"],
+  "执行失败": ["執行失敗", "Failed", "実行失敗", "실행 실패", "Сбой"],
+  "已暂停": ["已暫停", "Paused", "一時停止中", "일시 정지됨", "Приостановлено"],
+  "待核对": ["待核對", "Check required", "要確認", "확인 필요", "Нужна проверка"],
   "两份 JSON 需放在同一文件夹。草稿可能含本机路径，分享前请核对。": ["兩份 JSON 需放在同一資料夾。草稿可能含本機路徑，分享前請核對。", "Keep both JSON files in the same folder. Check the draft for local paths before sharing.", "JSONファイル2つを同じフォルダーに置きます。共有前に下書きのローカルパスを確認してください。", "두 JSON 파일을 같은 폴더에 두세요. 공유 전에 초안의 로컬 경로를 확인하세요.", "Сохраните оба JSON в одной папке. Перед отправкой проверьте локальные пути в черновике."],
   "文件可能包含私有路径。实验 AAF 只含自定义时间线，未验证 Avid 导入。": ["檔案可能含私人路徑。實驗 AAF 只含自訂時間線，未驗證 Avid 匯入。", "Files may contain private paths. Experimental AAF contains only a custom timeline. Import into Avid is unverified.", "ファイルに非公開のパスが含まれる場合があります。試験版AAFは独自タイムラインのみです。Avidへの読み込みは未検証です。", "비공개 경로가 포함될 수 있습니다. 실험용 AAF에는 자체 타임라인만 포함됩니다. Avid 가져오기는 검증되지 않았습니다.", "Файлы могут содержать частные пути. В экспериментальном AAF только собственный формат монтажа. Импорт в Avid не проверен."],
   "导出 AAF（实验格式）": ["匯出 AAF（實驗格式）", "Export AAF (experimental)", "AAFを書き出す（試験形式）", "AAF 내보내기(실험용)", "Экспорт AAF (экспериментальный формат)"],

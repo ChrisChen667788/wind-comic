@@ -193,6 +193,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Touch controls · 触屏调整导演台 | [v14.155.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.155.0) | Nudge a scene object on a touchscreen, toggle snapping and undo moves. |
 | Keyboard review · 键盘逐镜批注 | [v14.156.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.156.0) | Open a frame note by keyboard and return focus to the shot when closing it. |
 | Progress announcements · 读屏任务进度 | [v14.157.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.157.0) | Announce task state changes without repeating each poll. |
+| Accessible task states · 低动态与高对比提示 | [v14.158.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.158.0) | Read status changes with reduced motion or forced colors enabled. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

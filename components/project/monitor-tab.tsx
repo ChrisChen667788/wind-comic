@@ -14,12 +14,13 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
  * 注: 示波器需同源素材像素; 跨域外链图无法读 ImageData 时给出提示。
  */
 
+import { WorkState } from '@/components/ui/work-state';
 import { ExchangeCheck } from './exchange-check';
 import { CharacterCardPanel } from './character-card-panel';
 import { RecastPanel } from './recast-panel';
 import { CastDriftPanel } from './cast-drift-panel';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Pulse as Activity, FileArrowDown as FileDown, Gauge, WarningCircle as AlertCircle, FilmStrip, ArrowsClockwise, CheckCircle, CircleNotch, Clock } from '@phosphor-icons/react';
+import { Pulse as Activity, FileArrowDown as FileDown, Gauge, WarningCircle as AlertCircle, FilmStrip, ArrowsClockwise, Clock } from '@phosphor-icons/react';
 import { computeHistogram, computeColumns, scopeStats, type ScopeStats } from '@/lib/scopes';
 import { formatEta, type ShotRenderState, type RenderLoopSummary } from '@/lib/render-loop';
 
@@ -362,7 +363,8 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
       </div>
 
       <div className="flex items-center gap-2 mb-3">
-        <div className="flex-1 h-2 rounded-full bg-[var(--border)] overflow-hidden">
+        <div role="progressbar" aria-label={uiText("渲染循环 · RENDER LOOP")} aria-valuenow={s.percent}
+          className="render-progress flex-1 h-2 rounded-full bg-[var(--border)] overflow-hidden">
           <div className="h-full bg-[var(--monitor-blue)] transition-all duration-500" style={{ width: `${s.percent}%` }} />
         </div>
         <span className="cinema-mono text-[11px] tabular-nums">{s.done}/{s.total}</span>
@@ -372,8 +374,8 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
         {data.shots.map((sh) => (
-          <div key={sh.shotNumber} className="flex items-center gap-2 rounded-md border border-[var(--border)] px-2 py-1.5">
-            <ShotStatusIcon status={sh.status} />
+          <div key={sh.shotNumber} className="flex flex-wrap items-center gap-2 rounded-md border border-[var(--border)] px-2 py-1.5">
+            <WorkState state={sh.status} />
             <span className="cinema-mono text-[10px] opacity-50 shrink-0">#{String(sh.shotNumber).padStart(2, '0')}</span>
             <span className="text-[11px] truncate flex-1" title={sh.name}>{sh.name}</span>
             <span className="cinema-mono text-[9px] opacity-50 shrink-0">{sh.stage === 'video' ? uiText("视频") : uiText("分镜")}</span>
@@ -384,13 +386,6 @@ function RenderLoopPanel({ projectId }: { projectId: string }) {
       </div>
     </div>
   );
-}
-
-function ShotStatusIcon({ status }: { status: ShotRenderState['status'] }) {
-  if (status === 'done') return <CheckCircle size={14} weight="fill" className="text-[var(--scope-green)] shrink-0" />;
-  if (status === 'failed') return <AlertCircle size={14} weight="fill" className="text-[var(--secondary)] shrink-0" />;
-  if (status === 'active') return <CircleNotch size={14} className="text-[var(--monitor-blue)] shrink-0 animate-spin" />;
-  return <span className="w-3.5 h-3.5 rounded-full border border-[var(--border)] shrink-0 inline-block" />;
 }
 
 function Scope({ label, children }: { label: string; children: ReactNode }) {

@@ -107,15 +107,15 @@ body {
    关闭;手动 rAF / 数字弹簧 / 自动播放视频 在各组件内用 useReducedMotion 兜底。 */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
+    animation-delay: 0s !important;
+    transition-delay: 0s !important;
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  /* 唯一白名单:加载旋转是必要反馈,冻住会显得"卡死",保留(可稍放慢) */
-  .animate-spin {
-    animation-duration: 0.9s !important;
-    animation-iteration-count: infinite !important;
+  .animate-spin, .animate-ping, .animate-pulse, .animate-bounce {
+    animation: none !important;
   }
   .film-grain { opacity: 0.02; animation: none !important; }
   html { scroll-behavior: auto !important; }
@@ -578,16 +578,6 @@ body {
 .stagger > *:nth-child(10) { animation-delay: 0.49s; }
 .stagger > *:nth-child(n+11) { animation-delay: 0.54s; }
 
-/* v8.3 P3: 无障碍 — 尊重系统"减少动态效果", 关掉非必要动画/过渡 */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 /* ═══════════════════════════════════════
    PAGE AMBIENT (暖金色光晕)
    ═══════════════════════════════════════ */
@@ -751,4 +741,24 @@ body {
 ::selection {
   background: rgba(232, 197, 71, 0.25);
   color: var(--text);
+}
+
+
+/* Keep labels readable without hue, pulse or a changing fill. */
+[data-work-state] {
+  background-color: #17202a;
+  overflow-wrap: anywhere;
+}
+[data-work-state="failed"] { border-width: 3px; border-style: double; }
+[data-work-state="pending"], [data-work-state="queued"] { border-style: dashed; }
+@media (prefers-contrast: more) {
+  [data-work-state] { color: white; background-color: black; }
+  .render-progress { border: 1px solid white; background-color: black; }
+  .render-progress > div { background-color: white; }
+}
+@media (forced-colors: active) {
+  [data-work-state] { background-color: Canvas; color: CanvasText; border-color: CanvasText; }
+  .render-progress { border: 1px solid CanvasText; background-color: Canvas; }
+  .render-progress > div { background-color: Highlight; }
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 3px; }
 }

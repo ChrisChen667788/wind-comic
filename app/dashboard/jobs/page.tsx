@@ -10,6 +10,7 @@ import { useWorkbenchText } from '@/hooks/use-workbench-text';
  *   重投保留 attempts → worker 走断点续跑(已有产物阶段跳过,不重复生成/计费)。
  */
 import { initialProgress, queueProgress } from '@/lib/queue-progress';
+import { WorkState, jobStateCue } from '@/components/ui/work-state';
 import { QueueAnnouncer } from '@/components/dashboard/queue-announcer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
@@ -34,12 +35,7 @@ interface JobItem {
   ideaPreview: string;
 }
 
-const STATE_META: Record<JobItem['state'], { label: string; cls: string }> = {
-  queued: { label: '排队中', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30' },
-  running: { label: '执行中', cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30' },
-  done: { label: '已完成', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' },
-  failed: { label: '执行失败', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30' },
-};
+const jobStates = new Set<JobItem['state']>(['queued', 'running', 'done', 'failed']);
 
 const STEP_LABEL: Record<string, string> = {
   director: '导演分析', styleBible: '画风锚点', writer: '剧本', design: '角色/场景',
@@ -83,7 +79,7 @@ export default function JobsPage() {
       const data=await res.json();
       if(active.current!==request)return;
       if(request.signal.aborted||!Array.isArray(data?.jobs)||
-         data.jobs.some((j:any)=>!j||typeof j.id!=='string'||!Object.hasOwn(STATE_META,j.state)))throw new Error();
+         data.jobs.some((j:any)=>!j||typeof j.id!=='string'||!jobStates.has(j.state)))throw new Error();
       setJobs(data.jobs);
       setWorkerActive(!!data.workerActive);
       announce(prev=>queueProgress(prev,data.jobs,STEP_LABEL));
@@ -178,7 +174,7 @@ export default function JobsPage() {
 
       {loading ? (
         <div className="flex items-center gap-2 text-white/60 text-sm py-12 justify-center">
-          <Loader2 className="w-4 h-4 animate-spin" /> {uiText("加载中…")}
+          <WorkState state="loading" />
         </div>
       ) : !progress.connected ? null : jobs.length === 0 ? (
         <div className="text-white/60 text-sm py-16 text-center border border-dashed border-[var(--border)] rounded-2xl">
@@ -187,11 +183,10 @@ export default function JobsPage() {
       ) : (
         <div className="space-y-2.5">
           {jobs.map((j) => {
-            const meta = STATE_META[j.state];
             return (
               <div key={j.id} id={'job-'+j.id} tabIndex={-1} className="target:ring-2 target:ring-amber-200 rounded-xl border border-[var(--border)] bg-[var(--surface)] px-4 py-3">
                 <div className="flex items-center gap-3 flex-wrap">
-                  <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.cls}`}>{meta.label}</span>
+                  <WorkState state={jobStateCue(j)} />
                   <span className="text-[11px] text-white/60 font-mono">{j.id}</span>
                   {j.step && (
                     <span className="text-[11px] text-white/70">{uiText("阶段:")}{Object.hasOwn(STEP_LABEL,j.step) ? STEP_LABEL[j.step] : '处理中'}</span>
@@ -222,7 +217,7 @@ export default function JobsPage() {
                         <button type="button" onClick={() => retry(j)} disabled={!!retrying}
                           className="ml-auto inline-flex min-h-10 items-center gap-1 rounded-lg bg-amber-200 px-3 text-xs font-semibold text-black disabled:opacity-50">
                           {retrying === j.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />}
-                          {uiText("重投(断点续跑)")}
+                          {retrying === j.id ? uiText("处理中…") : uiText("重投(断点续跑)")}
                         </button>
                       ) : j.recovery?.kind === 'budget' || j.recovery?.kind === 'quota' ? (
                         <Link className="ml-auto py-2 text-xs text-amber-200 underline" href="/dashboard/usage">{uiText("查看用量与预算")}</Link>
