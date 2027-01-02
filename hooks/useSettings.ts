@@ -34,12 +34,16 @@ export function useSettings() {
 
   useEffect(() => {
     // 从 localStorage 加载设置
-    const loadSettings = () => {
+    const loadSettings = (event?: StorageEvent) => {
+      if (event?.key && event.key !== 'app_settings') return;
       try {
         const stored = localStorage.getItem('app_settings');
-        if (stored) {
-          setSettings(JSON.parse(stored));
-        }
+        const saved = stored ? JSON.parse(stored) : {};
+        setSettings({
+          ...DEFAULT_SETTINGS, ...saved,
+          notifications: { ...DEFAULT_SETTINGS.notifications, ...saved?.notifications },
+          privacy: { ...DEFAULT_SETTINGS.privacy, ...saved?.privacy },
+        });
       } catch (error) {
         console.error('Failed to load settings:', error);
       } finally {
@@ -48,6 +52,8 @@ export function useSettings() {
     };
 
     loadSettings();
+    window.addEventListener('storage', loadSettings);
+    return () => window.removeEventListener('storage', loadSettings);
   }, []);
 
   const updateSettings = (newSettings: Partial<Settings>) => {

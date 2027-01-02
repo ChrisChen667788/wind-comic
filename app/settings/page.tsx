@@ -7,6 +7,7 @@ import { Sparkle as Sparkles, Bell, Globe, Palette, Lightning as Zap, Shield, Cr
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Select } from "@/components/ui/select"
 import { useToast } from "@/components/ui/toast-provider"
+import { PreferenceTransfer } from "./preference-transfer"
 import { useSettings } from "@/hooks/useSettings"
 import { useLocale } from "@/hooks/use-locale"
 import { LOCALES, LOCALE_LABELS, type Locale } from "@/lib/i18n"
@@ -108,6 +109,8 @@ export default function SettingsPage() {
                   </div>
                 </CardContent>
               </Card>
+
+              <PreferenceTransfer locale={locale} />
 
               {/* Appearance */}
               <Card>
