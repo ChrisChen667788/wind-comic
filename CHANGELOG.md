@@ -194,6 +194,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Keyboard review · 键盘逐镜批注 | [v14.156.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.156.0) | Open a frame note by keyboard and return focus to the shot when closing it. |
 | Progress announcements · 读屏任务进度 | [v14.157.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.157.0) | Announce task state changes without repeating each poll. |
 | Accessible task states · 低动态与高对比提示 | [v14.158.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.158.0) | Read status changes with reduced motion or forced colors enabled. |
+| Thumbnail loading · 按需加载分镜缩略图 | [v14.159.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.159.0) | Browse a long storyboard while loading only nearby thumbnails. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

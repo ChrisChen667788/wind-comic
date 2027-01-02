@@ -1,5 +1,7 @@
 'use client';
 
+import { ShotThumbnail } from '@/components/project/shot-thumbnail';
+
 import { WorkbenchLabel, useWorkbenchText } from '@/hooks/use-workbench-text';
 
 import { useLocale as useStudioLocale } from '@/hooks/use-locale';
@@ -985,7 +987,7 @@ export default function ProjectDetailPage() {
                   if (!hasBoardNumber(sb.shotNumber)) {
                     return (
                       <div key={sb.id} className="cinema-card min-w-0 overflow-hidden">
-                        {sb.mediaUrls?.[0] && <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name || '未编号分镜'} className={`w-full ${frameClass} object-cover`} />}
+                        {sb.mediaUrls?.[0] && <ShotThumbnail src={sb.mediaUrls[0]} alt={sb.name || '未编号分镜'} className={`w-full ${frameClass} object-cover`} />}
                         <div className="px-2.5 py-1.5">
                           <p className="text-xs opacity-75">{uiText("缺少有效镜号 · 仅预览")}</p>
                           <BoardText mode={mode} text={storyboardText(sb.data)} />
@@ -1013,7 +1015,7 @@ export default function ProjectDetailPage() {
                           className={`block w-full text-left focus-visible:outline focus-visible:outline-amber-200 relative cursor-pointer group/insp ${mode === 'review' && isVertical ? 'mx-auto max-w-[320px]' : ''}`}
                           onClick={() => setInspectShot({ shotNumber: sb.shotNumber, imageUrl: sb.mediaUrls[0], description: sbText || undefined, dialogue: scriptShot?.dialogue, emotion: scriptShot?.emotion, duration: dur, data: sb.data || {}, specSummary: describeShotSpec(curSpec) })}
                         >
-                          <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
+                          <ShotThumbnail src={sb.mediaUrls[0]} alt={sb.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
                           {isVertical && showSafeArea && <SafeAreaOverlay />}
                           <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover/insp:bg-black/35 opacity-0 group-hover/insp:opacity-100 transition-all">
                             <span className="cinema-chip cinema-chip-amber">{uiText("检查器")}</span>
@@ -1162,7 +1164,7 @@ export default function ProjectDetailPage() {
                         />
                       ) : (
                         <div className="relative">
-                          <img loading="lazy" decoding="async" src={url} alt={v.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
+                          <ShotThumbnail src={url} alt={v.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
                           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
                             <div className="text-center">
                               <AlertTriangle className="w-7 h-7 text-[var(--cinema-amber)] mx-auto mb-2" />

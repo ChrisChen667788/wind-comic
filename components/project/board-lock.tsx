@@ -1,5 +1,7 @@
 'use client';
 
+import { ShotThumbnail } from '@/components/project/shot-thumbnail';
+
 import {useState} from 'react';
 import {boardLabels,blockedLabel,type BoardCheck,type BoardDecision} from '@/lib/board-lock';
 
@@ -61,7 +63,7 @@ export function BoardLocks({checks,images,openVideo,...props}:Props & {
     {!filtered.length&&<p role="status">当前没有待复核的视频。</p>}
     <ol className="max-h-96 overflow-y-auto">
       {filtered.map(c=><li key={c.number} className="flex flex-wrap items-center gap-3 border-t py-3">
-        {c.board&&images.get(c.board)&&<img src={images.get(c.board)} alt={'第 '+c.number+' 镜'} loading="lazy"
+        {c.board&&images.get(c.board)&&<ShotThumbnail src={images.get(c.board)!} alt={'第 '+c.number+' 镜'}
           className="h-14 w-20 object-contain" />}
         <span>第 {c.number} 镜 · {c.board?'v'+c.version+' · ':''}{boardLabels[c.state]}</span>
         <Action {...props} check={c}/>

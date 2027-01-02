@@ -80,9 +80,30 @@ async function renderPage() {
 
 describe('v13.10 · 项目页', () => {
   it('分镜 tab 每镜一张卡,卡上是当前那行的图;tab 上的镜头数是 3 不是 7', async () => {
+    // jsdom has no viewport. The default test observer never fires.
+    // Expose only the storyboard placeholders, after checking that no image was eagerly fetched.
+    const observed = new Map<Element, () => void>();
+    vi.stubGlobal('IntersectionObserver', class {
+      constructor(private notify: IntersectionObserverCallback) {}
+      observe(target: Element) {
+        if (target.hasAttribute('data-waiting-thumbnail')) {
+          observed.set(target, () => this.notify(
+            [{ target, isIntersecting: true } as IntersectionObserverEntry],
+            this as unknown as IntersectionObserver,
+          ));
+        }
+      }
+      unobserve(target: Element) { observed.delete(target); }
+      disconnect() { observed.clear(); }
+    });
     const tab = await renderPage();
     expect(within(tab).getByText('03')).toBeTruthy();
     fireEvent.click(tab);
+    await waitFor(() => expect(observed.size).toBe(3));
+    for (const id of ['sb-1-b', 'sb-2-b', 'sb-3']) {
+      expect(document.querySelector(`img[src="${img(id)}"]`)).toBeNull();
+    }
+    for (const reveal of observed.values()) reveal();
     await waitFor(() => expect(document.querySelector(`img[src="${img('sb-1-b')}"]`)).toBeTruthy());
     for (const stale of ['sb-1-a', 'sb-1-c', 'sb-2-a', 'sb-2-c']) {
       expect(document.querySelector(`img[src="${img(stale)}"]`), `被替换的 ${stale} 还挂在页面上`).toBeNull();
