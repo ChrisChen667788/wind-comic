@@ -1292,6 +1292,16 @@ async function main() {
       assert.equal(revised.stops.length,2);
       assert.equal(revised.assignments[0].stop,'visit-1');
       assert.equal(revised.revision,1);
+      const {historicalIndex,updateCitation,CitationChanged}=requireLocal('./lib/repos/historical-sources.ts');
+      await createAsset({projectId:id,type:'script',name:'剧本',data:{shots:[{shotNumber:1,narration:'Stone arches'}]}});
+      const references=await historicalIndex(id,u.id,true);
+      const book={location:references.places[0].location,placeRevision:references.places[0].revision,era:'清代',source:'桥梁图志',locator:'卷二',target:references.targets[0].binding,verified:false,revision:0};
+      const citation=await updateCitation(id,u.id,book);
+      const decisions=await Promise.allSettled([1,2].map(()=>updateCitation(id,u.id,{...citation,verified:true})));
+      assert.equal(decisions.filter(x=>x.status==='fulfilled').length,1);
+      assert(decisions.some(x=>x.status==='rejected' && x.reason instanceof CitationChanged));
+      assert((await historicalIndex(id,u.id,true)).citations[0].verified);
+
 
 
       assert(await deleteProjectCascade(id,u.id));
@@ -1301,6 +1311,8 @@ async function main() {
       console.log('OK landmark review pinned to two images and normalized regions');
       assert.equal((await readItinerary(id,false)).revision,0);
       console.log('OK trip plan visit order, concurrent writes and cascade');
+      assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT * FROM project_citations WHERE project_id=?',[id])).length,0);
+      console.log('OK historical references, review revision and cascade');
       const film=await createProject({userId:u.id,title:'Provenance'});
       for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});
       const inspect=()=>shotOrigins(film.id,u.id,true);

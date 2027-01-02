@@ -378,6 +378,14 @@ CREATE TABLE IF NOT EXISTS project_climate_reviews (
     PRIMARY KEY (project_id, revision)
   );
 
+CREATE TABLE IF NOT EXISTS project_citations (
+    project_id TEXT NOT NULL,
+    citation_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    spec TEXT NOT NULL,
+    PRIMARY KEY (project_id, citation_id)
+  );
+
 CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,
@@ -1005,6 +1013,8 @@ ALTER TABLE "project_landmark_reviews" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_itineraries" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_itineraries" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_climate_reviews" ADD COLUMN IF NOT EXISTS "spec" TEXT;
+ALTER TABLE "project_citations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_citations" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "identity_key" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "spec" TEXT;
