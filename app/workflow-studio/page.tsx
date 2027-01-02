@@ -1,5 +1,6 @@
 'use client';
 
+import { WorkspacePortability } from './workspace-portability';
 import { useWorkbenchText } from '@/hooks/use-workbench-text';
 
 /**
@@ -30,6 +31,8 @@ function authHeaders(): Record<string, string> {
 export default function WorkflowStudioPage() {
   const uiText = useWorkbenchText();
   const [graph, setGraph] = useState<WorkflowGraph>(() => defaultWorkflow('我的工作流'));
+  const [prior, setPrior] = useState<{graph: WorkflowGraph; idea: string} | null>(null);
+  const [loadingGraph, setLoadingGraph] = useState(false);
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState(false);
   const [ideaInput, setIdeaInput] = useState('一个都市悬疑短剧');
@@ -73,8 +76,12 @@ export default function WorkflowStudioPage() {
 
   const loadWorkflow = async (id: string) => {
     setRecord(null); setRunSteps(null); setMsg(null);
-    const res = await fetch(`/api/workflows/${encodeURIComponent(id)}`, { headers: authHeaders() });
-    if (res.ok) { const b = await res.json(); setGraph(b.workflow.graph); }
+    if (loadingGraph || interrupted || running || saving) return;
+    setLoadingGraph(true);
+    try {
+      const res = await fetch(`/api/workflows/${encodeURIComponent(id)}`, { headers: authHeaders() });
+      if (res.ok) { const b = await res.json(); setGraph(b.workflow.graph); setPrior(null); }
+    } finally { setLoadingGraph(false); }
   };
 
   const save = async () => {
@@ -179,18 +186,29 @@ export default function WorkflowStudioPage() {
         <Link href="/dashboard" className="inline-flex items-center gap-1.5 text-white/60 hover:text-white text-sm"><ArrowLeft className="w-4 h-4" /> {uiText("返回")}</Link>
         <h1 className="inline-flex items-center gap-2 text-lg font-semibold"><Workflow className="w-5 h-5 text-indigo-400" /> {uiText("Agent 编排工作室")}</h1>
         <div className="flex gap-2">
-          <button onClick={save} disabled={saving || !!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={save} disabled={loadingGraph || saving || !!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {saving ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Save className="w-3.5 h-3.5" />} {uiText("保存")}
           </button>
-          <button onClick={() => run('dry-run')} disabled={!!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={() => run('dry-run')} disabled={loadingGraph || saving || !!interrupted || running || !validation.valid} className="cinema-btn !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} dry-run
           </button>
-          <button onClick={() => run('real')} disabled={!!interrupted || running || !validation.valid} title={uiText("真跑 orchestrator (需配置 LLM key)")} className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
+          <button onClick={() => run('real')} disabled={loadingGraph || saving || !!interrupted || running || !validation.valid} title={uiText("真跑 orchestrator (需配置 LLM key)")} className="cinema-btn cinema-btn-primary !px-3 !py-1.5 !text-[11px] inline-flex items-center gap-1.5 disabled:opacity-40">
             {running ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Play className="w-3.5 h-3.5" />} {uiText("真实运行")}
           </button>
         </div>
       </div>
 
+      <WorkspacePortability graph={graph} disabled={loadingGraph || saving || running || !!interrupted} apply={copy => {
+        if (loadingGraph || saving || running || interrupted) return;
+        if (prior && !window.confirm(uiText("此前的未保存副本将被替换，确定继续？"))) return;
+        setPrior({graph, idea: ideaInput});
+        setGraph(copy); setIdeaInput(''); setRunSteps(null); setRecord(null); setMsg(null);
+      }} />
+      {prior && <button type="button" className="mb-3 min-h-11 text-sm underline" disabled={loadingGraph || saving || running || !!interrupted} onClick={() => {
+        if (!window.confirm(uiText("将离开当前副本，未保存的改动会丢失。确定返回？"))) return;
+        setGraph(prior.graph); setIdeaInput(prior.idea); setPrior(null);
+        setRunSteps(null); setRecord(null); setMsg(null);
+      }}>{uiText("返回打开副本前的工作流")}</button>}
       {msg && <div className="mb-3 text-sm text-amber-300">{msg}</div>}
 
       {interrupted && !running && <div className="mb-4 p-4 border border-amber-400/40 rounded-lg text-sm space-y-3">
@@ -204,7 +222,7 @@ export default function WorkflowStudioPage() {
       {record && !interrupted && !running && <ReplayPanel key={record.id} record={record} graph={graph} idea={ideaInput} run={run} />}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 左: 编辑 */}
-        <fieldset disabled={running || !!interrupted} className="min-w-0 lg:col-span-2 space-y-3">
+        <fieldset disabled={loadingGraph || running || !!interrupted} className="min-w-0 lg:col-span-2 space-y-3">
           <div className="flex items-center gap-2">
             <input value={graph.name} onChange={(e) => setName(e.target.value)} className="cinema-input min-w-0 flex-1 !text-sm" placeholder={uiText("工作流名称")} />
             {savedList.length > 0 && (
