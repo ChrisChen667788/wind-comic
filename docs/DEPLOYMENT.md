@@ -829,6 +829,22 @@ npm run backup:local -- stage /mnt/backup/wc-snapshot-示例 /mnt/rehearsal
 4. `stage` 重新核对并展开到全新子目录，不写入当前实例。SQLite 可将该目录挂到隔离实例的 `data`。PG 的 `wind.pgdump` 需使用匹配版本的 `pg_restore --no-owner --no-privileges --exit-on-error` 单独还原到新建空库，再挂载媒体。禁用外部任务，核对记录与媒体后才能判断恢复成功。
 5. 这份备份不含对象存储、外部地址、环境文件、服务设置和媒体复核记录。对象存储模式会停止本地备份。请另存配置和密钥。需要保留原机隔离标记时，请停服后完整备份专用数据卷。
 
+### 按摘要分批迁移本地素材
+
+在有 `tsx` 的源码环境运行。设置与部署相同的 S3 配置，使用专用私有桶，**只在确认对象服务支持[条件写入](https://docs.aws.amazon.com/AmazonS3/latest/userguide/conditional-writes.html)后上传**。脚本通过 HTTPS 请求，只有本机回环可使用 HTTP。对象服务的读请求、出网和上传都可能计费，预览也会下载同名对象核对摘要。脚本不会自动执行。
+
+```sh
+npm run storage:transfer -- plan /mnt/private
+# 将示例路径替换为上一步输出的计划目录
+npm run storage:transfer -- preview /mnt/private/wc-transfer-示例
+npm run storage:transfer -- push /mnt/private/wc-transfer-示例 10
+npm run storage:transfer -- pull /mnt/private/wc-transfer-示例 10
+```
+
+- `plan` 在仓库外生成私有清单并预估差异。范围为 `data/storage/assets` 中 128 MiB 以内、按内容编号的 MP4、WebM、MP3、GLB、JPEG、WebP 普通文件。跳过 PNG、WAV、链接及不明文件。审查清单和迁移授权，清单不能上传公开仓库。
+- `preview` 只读对比。看 `report.html` 和 `result.json`，后者的状态列表对应 `plan.json` 中每个文件的顺序。退出码 2 表示冲突、两端缺失或需重试，1 表示无法执行。源文件或端点改变时另建计划。
+- `push` 只向对象存储补缺，`pull` 只向本地补缺。取回时需带上原计划并备好空的本地素材目录。默认每批最多尝试 10 个写入，重跑会重新读回校验，直至待迁移为零。远端写入使用 `If-None-Match: *`，本机需要支持硬链接。冲突留待人工决定。不会删除来源或切换线上存储驱动。
+
 ### 只读预览本机媒体清理
 
 服务启动后，在同一网络命名空间运行 `npm run media:preview`。运行脚本的终端需通过环境变量提供与服务一致的 `CRON_SECRET` 和端口 `PORT`（默认 3000）。请勿把凭据写进 URL、命令行参数或仓库。

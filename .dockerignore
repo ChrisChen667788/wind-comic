@@ -28,3 +28,4 @@ wc-restore-*/
 .wc-check-*/
 .wc-partial-*/
 *.pgdump
+wc-transfer-*/
