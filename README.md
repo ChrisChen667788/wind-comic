@@ -2,7 +2,7 @@
   <img src="assets/banner.jpg" alt="Wind Comic — One line of text. One finished short drama." width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v14.177</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.178</sup></sub></h1>
 
 <p align="center">
   <b>Take a scene from script to final cut. Retake one shot and keep the rest.</b><br/>
@@ -13,7 +13,7 @@
   <a href="#quick-start">Try without keys</a> · <a href="docs/creator-guide.md">Five production workflows</a> · <a href="docs/DEPLOYMENT.md">Deploy &amp; upgrade</a> · <a href="CHANGELOG.md">Release notes</a>
 </p>
 
-[v14.177.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.177.0) · `ghcr.io/chrischen667788/wind-comic:14.177.0` <!-- release-tag -->
+[v14.178.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.178.0) · `ghcr.io/chrischen667788/wind-comic:14.178.0` <!-- release-tag -->
 
 > Import the demo project to practice a single retake with placeholders. The Red Coat below is a separately produced example. Live generation may incur provider charges.
 
@@ -21,7 +21,7 @@
   <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ChrisChen667788/wind-comic/ci.yml?branch=main&label=CI&logo=github" alt="CI" /></a>
   <a href="https://github.com/ChrisChen667788/wind-comic/stargazers"><img src="https://img.shields.io/github/stars/ChrisChen667788/wind-comic?style=social" alt="GitHub stars" /></a>
-  <img src="https://img.shields.io/badge/Tests-9873%2F9873-2ea44f"  alt="9873 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-9887%2F9887-2ea44f"  alt="9887 tests passing" />
   <img src="https://img.shields.io/badge/Node-20%2B-339933?logo=node.js&logoColor=white" alt="Node 20+" />
   <img src="https://img.shields.io/badge/Next.js-16-black?logo=next.js" alt="Next.js 16" />
 </p>
@@ -187,51 +187,29 @@ Every finding points at the shots to change. All pure functions over existing fi
 ### 9. **Bring Your Own LLM**
 Every text-LLM call (Director / Writer / Vision / Audit) goes through one OpenAI-compatible `chat/completions` endpoint. Want to swap to DeepSeek / OpenAI / Claude (via OpenRouter) / Qwen / local Ollama? **Edit 3 lines in `.env`. Zero code change.** See [`docs/llm-providers.md`](docs/llm-providers.md) for the full matrix.
 
-### 10. **9873 tests, TypeScript strict, no fake "coming soon"s**
+### 10. **9887 tests, TypeScript strict, no fake "coming soon"s**
 Every feature listed above is in `main`, type-checked, unit-tested, and visible at `/projects/[id]` if you `npm install && npm run dev` right now.
 
 ---
 
 ## 🥊 vs. competitors
 
-> Lineup verified **2026-12-07** (nine research agents, a second independent check of every vendor fact that changes below, then I read all four Artificial Analysis boards live myself and pulled every open-source star count from the GitHub API. Ledger: [`docs/competitive/claims.json`](docs/competitive/claims.json); this round's analysis: [`docs/COMPETITIVE-GAP-2026-12.md`](docs/COMPETITIVE-GAP-2026-12.md)). **⚠️ The image-to-video arena moved from v1.1 to v2.1 since the October check, so the I2V figures in earlier versions of this README cannot be compared with these;** text-to-video is still v2.1 (Kling 3.0 1080p Pro fixed at 1000). T2V **with** audio: **Utopai X 1172** (no API) = **Wan 3.0 1172** > MiniMax H3 768p 1163 > Hyperflow H3 1156 (API "coming soon") > Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149; Kling 4.0 is #11 (1143) and Veo 3.1 #30 (962). T2V **without** audio: HeyGen Video 1 1145 = MAGI-2 1145 > Utopai X 1144 > Hyperflow H3 1141 > MiniMax H3 Max 1139 > Wan 3.0 1138. I2V with audio: **Seedance 2.5 1163** > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144 > Seedance 2.0 1141 > Kling 4.0 1140 > MiniMax H3 768p 1136; Wan 3.0 is #16 (1112), **Vidu Q4 Preview** #26 (1028) and Veo 3.1 #32 (952). I2V without audio: MAGI-2 1154 > Utopai X 1147 > Kling 4.0 1134. **What changed since October.** **Kling 4.0** is now callable (released October; the board lists an API price of $12.60/min), so the column below moves from Kling 3.0 to 4.0: 3–30s in a single generation, up to 10 keyframes, dialogue in 9 languages, up to 7 subject elements inside a 15-asset reference cap (Kling's own model guide). **Gemini Omni Flash 1.2** (GA 2026-11-05) replaced 1.1: 3–15s, $0.07/s at 720p, multi-turn conversational editing; since 12-03 requests to 1.1 are routed to 1.2. **MAGI-2** (Sand AI, 2026-11-24) is new: up to 30s at 1080p with native audio, #2 on I2V with audio. **Veo 3.1** still generates 4, 6 or 8 seconds at a time; its Extension feature adds 7 seconds per step by stitching, and there is no Veo 4. Its first+last-frame mode is in the API docs (`lastFrame`), so that cell below is corrected from ❌ to ✅. **✅ The Sora 2 API shut down on 2026-09-24 as announced** and OpenAI has announced no successor; this project drops Sora from the model chain automatically (guarded since v12.173/207, exercised against a fake clock in `tests/v12-452-sora-sunset-runtime.test.ts`).
-> **Wind Comic integration check, 2026-12-26.** The product columns below reflect the December 7 review. Check the configured provider before choosing a model. Wind Comic uses Kling V3, with continuous shot groups available via `KLING_MULTISHOT=1`. It does not request Kling 4.0. Vidu defaults to `viduq3-pro` and supports optional Q4 Preview image-to-video via `VIDU_MODEL=viduq4-preview`. Veo extension requires a shot longer than eight seconds. These paths were tested locally without paid generation.
->
-> **⚠️ What this round found about our own stack matters more than any competitor:** ① **We check our hard-coded model IDs against the vendors' retirement notices — because we learned the hard way that nothing else will.** A provider that errors simply falls through to the next one, so a default pointing at a shut-down model never shows up on its own; the first two were pointed out to us from outside. Since v13.24 there is a list of retired model IDs taken from the vendors' own pages, and a test that compares every model ID in the code and the env examples against it. Its first run found four more; v13.25 then removed the ones with an announced shutdown date. Not every replacement has been called with a real key yet (`VERSIONS.md` says which), and the list only catches retirements we already know about — someone still has to read the notices. ② **MiniMax image-01 accepts one subject reference, not four.** Requests carrying several were rejected (error 2013) and silently fell through; v13.20 sends one and routes multi-reference shots to engines that can take them. ③ Carried over from September and not re-checked this round: MiniMax H3 video is pay-as-you-go only, so on a Token Plan key the pipeline falls back to Hailuo-2.3 and reference-video motion transfer cannot run.
->
-> <sub>*How this round was checked, and what it overturned. Both research agents that read the leaderboards reported that Vidu Q4 Preview was missing from the new I2V board; reading the page myself, it is listed at #26. Several cells in the table below were wrong and are corrected: Veo 3.1 does support first+last frame; "motion brush" is a Kling feature, not a Gemini one; the official MiniMax API docs describe no instruction-based or conversational video editing for H3 (the "Video Regeneration" endpoint upscales 768P to 2K); and neither ViMax's paper nor its README supports the "12-agent" count. Kling's public launch and API dates (10-15 and 10-28) appear only in secondary sources, so we state the month. Kling's own pages disagree on whether 4K/HDR has shipped, so we state neither. Star counts come from the GitHub API, not from the agents; Novella AI could not be located this round and is dropped from the list. All four boards were read again on release day (12-08): every figure above is unchanged. Elo figures are arena snapshots and move with voting.*</sub>
-> **Provider access.** Check API eligibility separately from consumer subscriptions. Midjourney reference parameters can be prepared locally. A subscription alone does not grant permission to automate the service. See the [Midjourney guidelines](https://docs.midjourney.com/hc/en-us/articles/32013696484109-Community-Guidelines).
+<details>
+<!-- workflow-review:start -->
+<summary>Compare five production tasks and check the evidence</summary>
 
-> **🔴 We overclaimed last round — four "only we have this" claims retracted (verified 2026-09-03).** This is not competitors catching up; the claims were **too broad to begin with**: ① "EDL/AAF export is unique to us" — **Descript has had it**: Timeline Export covers Premiere XML, FCPXML, Reaper (EDL) and **Pro Tools/Logic (AAF)**. ② "the only MIT, self-hostable end-to-end AI short-drama platform" — **false**: `EvoLinkAI/ai-short-drama` (MIT + Docker + novel→script→storyboard→image→video→voice→film) qualifies too, alongside LocalMiniDrama, Toonflow, huobao-drama and others. ③ "BYO multi-provider registry is unique" — **PopShort.AI already ships cross-vendor models** (Veo 3.1 / Kling / Seedance / Nano Banana Pro). ④ "no competitor does pacing/reversal auditing" — **Volcano Drama** publicly claims a multi-agent verification mechanism with 200+ shot strategies optimising conflict, reversal and climax. **What survives, stated narrowly**: Volcano Drama optimises *inline during generation*, and Descript exports but has neither pacing audit nor an open licence — so as of 2026-09-03, **no single product has all three of「pacing audit hardened into an independent blocking engineering gate + EDL/AAF export + open-source self-hostable for commercial use」**. Note this is **narrower** than last round: "pacing audit" alone no longer holds; it must be "an independent blocking gate". **⚠️ Self-correction (2026-09-25): until v12.455 this did not match the code** — the pacing audit only warned (the comment in `writer-agent` literally says non-blocking). v12.455 adds a real block: with `PACING_GATE=block`, a script that fails the audit stops before character design, is never auto-released on a timeout, and cannot be bypassed by resuming; the `pacingGate` request field can only tighten the server setting, and proceeding anyway takes an explicit `pacingOverride: true`, which is recorded on the script asset; the default is still warn-only. Also, the "EDL export" leg of the triple is no longer rare in open source: [openframe](https://github.com/murongg/openframe) (AGPL) already exports FCPXML/EDL, CozyClay (AGPL) exports an OTIO cut list according to its README, and [ArcReel](https://github.com/ArcReel/ArcReel) (AGPL, 7.3k★) has committed to an editing-timeline model. **Re-checked 2026-12-07: still no product with all three.** Open-source scale (GitHub API, 2026-12-07): OpenMontage **86.1k★** (AGPL; up from 68.3k in 53 days), Toonflow 23.9k★ (MIT), ViMax **13.2k★** (MIT), ArcReel 7.3k★ (AGPL), DramaClaw 6.6k★ (Elastic 2.0, not FOSS), BigBanana 2.5k★ (non-commercial), aid-studio 2.0k★ (MIT, new this round), CozyClay 1.9k★ (AGPL). OpenMontage is still the one to watch, and still has no timeline-file export (EDL/FCPXML/AAF) — its "edit decision list" is an internal step before Remotion renders. Full analysis: [`docs/COMPETITIVE-GAP-2026-12.md`](docs/COMPETITIVE-GAP-2026-12.md).
-> **v12.214→244 双线推进**。**产品层**:GPT Image / Nano Banana(Gemini)接入插件式图像 provider 链(issue #11,社区 @flobo3 提议,`OPENAI_IMAGE_ENABLED` / `GEMINI_API_KEY` 门控、原生 i2i 接角色一致性契约);**多集连续生成补上「剧情记忆」**(第 N 集 Writer 注入前几集前情提要 + 承接纪律,对标红果/阅文的 60~100 集连续,此前各集独立成篇)。**平台/工程层**:六轮独立对抗复检把安全洞从 CRITICAL 到 LOW 全清(SSRF 逐跳重验重定向 + IPv6 全隧道变体 / serve-file 签名能力 URL / WebSocket 鉴权 / 预算护栏),并把反复踩的「改了守卫却没跟到消费方」这个病**固化成 CI 入库门禁**(`npm run gate:consumer`,零容忍,上线即抓到 2 个人肉复检漏掉的真 SSRF)。
-> 结论不变:**生成层已是红海(竞品在出片/多镜/音频都第一梯队),Wind Comic 护城河收窄到「制作/平台层」**——节奏审计、智能剪辑、字幕烧入、协作、自托管、开源、BYO。
+2026-12-30 · [Review the evidence](docs/competitive/review.md). Product links describe documented workflows. Try the Wind Comic steps on your own deployment. Unlisted features remain unverified.
 
-| Capability | Veo 3.1 | Kling 4.0 | Seedance 2.5 | Gemini Omni Flash 1.2 | MiniMax H3 | ViMax (open-source) | **Wind Comic** |
-|---|---|---|---|---|---|---|---|
-| Multi-shot story from one prompt | ⚠️ | ✅ multi-shot, up to 10 keyframes, 30s single take | ✅ multi-shot native, 30s single take | ⚠️ single clips of 3–15s; multi-shot storytelling is not its strength | ⚠️ (4~15s single take) | ✅ multi-agent script→video | **✅ 8-agent script→edit pipeline** |
-| Character consistency across shots | ✅ | ✅ | ✅ up to 50 reference inputs | ✅ 多模态统一 | ✅ reference-to-video | ✅ character extractor agent | **✅ cref + sref + 8-dim DNA + vision retry** |
-| Style coherence locked | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | **✅ Style Bible Frame** |
-| Native dialogue + SFX audio | ✅ | ✅ 9-language dialogue + lip-sync, stereo | ✅ | ✅ 4 模态原生一体 | ✅ 原生立体声 | ❌ 无配音模块 | **✅ per-character TTS + lip-sync** |
-| Real CJK subtitles (burned-in) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ libass + open-license CJK font burn** |
-| Vertical drama tropes | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ 12 templates + 9:16 default** |
-| Real-time multiplayer timeline | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ Yjs CRDT + Y.Map locks + cursors** |
-| Self-hostable | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重开放(排除美/欧/英/韩) | ✅ runs locally (generation steps call hosted APIs, as ours do) | **✅ Next.js + SQLite/Postgres** |
-| BYO LLM (OpenAI / Claude / DeepSeek / local) | ❌ | ❌ | ❌ | ❌(它自己就是模型) | ❌ | ⚠️ 需改代码 | **✅ 12+ providers via .env** |
-| Open source | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **✅ MIT** |
-| Per-shot regenerate with custom prompt | ⚠️ | ✅ | ✅ region edit (timestamp + marked area, 2.5) | ✅ multi-turn conversational editing | ⚠️ reference-guided regeneration; no instruction-editing endpoint in the official API docs | ✅ video-edit 端点 | **✅ + reference image upload** |
-| Pacing / conflict audit | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ v2 (v12.275): shot score + reversal detection **plus** conflict-curve shape (escalating / flat / front-loaded / no-climax), drag-segment localisation to exact shot ranges, opening-density check, and duration-rhythm analysis — every finding names the shots to fix** · optional hard gate `PACING_GATE=block` (v12.455; default only warns) |
-| Editable timeline export (EDL / FCP7 XML) | ❌ | ❌ | ⚠️ Dreamina can push assets into CapCut, not a timeline | ❌ | ❌ | ❌ | **✅ EDL (CMX 3600) + FCP7 XML (Premiere / DaVinci) + built-in multi-track timeline** |
-| Smart editing (beat-snap + emotion pacing + one-instruction style) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ beat-snap · emotion pacing · emphasis · transition aesthetics · "fast & hype/slow & lyrical" in one line (BYO LLM)** |
-| First+last frame lock (image_tail cut-to-cut coherence) | ✅ | ✅ | ✅ | ⚠️ supported, 3–10s only | ✅ (I2V) | ❌ | **✅ Kling FLF wired into main pipeline, per-shot tail-frame picker** |
-| Multi-character face cast library (post-build editable) | ❌ | ✅ up to 7 subject elements per generation | ✅ 角色管理 | ⚠️ | ⚠️ | ❌ | **✅ 3-slot cast + cross-shot subject_reference injection** |
-| One-click localization (script + re-voice) | ❌ | ⚠️ dub only | ❌ | ❌ | ❌ | ❌ | **✅ 8-lang translate → apply → re-TTS, honest degradation** |
-| Royalty-free AI BGM per story | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ ElevenLabs Music → self-hosted ACE-Step / YuE → MiniMax fallback chain (v12.410; needs one of them configured — MiniMax music-2.6 is closed to new accounts)** |
-| Per-shot auditable decision log (engine/cost/consistency) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ decision log + cost drill-down + quality score** |
-| Emotion-aware TTS (mapped to native enum) | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ | **✅ CN emotion → MiniMax speech-2.8-hd enum, live A/B verified** |
-| Lip-sync wired into pipeline (auto per dialogue shot) | ✅ | ✅ | ⚠️ | ⚠️ | ✅ 原生 | ❌ | **⚠️ Kling lip-sync — zh/en only (needs public video URL + audio ≥2s); ja/ko/ru degrade to none; honest skip on non-face** |
-| Full-app i18n (zh/en/ja/ko/ru, all UI) | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ❌(是模型不是 app) | ❌ | **✅ 5-language core UI, ~400 keys (component-level string cleanup ongoing)** |
+| Task and source | Try it |
+|---|---|
+| **Keep a delivered cut**<br>[Seko](https://seko.sensetime.com/learn/ai-short-drama) | A locked plan can be copied for edits. <br>[Import a copy and reopen the original](docs/project-handoff.md) |
+| **Continue an action**<br>[即梦](https://jimeng.jianying.com/tutorials/custom-skill-toolkit) | Separate start frames, end frames and references. <br>[Check camera placement and axis, then inspect provider inputs](docs/stage-models.md) |
+| **Reuse an ad layout**<br>[TapNow](https://docs.tapnow.ai/en/docs/canvas/use-library-and-templates) | Save nodes and connections as a template. <br>[Export workflow structure and check dependencies in a copy](docs/workflow-replay.md) |
+| **Transfer film assets**<br>[LibTV](https://github.com/libtv-labs/libtv-skills/blob/main/README.md) | Skills cover uploads, progress and downloads. <br>[Preview a project archive and count missing media before import](docs/project-handoff.md) |
+| **Scope a tourism film**<br>[OiiOii](https://www.oiioii.ai/faq) | Timing depends on model, resolution, shot count and duration. <br>[Repeat packaging on fixed inputs. Time generation separately](docs/CREATOR-BENCHMARK.md) |
 
-> Cells marked ⚠️ = the feature exists but in a limited / locked-down form (e.g. "you can only do this on a paid Pro tier through a UI panel").
+<!-- workflow-review:end -->
+</details>
 
 ---
 
@@ -524,7 +502,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 Choose a [first task](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22), [report a problem](https://github.com/ChrisChen667788/wind-comic/issues/new/choose) or [run the local checks](BUILDING.md). See [who maintains the project](MAINTAINERS.md).
 
 1. **Don't break the multi-agent contracts.** Each agent has explicit input/output shapes — see `types/agents.ts`.
-2. **Tests gate everything.** Vitest 9873/9873 must stay green. Add tests for new lib/service files.
+2. **Tests gate everything.** Vitest 9887/9887 must stay green. Add tests for new lib/service files.
 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the repo's contribution guide.
 

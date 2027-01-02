@@ -11,7 +11,7 @@
     "scripts/competitive-scan.mjs 读它:超过 14 天就报警,并据此生成本轮任务书。",
     "每轮分析完必须更新 lastReviewedOn,否则下一轮的到期检查就是假的。"
   ],
-  "lastReviewedOn": "2026-12-07",
+  "lastReviewedOn": "2026-12-30",
   "reviewIntervalDays": 14,
   "methodology": {
     "sources": "必须联网核实;每个数值给来源 URL + 检索日期;查不到写「未核实」,不猜",
@@ -28,15 +28,24 @@
       "evidence": "逐项核对 OpenMontage(54.7k★/AGPL:有 TTS+多语+预算审批,但节奏审计是 anti-slideshow 画面检测、无 EDL/AAF、协作只是状态看板)、ViMax(12.2k★/MIT:无 TTS/节奏审计/EDL-AAF/协作)、DramaClaw(4.8k★/Elastic 2.0 非 FOSS)、BigBanana(1.8k★/CC BY-NC-SA 禁商用)、Novella AI(89★/MIT 全本地但早期)",
       "falsifyBy": "任一 FOSS 许可项目同时具备这三项;或 OpenMontage 补上 EDL/AAF 与情绪节奏审计(它最接近,重点盯它)",
       "trend": "边界在收窄 —— OpenMontage 半年内 24k→54.7k★ 且补上了 TTS 与多语(GitHub API:10-14 68.2k★、10-15 68.3k★,增速未减)",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:逐项重查了 9 个点名项目和 3 个新项目,仍没有一家 FOSS 许可的项目三项齐备。最接近的三个各缺一项:openframe(AGPL,FCPXML/EDL,无节奏审计)、CozyClay(AGPL,按其 README 能导出 OTIO 剪辑清单,无节奏审计)、OpenMontage(AGPL,86.1k★,仍无时间线文件导出、无可拦截的节奏门禁)。ArcReel 的商用 / 白标要另行联系授权,不算「FOSS 条款下可商用」。BigBanana 宣布以后只发 Docker 镜像、不再同步源码。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "删去全行业唯一性表述，时间线导出还需区分文件类型与剪辑软件实测。",
       "lastVerdictSources": [
-        "https://github.com/OpenMontageInc/OpenMontage",
-        "https://github.com/murongg/openframe",
-        "https://github.com/HaD0Yun/CozyClay",
-        "https://github.com/ArcReel/ArcReel"
-      ]
+        "tests/v12-277-edl-depth.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:逐项重查了 9 个点名项目和 3 个新项目,仍没有一家 FOSS 许可的项目三项齐备。最接近的三个各缺一项:openframe(AGPL,FCPXML/EDL,无节奏审计)、CozyClay(AGPL,按其 README 能导出 OTIO 剪辑清单,无节奏审计)、OpenMontage(AGPL,86.1k★,仍无时间线文件导出、无可拦截的节奏门禁)。ArcReel 的商用 / 白标要另行联系授权,不算「FOSS 条款下可商用」。BigBanana 宣布以后只发 Docker 镜像、不再同步源码。",
+        "lastVerdictSources": [
+          "https://github.com/OpenMontageInc/OpenMontage",
+          "https://github.com/murongg/openframe",
+          "https://github.com/HaD0Yun/CozyClay",
+          "https://github.com/ArcReel/ArcReel"
+        ]
+      },
+      "lastVerdictEnglish": "Remove exclusivity claims. Generating a timeline file does not verify editor import."
     },
     {
       "id": "C2-generation-commoditized",
@@ -45,15 +54,24 @@
       "assertedOn": "2026-08-31",
       "evidence": "T2V 带音频(AA-Video-T2V v2.1,2026-10-14 实时读取,10-15 再读分数不变):Wan 3.0 1173 > Utopai X 1166(无 API)> Seedance 2.5 1159 > MiniMax H3 768p 1158 > MiniMax H3 Max 1156 > FLUX 3 1145 > Seedance 2.0 1138 > Gemini Omni Flash 1.1 1132;Kling 3.0 1080p Pro 1000(锚点);Veo 3.1 968(10-14 第 20;10-15 SkyReels V4 下榜后第 19)。T2V 不带音频(v2.1):Wan 3.0 1134 > MiniMax H3 768p 1121 > MiniMax H3 Max 1117 > Seedance 2.5 1105 > FLUX 3 1095。I2V 带音频(AA-Video-I2V v1.1):MiniMax H3 768p 1141 > Seedance 2.5 1139 > Gemini Omni Flash 1.1 1134 > Wan 3.0 1127 > MiniMax H3 Max 1124 > Seedance 2.0 1121(Vidu Q4 Preview 不在榜上,连研究预览一起显示也没有)。I2V 不带音频:Gemini Omni Flash 1368 > Bach 1.0 Pro 1362 = Wan 3.0 1362 > MiniMax H3 1356 > Vimoo 1.0 1348。",
       "falsifyBy": "出现开源可自托管且质量进入第一梯队的生成模型,使「自己跑模型」重新成为差异点",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:四张榜我本人 12-07 直读:带音频文生视频 Utopai X 1172 = Wan 3.0 1172 > MiniMax H3 768p 1163 > Hyperflow H3 1156 > Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149,Kling 4.0 第 11(1143),Veo 3.1 第 30(962)。图生视频带音频(已换 v2.1):Seedance 2.5 1163 > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144。头部仍是商用 API 模型。离证伪条件最近的是 MiniMax H3(有权重,但许可把欧盟、英国、韩国、美国列为排除地区(HuggingFace 上的 LICENSE 原文,12-08 本人读取),且 33B 参数不是随手能自托管的)和它的蒸馏版 Hyperflow H3(有权重、无托管 API)—— 还不足以让「自己跑模型」重新成为差异点。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "不同生成器缺少同脚本、同分辨率的盲评，不发布统一排名。",
       "lastVerdictSources": [
-        "https://artificialanalysis.ai/video/leaderboard/text-to-video",
-        "https://artificialanalysis.ai/video/leaderboard/image-to-video",
-        "https://www.minimax.io/news/minimax-h3-open-source",
-        "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/LICENSE"
-      ]
+        "https://www.oiioii.ai/faq"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:四张榜我本人 12-07 直读:带音频文生视频 Utopai X 1172 = Wan 3.0 1172 > MiniMax H3 768p 1163 > Hyperflow H3 1156 > Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149,Kling 4.0 第 11(1143),Veo 3.1 第 30(962)。图生视频带音频(已换 v2.1):Seedance 2.5 1163 > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144。头部仍是商用 API 模型。离证伪条件最近的是 MiniMax H3(有权重,但许可把欧盟、英国、韩国、美国列为排除地区(HuggingFace 上的 LICENSE 原文,12-08 本人读取),且 33B 参数不是随手能自托管的)和它的蒸馏版 Hyperflow H3(有权重、无托管 API)—— 还不足以让「自己跑模型」重新成为差异点。",
+        "lastVerdictSources": [
+          "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+          "https://artificialanalysis.ai/video/leaderboard/image-to-video",
+          "https://www.minimax.io/news/minimax-h3-open-source",
+          "https://huggingface.co/MiniMaxAI/MiniMax-H3/raw/main/LICENSE"
+        ]
+      },
+      "lastVerdictEnglish": "No controlled blind comparison supports a generation ranking."
     },
     {
       "id": "C3-byo-absorbs",
@@ -63,12 +81,21 @@
       "evidence": "已接入 MiniMax / Kling / Veo / Vidu / HappyHorse / Midjourney / flux 网关",
       "falsifyBy": "头部模型转向封闭生态(仅自家 App 可用、无公开 API),使 BYO 接不到最强的那几个",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "模型的产品名、订阅资格和 API 准入应分别核对。Midjourney 对自动化有明确限制。项目支持提示词转换，无法从该能力推出订阅者拥有接口访问权。其他模型需逐项确认授权和实现。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "能填写服务地址不保证接口、参考图格式和额度匹配。",
       "lastVerdictSources": [
-        "https://docs.midjourney.com/hc/en-us/articles/32013696484109-Community-Guidelines",
-        "lib/midjourney-params.ts"
-      ]
+        "docs/plugin-compatibility.md"
+      ],
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "模型的产品名、订阅资格和 API 准入应分别核对。Midjourney 对自动化有明确限制。项目支持提示词转换，无法从该能力推出订阅者拥有接口访问权。其他模型需逐项确认授权和实现。",
+        "lastVerdictSources": [
+          "https://docs.midjourney.com/hc/en-us/articles/32013696484109-Community-Guidelines",
+          "lib/midjourney-params.ts"
+        ]
+      },
+      "lastVerdictEnglish": "A configurable endpoint does not guarantee matching inputs or quota."
     },
     {
       "id": "C4-sora-sunset",
@@ -77,12 +104,22 @@
       "assertedOn": "2026-08-31",
       "evidence": "OpenAI deprecations 页确认(复核 accurate=true);veo.service.ts 退役日前告警/日后剔除/链空才抛;tests/v12-173-sora-sunset.test.ts",
       "falsifyBy": "2026-09-24 之后实测一次:配 Sora 模型链时是否真的自动剔除并走通 fallback",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:代码里的防护仍在:`services/veo.service.ts` 过了 2026-09-24 就把 Sora 系从模型链里剔除,链空才抛;`tests/v12-452-sora-sunset-runtime.test.ts` 用假时钟真跑这个分支。OpenAI 没有宣布 Sora 的后继 API。真机验证仍没做(见 C24)。",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "官方弃用表可查停服信息。过滤测试覆盖旧型号，未在真实账号重放。",
       "lastVerdictSources": [
-        "https://developers.openai.com/api/docs/deprecations"
-      ]
+        "https://developers.openai.com/api/docs/deprecations/",
+        "tests/v12-452-sora-sunset-runtime.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:代码里的防护仍在:`services/veo.service.ts` 过了 2026-09-24 就把 Sora 系从模型链里剔除,链空才抛;`tests/v12-452-sora-sunset-runtime.test.ts` 用假时钟真跑这个分支。OpenAI 没有宣布 Sora 的后继 API。真机验证仍没做(见 C24)。",
+        "lastVerdictSources": [
+          "https://developers.openai.com/api/docs/deprecations"
+        ]
+      },
+      "lastVerdictEnglish": "The retirement notice and local filter tests do not prove a live fallback."
     },
     {
       "id": "C5-music-gap",
@@ -93,12 +130,22 @@
       "falsifyBy": "接入 ElevenLabs Music v2 / YuE / ACE-Step 任一并跑通,或 MiniMax 恢复开放",
       "options": "ElevenLabs Music v2($0.15/min,授权语料商用最干净,与 TTS 同厂同 key)· YuE(Apache-2.0 可自托管)· ACE-Step 1.5(Apache-2.0,消费级 GPU)",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:仍是已推翻状态(v12.410 起有 ElevenLabs Music → 自托管 ACE-Step / YuE → MiniMax 的回落链)。MiniMax 官方模型列表页 12-07 把 music-3.0 / music-2.6 等全部列为已下线,并写明音乐接口自 2026-08-20 起不对新用户开放、历史付费用户可继续用;Music 3 的权重已开源。自托管这一路有了更新的版本(YuE2、ACE-Step 1.5 XL),我们文档里写的还是旧版本名。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "已有多条配乐适配路径。实际可用性取决于账号和部署。",
       "lastVerdictSources": [
-        "https://platform.minimax.io/docs/faq/models.md",
-        "https://elevenlabs.io/eleven-music-api"
-      ]
+        "lib/music-providers-builtin.ts",
+        "https://elevenlabs.io/docs/api-reference/music/compose"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:仍是已推翻状态(v12.410 起有 ElevenLabs Music → 自托管 ACE-Step / YuE → MiniMax 的回落链)。MiniMax 官方模型列表页 12-07 把 music-3.0 / music-2.6 等全部列为已下线,并写明音乐接口自 2026-08-20 起不对新用户开放、历史付费用户可继续用;Music 3 的权重已开源。自托管这一路有了更新的版本(YuE2、ACE-Step 1.5 XL),我们文档里写的还是旧版本名。",
+        "lastVerdictSources": [
+          "https://platform.minimax.io/docs/faq/models.md",
+          "https://elevenlabs.io/eleven-music-api"
+        ]
+      },
+      "lastVerdictEnglish": "Multiple adapters exist. Account and deployment eligibility still matter."
     },
     {
       "id": "C6-mj-cref-deprecated",
@@ -109,13 +156,23 @@
       "falsifyBy": "实测一次 MJ 出图并检查网关实际版本;若仍是 V6 则 --cref 有效,本条降级为「随时会发生」",
       "note": "**本轮无 MJ 额度可验,如实标为待实测**。可观测信号:若失效,cameo-vision-retry 触发率会异常升高",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "本项目按所选版本输出参考参数。V7 使用 Omni Reference，V6 使用角色参考。已测试行内参数转换、参考图保留及后续中文文本，未通过外部渠道生成图片。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "当前按版本构造引用参数，旧版写死参数的描述已失效。",
       "lastVerdictSources": [
-        "https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference",
-        "lib/midjourney-params.ts",
-        "tests/mj-reference-compat.test.ts"
-      ]
+        "https://docs.midjourney.com/hc/en-us/articles/33329788681101-Legacy-Features",
+        "lib/midjourney-params.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "本项目按所选版本输出参考参数。V7 使用 Omni Reference，V6 使用角色参考。已测试行内参数转换、参考图保留及后续中文文本，未通过外部渠道生成图片。",
+        "lastVerdictSources": [
+          "https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference",
+          "lib/midjourney-params.ts",
+          "tests/mj-reference-compat.test.ts"
+        ]
+      },
+      "lastVerdictEnglish": "References now depend on the selected model version."
     },
     {
       "id": "C7-features-underused",
@@ -125,12 +182,23 @@
       "evidence": "逐个核对 provider 调用点:只用了基础 t2v/i2v 与 t2i",
       "falsifyBy": "v12.402–405 落地后逐项复核调用点",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "可灵连续分组和 Veo 长镜续接都有主管线调用，受开关和时长约束。已核验分组切片、单次记账及并发续接，未核实全部上游能力或真实出片质量。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "续接、分组和局部修复需要分别检查调用入口，不能统称为未使用。",
       "lastVerdictSources": [
-        "services/hybrid-orchestrator.ts",
-        "tests/kling-group-clips.test.ts"
-      ]
+        "tests/v12-407-veo-scene-extension.test.ts",
+        "tests/v12-408-kontext-local-repair.test.ts",
+        "lib/kling-group-clips.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "可灵连续分组和 Veo 长镜续接都有主管线调用，受开关和时长约束。已核验分组切片、单次记账及并发续接，未核实全部上游能力或真实出片质量。",
+        "lastVerdictSources": [
+          "services/hybrid-orchestrator.ts",
+          "tests/kling-group-clips.test.ts"
+        ]
+      },
+      "lastVerdictEnglish": "Extension, shot grouping and local repair have distinct entry points."
     },
     {
       "id": "C8-onboarding-gap",
@@ -139,12 +207,21 @@
       "assertedOn": "2026-08-31",
       "evidence": "Coze 3.0「内容创作行业技能包」+ 100 并行 agent 零代码编排;市场增速数据来自调研(标 unverified,需复核)",
       "falsifyBy": "提供一行 Docker 起 / 预置 demo 工程后,重新评估上手时间",
-      "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:Docker 一行起的缺口已在 v12.421 关闭(见 C20)。「Coze 3.0 五分钟出片」这句话在 Coze / 字节的一手来源里找不到出处,零代码做视频的工作流确实存在。新情况:字节通过 BytePlus 推出 DramaMagic(剧本→分镜→视频的全流程,企业申请制)—— 同一家公司的直接对标产品,但不是零门槛的消费级产品。「市场同比 +214%」仍无出处(见 C21),本轮已从中文 README 删去。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "演示环境可空密钥启动。未取得相同任务的新手完成时间或同口径市场数据。",
       "lastVerdictSources": [
-        "https://the-decoder.com/bytedance-launches-dramagic-a-full-pipeline-ai"
-      ]
+        "tests/v12-414-zero-key-demo.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:Docker 一行起的缺口已在 v12.421 关闭(见 C20)。「Coze 3.0 五分钟出片」这句话在 Coze / 字节的一手来源里找不到出处,零代码做视频的工作流确实存在。新情况:字节通过 BytePlus 推出 DramaMagic(剧本→分镜→视频的全流程,企业申请制)—— 同一家公司的直接对标产品,但不是零门槛的消费级产品。「市场同比 +214%」仍无出处(见 C21),本轮已从中文 README 删去。",
+        "lastVerdictSources": [
+          "https://the-decoder.com/bytedance-launches-dramagic-a-full-pipeline-ai"
+        ]
+      },
+      "lastVerdictEnglish": "A keyless demo exists. Onboarding time and market estimates remain unverified."
     },
     {
       "id": "C9-minimax-hailuo-legacy",
@@ -155,12 +232,21 @@
       "falsifyBy": "MiniMax 官方模型列表不再把 2.3 标为 legacy;或 H3 在 V2 API 之外另有兼容路径使升级成为 no-op",
       "trend": "风险上升 —— MiniMax Music API 曾无预告停服(410 + 2153),同一供应商对 legacy 端点没有宽限期承诺",
       "actionVersion": "v12.402",
-      "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:主路径早已是 H3(`lib/minimax-video-api.ts` 默认 `MiniMax-H3`),原断言「默认在用 2.3」对主路径不成立;快速兜底路径仍默认 `MiniMax-Hailuo-2.3-Fast`(见 C26)。官方模型列表页 12-07 仍把 Hailuo-2.3 / 2.3-Fast / 02 列在「可用模型」里,没有标 legacy,也没有下线日期 —— 「官方降为 legacy」这半句找不到一手出处。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "适配器能构造请求，未核实当前服务等级与全账号推荐型号。",
       "lastVerdictSources": [
-        "https://platform.minimax.io/docs/faq/models.md"
-      ]
+        "tests/v12-402-minimax-h3.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:主路径早已是 H3(`lib/minimax-video-api.ts` 默认 `MiniMax-H3`),原断言「默认在用 2.3」对主路径不成立;快速兜底路径仍默认 `MiniMax-Hailuo-2.3-Fast`(见 C26)。官方模型列表页 12-07 仍把 Hailuo-2.3 / 2.3-Fast / 02 列在「可用模型」里,没有标 legacy,也没有下线日期 —— 「官方降为 legacy」这半句找不到一手出处。",
+        "lastVerdictSources": [
+          "https://platform.minimax.io/docs/faq/models.md"
+        ]
+      },
+      "lastVerdictEnglish": "Request construction does not confirm provider status or a universal recommendation."
     },
     {
       "id": "C10-vidu-model-unpinned",
@@ -172,8 +258,18 @@
       "trend": "与 MJ「全仓未指定版本、走网关默认」是同一个病:**不钉版本 = 供应商换默认值时我们静默改变行为且事后无从复盘**。Vidu Q3 的短剧特效包与 7 参考图多主体锁定,只有钉住版本才谈得上「用上了」。",
       "actionVersion": "v12.403",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:修复仍在:`services/vidu.service.ts` 有显式的模型清单和默认值 `viduq3-pro`,`services/qyt-vidu.service.ts` 钉 `viduq3`。两条路径不再有「不传 model」的情况。"
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "直连服务已有默认型号和显式选择，中转路径单独配置。",
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:修复仍在:`services/vidu.service.ts` 有显式的模型清单和默认值 `viduq3-pro`,`services/qyt-vidu.service.ts` 钉 `viduq3`。两条路径不再有「不传 model」的情况。"
+      },
+      "lastVerdictEnglish": "The direct adapter now selects a model. The gateway has separate defaults.",
+      "lastVerdictSources": [
+        "services/vidu.service.ts",
+        "services/qyt-vidu.service.ts"
+      ]
     },
     {
       "id": "C11-native-30s-shot",
@@ -184,15 +280,24 @@
       "falsifyBy": "实测 30s 原生片段在 20s 后出现明显漂移/崩坏,则「原生 30s」名不副实,拼接路线反而更稳",
       "trend": "单镜时长这条轴国产已领先海外闭源;我们的「镜头太碎」痛点有了拼接之外的第二条解法",
       "actionVersion": "v12.407",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:更强了:原生 30 秒单镜现在是四家 —— Seedance 2.5、Wan 3.0、**Kling 4.0**(官方模型指南:Omni Reference 与 Keyframes 支持 3–30 秒;Flash 档上限 20 秒)、**MAGI-2**(Sand AI 官方博客:2026-11-24 发布,最长 30 秒、1080p、原生音频)。Veo 3.1 单次仍是 4 / 6 / 8 秒,官方文档里它叫 Extension,每步加 7 秒、最多 20 次。Gemini Omni Flash 1.2 是 3–15 秒。原证伪条件(实测 30 秒片段 20 秒后是否漂移)仍没人做。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "原生单镜时长和续接后的总时长口径不同，移除跨厂商时长排名。",
       "lastVerdictSources": [
-        "https://kling.ai/quickstart/kling-4-model-user-guide",
-        "https://sand.ai/blog/magi-2",
-        "https://aistudio.google.com/docs/veo",
-        "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/omni-1-2-flash"
-      ]
+        "https://docs.cloud.google.com/gemini/platform/models/video/extend-videos"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:更强了:原生 30 秒单镜现在是四家 —— Seedance 2.5、Wan 3.0、**Kling 4.0**(官方模型指南:Omni Reference 与 Keyframes 支持 3–30 秒;Flash 档上限 20 秒)、**MAGI-2**(Sand AI 官方博客:2026-11-24 发布,最长 30 秒、1080p、原生音频)。Veo 3.1 单次仍是 4 / 6 / 8 秒,官方文档里它叫 Extension,每步加 7 秒、最多 20 次。Gemini Omni Flash 1.2 是 3–15 秒。原证伪条件(实测 30 秒片段 20 秒后是否漂移)仍没人做。",
+        "lastVerdictSources": [
+          "https://kling.ai/quickstart/kling-4-model-user-guide",
+          "https://sand.ai/blog/magi-2",
+          "https://aistudio.google.com/docs/veo",
+          "https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/gemini/omni-1-2-flash"
+        ]
+      },
+      "lastVerdictEnglish": "Native clip duration and extended duration are different measurements."
     },
     {
       "id": "C12-verification-caught-two-errors",
@@ -203,16 +308,25 @@
       "falsifyBy": "若后续发现更正本身有误(如 Gen-4.5 音频实为 beta 限量),说明二次检索深度仍不足",
       "trend": "结论:单轮调研的自信度不可信,「数值经独立二次检索复核」必须保留为每轮硬要求 —— 本轮 2/N 条目被推翻",
       "actionVersion": null,
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:本轮再次成立,而且方向反过来了一次:两位读榜的调研者都说 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位(1028)。对照表里另有几格被调研和第二轮独立复核更正:Veo 3.1 支持首尾帧(原写 ❌);「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点;ViMax 的论文和 README 都不支持「12-agent」这个数。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "保留历史勘误，未核实当时各发布节点，不能作为今天的产品说明。",
       "lastVerdictSources": [
-        "https://artificialanalysis.ai/video/leaderboard/image-to-video",
-        "https://aistudio.google.com/docs/veo",
-        "https://aistudio.google.com/docs/omni",
-        "https://platform.minimax.io/docs/guides/video-generation",
-        "https://arxiv.org/html/2606.07649v1"
-      ]
+        "docs/COMPETITIVE-GAP-2026-09.md"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:本轮再次成立,而且方向反过来了一次:两位读榜的调研者都说 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位(1028)。对照表里另有几格被调研和第二轮独立复核更正:Veo 3.1 支持首尾帧(原写 ❌);「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点;ViMax 的论文和 README 都不支持「12-agent」这个数。",
+        "lastVerdictSources": [
+          "https://artificialanalysis.ai/video/leaderboard/image-to-video",
+          "https://aistudio.google.com/docs/veo",
+          "https://aistudio.google.com/docs/omni",
+          "https://platform.minimax.io/docs/guides/video-generation",
+          "https://arxiv.org/html/2606.07649v1"
+        ]
+      },
+      "lastVerdictEnglish": "Historical corrections are retained without treating old launch dates as current evidence."
     },
     {
       "id": "C13-overclaimed-uniqueness",
@@ -223,12 +337,21 @@
       "falsifyBy": "若发现这四条推翻本身有误(如 Descript 的 AAF 实为第三方插件),则说明二次复核仍不够深",
       "trend": "说过头本身是一种劣势:它让人低估真实竞争强度,也让真正站得住的那条(独立可拦截门禁)被淹没",
       "actionVersion": "v12.415",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:9 月收回的四条仍然准确(Descript 的 AAF / EDL 导出是原生功能,且又加了 Resolve XML 和 Premiere .prproj 测试版)。本轮在自己的页面上又找到一处说过头:首页「接入当下最强引擎」的标签自 2026-07-24 起挂着 Gemini Omni Flash,而它的视频能力我们从没接过(见 C39)。",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "删去唯一性宣传，保留可复验的本地交付步骤。",
       "lastVerdictSources": [
-        "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-export"
-      ]
+        "docs/project-handoff.md"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:9 月收回的四条仍然准确(Descript 的 AAF / EDL 导出是原生功能,且又加了 Resolve XML 和 Premiere .prproj 测试版)。本轮在自己的页面上又找到一处说过头:首页「接入当下最强引擎」的标签自 2026-07-24 起挂着 Gemini Omni Flash,而它的视频能力我们从没接过(见 C39)。",
+        "lastVerdictSources": [
+          "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-export"
+        ]
+      },
+      "lastVerdictEnglish": "Describe repeatable handoff steps without claiming exclusivity."
     },
     {
       "id": "C14-selfhost-contract-only",
@@ -239,9 +362,18 @@
       "falsifyBy": "提供了开箱即用的 Wan/LTX 推理包(或 compose 服务),用户 docker compose up 即可自托管出片",
       "trend": "这是「造好没接线」的变体:接口有了,但离用户真能用还差一层",
       "actionVersion": "v12.420",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:`services/selfhost-video.service.ts` 仍只定义最小 HTTP 契约,仓库里没有 Wan / LTX 的推理实现,compose 文件里也没有推理服务。用户仍要自己提供推理端点。"
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "已有参考实现。具体权重、机器和部署仍需单独准备。",
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:`services/selfhost-video.service.ts` 仍只定义最小 HTTP 契约,仓库里没有 Wan / LTX 的推理实现,compose 文件里也没有推理服务。用户仍要自己提供推理端点。"
+      },
+      "lastVerdictEnglish": "A reference implementation exists. Operators must still provide weights and hardware.",
+      "lastVerdictSources": [
+        "tests/v12-420-selfhost-reference-impl.test.ts"
+      ]
     },
     {
       "id": "C15-cjk-text-in-frame",
@@ -252,9 +384,19 @@
       "falsifyBy": "已接入任一具备帧内中文渲染的图像 provider 并在片头/字卡路径被调用",
       "trend": "这是短剧垂直定位下最实的一个缺口,且竞品已有成熟方案",
       "actionVersion": "v12.416",
-      "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:修复仍在:有屏上文字的镜头会把路由候选交给 `routeTextInFrame`,Seedream 一定在候选里。"
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "已有画面文字选路。字幕烧录和生成画面中的字形质量应分开验收。",
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:修复仍在:有屏上文字的镜头会把路由候选交给 `routeTextInFrame`,Seedream 一定在候选里。"
+      },
+      "lastVerdictEnglish": "Text routing exists. Inspect rendered glyphs separately from burned-in captions.",
+      "lastVerdictSources": [
+        "lib/text-in-frame.ts",
+        "tests/v12-416-text-in-frame.test.ts"
+      ]
     },
     {
       "id": "C16-lipsync-language-gap",
@@ -266,14 +408,23 @@
       "trend": "教训:**别人的结论要先自己核一遍**,尤其当它让你去「补一个缺失的东西」时 —— 我照着它差点新建第三份 Sync.so 实现",
       "actionVersion": "v12.418",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "日、韩、俄语在配置波形引擎后可执行口型同步。编辑器要求波形能力，当前服务选择 Sync.so，不具备条件时保留原片。未做语言质量评价。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "缺少语言专用音素表时可使用已配置的语种无关引擎，并非总会跳过。",
       "lastVerdictSources": [
-        "lib/lipsync-language-gate.ts",
-        "services/agents/editor-agent.ts",
-        "services/lipsync-providers.ts",
-        "tests/v2-24-lipsync-providers.test.ts"
-      ]
+        "lib/lipsync-language-gate.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "日、韩、俄语在配置波形引擎后可执行口型同步。编辑器要求波形能力，当前服务选择 Sync.so，不具备条件时保留原片。未做语言质量评价。",
+        "lastVerdictSources": [
+          "lib/lipsync-language-gate.ts",
+          "services/agents/editor-agent.ts",
+          "services/lipsync-providers.ts",
+          "tests/v2-24-lipsync-providers.test.ts"
+        ]
+      },
+      "lastVerdictEnglish": "A configured language-independent adapter can handle missing phoneme mappings."
     },
     {
       "id": "C17-registry-overstated-caps",
@@ -284,9 +435,18 @@
       "falsifyBy": "官方放宽了单次枚举(如 Veo 支持 10s、LTX Pro 支持 20s);或我们把钉住的端点换成了确实支持该时长的变体",
       "trend": "这类失真有个共同形态:**它只在能力被真正行使时才发作**。v12.422 之前所有请求都写死 8s,所以虚报躺了很久没人发现;改成按剧本要时长的那一刻,它立刻变成「选中一个做不到的引擎、然后交回一个短片」。",
       "actionVersion": "v12.422",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:两处更正仍在(Veo 8 秒、LTX 默认 10 秒),注册表里没有新发现的时长虚报。但同类问题在出图注册表里又出现了一次:`minimax-multi` 声明最多 4 张参考图,实际只能发 1 张,v13.20 改正(见 C37)。"
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "注册表有独立时长约束，自托管上限还取决于配置。未核实全部线上端点。",
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:两处更正仍在(Veo 8 秒、LTX 默认 10 秒),注册表里没有新发现的时长虚报。但同类问题在出图注册表里又出现了一次:`minimax-multi` 声明最多 4 张参考图,实际只能发 1 张,v13.20 改正(见 C37)。"
+      },
+      "lastVerdictEnglish": "Registry limits and self-hosted settings require separate endpoint checks.",
+      "lastVerdictSources": [
+        "lib/video-providers/builtins.ts"
+      ]
     },
     {
       "id": "C18-seedance-mou-not-settlement",
@@ -297,13 +457,22 @@
       "falsifyBy": "训练数据侵权诉讼被正式提起或和解;或备忘录扩展到覆盖训练数据责任",
       "trend": "v12.415 基于「纠纷未和解」写下了「不接 Seedance 2.5」。状态确实变了,但没变到「已和解」。这是**产品法律风险判断,应由 owner 定夺**,不该由实现者单方面推翻一条写下来的决定 —— v12.422 因此选了无纠纷的 Wan 3.0。",
       "actionVersion": null,
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:字节与 MPA 的备忘录(2026-08-17)仍是最新文件:只管输出层(内容过滤、人脸遮罩、C2PA),明确不涉及训练数据。没有查到针对 Seedance 视频训练数据的联邦诉讼。相邻的两件事:EVOX 就 Seedream(出图模型)的训练数据起诉字节;MiniMax 被迪士尼等起诉一案,美国法院驳回了 MiniMax 的撤案动议,仍在审。两家都是我们在用的供应商。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "移除风险判断。本次没有审核许可文本或训练数据权利。",
       "lastVerdictSources": [
-        "https://newsroom.tiktok.com/mpa-and-bytedance-announce-global-agreement",
-        "https://thenextweb.com/news/bytedance-mpa-ai-copyright-pact-seedance"
-      ]
+        "docs/COMPETITIVE-GAP-2026-09.md"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:字节与 MPA 的备忘录(2026-08-17)仍是最新文件:只管输出层(内容过滤、人脸遮罩、C2PA),明确不涉及训练数据。没有查到针对 Seedance 视频训练数据的联邦诉讼。相邻的两件事:EVOX 就 Seedream(出图模型)的训练数据起诉字节;MiniMax 被迪士尼等起诉一案,美国法院驳回了 MiniMax 的撤案动议,仍在审。两家都是我们在用的供应商。",
+        "lastVerdictSources": [
+          "https://newsroom.tiktok.com/mpa-and-bytedance-announce-global-agreement",
+          "https://thenextweb.com/news/bytedance-mpa-ai-copyright-pact-seedance"
+        ]
+      },
+      "lastVerdictEnglish": "No rights assessment was performed. This review makes no licensing conclusion."
     },
     {
       "id": "C19-openmontage-convergence-pace",
@@ -312,12 +481,21 @@
       "evidence": "GitHub 页面：54.7k★（2026-09-03）→ ~60k★（2026-09-19）→ 65.6k★（2026-10-09，GitHub API）→ 68.2k★（2026-10-14，GitHub API）→ 68.3k★（2026-10-15）；功能列表 12 pipelines/100+ tools/700+ skills，无 EDL/AAF 或 pacing gate 字样",
       "falsifyBy": "OpenMontage release notes 或 README 出现 EDL/AAF 导出功能或节奏/冲突审计门禁；或其他 FOSS 项目补上三条之一",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:增速那半句仍是错的,而且错得更远 —— GitHub API 10-15 是 68.3k★,12-07 是 86,060★,53 天涨了约 1.8 万 ≈ 每月 1 万,不是每月 2–3k。「未补上导出或节奏门禁」这半句仍成立(11–12 月的提交里没有;11-09 加了 Pika H3 Flex 作托管 provider)。仓库已迁到 OpenMontageInc/OpenMontage。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "历史星数不能外推当前增速，也不能证明编辑功能缺失。",
       "lastVerdictSources": [
-        "https://github.com/OpenMontageInc/OpenMontage"
-      ]
+        "docs/COMPETITIVE-GAP-2026-09.md"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:增速那半句仍是错的,而且错得更远 —— GitHub API 10-15 是 68.3k★,12-07 是 86,060★,53 天涨了约 1.8 万 ≈ 每月 1 万,不是每月 2–3k。「未补上导出或节奏门禁」这半句仍成立(11–12 月的提交里没有;11-09 加了 Pika H3 Flex 作托管 provider)。仓库已迁到 OpenMontageInc/OpenMontage。",
+        "lastVerdictSources": [
+          "https://github.com/OpenMontageInc/OpenMontage"
+        ]
+      },
+      "lastVerdictEnglish": "Historical stars cannot establish current growth or missing editor features."
     },
     {
       "id": "C20-c8-docker-gap-closed",
@@ -326,14 +504,24 @@
       "evidence": "README:541–542（docker run 一行命令）；docker-compose.demo.yml（image 字段 + pull_policy: missing + 注释「v12.421 起直接拉预构建镜像」）",
       "falsifyBy": "ghcr.io/chrischen667788/wind-comic:latest 拉取失败（镜像未实际推送），或 docker run 命令无法正常启动 web UI",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "预构建镜像仍可拉取，模拟试用不依赖付费生成服务。现在需要先设置私有会话签名密钥和演示密码。已验证 Compose 的必填项以及缺值和空值处理。",
+      "lastVerdict": "holds",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "仓库提供预构建镜像的部署说明，部署耗时未做跨设备比较。",
       "lastVerdictSources": [
-        "docker-compose.demo.yml",
-        "README.zh-CN.md",
-        "tests/v13-6-selfhost-docs.test.ts"
-      ]
+        "docs/DEPLOYMENT.md",
+        "tests/v12-421-prebuilt-image.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "预构建镜像仍可拉取，模拟试用不依赖付费生成服务。现在需要先设置私有会话签名密钥和演示密码。已验证 Compose 的必填项以及缺值和空值处理。",
+        "lastVerdictSources": [
+          "docker-compose.demo.yml",
+          "README.zh-CN.md",
+          "tests/v13-6-selfhost-docs.test.ts"
+        ]
+      },
+      "lastVerdictEnglish": "Prebuilt image instructions exist. Setup times were not compared across machines."
     },
     {
       "id": "C21-market-growth-214-unverified",
@@ -343,11 +531,20 @@
       "falsifyBy": "找到艾媒、DataEye、克劳锐等机构发布的报告，其中明确给出「AI 短剧市场 YoY +214%」这一具体数字及其口径",
       "assertedOn": "2026-09-19",
       "lastVerdict": "unverified",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:「+214%」仍找不到出处,本轮已从中文 README 删去。能找到的 2026 年数字是 DataEye 研究院 8 月的报告(中国 AI 漫剧 2026 全年预计 400 亿元、同比 +138%,上半年已过 220 亿)—— 只有一位调研者读到,没有二次核对,所以对外文案里不引用任何增速数字。上轮写的艾媒 +276% 本轮没能再核到。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "移除无统一分母的增长百分比，不混用收入、下载和观看次数。",
       "lastVerdictSources": [
-        "https://m.thepaper.cn/newsDetail_forward_33627271"
-      ]
+        "docs/COMPETITIVE-GAP-2026-09.md"
+      ],
+      "previousReview": {
+        "lastVerdict": "unverified",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:「+214%」仍找不到出处,本轮已从中文 README 删去。能找到的 2026 年数字是 DataEye 研究院 8 月的报告(中国 AI 漫剧 2026 全年预计 400 亿元、同比 +138%,上半年已过 220 亿)—— 只有一位调研者读到,没有二次核对,所以对外文案里不引用任何增速数字。上轮写的艾媒 +276% 本轮没能再核到。",
+        "lastVerdictSources": [
+          "https://m.thepaper.cn/newsDetail_forward_33627271"
+        ]
+      },
+      "lastVerdictEnglish": "Remove growth figures that mix revenue, downloads and views."
     },
     {
       "id": "C22-kling-multishot-zero-callsite",
@@ -357,13 +554,23 @@
       "falsifyBy": "hybrid-orchestrator.ts 或任一 app/api/ 路由中出现 klingService.generateMultiShot 的实际调用",
       "assertedOn": "2026-09-19",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "开启 KLING_MULTISHOT 后，符合时长和分组规则的连续镜头可经主管线调用 generateMultiShot。整段只计一次，下载后按镜头切分。验证使用本地合成片段，尚未用付费服务验收。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "主管线可按开关进入连续镜分组，调用次数和成功率仍需部署记录。",
       "lastVerdictSources": [
         "services/hybrid-orchestrator.ts",
-        "lib/kling-group-clips.ts",
-        "tests/kling-group-clips.test.ts"
-      ]
+        "lib/kling-group-clips.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "开启 KLING_MULTISHOT 后，符合时长和分组规则的连续镜头可经主管线调用 generateMultiShot。整段只计一次，下载后按镜头切分。验证使用本地合成片段，尚未用付费服务验收。",
+        "lastVerdictSources": [
+          "services/hybrid-orchestrator.ts",
+          "lib/kling-group-clips.ts",
+          "tests/kling-group-clips.test.ts"
+        ]
+      },
+      "lastVerdictEnglish": "The main path can group shots behind a switch. Usage requires deployment records."
     },
     {
       "id": "C23-veo-extension-conditional",
@@ -372,13 +579,23 @@
       "evidence": "hybrid-orchestrator.ts:3400 `if (wantSec > VEO_SEGMENT_SEC)`,VEO_SEGMENT_SEC=8;短剧典型镜头时长 4–8s 均低于或等于阈值",
       "falsifyBy": "短剧编排默认镜头时长改为 > 8s,或 Scene Extension 改为优先路径而非按长度条件触发",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "Veo 仍只对超过单段时长的镜头续接。并发镜头分开保存续接任务号，估算按实际完成段数记录，受最大段数限制。未用真实余额验证。",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "续接规划和服务支持是两个条件。未逐个验证网关与短镜触发。",
       "lastVerdictSources": [
-        "services/hybrid-orchestrator.ts",
-        "services/veo.service.ts"
-      ]
+        "lib/veo-scene-extension.ts",
+        "https://docs.cloud.google.com/gemini/platform/models/video/extend-videos"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "Veo 仍只对超过单段时长的镜头续接。并发镜头分开保存续接任务号，估算按实际完成段数记录，受最大段数限制。未用真实余额验证。",
+        "lastVerdictSources": [
+          "services/hybrid-orchestrator.ts",
+          "services/veo.service.ts"
+        ]
+      },
+      "lastVerdictEnglish": "Planning and endpoint support differ. Gateway and short-shot behavior remain unverified."
     },
     {
       "id": "C24-sora-fallback-verified",
@@ -388,8 +605,18 @@
       "falsifyBy": "2026-09-24 后实测一次:配 Sora 为首选引擎,触发剔除流程并确认 fallback 引擎出片成功",
       "assertedOn": "2026-09-19",
       "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:代码防护在,真机验证仍没做(没有人拿配了 Sora 的项目真跑过一次)。"
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "模拟测试覆盖剔除旧模型、继续和无可用候选，不等于真实项目必定出片。",
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:代码防护在,真机验证仍没做(没有人拿配了 Sora 的项目真跑过一次)。"
+      },
+      "lastVerdictEnglish": "Mocks cover fallback and exhausted chains. A real delivery is not guaranteed.",
+      "lastVerdictSources": [
+        "tests/v12-452-sora-sunset-runtime.test.ts",
+        "https://developers.openai.com/api/docs/deprecations/"
+      ]
     },
     {
       "id": "C25-wan3-weights-closed",
@@ -398,12 +625,21 @@
       "evidence": "多源冲突:一说 API-only(GitHub 仓库只有 README),一说 Apache-2.0 权重已开放;C14 上轮注记(2026-09-04)倾向 API-only。未在 HuggingFace/ModelScope 确认到 Wan 3.0 checkpoint。",
       "falsifyBy": "在 HuggingFace 或 ModelScope 上找到 Wan 3.0 官方权重文件并可本地加载;或 Alibaba 官方博客宣布开源",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:两位调研者 12-07 分别查了 HuggingFace 的 Wan-AI 组织页:最高到 Wan 2.2 系列,没有 Wan 3.0 的权重。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "未取得该型号当前权重许可和下载凭据，不推断所有自托管时长上限。",
       "lastVerdictSources": [
-        "https://huggingface.co/Wan-AI"
-      ]
+        "tests/v12-422-duration-honesty.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:两位调研者 12-07 分别查了 HuggingFace 的 Wan-AI 组织页:最高到 Wan 2.2 系列,没有 Wan 3.0 的权重。",
+        "lastVerdictSources": [
+          "https://huggingface.co/Wan-AI"
+        ]
+      },
+      "lastVerdictEnglish": "Weight availability and a universal self-hosted duration limit are unverified."
     },
     {
       "id": "C26-minimax-fast-path-legacy",
@@ -412,12 +648,21 @@
       "evidence": "代码实测:主路径 defaultVideoModel() 已默认 MiniMax-H3;但 generateVideoFast 独立读 process.env.MINIMAX_FAST_VIDEO_MODEL || 'MiniMax-Hailuo-2.3-Fast'",
       "falsifyBy": "MiniMax 关闭 Hailuo-2.3-Fast 端点并返回 410;或 generateVideoFast 被更新为使用 H3 Fast 端点",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:`generateVideoFast` 仍默认 `MiniMax-Hailuo-2.3-Fast`。官方模型列表页 12-07 仍把它列为可用,没有下线日期 —— 但 M2.7 的下线(见 C35)说明这类默认值要有人盯。",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "快速兜底默认值仍需关注，已可以通过配置覆盖，未实测账户可用性。",
       "lastVerdictSources": [
-        "https://platform.minimax.io/docs/faq/models.md"
-      ]
+        "services/minimax.service.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:`generateVideoFast` 仍默认 `MiniMax-Hailuo-2.3-Fast`。官方模型列表页 12-07 仍把它列为可用,没有下线日期 —— 但 M2.7 的下线(见 C35)说明这类默认值要有人盯。",
+        "lastVerdictSources": [
+          "https://platform.minimax.io/docs/faq/models.md"
+        ]
+      },
+      "lastVerdictEnglish": "The fast fallback has an override. Account availability remains unverified."
     },
     {
       "id": "C27-elevenlabs-music-smoke",
@@ -426,9 +671,19 @@
       "evidence": "lib/music-providers-builtin.ts:17-53 实现调用逻辑;elevenlabs.io/docs 确认 API 对付费用户开放;但无 passing smoke test 记录",
       "falsifyBy": "提交一次有 ELEVENLABS_API_KEY 的真机 generateMusic 调用并记录响应;或发现 /v1/music/compose 端点返回 4xx/5xx",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:实现还在,仍没有真调通过的记录。"
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "公开文档已有接口说明，未用付费账号做本轮冒烟验证。",
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:实现还在,仍没有真调通过的记录。"
+      },
+      "lastVerdictEnglish": "The documented endpoint was not tested against a paid account in this review.",
+      "lastVerdictSources": [
+        "https://elevenlabs.io/docs/api-reference/music/compose",
+        "lib/music-providers-builtin.ts"
+      ]
     },
     {
       "id": "C28-qwen-image-glyph-gap",
@@ -438,13 +693,23 @@
       "falsifyBy": "在 ImageEngine 类型中加入 qwen-image 并在 tryEngine 中实现对应 case;或从 GLYPH_CAPABLE_ENGINES 中删除 qwen-image",
       "assertedOn": "2026-09-19",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-26",
-      "lastVerdictNote": "带字画面已有千问图像候选和执行路径。当前仅支持北京业务空间，没有参考图才可选用。此处核对接口与本地请求，不代表中文准确率已经实测。",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "主管线已有字形生成调用分支。是否启用与实际成字效果另验。",
       "lastVerdictSources": [
-        "https://help.aliyun.com/en/model-studio/qwen-image-api",
-        "services/qwen-glyph.ts",
-        "tests/qwen-glyph.test.ts"
-      ]
+        "services/hybrid-orchestrator.ts",
+        "services/qwen-glyph.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "带字画面已有千问图像候选和执行路径。当前仅支持北京业务空间，没有参考图才可选用。此处核对接口与本地请求，不代表中文准确率已经实测。",
+        "lastVerdictSources": [
+          "https://help.aliyun.com/en/model-studio/qwen-image-api",
+          "services/qwen-glyph.ts",
+          "tests/qwen-glyph.test.ts"
+        ]
+      },
+      "lastVerdictEnglish": "A glyph-generation branch exists. Activation and visual quality are separate checks."
     },
     {
       "id": "C29-kling-ja-ko-lipsync-gating",
@@ -453,12 +718,21 @@
       "evidence": "lipsync-language-gate.ts:34 LANGUAGE_AGNOSTIC_LIPSYNC=['syncso'];Kling 3.0 官方文档确认支持 zh/en/ja/ko/es 含 phoneme-to-viseme;language-detect.ts:24-26 ja/ko/ru 的 lipsync='none'",
       "falsifyBy": "在 lipsync-language-gate.ts 加入 kling 对 ja/ko 的条件判断(kling key 存在 + 语言为 ja/ko → 允许);或实测 Kling ja/ko 口型严重错位(则保守设计成立)",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:Kling 仍不在语种无关口型名单里。Kling 4.0 的对白扩到 9 种语言(含日、韩),这道闸门挡住的东西更多了。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "尚未核实供应商当前逐语种能力，保留本地语言门控和可选替代路径。",
       "lastVerdictSources": [
-        "https://kling.ai/quickstart/kling-4-model-user-guide"
-      ]
+        "lib/lipsync-language-gate.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:Kling 仍不在语种无关口型名单里。Kling 4.0 的对白扩到 9 种语言(含日、韩),这道闸门挡住的东西更多了。",
+        "lastVerdictSources": [
+          "https://kling.ai/quickstart/kling-4-model-user-guide"
+        ]
+      },
+      "lastVerdictEnglish": "Vendor language coverage is unverified. Local routing still depends on configuration."
     },
     {
       "id": "C30-mj-v8-edit-model",
@@ -467,12 +741,22 @@
       "evidence": "blakecrosley.com/guides/midjourney 确认 V8.2(2026-07-24);lib/midjourney-params.ts:30 MJ_DEFAULT_VERSION='7';V8.1/8.2 不支持 --oref,使用 Edit Model",
       "falsifyBy": "MJ 网关宣布 V7 端点退役;或实测 --v 7 prompt 被网关拒绝/静默升级",
       "assertedOn": "2026-09-19",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 复核:MJ 一侧三件事都还成立(V8.2 是默认;Edit Model 取代 --oref / --cref;V7 仍可选)。我们仍显式钉 `--v 7`。网关是否长期保留 V7,代码里验证不了。",
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "版本文档已更新。默认版本会变化，不能把特定编辑模型当作所有路径的能力。",
       "lastVerdictSources": [
-        "https://updates.midjourney.com/v8-1-is-now-the-default-model"
-      ]
+        "https://docs.midjourney.com/hc/en-us/articles/32199405667853-Version",
+        "tests/mj-reference-compat.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:MJ 一侧三件事都还成立(V8.2 是默认;Edit Model 取代 --oref / --cref;V7 仍可选)。我们仍显式钉 `--v 7`。网关是否长期保留 V7,代码里验证不了。",
+        "lastVerdictSources": [
+          "https://updates.midjourney.com/v8-1-is-now-the-default-model"
+        ]
+      },
+      "lastVerdictEnglish": "The vendor version history supersedes the old default. Edit capabilities vary by version."
     },
     {
       "id": "C31-pacing-gate-was-nonblocking",
@@ -481,10 +765,20 @@
       "assertedOn": "2026-09-25",
       "evidence": "services/agents/writer-agent.ts:476-507(非阻塞);lib/pacing-gate.ts;lib/create-pipeline.ts 节奏门禁段;services/hybrid-orchestrator.ts startProduction;tests/v12-455-pacing-gate.test.ts(断言下游 runCharacterDesigner/runSceneDesigner/runStoryboardArtist 未被调用,含续跑、人工闸门超时、请求放松三条绕过路径)+ 18 处注入缺陷全部被断言拦住;整季批量进程内路径:tests/v12-455-series-episode-status.test.ts",
       "falsifyBy": "block 档下不达标的中文剧本仍能走到角色设计;或人工闸门超时、续跑、请求字段 pacingGate 任一能放松/绕过;或 pacingOverride 放行没有在剧本资产留下 override 记录;或整季批量把被拦的集记成 completed;或对外文案把默认档说成「拦截」",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
       "actionVersion": "v12.455",
-      "lastVerdictNote": "2026-12-07 复核:`PACING_GATE=block` 的拦截仍在角色设计之前;放行要显式带 `pacingOverride` 并留痕;请求字段只能收紧。默认仍只提示。v13.20 在它前面又加了一道按创意要求检查剧本的关(主角、时长下限、普通话台词)。"
+      "lastVerdictNote": "现在可配置拦截。非中文等例外必须单独核对，不能宣称所有任务默认拦截。",
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:`PACING_GATE=block` 的拦截仍在角色设计之前;放行要显式带 `pacingOverride` 并留痕;请求字段只能收紧。默认仍只提示。v13.20 在它前面又加了一道按创意要求检查剧本的关(主角、时长下限、普通话台词)。"
+      },
+      "lastVerdictEnglish": "Blocking is configurable and has exceptions, including non-Chinese scripts.",
+      "lastVerdictSources": [
+        "lib/pacing-gate.ts",
+        "tests/v12-455-pacing-gate.test.ts"
+      ]
     },
     {
       "id": "C32-test-density-not-unique",
@@ -493,12 +787,21 @@
       "assertedOn": "2026-09-25",
       "evidence": "GitHub API git/trees 递归计数(严格口径 test_*.py / *_test.py / *.test|spec.ts)2026-09-25;ArcReel .github/workflows/test.yml",
       "falsifyBy": "若按 ArcReel 自己的 audit_tests 口径,其测试文件大量为空壳/夹具,实际有效测试远少于本仓",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
       "lastVerdictSources": [
-        "https://github.com/ArcReel/ArcReel"
+        "docs/RELEASING.md"
       ],
-      "lastVerdictNote": "2026-12-07 复核:ArcReel 到了 v0.40.0(12-06),7,260★,测试目录仍是五个子目录,CI 仍在加严。本轮没能重数它的测试文件数。"
+      "lastVerdictNote": "各仓库测试口径不同，移除测试密度排名，仅报告本项目实际结果。",
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:ArcReel 到了 v0.40.0(12-06),7,260★,测试目录仍是五个子目录,CI 仍在加严。本轮没能重数它的测试文件数。",
+        "lastVerdictSources": [
+          "https://github.com/ArcReel/ArcReel"
+        ]
+      },
+      "lastVerdictEnglish": "Repository test counts use different definitions. Report local results without a ranking."
     },
     {
       "id": "C33-timeline-export-vs-closed",
@@ -508,13 +811,26 @@
       "evidence": "四家各自联网核查 + 对抗复核(2026-09-25):可灵输出单个 mp4、无时间线编辑器;TapNow 无时间线(Filmora 评测);OiiOii 导出整片或单镜;即梦官网有「可存为与 Premiere/Final Cut 兼容的项目文件」营销语,未披露格式,第三方评测均为下载视频或推素材库",
       "falsifyBy": "四家任一上线 EDL/XML/OTIO/剪映草稿导出;或即梦所称「兼容 Premiere/Final Cut 的项目文件」被证实是时间线格式;或 ArcReel 发布 FCPXML/OTIO 导出(那时开源侧与我方持平)",
       "trend": "窗口在收窄 —— ArcReel 2026-09-24 定案做剪辑时间线,openframe 已有",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
       "lastVerdictSources": [
-        "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-export",
-        "https://kling.ai/quickstart/kling-4-model-user-guide"
+        "https://docs.tapnow.ai/en/docs/canvas/use-library-and-templates",
+        "https://github.com/libtv-labs/libtv-skills/blob/main/README.md",
+        "https://jimeng.jianying.com/tutorials/custom-skill-toolkit",
+        "https://seko.sensetime.com/learn/ai-short-drama",
+        "https://www.oiioii.ai/faq"
       ],
-      "lastVerdictNote": "2026-12-07 复核:四个点名的闭源产品仍只交付视频文件。即梦官方文案说「可存为与 Premiere / Final Cut 兼容的项目文件」,具体格式仍没有得到确认,第三方评测看到的仍是「去剪映编辑」。Kling 4.0 的官方模型指南里没有时间线导出。Descript 的导出格式只增不减。"
+      "lastVerdictNote": "下载、模板和时间线交换不能相互替代。未找到公开说明不能证明其他产品不支持导出。",
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 复核:四个点名的闭源产品仍只交付视频文件。即梦官方文案说「可存为与 Premiere / Final Cut 兼容的项目文件」,具体格式仍没有得到确认,第三方评测看到的仍是「去剪映编辑」。Kling 4.0 的官方模型指南里没有时间线导出。Descript 的导出格式只增不减。",
+        "lastVerdictSources": [
+          "https://help.descript.com/hc/en-us/articles/10255813481613-Timeline-export",
+          "https://kling.ai/quickstart/kling-4-model-user-guide"
+        ]
+      },
+      "lastVerdictEnglish": "Downloads, templates and editable timelines differ. Missing documentation does not prove absence."
     },
     {
       "id": "C34-vidu-q4-not-wired",
@@ -525,12 +841,22 @@
       "falsifyBy": "vidu.service 能按配置选 Q4 的模型 ID,且有一次真调出片的记录(不是模拟请求)",
       "trend": "国产图生视频头部在换代 —— 我们接的是上一代",
       "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-26",
+      "lastVerdictOn": "2026-12-30",
       "lastVerdictSources": [
-        "https://platform.vidu.com/docs/api-reference/video-models/vidu-q4-preview/image-to-video",
-        "services/vidu.service.ts"
+        "services/vidu.service.ts",
+        "tests/vidu-q4.test.ts"
       ],
-      "lastVerdictNote": "Vidu 已可手动选择 viduq4-preview，加入输入和时长校验。保留旧版默认值，未核算付费出片质量或价格。"
+      "lastVerdictNote": "直连服务已支持显式选择预览型号，默认型号和中转路径另计。",
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-26",
+        "lastVerdictNote": "Vidu 已可手动选择 viduq4-preview，加入输入和时长校验。保留旧版默认值，未核算付费出片质量或价格。",
+        "lastVerdictSources": [
+          "https://platform.vidu.com/docs/api-reference/video-models/vidu-q4-preview/image-to-video",
+          "services/vidu.service.ts"
+        ]
+      },
+      "lastVerdictEnglish": "The direct adapter exposes the preview option separately from its default and gateway."
     },
     {
       "id": "C35-default-model-retired-unnoticed",
@@ -540,19 +866,29 @@
       "evidence": "MiniMax 官方模型列表页(国际站与国内站,12-07 本人读取):M2.5 / M2.7 系列 10-19 停止向新用户开放、11-18 正式下线,按量计费的调用不再可用,套餐用户的旧名路由到 M3.1 Flash。OpenAI 弃用页(12-07 本人读取)「Past deprecations」:`gpt-image-1` 停服日期 2026-10-23,建议替换为 gpt-image-2.5 系;`gpt-image-2` 也已进入弃用,2027-02-10 停服,建议替换为 `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare`。M2.7 一项由社区贡献者的 PR #93 指出,v13.21 换成 `MiniMax-M3.1-Flash`;`gpt-image-1` 一项是本轮竞品调研顺带发现的,**还没修**(`lib/image-providers/openai-gpt-image.ts` 的默认值仍是它)。",
       "falsifyBy": "① GPT Image 的默认值换成在役型号,并真调一次;② 有一道检查(测试或定时任务)在任何默认型号出现在厂商下线清单上时报红 —— 两条都满足,这条才算关闭",
       "trend": "这是 C9 / C26 / C34 的同一类问题发作到了「已经调不通」的程度。provider 报错会落到下一家,所以下线不会让任何东西变红 —— 得主动去对公告",
-      "lastVerdict": "weakened",
-      "lastVerdictOn": "2026-12-08",
-      "lastVerdictNote": "2026-12-08(v13.24):两个条件满足了一个半。② 检查有了:`lib/model-retirements.ts` 记各家已下线 / 已公告停服日的型号(只记从厂商页面读到的),`tests/default-models-not-retired.test.ts` 解析全部受 git 管的源码(测试除外)的字符串字面量和两份环境变量示例文件去对它,到停服日当天自己变红。它第一次跑就又翻出四处:视觉质检兜底的 `abab7-chat-preview`(真调返回 404「no longer available」)、经网关调的 Seedream 4.5(火山 2026-11-24 关停)、OpenRouter 兜底档的 `anthropic/claude-sonnet-4`(OpenRouter 型号表里已没有)、`.env.example` 里的 `claude-sonnet-4-20250514` —— 都换了。① GPT Image 默认值已换成 `gpt-image-2.6-flare`(请求形状对过官方文档),旧出图服务里兜底的 `dall-e-3` 也删了,**但没有真调**:本机没有 OpenAI 直连的 key。四处新换的里只有视觉兜底(`MiniMax-M3.1-Flash`)真调过;Seedream 5.0 Pro 和 OpenRouter 的 Sonnet 5.5 只对了官方文档 / 型号表。还剩几个已公告停服日的在用:`gpt-4o-mini-tts`(2027-01-06)、两份示例文件里的 `gpt-4o-mini` / `gpt-4o`(2027-01-14)、OpenRouter 出图的 `google/gemini-2.5-flash-image`(2027-03-15)。这份清单只拦「已经知道下线的」;新的下线仍要每轮去读公告。",
+      "lastVerdict": "falsified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "旧默认值问题有回归测试，当前可用性仍取决于账号与配置。",
       "lastVerdictSources": [
-        "https://platform.minimax.io/docs/faq/models.md",
-        "https://platform.minimax.cn/docs/faq/models.md",
-        "https://developers.openai.com/api/docs/deprecations",
-        "https://platform.claude.com/docs/en/about-claude/model-deprecations",
-        "https://ai.google.dev/gemini-api/docs/deprecations",
-        "https://www.volcengine.com/docs/82379/1350667",
-        "https://api-docs.deepseek.com/updates/",
-        "https://openrouter.ai/api/v1/models"
-      ]
+        "tests/default-models-not-retired.test.ts",
+        "tests/minimax-fallback-default.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "weakened",
+        "lastVerdictOn": "2026-12-08",
+        "lastVerdictNote": "2026-12-08(v13.24):两个条件满足了一个半。② 检查有了:`lib/model-retirements.ts` 记各家已下线 / 已公告停服日的型号(只记从厂商页面读到的),`tests/default-models-not-retired.test.ts` 解析全部受 git 管的源码(测试除外)的字符串字面量和两份环境变量示例文件去对它,到停服日当天自己变红。它第一次跑就又翻出四处:视觉质检兜底的 `abab7-chat-preview`(真调返回 404「no longer available」)、经网关调的 Seedream 4.5(火山 2026-11-24 关停)、OpenRouter 兜底档的 `anthropic/claude-sonnet-4`(OpenRouter 型号表里已没有)、`.env.example` 里的 `claude-sonnet-4-20250514` —— 都换了。① GPT Image 默认值已换成 `gpt-image-2.6-flare`(请求形状对过官方文档),旧出图服务里兜底的 `dall-e-3` 也删了,**但没有真调**:本机没有 OpenAI 直连的 key。四处新换的里只有视觉兜底(`MiniMax-M3.1-Flash`)真调过;Seedream 5.0 Pro 和 OpenRouter 的 Sonnet 5.5 只对了官方文档 / 型号表。还剩几个已公告停服日的在用:`gpt-4o-mini-tts`(2027-01-06)、两份示例文件里的 `gpt-4o-mini` / `gpt-4o`(2027-01-14)、OpenRouter 出图的 `google/gemini-2.5-flash-image`(2027-03-15)。这份清单只拦「已经知道下线的」;新的下线仍要每轮去读公告。",
+        "lastVerdictSources": [
+          "https://platform.minimax.io/docs/faq/models.md",
+          "https://platform.minimax.cn/docs/faq/models.md",
+          "https://developers.openai.com/api/docs/deprecations",
+          "https://platform.claude.com/docs/en/about-claude/model-deprecations",
+          "https://ai.google.dev/gemini-api/docs/deprecations",
+          "https://www.volcengine.com/docs/82379/1350667",
+          "https://api-docs.deepseek.com/updates/",
+          "https://openrouter.ai/api/v1/models"
+        ]
+      },
+      "lastVerdictEnglish": "Regression tests protect local defaults. Account availability still varies."
     },
     {
       "id": "C36-flagships-not-wired",
@@ -562,15 +898,25 @@
       "evidence": "`services/kling.service.ts`:默认型号 `kling-v3`,按型号前缀把单镜上限定为 15 秒,多镜连贯也限定 kling-v3。注册表里 Kling 那一项(`lib/video-providers/builtins.ts`)名称还写着「Kling v1 / v1-6」、`maxDurationSec: 10` —— 比直调路径的实际能力低,是 C17 那类失真的反方向(少报)。`lib/video-providers/builtins.ts` 注册的视频 provider:veo、kling、qyt-vidu、minimax-video、selfhost、wan、vidu、grok-imagine、seedance(名称写明 Seedance 2.0)、ltx —— 没有 MAGI-2,也没有 Gemini 的视频。Kling 4.0:官方模型指南写单次 3–30 秒、最多 10 个关键帧、9 种对白语言;AA 榜上列出 API 价格 $12.60/分钟。不接 Seedance 2.5 是 v12.415 基于版权纠纷状态做的决定(见 C18),不是遗漏。",
       "falsifyBy": "其中任意一个接进视频 provider 注册表,并有一次真调出片的记录(Kling 4.0 要有一条超过 15 秒的单镜)",
       "trend": "BYO 架构「竞品越强、我们越强」只对接了的引擎成立(见 C3)。四家原生 30 秒里我们能调到的只有 Wan 3.0",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 立项。Kling 4.0 的 API 型号 ID、Vidu Q4 的型号 ID 本轮都没有从官方页读到,接之前先读文档。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "该组旗舰型号没有统一的本轮端点验收，保留现有配置说明，移除已全部接通的暗示。",
       "lastVerdictSources": [
-        "https://kling.ai/quickstart/kling-4-model-user-guide",
-        "https://artificialanalysis.ai/video/leaderboard/text-to-video",
-        "https://artificialanalysis.ai/video/leaderboard/image-to-video",
-        "https://sand.ai/blog/magi-2"
-      ]
+        "services/kling.service.ts",
+        "lib/video-providers/builtins.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 立项。Kling 4.0 的 API 型号 ID、Vidu Q4 的型号 ID 本轮都没有从官方页读到,接之前先读文档。",
+        "lastVerdictSources": [
+          "https://kling.ai/quickstart/kling-4-model-user-guide",
+          "https://artificialanalysis.ai/video/leaderboard/text-to-video",
+          "https://artificialanalysis.ai/video/leaderboard/image-to-video",
+          "https://sand.ai/blog/magi-2"
+        ]
+      },
+      "lastVerdictEnglish": "No common endpoint acceptance run exists. Use the configured adapters as the reference."
     },
     {
       "id": "C37-minimax-image01-single-ref",
@@ -580,13 +926,23 @@
       "evidence": "PR #94 的真调记录(2026-12-05):同一接口带多张参考图返回 2013,只带一张成功。官方图生图接口文档只给了一张的示例,写「人物主体参考」「为获得最佳效果,请上传单人正面照片」,没有写数量上限。v13.20:`MinimaxService.generateImageWithRefs` 只发第一张;出图注册表里 `minimax-multi` 的 `maxRefImages` 4 → 1;`tests/v13-20-minimax-ref-capacity` 把「声明的张数 = 真发出去的张数」钉在一起。",
       "falsifyBy": "官方文档写明支持多张主体参考,或者再真调一次带多张的请求成功 —— 那就应当把上限放回去",
       "trend": "与 C17 同一种失真(声明的能力高于实际),只是这次在出图侧。官方模型列表页现在把 MiniMax-H3-Image 写成支持 1–16 张参考图的图片编辑 —— 多角色镜头的出路可能在那里",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 立项。「多张被拒」只有一次真调的观察,下一轮有机会就再调一次。",
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "本地适配器按一张主体图选路。未核实该限制是否适用于所有型号。",
       "lastVerdictSources": [
-        "https://platform.minimax.cn/docs/api-reference/image-generation-i2i",
-        "https://platform.minimax.io/docs/faq/models.md"
-      ]
+        "lib/image-providers/builtins.ts",
+        "tests/v13-20-minimax-ref-capacity.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 立项。「多张被拒」只有一次真调的观察,下一轮有机会就再调一次。",
+        "lastVerdictSources": [
+          "https://platform.minimax.cn/docs/api-reference/image-generation-i2i",
+          "https://platform.minimax.io/docs/faq/models.md"
+        ]
+      },
+      "lastVerdictEnglish": "The local route limits subject references to one image. Do not generalize to all models."
     },
     {
       "id": "C38-v1321-not-live-verified",
@@ -596,13 +952,23 @@
       "evidence": "两项的依据都是官方文档逐项核对加替身 HTTP 测试。H3 文生图:端点、主机、字段、返回形状、600 秒等待和「断开仍计费」的说明都与官方接口文档一致;按量计费,只给 aspect_ratio 时默认出 4K。M3.1 Flash:官方文档写默认按 max 强度思考,OpenAI 兼容协议下思考内容放在 `reasoning_content`、`content` 里只有答案。",
       "falsifyBy": "H3 文生图真调出一张图并经过落盘;兜底模型在健康页的探针上真调通过一次 —— 各留一条记录",
       "trend": "与 C27 同类。v12.465 的教训是替身请求全绿而真调每次被拒,所以没真调之前不能说「可用」",
-      "lastVerdict": "falsified",
-      "lastVerdictOn": "2026-12-08",
-      "lastVerdictNote": "2026-12-08:owner 同意后两项都用真实 key 调过了。H3 文生图:经仓库里的 `minimax-h3` provider 调 `https://api.minimax.cn/v1/images/generations`,15.4 秒出图,5472×3072 JPEG(4.21 MB),画面与提示词相符(招牌上的中文字也对),图已落盘。文本:`MiniMax-M3.1-Flash` 3.5 秒、`MiniMax-M4` 3.8 秒,思考内容在 `reasoning_content`、`content` 里没有 `<think>`。说明:文本这次是经 `scripts/llm-call.mjs` 调的(同一主机、同一型号),不是经健康页的探针 —— 立项时写的是后者。顺带真调了视觉兜底:`abab7-chat-preview` 返回 404「no longer available (2069)」,同样的请求换 `MiniMax-M3.1-Flash` 4.2 秒正确描述了图片(v13.24 据此改了默认值)。",
+      "lastVerdict": "unverified",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "本轮只做离线回归。无法据此判断其他时间是否有真实付费调用。",
       "lastVerdictSources": [
-        "https://platform.minimax.io/docs/api-reference/image-generation-h3-generations.md",
-        "https://platform.minimax.io/docs/guides/text-generation.md"
-      ]
+        "tests/minimax-h3-image.test.ts",
+        "tests/minimax-fallback-default.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "falsified",
+        "lastVerdictOn": "2026-12-08",
+        "lastVerdictNote": "2026-12-08:owner 同意后两项都用真实 key 调过了。H3 文生图:经仓库里的 `minimax-h3` provider 调 `https://api.minimax.cn/v1/images/generations`,15.4 秒出图,5472×3072 JPEG(4.21 MB),画面与提示词相符(招牌上的中文字也对),图已落盘。文本:`MiniMax-M3.1-Flash` 3.5 秒、`MiniMax-M4` 3.8 秒,思考内容在 `reasoning_content`、`content` 里没有 `<think>`。说明:文本这次是经 `scripts/llm-call.mjs` 调的(同一主机、同一型号),不是经健康页的探针 —— 立项时写的是后者。顺带真调了视觉兜底:`abab7-chat-preview` 返回 404「no longer available (2069)」,同样的请求换 `MiniMax-M3.1-Flash` 4.2 秒正确描述了图片(v13.24 据此改了默认值)。",
+        "lastVerdictSources": [
+          "https://platform.minimax.io/docs/api-reference/image-generation-h3-generations.md",
+          "https://platform.minimax.io/docs/guides/text-generation.md"
+        ]
+      },
+      "lastVerdictEnglish": "Offline tests cannot establish whether paid calls occurred in earlier sessions."
     },
     {
       "id": "C39-landing-chips-overclaim",
@@ -612,10 +978,19 @@
       "evidence": "`app/page.tsx` 的标签原为 Gemini Omni Flash / Seedance 2.0 / Kling 3.0 / Veo 3.1 / HappyHorse-1.1 / LTX-2;全仓搜不到 Gemini 视频的调用。现为 Wan 3.0 / MiniMax H3 / Seedance 2.0 / Kling 3.0 / Veo 3.1 / LTX-2.3,`tests/landing-engine-chips.test.ts` 要求每个标签都对得上一个已注册的视频 provider。",
       "falsifyBy": "首页标签里再出现注册表里没有的引擎(那条测试会红)",
       "trend": "和 C13 是同一种毛病:写文案时想的是「榜上谁最强」,不是「我们接了谁」",
-      "lastVerdict": "holds",
-      "lastVerdictOn": "2026-12-07",
-      "lastVerdictNote": "2026-12-07 立项并当轮修正。",
-      "lastVerdictSources": []
+      "lastVerdict": "weakened",
+      "lastVerdictOn": "2026-12-30",
+      "lastVerdictNote": "首页型号标签已有回归保护，不能据此断言每个部署都已具备调用权限。",
+      "lastVerdictSources": [
+        "tests/landing-engine-chips.test.ts"
+      ],
+      "previousReview": {
+        "lastVerdict": "holds",
+        "lastVerdictOn": "2026-12-07",
+        "lastVerdictNote": "2026-12-07 立项并当轮修正。",
+        "lastVerdictSources": []
+      },
+      "lastVerdictEnglish": "Landing labels have regression checks. They do not establish credentials in every deployment."
     }
   ],
   "watchlist": [
@@ -705,6 +1080,83 @@
         "可灵 / Vidu 的模型文档",
         "读到的新下线记进 lib/model-retirements.ts —— 测试拿它去扫代码"
       ]
+    }
+  ],
+  "workflowComparison": [
+    {
+      "name": "Seko",
+      "source": "https://seko.sensetime.com/learn/ai-short-drama",
+      "zh": [
+        "保留已生成的短剧版本",
+        "锁定策划后可从副本修改",
+        "用交接包新建项目，核对原版仍可打开"
+      ],
+      "en": [
+        "Keep a delivered cut",
+        "A locked plan can be copied for edits",
+        "Import a copy and reopen the original"
+      ],
+      "doc": "docs/project-handoff.md"
+    },
+    {
+      "name": "即梦",
+      "source": "https://jimeng.jianying.com/tutorials/custom-skill-toolkit",
+      "zh": [
+        "延续角色动作",
+        "区分首帧、首尾帧和参考素材",
+        "在导演台检查机位和轴线，再核对提供商输入"
+      ],
+      "en": [
+        "Continue an action",
+        "Separate start frames, end frames and references",
+        "Check camera placement and axis, then inspect provider inputs"
+      ],
+      "doc": "docs/stage-models.md"
+    },
+    {
+      "name": "TapNow",
+      "source": "https://docs.tapnow.ai/en/docs/canvas/use-library-and-templates",
+      "zh": [
+        "复用广告构图",
+        "把选定节点和连线存为模板",
+        "导出步骤结构，在新副本核对依赖"
+      ],
+      "en": [
+        "Reuse an ad layout",
+        "Save nodes and connections as a template",
+        "Export workflow structure and check dependencies in a copy"
+      ],
+      "doc": "docs/workflow-replay.md"
+    },
+    {
+      "name": "LibTV",
+      "source": "https://github.com/libtv-labs/libtv-skills/blob/main/README.md",
+      "zh": [
+        "交接电影素材",
+        "技能示例包括上传、进度查询和结果下载",
+        "在另一设备预览项目包，先核对缺失素材"
+      ],
+      "en": [
+        "Transfer film assets",
+        "Skills cover uploads, progress and downloads",
+        "Preview a project archive and count missing media before import"
+      ],
+      "doc": "docs/project-handoff.md"
+    },
+    {
+      "name": "OiiOii",
+      "source": "https://www.oiioii.ai/faq",
+      "zh": [
+        "估算文旅项目耗时",
+        "耗时受模型、分辨率、镜数和片长影响",
+        "固定素材复测打包，生成耗时另计"
+      ],
+      "en": [
+        "Scope a tourism film",
+        "Timing depends on model, resolution, shot count and duration",
+        "Repeat packaging on fixed inputs. Time generation separately"
+      ],
+      "doc": "docs/CREATOR-BENCHMARK.md"
     }
   ]
 }

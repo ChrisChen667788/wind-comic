@@ -53,7 +53,7 @@
 
 最大尊重: **接你自己的 LLM**. 改 3 行 `.env` 就能在 OpenAI / DeepSeek / Claude (via OpenRouter) / 通义 / Kimi / 本地 Ollama 之间换. 不绑定 provider, 不薅你羊毛.
 
-9873 个单测全过 / TypeScript 严格模式 / MIT 开源.
+9887 个单测全过 / TypeScript 严格模式 / MIT 开源.
 
 GitHub: https://github.com/ChrisChen667788/wind-comic
 
@@ -65,19 +65,9 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 ## 缘起
 
-今年初, 短剧 / 漫剧赛道大爆发. 抖音/快手日均上线 300+ 部, 单集 30 秒, 90% 是 AI 半成品 + 人工补救. 现存工具的问题非常痛:
+[五类制作任务的对照与证据](competitive/review.md)列出已核实的操作、参考资料和待验证的部分。可从示范工程开始，带着三张分镜迁移项目，再核对素材和成片。引擎兼容性、价格与可用额度要按实际部署确认。
 
-> 阵容核验 **2026-12-07**(Artificial Analysis 四张榜我本人实时读取、有改动的厂商事实另做了一轮独立复核、开源星数全部走 GitHub API;直读榜单推翻了两个调研 agent 对同一条目的说法):文生视频仍是 v2.1(Kling 3.0 1080p Pro = 1000),**图生视频换到了 v2.1** —— 带音频文生视频 **Utopai X(无 API)与 Wan 3.0 并列第一(1172)**,MiniMax H3 768p 第 3(1163);带音频图生视频 **Seedance 2.5 第一(1163)**,新进的 **MAGI-2**(Sand AI,原生 30 秒)紧随(1162)。**Kling 4.0 现在调得到了**(单次 3–30 秒、最多 10 个关键帧、9 种语言对白),文生视频第 11、图生视频第 6;**Gemini Omni Flash 1.2**(3–15 秒)文生视频第 7。原生 30 秒单镜现在有四家(Seedance 2.5、Wan 3.0、Kling 4.0、MAGI-2)—— 而我们的 Kling 和 Vidu 接入都还落后一代(`kling-v3`、`viduq3`)。**Sora 2 API 已于 2026-09-24 按期停服**,本项目会自动把它从模型链剔除。
-> **「开源」本身已不是差异点**:OpenMontage(86.1k★,AGPL)、Toonflow(23.9k★,MIT)、ViMax(13.2k★,MIT)、ArcReel(7.3k★,AGPL)都覆盖剧本→成片。收窄之后仍然站得住的那条:**全部已查竞品中,无一同时具备「可作为独立门禁拦截的节奏审计 + EDL/AAF 剪辑线导出 + 开源自托管商用」**(我们的拦截档要 `PACING_GATE=block` 才开,默认只提示)。
-> **⭐ BYO 架构再次接住这波**:榜上模型基本都开放 API,填 key 即为本管线可调度引擎 —— 竞品越强,本管线越强。
-- **Wan 3.0(阿里)** 带音频文生视频并列第一、原生 30s,但闭源只走 API;**Seedance 2.5(字节)** 带音频图生视频第一、30s 单镜 + 50 路参考;**Kling 4.0(快手)** 单次 3–30s、最多 10 个关键帧、9 语对白;**MAGI-2(Sand AI)** 新进,图生视频带音频第 2、不带音频第 1;**Gemini Omni Flash 1.2(谷歌)** 3–15s、多轮对话式编辑.
-- **Veo 3.1** 单次仍只生成 4 / 6 / 8 秒(带音频文生视频榜第 30);**Runway Gen-4.5** 本轮未复核 —— 这些闭源模型**都不烧中文字幕、不开源、不能自托管、没多人协作时间线**,单段/单流程为主.
-- (HappyHorse-1.0 阿里 4 月匿名登顶后退居前列.)**结论不变:生成层是红海,Wind Comic 护城河在「制作/平台层」—— 节奏审计、智能剪辑、字幕烧入、协作、自托管、开源、BYO 当下最强引擎.**
-- 共同缺口 (= Wind Comic 的护城河): 真·中文字幕烧入 · 竖屏短剧套路 · 自托管 · 自带 LLM · 开源 · 实时协作 · 节奏审计 · 智能剪辑.
-
-我想要的: **开源 + 多 Agent 协同 + 中文优先 + 自带 LLM + 实时多人协作**. 都没有. 自己造一个.
-
-8 个月, v2.0 → v14.177, 9873 个单测, MIT 开源. 这就是 **Wind Comic**.
+8 个月, v2.0 → v14.178, 9887 个单测, MIT 开源. 这就是 **Wind Comic**.
 
 ## 核心架构
 
@@ -156,8 +146,8 @@ OPENAI_MODEL=<模型名>
 ## 数据
 
 - 8 个月 21 个 sprint
-- v2.0 → v14.177
-- **9873 个单测全过**
+- v2.0 → v14.178
+- **9887 个单测全过**
 - **TypeScript 严格模式, 0 错误**
 - **MIT 开源**
 - **0 强制依赖外部 API key** (没配 Minimax 也能跑, 自动 fallback)
@@ -191,7 +181,7 @@ OPENAI_MODEL=<模型名>
 > · Style Bible 锁画风 / DNA 锁脸 / ffmpeg 烧中文字幕
 > · Logic Pro 风时间线 + 实时多人协作 (Yjs)
 > · 接你自己的 LLM (12+ provider, 0 改代码)
-> · 9873 测试全过 / MIT 开源
+> · 9887 测试全过 / MIT 开源
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -206,7 +196,7 @@ OPENAI_MODEL=<模型名>
 > 一句 idea, 8 个 agent, 一部完整短剧. 锁脸 / 锁画风 / 中文字幕真烧入 / 实时多人协作 / 接你自己的 LLM. MIT 开源.
 >
 > GitHub: github.com/ChrisChen667788/wind-comic
-> v14.177 · 9873 单测全过 · 0 API key 强制依赖.
+> v14.178 · 9887 单测全过 · 0 API key 强制依赖.
 
 详细全文 → 看 [`docs/modelscope-profile.md`](modelscope-profile.md).
 
@@ -235,7 +225,7 @@ OPENAI_MODEL=<模型名>
 
 ## 🔥 GitHub 简介 (about)
 
-> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · open source · 9873 tests passing.
+> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · open source · 9887 tests passing.
 
 ---
 

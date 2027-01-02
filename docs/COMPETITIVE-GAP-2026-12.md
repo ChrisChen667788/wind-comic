@@ -1,3 +1,5 @@
+> 本文保留旧版判断和原始调查口径。请使用[新的逐条复核](competitive/review.md)核对已撤回、未核实和有条件的结论。
+
 # 竞品功能缺口 · 2026-12 轮
 
 > 基础:[COMPETITIVE-GAP-2026-09.md](./COMPETITIVE-GAP-2026-09.md) · 结论台账 [`competitive/claims.json`](./competitive/claims.json)

@@ -4,7 +4,7 @@
   <img src="https://modelscope.cn/models/haozi667788/wind-comic/resolve/master/assets/banner.jpg" alt="Wind Comic — 一句话变完整短剧" width="100%" />
 </p>
 
-<h1 align="center">Wind Comic <sub><sup>v14.177</sup></sub></h1>
+<h1 align="center">Wind Comic <sub><sup>v14.178</sup></sub></h1>
 
 <p align="center">
   <b>把一场戏从剧本做到成片，改动一个镜头时保留其他镜头。</b><br/>
@@ -15,7 +15,7 @@
   <a href="#quick-start">零密钥试用</a> · <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/docs/creator-guide.md">五类制作流程</a> · <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/docs/DEPLOYMENT.md">部署与升级</a> · <a href="https://github.com/ChrisChen667788/wind-comic/blob/main/CHANGELOG.md">版本说明</a>
 </p>
 
-[v14.177.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.177.0) · `ghcr.io/chrischen667788/wind-comic:14.177.0` <!-- release-tag -->
+[v14.178.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.178.0) · `ghcr.io/chrischen667788/wind-comic:14.178.0` <!-- release-tag -->
 
 > 第一次使用可以导入《雨夜信号》，练习修改一个镜头。演示模式使用占位素材。下方《红雨衣》是独立制作的样片，真实生成按所选服务计费。
 
@@ -170,53 +170,29 @@ Kling lip-sync API 做口播口型, 自动 fallback 到 Sync.so / Hailuo. 流水
 ### 9. **接你自己的 LLM**
 所有文本 LLM 调用 (导演 / 编剧 / vision / 审计) 走一个 OpenAI 兼容 `chat/completions` 端点. 想换 DeepSeek / OpenAI / Claude (via OpenRouter) / 通义 / 本地 Ollama? **改 3 行 `.env` 完事, 0 改代码**. 完整矩阵见 [`docs/llm-providers.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/llm-providers.md).
 
-### 10. **9873 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
+### 10. **9887 个单测全过, TypeScript 严格模式, 没有"敬请期待"**
 上面列的每个功能都已经在 `main` 分支, 类型检查零错误, 单测覆盖, 你 `npm install && npm run dev` 就能在 `/projects/[id]` 看到.
 
 ---
 
 ## 🥊 跟竞品比
 
-> 阵容核验 **2026-12-07**(九个调研 agent;下面每一处改动涉及的厂商事实另做了一轮独立复核;四张 Artificial Analysis 榜我本人实时读了一遍,开源星数全部走 GitHub API 取。台账见 [`docs/competitive/claims.json`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/competitive/claims.json),本轮分析见 [`docs/COMPETITIVE-GAP-2026-12.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/COMPETITIVE-GAP-2026-12.md))。**⚠️ 图生视频榜自 10 月那次核验后从 v1.1 换到了 v2.1,本 README 旧版本里的图生视频分数与下面这些不可直接比较;**文生视频仍是 v2.1(Kling 3.0 1080p Pro 固定为 1000)。T2V **带**音频:**Utopai X 1172**(无 API)= **Wan 3.0 1172** > MiniMax H3 768p 1163 > Hyperflow H3 1156(API「即将开放」)> Seedance 2.5 1151 = FLUX 3 Max 1151 > Gemini Omni Flash 1.2 1150 > MAGI-2 1149;Kling 4.0 第 11(1143),Veo 3.1 第 30(962)。T2V **不带**音频:HeyGen Video 1 1145 = MAGI-2 1145 > Utopai X 1144 > Hyperflow H3 1141 > MiniMax H3 Max 1139 > Wan 3.0 1138。图生视频带音频:**Seedance 2.5 1163** > MAGI-2 1162 > Utopai X 1151 > Boreal-H3 1144 > Seedance 2.0 1141 > Kling 4.0 1140 > MiniMax H3 768p 1136;Wan 3.0 第 16(1112),**Vidu Q4 Preview** 第 26(1028),Veo 3.1 第 32(952)。图生视频不带音频:MAGI-2 1154 > Utopai X 1147 > Kling 4.0 1134。**10 月以来变了什么。** **Kling 4.0** 现在调得到了(10 月发布,榜上列出 API 价格 $12.60/分钟),所以下表那一列从 Kling 3.0 换成 4.0:单次生成 3–30 秒、最多 10 个关键帧、9 种语言对白、15 个参考素材的上限里最多 7 个主体(Kling 官方模型指南)。**Gemini Omni Flash 1.2**(2026-11-05 正式发布)取代了 1.1:3–15 秒、720p $0.07/秒、多轮对话式编辑;12-03 起发给 1.1 的请求会被路由到 1.2。**MAGI-2**(Sand AI,2026-11-24)是新面孔:最长 30 秒、1080p、原生音频,图生视频带音频第 2。**Veo 3.1** 单次仍只生成 4、6 或 8 秒,它的 Extension 每步拼接 7 秒;没有 Veo 4。它的首尾帧模式写在接口文档里(`lastFrame`),下表那一格从 ❌ 更正为 ✅。**✅ Sora 2 API 已于 2026-09-24 按期停服**,OpenAI 没有宣布后继;本项目会自动把 Sora 从模型链里剔除(v12.173/207 起有防护,`tests/v12-452-sora-sunset-runtime.test.ts` 用假时钟真跑过这个分支)。
-> **🔴 上一轮说过头了 —— 本轮把四条「独有」逐一收回(核验 2026-09-03)**。这不是被竞品追上,是**当初就说过头了**:① 「EDL/AAF 导出竞品独有」—— **Descript 早有** Timeline Export(Premiere XML · FCPXML · Reaper EDL · **Pro Tools/Logic AAF**);② 「唯一 MIT 开源可自托管的端到端短剧平台」—— **不成立**,`EvoLinkAI/ai-short-drama`(MIT + Docker + 小说→成片全链)同样满足,另有 LocalMiniDrama / Toonflow / huobao-drama 等多个活跃项目;③ 「BYO 多 provider 注册表独有」—— **PopShort.AI 已公开集成**跨厂商模型(Veo 3.1 / Kling / Seedance / Nano Banana Pro);④ 「节奏/反转审计竞品无对应项」—— **火山剧创**公开声称「多 Agent 校验 + 200+ 爆款镜头策略,智能优化冲突/反转/高潮」。**收窄之后仍然站得住的那条**:火山剧创是**生成内联优化**、Descript 有导出但无节奏审计也不开源 —— 截至 2026-09-03,**仍无一家同时具备「节奏审计固化为可拦截的独立工程门禁 + EDL/AAF 导出 + 开源自托管商用」**。请注意这比上一轮**窄**:上一轮写「节奏审计」,这一轮必须写「**独立可拦截门禁**」才成立。**⚠️ 2026-09-25 自查更正:这一条在 v12.455 之前与代码不符** —— 节奏审计当时只提示、不拦截(`writer-agent` 里的注释原话就是「非阻塞」)。v12.455 补上了真拦截:`PACING_GATE=block` 时,剧本不达标就在角色设计之前停下,不会因超时自动放行,续跑也绕不过去;请求里的 `pacingGate` 只能收紧、放松不了,要明确放行得带 `pacingOverride: true`(会在剧本资产里留痕);默认档仍是只提示(`warn`)。另外,三件套里「EDL 导出」一项在开源侧已不稀缺:[openframe](https://github.com/murongg/openframe)(AGPL)已能导出 FCPXML/EDL,CozyClay(AGPL)按其 README 能导出 OTIO 剪辑清单,[ArcReel](https://github.com/ArcReel/ArcReel)(AGPL,7.3k★)已定案做剪辑时间线模型。**2026-12-07 复核:仍没有一家三项齐备。**开源阵营规模(GitHub API,2026-12-07):OpenMontage **86.1k★**(AGPL;53 天前是 68.3k)、Toonflow 23.9k★(MIT)、ViMax **13.2k★**(MIT)、ArcReel 7.3k★(AGPL)、DramaClaw 6.6k★(Elastic 2.0,非 FOSS)、BigBanana 2.5k★(禁商用)、aid-studio 2.0k★(MIT,本轮新进)、CozyClay 1.9k★(AGPL)。最该盯的仍是 OpenMontage,它仍没有时间线文件导出(EDL/FCPXML/AAF)—— 它说的「edit decision list」只是交给 Remotion 渲染前的内部步骤。完整分析见 [`docs/COMPETITIVE-GAP-2026-12.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/COMPETITIVE-GAP-2026-12.md)。
-> **本项目接入复核于 2026-12-26**。下表厂商能力沿用 12 月 7 日的记录。本项目使用可灵 V3，设置 `KLING_MULTISHOT=1` 可启用符合分组条件的连续镜头。可灵 4.0 尚未接入。Vidu 默认 `viduq3-pro`，图生视频可设置 `VIDU_MODEL=viduq4-preview` 选用 Q4 Preview。Veo 续接要求镜头超过 8 秒。本次为本地验证，未调用付费引擎。
->
-> **⚠️ 这一轮关于我们自己的发现,比任何竞品都要紧:** ① **我们拿代码里写死的型号去对厂商的下线公告 —— 因为吃过亏才知道,别的东西不会替我们发现。** provider 报错就落到下一家,所以默认值指向一个已停服的模型不会自己暴露;头两处都是别人指出来的。v13.24 起有一份从厂商自己的页面读来的下线清单,加一条拿代码和环境变量示例里全部型号去对它的测试。它第一次跑又找出四处;v13.25 接着把已公告停服日的那几个也换掉了。换上去的型号不是每个都用真实 key 调过(哪些没调,`VERSIONS.md` 里写着);这份清单只拦已经知道下线的,新的下线仍要有人去读公告。② **MiniMax image-01 只收一张主体参考图,不是四张。** 带多张的请求会被拒(2013)然后悄悄落到下一个引擎;v13.20 改为只发一张,多参考图的镜头交给接得下的引擎。③ 沿用 9 月的结论、本轮未重核:MiniMax H3 视频只能按量付费,Token Plan 的 key 会回落到 Hailuo-2.3,参考视频动作迁移用不了。
->
-> <sub>*本轮怎么核的、推翻了什么:两位读榜的调研 agent 都报 Vidu Q4 Preview 不在新版图生视频榜上,我自己打开页面,它在第 26 位。下表有几格原先是错的,已更正:Veo 3.1 支持首尾帧;「motion brush」是 Kling 的功能,不是 Gemini 的;MiniMax 官方接口文档里没有按指令改片或对话式改片的端点(「Video Regeneration」是把 768P 升到 2K);ViMax 的论文和 README 都不支持「12-agent」这个数。Kling 4.0 的公开发布日和 API 开放日(10-15、10-28)只见于二手来源,所以只写月份;4K / HDR 是否已上线,Kling 自己的两个页面说法不一,两种都不写。星数取自 GitHub API,不用 agent 报的数;Novella AI 本轮找不到仓库,从名单里去掉。发版当天(12-08)四张榜又读了一遍,上面每个数字都没变。Elo 是竞技场快照,会随投票变动。*</sub>
-> **先核对服务权限**。项目可以在本地整理 Midjourney 参考参数。普通订阅本身不授予自动化调用权限，详见 [Midjourney 官方规则](https://docs.midjourney.com/hc/en-us/articles/32013696484109-Community-Guidelines)。
-> **试用与实际生成**。使用预构建镜像前须先设置私有签名密钥和演示密码。模拟试用不需要付费引擎。实际生成的质量、可用功能和费用取决于所选服务及账号权限。
-> 结论不变:**生成层已是红海(且国内模型在领跑),Wind Comic 护城河在「制作/平台层」**——节奏审计、EDL/AAF、实时协作、发布预检、自托管、开源、BYO。
+<details>
+<!-- workflow-review:start -->
+<summary>五类制作任务怎么选工具 · 公开资料与本地核验</summary>
 
-| 能力 | Veo 3.1 | Kling 4.0 | Seedance 2.5 | Gemini Omni Flash 1.2 | MiniMax H3 | ViMax (open-source) | **青枫漫剧 Wind Comic** |
-|---|---|---|---|---|---|---|---|
-| 一句 prompt 多镜叙事 | ⚠️ | ✅ 多镜,最多 10 个关键帧,单镜 30s | ✅ multi-shot native, 30s single take | ⚠️ 单段 3–15s,多镜叙事非强项 | ⚠️ (4~15s single take) | ✅ 多智能体 script→video | **✅ 8-agent script→edit pipeline** |
-| 跨镜角色一致性 | ✅ | ✅ | ✅ up to 50 reference inputs | ✅ 多模态统一 | ✅ reference-to-video | ✅ character extractor agent | **✅ cref + sref + 8-dim DNA + vision retry** |
-| 全片画风锁定 | ✅ | ✅ | ✅ | ✅ | ⚠️ | ⚠️ | **✅ Style Bible Frame** |
-| 原生对白 + 音效 | ✅ | ✅ 9 语对白+口型,立体声 | ✅ | ✅ 4 模态原生一体 | ✅ 原生立体声 | ❌ 无配音模块 | **✅ per-character TTS + lip-sync** |
-| 中文字幕真渲染(烧入) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ libass + open-license CJK font burn** |
-| 竖屏短剧 trope | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ 12 templates + 9:16 default** |
-| 实时协作时间线 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ Yjs CRDT + Y.Map locks + cursors** |
-| 可自部署 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重开放(排除美/欧/英/韩) | ✅ 本地部署(生成环节调云端 API,与我们相同) | **✅ Next.js + SQLite/Postgres** |
-| 接你自己 LLM(OpenAI / Claude / DeepSeek / 本地) | ❌ | ❌ | ❌ | ❌(它自己就是模型) | ❌ | ⚠️ 需改代码 | **✅ 12+ providers via .env** |
-| 开源 | ❌ | ❌ | ❌ | ❌ | ⚠️ 权重部分开放 | ✅ MIT | **✅ MIT** |
-| 单镜改 prompt 重生 | ⚠️ | ✅ | ✅ 区域编辑(选时间点 + 圈画面,2.5) | ✅ 多轮对话式编辑 | ⚠️ 参考引导重生;官方接口文档里没有按指令改片的端点 | ✅ video-edit 端点 | **✅ + reference image upload** |
-| 节奏 / 冲突审计 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ v2 (v12.275): shot score + reversal detection **plus** conflict-curve shape (escalating / flat / front-loaded / no-climax), drag-segment localisation to exact shot ranges, opening-density check, and duration-rhythm analysis — every finding names the shots to fix** · optional hard gate `PACING_GATE=block` (v12.455; default only warns) |
-| 可剪辑时间线导出(EDL / FCP7 XML) | ❌ | ❌ | ⚠️ 即梦可把素材送进剪映,但不是时间线 | ❌ | ❌ | ❌ | **✅ EDL (CMX 3600) + FCP7 XML (Premiere / DaVinci) + built-in multi-track timeline** |
-| 智能剪辑(卡点 + 情绪节奏 + 一句指令调风格) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ beat-snap · emotion pacing · emphasis · transition aesthetics · "fast & hype/slow & lyrical" in one line (BYO LLM)** |
-| 首尾帧锁定(image_tail 镜间衔接) | ✅ | ✅ | ✅ | ⚠️ 支持,仅 3–10s | ✅ (I2V) | ❌ | **✅ Kling FLF wired into main pipeline, per-shot tail-frame picker** |
-| 多角色人脸卡司库(成片后可改) | ❌ | ✅ 每次生成最多 7 个主体 | ✅ 角色管理 | ⚠️ | ⚠️ | ❌ | **✅ 3-slot cast + cross-shot subject_reference injection** |
-| 一键本地化(译稿 + 重配音) | ❌ | ⚠️ dub only | ❌ | ❌ | ❌ | ❌ | **✅ 8-lang translate → apply → re-TTS, honest degradation** |
-| 按剧生成免版税 AI 配乐 | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ ElevenLabs Music → self-hosted ACE-Step / YuE → MiniMax fallback chain (v12.410; needs one of them configured — MiniMax music-2.6 is closed to new accounts)** |
-| 逐镜可审计决策日志(引擎/成本/一致性) | ❌ | ❌ | ❌ | ❌ | ❌ | ❌ | **✅ decision log + cost drill-down + quality score** |
-| 情绪感知 TTS(映射到原生枚举) | ⚠️ | ⚠️ | ⚠️ | ❌ | ⚠️ | ❌ | **✅ CN emotion → MiniMax speech-2.8-hd enum, live A/B verified** |
-| 口型接进主管线(对白镜自动触发) | ✅ | ✅ | ⚠️ | ⚠️ | ✅ 原生 | ❌ | **⚠️ Kling lip-sync — zh/en only (needs public video URL + audio ≥2s); ja/ko/ru degrade to none; honest skip on non-face** |
-| 全站 i18n(中/英/日/韩/俄,全部 UI) | ⚠️ | ⚠️ | ⚠️ | ⚠️ | ❌(是模型不是 app) | ❌ | **✅ 5-language core UI, ~400 keys (component-level string cleanup ongoing)** |
+2026-12-30 · [逐条复核](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/competitive/review.md)。产品名链接到公开说明。第二列给出本项目可复验的操作。未列出的能力仍需核实。
 
-> **关于这张表**:本轮把它与英文 README 的对照表**合并到同一套列与行** —— 此前两份 README 各维护一张,中文那张还停在 `Seedance 2.0`、且把 Runway 的原生音频标成受限,而英文那张早已是 `Seedance 2.5` + `MiniMax H3`。**同一个事实两处各写各的,迟早对不上**,现已统一,并由 `tests/v12-401-competitive-cadence.test.ts` 锁住:两表行数或列头不一致即红。
-> 原中文表独有的 **Runway Gen-4.5 / Grok Imagine 1.5 / HappyHorse-1.1** 三列未并入(新表多出 8 行,我没有逐项核实过的值可填)——它们连同 2026-08 那一轮新入场的 **Wan 3.0**(T2V+音频 Elo 榜首 1242,8 月 v1.0 标尺、与上方数字不可比 · 原生 30s)、**Vidu Q3**(国产唯一短剧工业化定位)、**PixVerse C1**,统一在 [`docs/COMPETITIVE-GAP-2026-08.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/COMPETITIVE-GAP-2026-08.md) 的三列表里对比(**竞品单点最强 / 我们接了没有 / 我们用了多少**)。**编出来的对照表比没有对照表更糟**,所以宁可不填。
+| 任务与来源 | 核对步骤 |
+|---|---|
+| **保留已生成的短剧版本**<br>[Seko](https://seko.sensetime.com/learn/ai-short-drama) | 锁定策划后可从副本修改。<br>[用交接包新建项目，核对原版仍可打开](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/project-handoff.md) |
+| **延续角色动作**<br>[即梦](https://jimeng.jianying.com/tutorials/custom-skill-toolkit) | 区分首帧、首尾帧和参考素材。<br>[在导演台检查机位和轴线，再核对提供商输入](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/stage-models.md) |
+| **复用广告构图**<br>[TapNow](https://docs.tapnow.ai/en/docs/canvas/use-library-and-templates) | 把选定节点和连线存为模板。<br>[导出步骤结构，在新副本核对依赖](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/workflow-replay.md) |
+| **交接电影素材**<br>[LibTV](https://github.com/libtv-labs/libtv-skills/blob/main/README.md) | 技能示例包括上传、进度查询和结果下载。<br>[在另一设备预览项目包，先核对缺失素材](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/project-handoff.md) |
+| **估算文旅项目耗时**<br>[OiiOii](https://www.oiioii.ai/faq) | 耗时受模型、分辨率、镜数和片长影响。<br>[固定素材复测打包，生成耗时另计](https://github.com/ChrisChen667788/wind-comic/blob/main/docs/CREATOR-BENCHMARK.md) |
 
-> ⚠️ 表示该 provider 有这能力但形态受限 (例如"只能在付费 Pro 档通过 UI 面板用").
+<!-- workflow-review:end -->
+</details>
 
 ---
 
@@ -418,7 +394,7 @@ npm run dev:ws             # Yjs WebSocket server on :1234
 可以从[新手任务](https://github.com/ChrisChen667788/wind-comic/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22)或[本地验证](https://github.com/ChrisChen667788/wind-comic/blob/main/BUILDING.md)开始。反馈和复测可直接在 [中文反馈入口](https://github.com/ChrisChen667788/wind-comic/blob/main/CONTRIBUTING.md) 提交，代码 PR 统一交到 GitHub。详见[维护分工与响应目标](https://github.com/ChrisChen667788/wind-comic/blob/main/MAINTAINERS.md)。
 
 1. **不要破坏多 Agent 契约.** 每个 agent 输入输出 shape 在 `types/agents.ts`.
-2. **测试是底线.** Vitest 9873/9873 必须保持绿. 新加 lib/service 必须配测试.
+2. **测试是底线.** Vitest 9887/9887 必须保持绿. 新加 lib/service 必须配测试.
 
 详见 [`CONTRIBUTING.md`](https://github.com/ChrisChen667788/wind-comic/blob/main/CONTRIBUTING.md) — 仓库贡献指南.
 

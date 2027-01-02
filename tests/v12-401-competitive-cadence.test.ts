@@ -148,9 +148,7 @@ describe('v12.401 竞品分析节奏保障', () => {
   });
 
   it('两份 README 的竞品对照表必须同形 —— 同一个事实两处各写各的,迟早对不上', () => {
-    // 本轮实测的漂移:中文表停在 `Seedance 2.0` 且把 Runway 原生音频标成受限,
-    // 而英文表早已是 `Seedance 2.5` + `MiniMax H3` —— 两份 README 各维护一张,
-    // 谁也不知道对方更新了。已合并到同一套列与行,这条负责它不再分家。
+    // 同一组任务按行对齐，同时核对每行的官方出处和本地说明。
     const tableAfter = (file: string, headStart: string): string[] => {
       const lines = fs.readFileSync(file, 'utf-8').split('\n');
       const i = lines.findIndex((l) => l.startsWith(headStart));
@@ -159,19 +157,23 @@ describe('v12.401 竞品分析节奏保障', () => {
       while (j + 1 < lines.length && lines[j + 1].startsWith('|')) j++;
       return lines.slice(i, j + 1);
     };
-    const competitors = (header: string) =>
-      header.split('|').slice(2, -2).map((c) => c.trim());
-
-    const en = tableAfter('README.md', '| Capability | Veo 3.1 |');
-    const zh = tableAfter('README.zh-CN.md', '| 能力 | Veo 3.1 |');
-
-    // 窗口自证:两张表都得真有内容,别在两个空数组之间比出「一致」
-    expect(en.length, '英文表只有表头?').toBeGreaterThan(5);
-    expect(competitors(en[0]).length, '一个竞品列都没解析出来').toBeGreaterThan(3);
-
-    expect(zh.length, `行数不一致:英文 ${en.length} 行 / 中文 ${zh.length} 行 —— 有一边加了行没同步`)
-      .toBe(en.length);
-    expect(competitors(zh[0]), '竞品列头不一致 —— 一边换了模型版本另一边没跟上').toEqual(competitors(en[0]));
+    const en = tableAfter('README.md', '| Task and source | Try it |');
+    const zh = tableAfter('README.zh-CN.md', '| 任务与来源 | 核对步骤 |');
+    expect(en.length).toBeGreaterThanOrEqual(7);
+    expect(zh).toHaveLength(en.length);
+    const sources = (rows: string[]) => rows.slice(2).map(line => {
+      const columns = line.split('|').slice(1, -1);
+      expect(columns).toHaveLength(2);
+      const links = [...line.matchAll(/\]\(([^)]+)\)/g)].map(m => m[1]);
+      expect(links).toHaveLength(2);
+      expect(links[0]).toMatch(/^https:\/\//);
+      expect(links[1]).toMatch(/^docs\//);
+      expect(fs.existsSync(links[1])).toBe(true);
+      return links;
+    });
+    const refs = sources(en);
+    expect(new Set(refs.map(row => row[0])).size).toBeGreaterThanOrEqual(5);
+    expect(sources(zh)).toEqual(refs);
   });
 
   it('VERSIONS.md 只增不减 —— 一条版本历史被悄悄删掉,没有任何现有检查会发现', () => {
