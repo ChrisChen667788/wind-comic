@@ -195,6 +195,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Progress announcements · 读屏任务进度 | [v14.157.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.157.0) | Announce task state changes without repeating each poll. |
 | Accessible task states · 低动态与高对比提示 | [v14.158.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.158.0) | Read status changes with reduced motion or forced colors enabled. |
 | Thumbnail loading · 按需加载分镜缩略图 | [v14.159.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.159.0) | Browse a long storyboard while loading only nearby thumbnails. |
+| Offline editing · 断线暂存译句 | [v14.160.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.160.0) | Compare edits after reconnecting and recover a recent draft without rerunning generation. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

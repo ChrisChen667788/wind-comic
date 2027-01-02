@@ -100,6 +100,7 @@ export function matchesWorkingEdition(
 export async function readEditions(id: string, user: string): Promise<History> {
   const { rows, scripts, current, revision } = await editionState(id, user, getDbDriver());
   return {
+    draftScope: hash(['translation-tab', user, id]),
     masterAvailable: !!current,
     revision,
     editions: rows.flatMap((r) => {

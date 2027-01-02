@@ -22,6 +22,18 @@ function Workspace({ projectId }: { projectId: string }) {
   const [confirm, setConfirm] = useState('');
   const serial = useRef(0);
   const url = '/api/projects/' + encodeURIComponent(projectId) + '/localize';
+  const [blocked, setBlocked] = useState(false);
+  const [compare, setCompare] = useState(0);
+  function loseAccess() {
+    serial.current++;
+    edit('');
+    setConfirm('');
+    setHistory(null);
+    setBlocked(true);
+    setTask('');
+    setMessage('');
+    fail('无法确认译稿访问权限。请重新打开项目。');
+  }
   const rows = history?.editions.filter((e) => e.lang === lang) ?? [];
   const entry = rows.find((e) => e.id === selected) ?? rows[0];
   const changes = entry?.lines.filter((l) => l.issue) ?? [];
@@ -44,6 +56,9 @@ function Workspace({ projectId }: { projectId: string }) {
               : { action, language: lang, revision: history?.revision, edition: entry?.id, change },
           ),
         });
+        if (ticket !== serial.current) return;
+        if ([401,403,404].includes(res.status)) return loseAccess();
+        if (action === 'revise' && res.status === 409) setCompare(prev => prev + 1);
         const info = await res.json();
         if (!res.ok) throw new Error(info?.message || '译稿处理失败，请刷新核对。');
         saved = true;
@@ -54,6 +69,8 @@ function Workspace({ projectId }: { projectId: string }) {
         setMessage(action === 'finalize' ? '已定稿。后续选择该语种时使用此稿，尚未重配音。' : info.message);
       }
       const res = await fetch(url, { cache: 'no-store' });
+      if (ticket !== serial.current) return;
+      if ([401,403,404].includes(res.status)) return loseAccess();
       const data = await res.json();
       if (!res.ok) throw new Error(data?.message || '暂时无法读取译稿。');
       if (ticket === serial.current) setHistory(data);
@@ -82,6 +99,7 @@ function Workspace({ projectId }: { projectId: string }) {
     'min-h-10 rounded-lg border border-white/15 bg-white/5 px-3 text-xs transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-45';
   const primary =
     'min-h-10 rounded-lg bg-cyan-200 px-3 text-xs font-semibold text-slate-950 hover:bg-cyan-100 focus-visible:outline-2 focus-visible:outline-cyan-300 disabled:opacity-45';
+  if (blocked) return <p role="alert">{issue}</p>;
   const canApprove = entry && !entry.legacy && (!entry.active || entry.needsSync) && history?.masterAvailable && !changes.length;
   const shown = onlyChanges && changes.length ? changes : entry?.lines;
   return (
@@ -220,6 +238,13 @@ function Workspace({ projectId }: { projectId: string }) {
                   )}
                   {editing === l.key ? (
                     <TranslationEditor
+                      key={JSON.stringify([entry.id,l.key,history?.draftScope])}
+                      projectId={projectId}
+                      scope={history?.draftScope}
+                      edition={entry.id}
+                      revision={history!.revision}
+                      compare={compare}
+                      onDenied={loseAccess}
                       line={l}
                       lines={entry.lines}
                       lang={lang}

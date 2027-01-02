@@ -30,7 +30,7 @@ export type Edition = {
   legacy: boolean;
   lines: ReviewLine[];
 };
-export type History = { revision: string; editions: Edition[]; masterAvailable: boolean };
+export type History = { draftScope?: string; revision: string; editions: Edition[]; masterAvailable: boolean };
 export class EditionError extends Error {
   constructor(
     message: string,

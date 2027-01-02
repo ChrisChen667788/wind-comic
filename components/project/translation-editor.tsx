@@ -7,7 +7,9 @@ import {
   type TranslationRevision,
 } from '@/lib/language-editions';
 
-type Props = {
+import { useTranslationBuffer, type BufferContext } from './translation-buffer';
+
+type Props = BufferContext & {
   line: ReviewLine;
   lines: ReviewLine[];
   lang: string;
@@ -16,10 +18,16 @@ type Props = {
   onSave: (draft: TranslationRevision) => void;
 };
 const button = 'min-h-9 rounded-lg border border-white/15 px-3 text-xs hover:bg-white/10 disabled:opacity-40';
-export function TranslationEditor({ line, lines, lang, busy, onCancel, onSave }: Props) {
+export function TranslationEditor({ line, lines, lang, busy, onCancel, onSave, ...context }: Props) {
   const fieldId = useId();
-  const [segments, update] = useState(() => line.target.split(/\r?\n/));
+  const [segments, setSegments] = useState(() => line.target.split(/\r?\n/));
   const [confirmed, check] = useState(false);
+  const recovery = useTranslationBuffer({ ...context, lang }, line.key);
+  function update(next: string[]) {
+    setSegments(next);
+    recovery.writing(next);
+    check(false);
+  }
   const different = line.source !== line.current;
   const changed = different || segments.map((s) => s.trim()).join('\n') !== line.target;
   const valid =
@@ -96,6 +104,10 @@ export function TranslationEditor({ line, lines, lang, busy, onCancel, onSave }:
           </button>
         </div>
       </div>
+      {recovery.controls(segments, (next) => {
+        setSegments(next);
+        check(false);
+      })}
       {adjacent(1)}
       <p className="text-white/65">每条保留一行，定稿时按顺序换行合并。另存不更改工作稿，不调用模型。</p>
       {!valid && (
@@ -105,7 +117,7 @@ export function TranslationEditor({ line, lines, lang, busy, onCancel, onSave }:
         <button
           type="button"
           className="min-h-10 rounded-lg bg-cyan-200 px-3 font-semibold text-zinc-950 disabled:opacity-40"
-          disabled={!changed || !valid || (different && !confirmed)}
+          disabled={recovery.blocked || !changed || !valid || (different && !confirmed)}
           onClick={() => onSave({ key: line.key, source: line.current, segments })}
         >
           另存为新译稿

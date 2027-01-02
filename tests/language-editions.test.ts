@@ -212,7 +212,10 @@ it('rejects swapped, incomplete or ambiguous translations and never guesses a le
 it('keeps independent finals across regeneration, checks edit races and never calls the model on approval', async () => {
   llm.mockReset();
   const { read, save, finalize, id } = await project();
+  const scope = (await read()).draftScope;
+  expect(scope).toMatch(/^[a-f0-9]{64}$/);
   const first = await save();
+  expect((await read()).draftScope).toBe(scope);
   const ja = await save('ja', {
     ...english,
     title: '手紙',
