@@ -394,6 +394,19 @@ CREATE TABLE IF NOT EXISTS project_filming_permits (
     PRIMARY KEY (project_id, ref)
   );
 
+CREATE TABLE IF NOT EXISTS project_documentary_reviews (
+    project_id TEXT NOT NULL,
+    target TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    binding TEXT NOT NULL,
+    seat TEXT NOT NULL,
+    verdict TEXT NOT NULL,
+    note TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    shot INTEGER NOT NULL,
+    PRIMARY KEY (project_id, target, revision)
+  );
+
 CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,
@@ -1025,6 +1038,12 @@ ALTER TABLE "project_citations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_citations" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_filming_permits" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_filming_permits" ADD COLUMN IF NOT EXISTS "spec" TEXT;
+ALTER TABLE "project_documentary_reviews" ADD COLUMN IF NOT EXISTS "binding" TEXT;
+ALTER TABLE "project_documentary_reviews" ADD COLUMN IF NOT EXISTS "seat" TEXT;
+ALTER TABLE "project_documentary_reviews" ADD COLUMN IF NOT EXISTS "verdict" TEXT;
+ALTER TABLE "project_documentary_reviews" ADD COLUMN IF NOT EXISTS "note" TEXT;
+ALTER TABLE "project_documentary_reviews" ADD COLUMN IF NOT EXISTS "kind" TEXT;
+ALTER TABLE "project_documentary_reviews" ADD COLUMN IF NOT EXISTS "shot" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "identity_key" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "spec" TEXT;

@@ -1323,6 +1323,19 @@ async function main() {
       assert.equal(sceneResult.permit,'allowed');
       assert.equal(sceneResult.state,'limited');
       assert.equal(sceneResult.record,undefined);
+      const {documentaryBoard,decideReview,ReviewConflict}=requireLocal('./lib/repos/documentary-review.ts');
+      const committee=await documentaryBoard(id,u.id);
+      const claim=committee.rows.find(x=>x.type==='fact');
+      assert.ok(claim.ready);
+      const assign={...claim,action:'assign',seat:committee.people[0].seat};
+      const race=await Promise.allSettled([1,2].map(()=>decideReview(id,u.id,assign)));
+      assert.equal(race.filter(x=>x.status==='fulfilled').length,1);
+      assert(race.some(x=>x.status==='rejected'&&x.reason instanceof ReviewConflict));
+      await decideReview(id,u.id,{...assign,revision:1,action:'return',note:'Review the year'});
+      const reviewed=await documentaryBoard(id,u.id);
+      assert.equal(reviewed.returns.length,1);
+      assert.equal(reviewed.rows.find(x=>x.type==='fact').state,'return');
+
 
 
 
@@ -1338,6 +1351,8 @@ async function main() {
       console.log('OK historical references, review revision and cascade');
       assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT ref FROM project_filming_permits WHERE project_id=?',[id])).length,0);
       console.log('OK filming scope, deadline, private record, concurrent writes and cascade');
+      assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT target FROM project_documentary_reviews WHERE project_id=?',[id])).length,0);
+      console.log('OK documentary review, isolated decisions, conflicts and cascade');
       const film=await createProject({userId:u.id,title:'Provenance'});
       for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});
       const inspect=()=>shotOrigins(film.id,u.id,true);

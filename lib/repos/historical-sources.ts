@@ -5,6 +5,7 @@ import { pickScriptAsset } from '../script-asset';
 import type { Citation, EvidenceIndex, EvidenceTarget } from '../historical-sources';
 import { listAssetsByType } from './asset-repo';
 import { readLocations } from './location-cards';
+import type { ShotOrigins } from '../shot-origins';
 import { shotOrigins } from './shot-origins';
 
 export class CitationChanged extends Error {}
@@ -45,9 +46,9 @@ async function lines(id: string, db: DbExecutor) {
   }
   return result;
 }
-async function targets(id: string, actor: string, signal?: AbortSignal) {
+async function targets(id: string, actor: string, signal?: AbortSignal, inventory?: ShotOrigins) {
   const result = await lines(id, getDbDriver());
-  const { entries } = await shotOrigins(id, actor, false, signal);
+  const { entries } = inventory ?? (await shotOrigins(id, actor, false, signal));
   for (const e of entries) {
     if (!e.source || e.origin !== 'restored') continue;
     result.push({
@@ -74,6 +75,7 @@ export async function historicalIndex(
   actor: string,
   editable: boolean,
   signal?: AbortSignal,
+  inventory?: ShotOrigins,
 ): Promise<EvidenceIndex> {
   const db = getDbDriver();
   const owner = await db.get<{ user_id: string }>('SELECT user_id FROM projects WHERE id=?', [id]);
@@ -85,7 +87,7 @@ export async function historicalIndex(
   );
   return {
     places,
-    targets: await targets(id, actor, signal),
+    targets: await targets(id, actor, signal, inventory),
     citations: items.map(fromRow).sort((a, b) => a.shot - b.shot || a.era.localeCompare(b.era)),
     editable,
     canVerify: owner?.user_id === actor,
