@@ -1,59 +1,8 @@
 import { defaultWorkflow, STEP_CATALOG, type StepKind } from './agent-workflow-core';
 import { executeWorkflow, type StepRunner } from './workflow-engine';
 
-export const trials = {
-  drama: {
-    label: '短剧',
-    title: '末班船票',
-    ratio: '9:16',
-    subject: '渡口售票员',
-    place: '末班船闸口',
-    style: '傍晚逆光',
-    shots: ['售票员捡起一张湿船票', '他指着票角已经褪色的日期', '闸口另一侧有人举起另一半'],
-    check: '反打后船票仍在同一只手里',
-  },
-  comic: {
-    label: '漫剧',
-    title: '云朵邮递',
-    ratio: '9:16',
-    subject: '戴蓝围巾的邮差',
-    place: '云中邮局',
-    style: '双色版画',
-    shots: ['邮差把一封信盖好邮戳', '一阵风掀起蓝围巾', '信件顺着云梯落进信箱'],
-    check: '三个镜头的角色配色与信封形状一致',
-  },
-  cinema: {
-    label: '电影',
-    title: '换盘之前',
-    ratio: '16:9',
-    subject: '放映员',
-    place: '旧放映室',
-    style: '低照度暖光',
-    shots: ['放映员挂好空胶片盘', '特写胶片的白色接片点', '光束重新照亮银幕'],
-    check: '接片点与下个镜头的动作方向一致',
-  },
-  campaign: {
-    label: '营销广告',
-    title: '折叠灯',
-    ratio: '1:1',
-    subject: '无标识折叠台灯',
-    place: '桌面布景',
-    style: '柔光棚拍',
-    shots: ['桌面留出空位', '台灯展开后照亮书页', '收起台灯并留出文案区'],
-    check: '核对外观、功能演示和文案留白，不做性能承诺',
-  },
-  tourism: {
-    label: '文旅宣传',
-    title: '纸桥步道',
-    ratio: '16:9',
-    subject: '虚构的纸桥',
-    place: '纸艺小镇模型',
-    style: '微缩定格',
-    shots: ['远景交代纸桥和步道', '近景观察拱桥折痕', '回望纸艺小镇的屋顶'],
-    check: '虚构地标不得当成实景或真实旅行路线',
-  },
-} as const;
-export type Trial = keyof typeof trials;
+import { trials, type Trial } from './trial-scenes';
+export { trials, type Trial } from './trial-scenes';
 type Shot = { index: number; caption: string; seconds: number };
 type Cut = Shot & { start: number; end: number; clip: string };
 type Output = {

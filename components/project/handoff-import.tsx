@@ -1,5 +1,6 @@
 'use client';
 
+import { TrialPackages } from './trial-packages';
 import { useWorkbenchText } from '@/hooks/use-workbench-text';
 import { useState, useRef } from 'react';
 import { getStoredUser, getToken } from '@/lib/auth';
@@ -38,6 +39,7 @@ class MissingSession extends TransferError {}
 
 export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }) {
   const uiText = useWorkbenchText();
+  const [preparing, setPreparing] = useState(false);
   const [selected, setSelected] = useState<Plan>();
   const [failures, setFailures] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -249,7 +251,7 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
           type="file"
           accept=".zip,application/zip"
           className="sr-only"
-          disabled={busy}
+          disabled={busy || preparing}
           onChange={(e) => {
             const f = e.currentTarget.files?.[0];
             e.currentTarget.value = '';
@@ -257,6 +259,7 @@ export function HandoffImport({ onCreated }: { onCreated: (id: string) => void }
           }}
         />
       </label>
+      {!selected && <TrialPackages preview={preview} disabled={busy} preparing={setPreparing} />}
       <p role="status" className="break-words">
         {status}
       </p>
