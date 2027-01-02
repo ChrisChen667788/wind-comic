@@ -5,7 +5,7 @@
  * media(images/audio/videos)14 天 —— **只删「有持久引用保护之外」的过期文件**?
  * 保守起见:composed 成片可再合成、exports 可再导出、media 中间物可再生 —— 按 mtime 清;
  * storage(persistAsset 注册表)walk 现有 cleanup()。带 CRON_SECRET 校验(env 未设则仅本机)。
- * 干跑:?dryRun=1 只报告不删。
+ * 只保留 ?dryRun=1 预览。清理须由管理员逐项复核。
  */
 import { NextResponse } from 'next/server';
 import { shouldRefuseSweep } from '@/lib/cleanup-guard';
@@ -131,6 +131,9 @@ async function handle(request: Request) {
     }
   }
   const dryRun = url.searchParams.get('dryRun') === '1';
+  if (!dryRun) {
+    return NextResponse.json({ error: '需要管理员逐项复核。定时任务仅支持 dryRun=1 预览。' }, { status: 409 });
+  }
   const root = process.cwd();
   // 一次性取引用清单,三个目录共用;取不到则整轮不删(见 referencedBasenames)
   const refs = await referencedBasenames();

@@ -127,3 +127,5 @@ videos/wind-comic-promo/compositions/frames/assets/
 
 # Local render cache and private offline deliverables
 .wind-comic-offline/
+
+/data/.media-review/

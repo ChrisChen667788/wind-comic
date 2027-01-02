@@ -20,3 +20,5 @@ e2e
 playwright-report
 
 data/.provider-settings/
+
+data/.media-review/
