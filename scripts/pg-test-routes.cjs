@@ -1282,12 +1282,25 @@ async function main() {
       const [stored]=(await landmarkMenu(id,false)).notes;
       assert.deepEqual(stored.render,review.render);
       await assert.rejects(saveLandmark(id,u.id,{...review,binding:'0'.repeat(64)}),LocationConflict);
+      const {readItinerary,saveItinerary,ItineraryConflict}=requireLocal('./lib/repos/itinerary.ts');
+      const trip=await readItinerary(id,true);
+      const route={...trip,stops:trip.places.map((p,i)=>({...p,id:'visit-'+i})),assignments:[{board:trip.boards[0].board,stop:'visit-1'}]};
+      const edits=await Promise.allSettled([1,2].map(()=>saveItinerary(id,u.id,route)));
+      assert.equal(edits.filter(x=>x.status==='fulfilled').length,1);
+      assert(edits.some(x=>x.status==='rejected' && x.reason instanceof ItineraryConflict));
+      const revised=await readItinerary(id,false);
+      assert.equal(revised.stops.length,2);
+      assert.equal(revised.assignments[0].stop,'visit-1');
+      assert.equal(revised.revision,1);
+
 
       assert(await deleteProjectCascade(id,u.id));
       assert.equal((await readLocations(id,false)).cards.length,0);
       console.log('OK location namesakes, project scope, conflicting edits, source and cascade');
       assert.equal((await landmarkMenu(id,false)).notes.length,0);
       console.log('OK landmark review pinned to two images and normalized regions');
+      assert.equal((await readItinerary(id,false)).revision,0);
+      console.log('OK trip plan visit order, concurrent writes and cascade');
       const film=await createProject({userId:u.id,title:'Provenance'});
       for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});
       const inspect=()=>shotOrigins(film.id,u.id,true);

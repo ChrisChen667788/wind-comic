@@ -365,6 +365,12 @@ CREATE TABLE IF NOT EXISTS project_landmark_reviews (
     PRIMARY KEY (project_id, note_id)
   );
 
+CREATE TABLE IF NOT EXISTS project_itineraries (
+    project_id TEXT PRIMARY KEY,
+    revision INTEGER NOT NULL,
+    spec TEXT NOT NULL
+  );
+
 CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,
@@ -989,6 +995,8 @@ ALTER TABLE "project_shot_origins" ADD COLUMN IF NOT EXISTS "classification" TEX
 ALTER TABLE "project_shot_origins" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_landmark_reviews" ADD COLUMN IF NOT EXISTS "created" TEXT;
 ALTER TABLE "project_landmark_reviews" ADD COLUMN IF NOT EXISTS "spec" TEXT;
+ALTER TABLE "project_itineraries" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_itineraries" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "identity_key" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "spec" TEXT;

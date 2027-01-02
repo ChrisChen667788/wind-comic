@@ -70,6 +70,7 @@ import { ContinuityConsole } from '@/components/project/continuity-console';
 import { HealShotsButton } from '@/components/project/heal-shots-button';
 import { ShotOriginPanel } from '@/components/project/shot-origins';
 import { LandmarkReview } from '@/components/project/landmark-review';
+import { ItineraryPanel } from '@/components/project/itinerary';
 import { LocationCards } from '@/components/project/location-cards';
 import { AssetLedgerPanel } from '@/components/project/asset-ledger-panel';
 import { ClipWithAudio } from '@/components/project/clip-with-audio';
@@ -1062,6 +1063,7 @@ export default function ProjectDetailPage() {
               <LocationCards key={id} projectId={id} />
               <ShotOriginPanel key={'origins-'+id} projectId={id} />
               <LandmarkReview key={'landmark-'+id} projectId={id} />
+              <ItineraryPanel key={'trip-'+id} projectId={id} />
               <AssetLedgerPanel projectId={id} />
             </>
           )}
