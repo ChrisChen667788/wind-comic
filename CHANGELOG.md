@@ -189,6 +189,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Documentary dossier · 导出纪实交付档案 | [v14.151.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.151.0) | Export a timecoded record of sources and reviews with a separate public copy. |
 | Continue working · 继续制作上次的镜头 | [v14.152.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.152.0) | Return to your last shot or find unfinished work if it was removed. |
 | Command search · 全局命令搜索 | [v14.153.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.153.0) | Find shots, characters, tasks and actions without resubmitting a job. |
+| Mobile review · 手机单手审片 | [v14.154.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.154.0) | Swipe between shots, mark a frame and undo on a phone. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 

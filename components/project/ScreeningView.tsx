@@ -1,4 +1,5 @@
 'use client';
+import { ScreeningPlayer } from './ScreeningPlayer';
 import type { Screening } from '@/lib/screening';
 
 export function ScreeningView({ screening }: { screening: Screening }) {
@@ -19,22 +20,7 @@ export function ScreeningView({ screening }: { screening: Screening }) {
           本地时间有效至 {new Date(screening.expires).toLocaleString('zh-CN')}
         </p>
       </header>
-      {screening.clips.map((c) => (
-        <figure key={c.shot} className="space-y-1">
-          <figcaption className="text-sm">
-            镜头 {c.shot} · 版本 {c.version}
-          </figcaption>
-          <video
-            controls
-            playsInline
-            controlsList="nodownload"
-            preload="metadata"
-            aria-label={'镜头 ' + c.shot}
-            className="w-full max-h-[55vh] rounded-md bg-black"
-            src={'data:video/mp4;base64,' + c.video}
-          />
-        </figure>
-      ))}
+      <ScreeningPlayer screening={screening} />
     </section>
   );
 }
