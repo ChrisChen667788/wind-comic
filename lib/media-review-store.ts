@@ -5,13 +5,14 @@ import { shouldRefuseSweep } from './cleanup-guard';
 import { collectStorageReferences, type StorageReferences } from './storage-references';
 import { getDbDriver } from './db-driver';
 import { isS3Mode } from './storage';
-import { validId, type MediaCandidate, type MediaArea, type MediaPlan } from './media-review';
+import { type HeldMedia, validId, type MediaCandidate, type MediaArea, type MediaPlan } from './media-review';
 
 const DAY = 86400000;
 const TTL = 15 * 60000;
 const retention = { composed: 7, exports: 7, media: 14, storage: 30 } as const;
 const digest = (...parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
 type State = {
+  held: Record<string, number>;
   version: 1;
   seen: Record<string, number>;
   plans: Record<string, { stamp: string; until: number; chosen: string[] }>;
@@ -37,11 +38,16 @@ function ensureDirectory(dir: string, create = false) {
 }
 function load(file: string): State {
   const info = fs.lstatSync(file, { throwIfNoEntry: false });
-  if (!info) return { version: 1, seen: {}, plans: {} };
+  if (!info) return { version: 1, seen: {}, plans: {}, held: {} };
   if (!info.isFile() || info.nlink !== 1 || info.size > 32 * 1024 * 1024)
     throw new ReviewBlocked('unavailable');
   const s: State = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (s.version === 1 && !Object.hasOwn(s, 'held')) s.held = {};
   if (
+    !s.held ||
+    typeof s.held !== 'object' ||
+    Array.isArray(s.held) ||
+    !Object.entries(s.held).every(([k, v]) => validId(k) && Number.isSafeInteger(v) && v > 0) ||
     s.version !== 1 ||
     !s.seen ||
     !s.plans ||
@@ -104,11 +110,22 @@ function referenced(names: Set<string>, keys: Set<string>, name: string) {
   return false;
 }
 
+function fileIdentity(root: string, file: string, stat: fs.BigIntStats) {
+  return digest(
+    path.relative(root, file),
+    stat.dev.toString(),
+    stat.ino.toString(),
+    stat.mtimeNs.toString(),
+    stat.ctimeNs.toString(),
+    stat.size.toString(),
+  );
+}
 export async function inventory(root: string, state: State, now: number, refs: StorageReferences) {
   const names = new Set([...refs.names].map((v) => v.toLowerCase()));
   const items: MediaCandidate[] = [],
     blocked: MediaArea[] = [];
-  const paths = new Map<string, string>();
+  const held: HeldMedia[] = [];
+  for (const [id, expiry] of Object.entries(state.held)) if (expiry <= now) delete state.held[id];
   let protectedCount = 0,
     entries = 0;
   for (const area of Object.keys(retention) as MediaArea[]) {
@@ -133,15 +150,9 @@ export async function inventory(root: string, state: State, now: number, refs: S
         }
         if (!stat.isFile() || stat.nlink !== BigInt(1)) continue;
         total++;
-        const id = digest(
-          path.relative(root, file),
-          stat.dev.toString(),
-          stat.ino.toString(),
-          stat.mtimeNs.toString(),
-          stat.ctimeNs.toString(),
-          stat.size.toString(),
-        );
+        const id = fileIdentity(root, file, stat);
         if (referenced(names, refs.keys, name)) {
+          delete state.held[id];
           count++;
           state.seen[id] = now;
           continue;
@@ -154,6 +165,11 @@ export async function inventory(root: string, state: State, now: number, refs: S
         )
           continue;
         if (area === 'storage' && !/^[a-f0-9]{16,64}\./i.test(name)) continue;
+        const ext = path.extname(name).slice(1).toLowerCase();
+        if (state.held[id]) {
+          held.push({ id, area, ext, bytes: Number(stat.size), releaseAt: state.held[id] });
+          continue;
+        }
         const lastSeen = state.seen[id] ?? null,
           modified = Number(stat.mtimeMs);
         const eligibleAt = Math.max(lastSeen ?? 0, modified) + days * DAY;
@@ -168,7 +184,6 @@ export async function inventory(root: string, state: State, now: number, refs: S
           bytes: Number(stat.size),
           ext: path.extname(name).slice(1).toLowerCase(),
         });
-        paths.set(id, file);
       }
     }
     await walk(base, 0);
@@ -180,7 +195,8 @@ export async function inventory(root: string, state: State, now: number, refs: S
     items.push(...rows);
   }
   items.sort((a, b) => a.eligibleAt - b.eligibleAt || a.id.localeCompare(b.id));
-  return { items, paths, blocked, protectedCount, stamp: digest(items, blocked, protectedCount) };
+  held.sort((a, b) => a.releaseAt - b.releaseAt || a.id.localeCompare(b.id));
+  return { items, held, blocked, protectedCount, stamp: digest(items, held, blocked, protectedCount) };
 }
 // An interleaved writer on this connection changes total_changes(). Commits
 // on other SQLite connections change data_version. Refuse a mixed snapshot.
@@ -194,7 +210,8 @@ export async function referenceVersion() {
     throw new ReviewBlocked('unavailable');
   return digest(v.version, v.changes);
 }
-export type ReviewAction = { action: 'scan' } | { action: 'confirm'; token: string; id: string };
+export type ReviewAction =
+  { action: 'scan' } | { action: 'confirm' | 'hold' | 'restore'; token: string; id: string };
 export async function reviewMedia(
   userId: string,
   action: ReviewAction,
@@ -203,7 +220,8 @@ export async function reviewMedia(
 ) {
   const result = await withReview(root, async (state) => {
     const before = await referenceVersion();
-    const current = await inventory(root, state, now, await collectStorageReferences());
+    const refs = await collectStorageReferences();
+    let current = await inventory(root, state, now, refs);
     if ((await referenceVersion()) !== before) {
       state.plans = {};
       return null;
@@ -211,24 +229,74 @@ export async function reviewMedia(
     for (const [actor, plan] of Object.entries(state.plans))
       if (plan.until <= now || plan.stamp !== current.stamp) delete state.plans[actor];
     const key = digest(userId);
-    if (action.action === 'scan') {
+    function issue() {
       const until = now + TTL;
       const token = digest(randomUUID(), userId);
       const owner = digest(key, token);
       state.plans[owner] = { stamp: current.stamp, until, chosen: [] };
       return {
         items: current.items,
+        held: current.held,
         protectedCount: current.protectedCount,
         blocked: current.blocked,
         until,
         token,
       } satisfies MediaPlan;
     }
+    if (action.action === 'scan') return issue();
     const plan = state.plans[digest(key, action.token)];
+    if (action.action === 'hold' || action.action === 'restore') {
+      if (!plan) return null;
+      if (action.action === 'hold') {
+        if (!plan.chosen.includes(action.id) || !current.items.some((i) => i.id === action.id)) return null;
+        state.held[action.id] = now + 7 * DAY;
+      } else {
+        if (!current.held.some((i) => i.id === action.id)) return null;
+        delete state.held[action.id];
+      }
+      // Rotate the entire plan after a mutation. Never apply the old checkboxes
+      // to a new set, and never move or unlink the original bytes.
+      state.plans = {};
+      current = await inventory(root, state, now, refs);
+      if ((await referenceVersion()) !== before) throw new ReviewBlocked('changed');
+      if (action.action === 'hold' && !current.held.some((i) => i.id === action.id))
+        throw new ReviewBlocked('changed');
+      return issue();
+    }
     if (!plan || !current.items.some((i) => i.id === action.id)) return null;
     if (!plan.chosen.includes(action.id)) plan.chosen.push(action.id);
     return { id: action.id, until: plan.until };
   });
   if (!result) throw new ReviewBlocked('changed');
   return result;
+}
+
+// Hold is an editorial decision, never an access-control mechanism. On ambiguity
+// keep the original playable via its existing signed path or content key.
+let cached: { revision: string; held: State['held'] } | undefined;
+let pending: Promise<StorageReferences> | undefined;
+export async function mediaIsHeld(file: string, root = path.join(process.cwd(), 'data'), now = Date.now()) {
+  try {
+    const rel = path.relative(root, file);
+    if (!['composed', 'exports', 'media', 'storage'].includes(rel.split(path.sep)[0])) return false;
+    const journal = path.join(root, '.media-review', 'review.json');
+    const st = fs.lstatSync(journal, { bigint: true, throwIfNoEntry: false });
+    if (!st || !st.isFile() || st.nlink !== BigInt(1)) return false;
+    checkLocal();
+    const revision = fileIdentity(root, journal, st);
+    if (cached?.revision !== revision) cached = { revision, held: load(journal).held };
+    const stat = fs.lstatSync(file, { bigint: true });
+    if (!stat.isFile() || stat.nlink !== BigInt(1)) return false;
+    const id = fileIdentity(root, file, stat);
+    if (!(cached.held[id] > now)) return false;
+    // Only a held file incurs a reference check. Share concurrent range requests.
+    const before = await referenceVersion();
+    const refs = await (pending ??= collectStorageReferences().finally(() => {
+      pending = undefined;
+    }));
+    if (before !== (await referenceVersion())) return false;
+    return !referenced(new Set([...refs.names].map((v) => v.toLowerCase())), refs.keys, path.basename(file));
+  } catch {
+    return false;
+  }
 }

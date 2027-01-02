@@ -15,7 +15,9 @@ export type MediaCandidate = {
   days: number;
   eligibleAt: number;
 };
+export type HeldMedia = Pick<MediaCandidate, 'id' | 'area' | 'bytes' | 'ext'> & { releaseAt: number };
 export type MediaPlan = {
+  held: HeldMedia[];
   token: string;
   until: number;
   protectedCount: number;
@@ -34,6 +36,17 @@ export function validPlan(p: MediaPlan): boolean {
     Number.isSafeInteger(p.protectedCount) &&
     Array.isArray(p.blocked) &&
     p.blocked.every((a) => Object.hasOwn(mediaAreas, a)) &&
+    Array.isArray(p.held) &&
+    p.held.every(
+      (i) =>
+        i &&
+        validId(i.id) &&
+        Object.hasOwn(mediaAreas, i.area) &&
+        Number.isSafeInteger(i.releaseAt) &&
+        Number.isSafeInteger(i.bytes) &&
+        i.bytes >= 0 &&
+        /^[a-z0-9]{2,5}$/.test(i.ext),
+    ) &&
     Array.isArray(p.items) &&
     p.items.every(
       (i) =>

@@ -18,7 +18,7 @@ async function read(request: Request): Promise<ReviewAction | null> {
     const data = JSON.parse((await readHandoffBody(request, 1024)).toString('utf8'));
     if (data?.action === 'scan' && Object.keys(data).length === 1) return { action: 'scan' };
     if (
-      data?.action === 'confirm' &&
+      ['confirm', 'hold', 'restore'].includes(data?.action) &&
       validId(data.token) &&
       validId(data.id) &&
       Object.keys(data).length === 3

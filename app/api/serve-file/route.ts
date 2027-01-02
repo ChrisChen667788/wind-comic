@@ -147,7 +147,11 @@ export async function GET(request: NextRequest) {
  * `immutable`:内容寻址的模型文件(v13.35)—— key 就是内容哈希,永远不变;几 MB 到几十 MB 的模型
  * 每开一次导演台重下一遍没有必要。
  */
-function serveLocalFile(request: NextRequest, resolvedPath: string, immutable = false): Response {
+async function serveLocalFile(request: NextRequest, resolvedPath: string, immutable = false): Promise<Response> {
+  const {mediaIsHeld} = await import('@/lib/media-review-store');
+  if (await mediaIsHeld(resolvedPath)) {
+    return NextResponse.json({ error: 'Asset not found' }, { status: 404, headers: { 'Cache-Control': 'private, no-store' } });
+  }
   const stat = fs.statSync(resolvedPath);
   const ext = path.extname(resolvedPath).toLowerCase();
 
