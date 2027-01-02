@@ -73,6 +73,7 @@ import { LandmarkReview } from '@/components/project/landmark-review';
 import { ItineraryPanel } from '@/components/project/itinerary';
 import { ClimatePanel } from '@/components/project/climate-review';
 import { HistoricalSources } from '@/components/project/historical-sources';
+import { FilmingPermits } from '@/components/project/filming-permits';
 import { LocationCards } from '@/components/project/location-cards';
 import { AssetLedgerPanel } from '@/components/project/asset-ledger-panel';
 import { ClipWithAudio } from '@/components/project/clip-with-audio';
@@ -1068,6 +1069,7 @@ export default function ProjectDetailPage() {
               <ItineraryPanel key={'trip-'+id} projectId={id} />
               <ClimatePanel key={'climate-'+id} projectId={id} />
               <HistoricalSources key={'sources-'+id} projectId={id} />
+              <FilmingPermits key={'permits-'+id} projectId={id} />
               <AssetLedgerPanel projectId={id} />
             </>
           )}

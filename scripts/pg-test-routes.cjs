@@ -1312,6 +1312,18 @@ async function main() {
       assert.equal(decisions.filter(x=>x.status==='fulfilled').length,1);
       assert(decisions.some(x=>x.status==='rejected' && x.reason instanceof CitationChanged));
       assert((await historicalIndex(id,u.id,true)).citations[0].verified);
+      const {filmingPermits,setPermit,PermitChanged}=requireLocal('./lib/repos/filming-permits.ts');
+      const records=await filmingPermits(id,'public',true);
+      const scenePermit=records.rows.find(r=>r.kind==='scene');
+      const requestPermit={...scenePermit,status:'allowed',expires:records.today,record:'Archive A'};
+      const grants=await Promise.allSettled([1,2].map(()=>setPermit(id,u.id,requestPermit)));
+      assert.equal(grants.filter(x=>x.status==='fulfilled').length,1);
+      assert(grants.some(x=>x.status==='rejected' && x.reason instanceof PermitChanged));
+      const sceneResult=(await filmingPermits(id,'commercial',false)).rows.find(r=>r.kind==='scene');
+      assert.equal(sceneResult.permit,'allowed');
+      assert.equal(sceneResult.state,'limited');
+      assert.equal(sceneResult.record,undefined);
+
 
 
 
@@ -1324,6 +1336,8 @@ async function main() {
       console.log('OK trip plan visit order, concurrent writes and cascade');
       assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT * FROM project_citations WHERE project_id=?',[id])).length,0);
       console.log('OK historical references, review revision and cascade');
+      assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT ref FROM project_filming_permits WHERE project_id=?',[id])).length,0);
+      console.log('OK filming scope, deadline, private record, concurrent writes and cascade');
       const film=await createProject({userId:u.id,title:'Provenance'});
       for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});
       const inspect=()=>shotOrigins(film.id,u.id,true);

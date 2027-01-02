@@ -184,6 +184,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Season and lighting · 复核季节与光照衔接 | [v14.146.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.146.0) | Review changes in weather and light between shots and explain intentional cuts. |
 | Historical sources · 追溯史料引用 | [v14.147.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.147.0) | Link narration to dated sources and revisit citations after a rewrite. |
 | Pronunciation review · 方言与地名试听 | [v14.148.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.148.0) | Listen to local recordings before approving pronunciations for place names. |
+| Filming permits · 核查文旅素材授权期 | [v14.149.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.149.0) | Find affected shots and editions before a filming permit expires. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
