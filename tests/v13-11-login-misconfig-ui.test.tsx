@@ -118,3 +118,10 @@ describe('v13.11 · 登录页:503 显示服务端给的原因', () => {
     expect(alert.textContent).not.toContain('不是你的账号或密码错了');
   });
 });
+
+it('SQLite 正忙时提示稍候，不能把短时写锁误报为账号或部署配置错误', async () => {
+  stubFetch(503, { code:'server_busy', reason:'db_unavailable', storage:'busy', message:'服务端数据库正被占用（busy）。请稍后重试。' });
+  const alert = await submit();
+  expect(alert.textContent).toContain('数据库正被占用');
+  expect(alert.textContent).not.toMatch(/部署配置问题|邮箱或密码不正确/);
+});

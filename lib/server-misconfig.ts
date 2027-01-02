@@ -118,8 +118,41 @@ export interface MisconfigBody {
   message: string;
 }
 
+// Distinguish an observed SQLite lock from invalid deployment configuration.
+// A generic socket, filesystem or SQL error must not be relabelled as a NAS problem.
+const storageAdvice = {
+  busy: '服务端数据库正被占用（busy）。请稍后重试。若持续出现，请管理员检查并发写入或重复启动的容器，勿删除数据库日志文件。',
+  readonly: '服务端数据库无法写入（readonly）。请管理员检查挂载读写模式、库文件及日志目录的权限。',
+  mount_readonly: '服务端数据卷只读。请管理员先确认挂载的是工作副本，再核对读写模式。',
+  denied: '服务进程没有数据库访问权限。请管理员核对容器用户、NAS 属主映射和目录访问权限。',
+  storage_full: '服务端存储空间不足（storage_full）。请管理员检查可用空间和配额。请勿删除数据库文件。',
+};
+function storageProblem(error: unknown): keyof typeof storageAdvice | null {
+  if (!error || typeof error !== 'object') return null;
+  const { code, sqliteCode } = error as { code?: unknown; sqliteCode?: unknown };
+  const wrapped = code === 'DB_UNAVAILABLE';
+  const kind = wrapped ? sqliteCode : code;
+  if (typeof kind !== 'string') return null;
+  if (/^SQLITE_(BUSY|LOCKED)(_|$)/.test(kind)) return 'busy';
+  if (/^SQLITE_READONLY(_|$)/.test(kind)) return 'readonly';
+  if (kind === 'SQLITE_FULL' || (wrapped && kind === 'ENOSPC')) return 'storage_full';
+  if (wrapped && kind === 'EROFS') return 'mount_readonly';
+  if (kind === 'SQLITE_PERM' || (wrapped && (kind === 'EACCES' || kind === 'EPERM'))) return 'denied';
+  return null;
+}
+
 /** 是配错就给 503 响应(并打一行服务端日志),不是就返回 null 让调用方照旧处理。 */
 export function misconfiguredResponse(e: unknown, where: string): Response | null {
+  const storage = storageProblem(e);
+  if (storage) {
+    console.error(`[${where}] 503 db_unavailable/${storage}`);
+    const headers = new Headers({ 'Cache-Control': 'no-store' });
+    if (storage === 'busy') headers.set('Retry-After', '5');
+    return Response.json({
+      code: storage === 'busy' ? 'server_busy' : 'server_misconfigured',
+      reason: 'db_unavailable', storage, message: storageAdvice[storage],
+    }, { status: 503, headers });
+  }
   const reason = misconfigReason(e);
   if (!reason) return null;
   // 日志里留原文(JWT 那句就是 getJwtSecret 的原话,排障文档教用户 grep 它);不打堆栈 —— 这不是代码 bug

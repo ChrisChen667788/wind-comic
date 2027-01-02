@@ -67,11 +67,11 @@ export default function AuthPage() {
           : uiText("登录尝试过于频繁,请稍后再试(密码可能是对的 —— 锁定期内即使输对也会被拒)"));
       } else if (err?.status === 401) {
         setError(uiText("邮箱或密码不正确"));
-      } else if (err?.status === 503 && err?.code === 'server_misconfigured') {
+      } else if (err?.status === 503 && (err?.code === 'server_misconfigured' || err?.code === 'server_busy')) {
         // v13.11:原样显示服务端给的原因和修法(如「服务端没配置 JWT_SECRET……」)。
         // 用户自己解决不了,得让他知道该转告管理员,而不是对着「登录失败」反复试密码。
         setError(err.message);
-        setServerMisconfigured(true);
+        setServerMisconfigured(err.code === 'server_misconfigured');
       } else {
         // 没有 JSON 正文的 5xx(反代/网关报错页)只会带回 api-client 的英文兜底 'Request failed'
         const action = mode === 'login' ? '登录失败' : '注册失败';
