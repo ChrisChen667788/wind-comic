@@ -1335,6 +1335,14 @@ async function main() {
       const reviewed=await documentaryBoard(id,u.id);
       assert.equal(reviewed.returns.length,1);
       assert.equal(reviewed.rows.find(x=>x.type==='fact').state,'return');
+      const {documentaryArchive,archiveHtml}=requireLocal('./lib/repos/documentary-archive.ts');
+      const bundle=await documentaryArchive(id,u.id);
+      const printed=archiveHtml(bundle.report);
+      assert(printed.includes('退回记录 r2'));
+      assert(!printed.includes('Review the year')&&!printed.includes(id)&&!printed.includes(u.id));
+      assert(bundle.report.attention>0);
+      console.log('OK time-coded public documentary archive with redacted reviews');
+
 
 
 

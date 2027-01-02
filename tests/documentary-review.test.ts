@@ -215,3 +215,147 @@ it('跨项目、并发写保护，删除后清除责任记录', async () => {
     0,
   );
 });
+
+import { GET as preview, POST as download } from '@/app/api/projects/[id]/documentary-archive/route';
+import { type PublicDossier, timecode } from '@/lib/documentary-archive';
+import { archiveHtml } from '@/lib/repos/documentary-archive';
+import { filmingPermits, setPermit } from '@/lib/repos/filming-permits';
+async function external() {
+  const t = await council();
+  const url = 'http://localhost/api/projects/' + t.id + '/documentary-archive';
+  const show = () => preview(new Request(url), t.ctx);
+  const inspect = async () => {
+    const response = await show();
+    expect(response.status).toBe(200);
+    return (await response.json()) as { report: PublicDossier; stamp: string };
+  };
+  const save = (stamp: string) =>
+    download(new Request(url, { method: 'POST', body: JSON.stringify({ stamp }) }), t.ctx);
+  return { ...t, inspect, show, save };
+}
+it('按镜头时间导出匿名来源、审核和展示说明，退回不泄露审核人或原始意见', async () => {
+  const t = await external();
+  const seat = t.data.people[0].seat;
+  expect((await t.act(await t.one('fact'), 'assign', seat)).status).toBe(200);
+  expect((await t.act(await t.one('fact'), 'return', '', '联络小陈核对西侧入口')).status).toBe(200);
+  const { report, stamp } = await t.inspect();
+  expect(report.attention).toBe(3);
+  expect(report.rows.every((r) => r.start === 0 && r.end === 3000)).toBe(true);
+  const res = await t.save(stamp);
+  expect(res.status).toBe(200);
+  expect(res.headers.get('cache-control')).toContain('no-store');
+  expect(res.headers.get('content-disposition')).toContain('attachment;');
+  const html = await res.text();
+  for (const token of ['历史复原', '旁白史料', '退回记录 r2', '字幕轨', '00:00:03.000', '暂不展示'])
+    expect(html).toContain(token);
+  for (const secret of [
+    t.id,
+    t.owner,
+    t.item.name,
+    seat,
+    stamp,
+    t.path,
+    '联络小陈',
+    '青石镇',
+    '古桥',
+    '这座桥',
+    'example.invalid',
+    'serve-file',
+    '<script',
+    'http:',
+    'https:',
+  ]) {
+    expect(html).not.toContain(secret);
+    expect(JSON.stringify(report)).not.toContain(secret);
+  }
+});
+it('非制片人不能查看或下载，已预览的令牌也不能用', async () => {
+  const t = await external();
+  const { stamp } = await t.inspect();
+  expect((await t.save('')).status).toBe(400);
+  for (const who of [t.viewer, ...t.reviewers]) {
+    actor.sub = who;
+    expect((await t.show()).status).toBe(403);
+    expect((await t.save(stamp)).status).toBe(403);
+  }
+});
+it('复核后再导出，时间修改或审核修改均拦截，未定位来源保留', async () => {
+  const t = await external();
+  const { stamp } = await t.inspect();
+  expect((await t.act(await t.one('caption'), 'assign', t.data.people[0].seat)).status).toBe(200);
+  expect((await t.save(stamp)).status).toBe(409);
+  const before = await t.inspect();
+  t.update({
+    shots: [
+      { shotNumber: 9, duration: 2.125 },
+      { shotNumber: 1, duration: 3.75, dialogue: '一' },
+    ],
+  });
+  expect((await t.save(before.stamp)).status).toBe(409);
+  const { report } = await t.inspect();
+  expect(report.rows[0]).toMatchObject({ shot: 9, start: 0, end: 2125, check: true, source: '无对应画面' });
+  expect(report.rows.find((r) => r.source.includes('分镜'))).toMatchObject({
+    shot: 1,
+    start: 2125,
+    end: 5875,
+  });
+  t.update({ shots: [{ shotNumber: 9 }] });
+  expect((await t.inspect()).report.rows.find((r) => r.source.includes('分镜'))).toMatchObject({
+    start: null,
+    end: null,
+    check: true,
+  });
+  t.update({ shots: [{ shotNumber: 9, duration: -1 }] });
+  expect((await t.show()).status).toBe(409);
+});
+it('同一文件不同附件不能借用许可，批准后仍须核对用途与拍摄许可', async () => {
+  const t = await external();
+  const visual = () => t.one('visual');
+  expect((await t.act(await visual(), 'assign', t.data.people[0].seat)).status).toBe(200);
+  expect((await t.act(await visual(), 'pass')).status).toBe(200);
+  const entry = async () => (await t.inspect()).report.rows.find((r) => r.source.includes('分镜'))!;
+  expect((await entry()).check).toBe(true);
+  const photo = async () => (await filmingPermits(t.id, 'public', false)).rows.find((r) => r.shot === 1)!;
+  expect(
+    await setRights(t.id, { ...(await photo()), source: '私有资料编号', scope: 'public', expires: '' }),
+  ).toBe(200);
+  const { stamp } = await t.inspect();
+  await setPermit(t.id, t.owner, {
+    ...(await photo()),
+    status: 'allowed',
+    record: '小陈现场登记',
+    expires: '',
+  });
+  expect((await t.save(stamp)).status).toBe(409);
+  expect(await entry()).toMatchObject({ check: false, display: expect.stringContaining('标注「历史复原」') });
+  await setPermit(t.id, t.owner, {
+    ...(await photo()),
+    status: 'denied',
+    record: '小陈现场登记',
+    expires: '',
+  });
+  expect(await entry()).toMatchObject({ check: true, display: expect.stringContaining('禁止拍摄') });
+  const html = await (await t.save((await t.inspect()).stamp)).text();
+  expect(html).not.toMatch(/小陈|私有资料编号/);
+});
+it('离线档案不加载外部资源，时间码不在 24 小时后回绕', () => {
+  expect(timecode(90061001)).toBe('25:01:01.001');
+  const html = archiveHtml({
+    date: '2026-01-01',
+    attention: 1,
+    rows: [
+      {
+        shot: 4,
+        start: null,
+        end: null,
+        source: '<img onerror=alert(1)>',
+        review: '<script>',
+        display: '&',
+        check: true,
+      },
+    ],
+  });
+  expect(html).not.toMatch(/<img|<script/);
+  expect(html).toContain('&lt;img');
+  expect(html).toContain("default-src 'none'");
+});

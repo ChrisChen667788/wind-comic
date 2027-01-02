@@ -74,6 +74,7 @@ import { ItineraryPanel } from '@/components/project/itinerary';
 import { ClimatePanel } from '@/components/project/climate-review';
 import { HistoricalSources } from '@/components/project/historical-sources';
 import { FilmingPermits } from '@/components/project/filming-permits';
+import { DocumentaryArchive } from '@/components/project/documentary-archive';
 import { DocumentaryReview } from '@/components/project/documentary-review';
 import { LocationCards } from '@/components/project/location-cards';
 import { AssetLedgerPanel } from '@/components/project/asset-ledger-panel';
@@ -1072,6 +1073,7 @@ export default function ProjectDetailPage() {
               <HistoricalSources key={'sources-'+id} projectId={id} />
               <FilmingPermits key={'permits-'+id} projectId={id} />
               <DocumentaryReview key={'council-'+id} projectId={id} />
+              {project?.projectSeat==='owner' && <DocumentaryArchive key={'archive-'+id} projectId={id} />}
               <AssetLedgerPanel projectId={id} />
             </>
           )}

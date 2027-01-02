@@ -11,9 +11,9 @@ type Project = { user_id: string; series_id: string | null };
 
 export class OriginConflict extends Error {}
 const hash = (...parts: unknown[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex');
-const anchor = (row: AssetRow, slot: number, url: string | null) =>
+export const originAnchor = (row: AssetRow, slot: number, url: string | null) =>
   hash(row.project_id, row.id, row.version, row.type, slot, url);
-async function inputs(id: string, db: DbExecutor) {
+export async function shotOriginInputs(id: string, db: DbExecutor) {
   const all = await listProjectAssets(id, db);
   // Pick the current board first. A placeholder must not resurrect its predecessor.
   return [...latestStoryboardByShot(all), ...all.filter((a) => a.type === 'video')].filter(
@@ -31,7 +31,7 @@ export async function shotOrigins(
   signal?: AbortSignal,
 ): Promise<ShotOrigins> {
   const db = getDbDriver();
-  const rows = await inputs(id, db);
+  const rows = await shotOriginInputs(id, db);
   const byId = new Map(rows.map((a) => [inventoryAssetId(id, a.id), a]));
   const { assets } = await buildProjectInventory(id, rows, signal);
   const current = new Map(
@@ -65,7 +65,7 @@ export async function shotOrigins(
       const digest = file.state === 'ready' && file.bytes > 0 ? file.sha256 : null;
       const saved = digest ? current.get(digest) : undefined;
       entries.push({
-        ref: anchor(row, i, urls[i]),
+        ref: originAnchor(row, i, urls[i]),
         source: digest ? hash(id, digest) : null,
         shot: a.shot,
         kind: a.kind,
@@ -84,12 +84,12 @@ function selected(rows: AssetRow[], ref: string) {
   for (const a of rows) {
     if (!a.shot_number || a.shot_number < 1) continue;
     for (const [slot, url] of inventorySources(a).entries())
-      if (anchor(a, slot, url) === ref) return { asset: a, slot };
+      if (originAnchor(a, slot, url) === ref) return { asset: a, slot };
   }
   throw new OriginConflict();
 }
 async function resolve(id: string, ref: string, source: string, signal?: AbortSignal): Promise<string> {
-  const { asset, slot } = selected(await inputs(id, getDbDriver()), ref);
+  const { asset, slot } = selected(await shotOriginInputs(id, getDbDriver()), ref);
   const { assets } = await buildProjectInventory(id, [asset], signal);
   const f = assets[0]?.files[slot];
   if (f?.state !== 'ready' || !f.bytes || hash(id, f.sha256) !== source) throw new OriginConflict();
@@ -124,7 +124,7 @@ export async function setShotOrigin(id: string, actor: string, body: unknown, si
         )))
     )
       throw new OriginConflict();
-    selected(await inputs(id, tx), ref);
+    selected(await shotOriginInputs(id, tx), ref);
     signal?.throwIfAborted();
     const saved =
       revision === 0

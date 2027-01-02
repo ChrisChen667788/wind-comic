@@ -10,6 +10,7 @@ import { historicalIndex } from './historical-sources';
 import { shotOrigins } from './shot-origins';
 import { listAssetsByType } from './asset-repo';
 const hash = (...v: unknown[]) => createHash('sha256').update(JSON.stringify(v)).digest('hex');
+export const reviewKey = (id: string, type: Target['type'], key: string | number) => hash(id, type, key);
 export class ReviewConflict extends Error {}
 export class NotReviewer extends Error {}
 type Saved = {
@@ -85,7 +86,7 @@ export async function documentaryTargets(id: string, actor: string, signal?: Abo
       type: 'fact',
       shot: c.shot,
       title: [label, c.era, c.source, c.locator, source?.label ?? '原内容已变更'].join(' · '),
-      key: hash(id, 'fact', c.id),
+      key: reviewKey(id, 'fact', c.id),
       binding: hash(id, c, state),
       ready: state === 'checked',
     });
@@ -104,7 +105,7 @@ export async function documentaryTargets(id: string, actor: string, signal?: Abo
         originLabels[row.origin] +
         ' · ' +
         (row.source?.slice(0, 8) ?? '文件不可用'),
-      key: hash(id, 'visual', row.ref),
+      key: reviewKey(id, 'visual', row.ref),
       binding: hash(id, row.ref, row.shot, row.revision, row.source),
       ready: !!row.source && row.origin !== 'pending',
     });
@@ -139,8 +140,9 @@ export async function documentaryBoard(
   id: string,
   actor: string,
   signal?: AbortSignal,
+  snapshot?: Awaited<ReturnType<typeof documentaryTargets>>,
 ): Promise<ReviewBoard> {
-  const { targets } = await documentaryTargets(id, actor, signal);
+  const { targets } = snapshot ?? (await documentaryTargets(id, actor, signal));
   const db = getDbDriver(),
     members = await team(id, db);
   const trail = await db.query<Saved>(
