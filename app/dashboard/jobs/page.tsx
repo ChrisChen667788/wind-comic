@@ -9,6 +9,8 @@ import { useWorkbenchText } from '@/hooks/use-workbench-text';
  *   queued/running 看进度阶段，failed 仅展示服务端审核过的提示及可用操作。
  *   重投保留 attempts → worker 走断点续跑(已有产物阶段跳过,不重复生成/计费)。
  */
+import { initialProgress, queueProgress } from '@/lib/queue-progress';
+import { QueueAnnouncer } from '@/components/dashboard/queue-announcer';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { BatchRecovery } from './batch-recovery';
@@ -59,47 +61,68 @@ export default function JobsPage() {
   const [feedback, setFeedback] = useState('');
   const [retrying, setRetrying] = useState<string | null>(null);
 
-  // The inbox and queue share project access. Discard reads started before revocation.
-  const queueScope = useRef(0);
+  const [progress, announce]=useState(initialProgress);
+  const active=useRef<AbortController|null>(null);
   const forgetJobs = useCallback(() => {
-    queueScope.current++;
+    const request = active.current;
+    active.current = null;
+    request?.abort();
     setJobs([]);
     setLoading(false);
+    announce(prev => queueProgress(prev, null, STEP_LABEL));
   }, []);
 
   const refresh = useCallback(async () => {
-    const scope = queueScope.current;
+    active.current?.abort();
+    const request=new AbortController();
+    active.current=request;
+    const timeout=setTimeout(()=>request.abort(),20000);
     try {
-      const res = await fetch('/api/pipeline-jobs', { headers: authHeaders() });
-      if (scope !== queueScope.current) return;
-      if (!res.ok) { setJobs([]); return; }
-      const data = await res.json();
-      if (scope !== queueScope.current) return;
-      setJobs(data.jobs || []);
+      const res = await fetch('/api/pipeline-jobs', { headers: authHeaders(), signal: request.signal, cache: 'no-store' });
+      if(!res.ok)throw new Error();
+      const data=await res.json();
+      if(active.current!==request)return;
+      if(request.signal.aborted||!Array.isArray(data?.jobs)||
+         data.jobs.some((j:any)=>!j||typeof j.id!=='string'||!Object.hasOwn(STATE_META,j.state)))throw new Error();
+      setJobs(data.jobs);
       setWorkerActive(!!data.workerActive);
-    } catch { /* 网络抖动忽略,下个轮询周期再试 */ } finally {
-      setLoading(false);
+      announce(prev=>queueProgress(prev,data.jobs,STEP_LABEL));
+    } catch {
+      if(active.current!==request)return;
+      setJobs([]);
+      setWorkerActive(true);
+      announce(prev=>queueProgress(prev,null,STEP_LABEL));
+    } finally {
+      clearTimeout(timeout);
+      if(active.current===request){active.current=null;setLoading(false)}
     }
   }, []);
 
   useEffect(() => {
-    refresh();
-    const t = setInterval(refresh, 5000);
-    return () => clearInterval(t);
+    void refresh();
+    const timer = setInterval(()=>{if(!active.current)void refresh()},5000);
+    return () => {clearInterval(timer);const request=active.current;active.current=null;request?.abort()};
   }, [refresh]);
 
-  useEffect(()=>{
-    if (!jobs.length) return;
-    function jump(){
-      if(!/^#job-[a-zA-Z0-9_-]+$/.test(location.hash))return;
-      const row=document.getElementById(location.hash.slice(1));
-      row?.focus({preventScroll:true});
-      row?.scrollIntoView({block:'center'});
+  // A reconnect or an empty poll must never take focus back from the reader.
+  const visited = useRef('');
+  useEffect(() => {
+    function jump() {
+      if (visited.current === location.hash || !/^#job-[a-zA-Z0-9_-]+$/.test(location.hash)) return;
+      const row = document.getElementById(location.hash.slice(1));
+      if (!row) return;
+      visited.current = location.hash;
+      row.focus({ preventScroll: true });
+      row.scrollIntoView({ block: 'center' });
+    }
+    function navigate() {
+      visited.current = '';
+      jump();
     }
     jump();
-    window.addEventListener('hashchange',jump);
-    return ()=>window.removeEventListener('hashchange',jump);
-  },[jobs.length>0]);
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
+  }, [jobs]);
 
   const retry = async (job: JobItem) => {
     if (retrying || !job.recovery?.retry || !window.confirm('已核对上游尚未受理、限制已解除且预算充足？重新排队可能计费。')) return;
@@ -144,6 +167,7 @@ export default function JobsPage() {
       )}
       {!!jobs.length && <BatchRecovery ids={jobs.map(j => j.id)} refresh={refresh} />}
       <JobInbox onAccessChange={forgetJobs} />
+      <QueueAnnouncer progress={progress} />
       {feedback && <p role="status" className="my-2 text-sm">{feedback}</p>}
 
       {!workerActive && (
@@ -156,7 +180,7 @@ export default function JobsPage() {
         <div className="flex items-center gap-2 text-white/60 text-sm py-12 justify-center">
           <Loader2 className="w-4 h-4 animate-spin" /> {uiText("加载中…")}
         </div>
-      ) : jobs.length === 0 ? (
+      ) : !progress.connected ? null : jobs.length === 0 ? (
         <div className="text-white/60 text-sm py-16 text-center border border-dashed border-[var(--border)] rounded-2xl">
           {uiText("暂无任务记录。队列模式下在创作工坊 ROLL 即产生任务。")}
         </div>
@@ -170,7 +194,7 @@ export default function JobsPage() {
                   <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.cls}`}>{meta.label}</span>
                   <span className="text-[11px] text-white/60 font-mono">{j.id}</span>
                   {j.step && (
-                    <span className="text-[11px] text-white/70">{uiText("阶段:")}{STEP_LABEL[j.step] || j.step}</span>
+                    <span className="text-[11px] text-white/70">{uiText("阶段:")}{Object.hasOwn(STEP_LABEL,j.step) ? STEP_LABEL[j.step] : '处理中'}</span>
                   )}
                   <span className="text-[11px] text-white/60">{uiText("尝试")} {j.attempts} {uiText("次")}</span>
                   <span className="text-[11px] text-white/60 ml-auto">{new Date(j.updatedAt || j.createdAt).toLocaleString()}</span>
