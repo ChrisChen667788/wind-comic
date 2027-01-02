@@ -1313,9 +1313,23 @@ async function main() {
       assert(marked.every(x=>x.origin===marked[0].origin && x.revision===1));
       await setShotOrigin(film.id,u.id,{...marked[0],origin:'imagined'});
       assert.equal((await inspect()).entries[1].origin,'imagined');
+      const {climateHistory,reviewClimate,CutChanged}=requireLocal('./lib/repos/climate-review.ts');
+      const framePair=await climateHistory(film.id,true);
+      framePair.boards[0].values.season='冬';
+      framePair.boards[1].values.season='夏';
+      const note={left:framePair.boards[0],right:framePair.boards[1],revision:0,decision:'intent',remark:'Seasonal montage'};
+      const climateEdits=await Promise.allSettled([1,2].map(()=>reviewClimate(film.id,u.id,note)));
+      assert.equal(climateEdits.filter(x=>x.status==='fulfilled').length,1);
+      assert(climateEdits.some(x=>x.status==='rejected'&&x.reason instanceof CutChanged));
+      await reviewClimate(film.id,u.id,{...note,revision:1,decision:'fix',remark:'Hold for edit'});
+      const notes=(await climateHistory(film.id,false)).history;
+      assert.deepEqual(notes.map(x=>x.decision),['fix','intent']);
+
       assert(await deleteProjectCascade(film.id,u.id));
       assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT digest FROM project_shot_origins WHERE project_id=?',[film.id])).length,0);
       console.log('OK shot origin digest reuse, concurrency, revision and cascade');
+      assert.equal((await climateHistory(film.id,false)).revision,0);
+      console.log('OK climate transitions, creative intent and revision history');
     } finally { await fs.rm(temp,{recursive:true,force:true}); }
   }
   {

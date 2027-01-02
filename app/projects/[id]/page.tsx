@@ -71,6 +71,7 @@ import { HealShotsButton } from '@/components/project/heal-shots-button';
 import { ShotOriginPanel } from '@/components/project/shot-origins';
 import { LandmarkReview } from '@/components/project/landmark-review';
 import { ItineraryPanel } from '@/components/project/itinerary';
+import { ClimatePanel } from '@/components/project/climate-review';
 import { LocationCards } from '@/components/project/location-cards';
 import { AssetLedgerPanel } from '@/components/project/asset-ledger-panel';
 import { ClipWithAudio } from '@/components/project/clip-with-audio';
@@ -1064,6 +1065,7 @@ export default function ProjectDetailPage() {
               <ShotOriginPanel key={'origins-'+id} projectId={id} />
               <LandmarkReview key={'landmark-'+id} projectId={id} />
               <ItineraryPanel key={'trip-'+id} projectId={id} />
+              <ClimatePanel key={'climate-'+id} projectId={id} />
               <AssetLedgerPanel projectId={id} />
             </>
           )}
