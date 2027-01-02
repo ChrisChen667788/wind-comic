@@ -12,7 +12,7 @@
 
 import path from 'path';
 import fs from 'fs';
-import os from 'os';
+import { writeExport, exportEstimate, stopOnLowSpace } from './export-write';
 import { ffmpeg } from './ffmpeg-bin';
 
 export type Resolution = '720p' | '1080p' | '2160p';
@@ -23,6 +23,11 @@ const RESOLUTION_SPECS: Record<Resolution, { width: number; height: number; labe
   '1080p': { width: 1920, height: 1080, label: 'FHD' },
   '2160p': { width: 3840, height: 2160, label: '4K UHD' },
 };
+
+export function resolutionPixels(resolution: Resolution) {
+  const spec = RESOLUTION_SPECS[resolution];
+  return spec.width * spec.height;
+}
 
 export interface TranscodeOptions {
   /** 源 mp4 绝对路径 */
@@ -90,22 +95,26 @@ export async function transcodeToResolution(
 
   const t0 = Date.now();
 
-  await new Promise<void>((resolve, reject) => {
-    ffmpeg(sourcePath)
-      .outputOptions([
-        // lanczos 上采样: 从低分辨率源放大到 1080p / 2160p 时画质更好
-        `-vf scale=${spec.width}:${spec.height}:flags=lanczos`,
-        // H.264 + faststart, 浏览器兼容性最好
-        '-c:v', 'libx264',
-        '-preset', 'medium',
-        '-crf', '20',
-        '-c:a', 'copy',  // 音频直接 copy, 不 re-encode 省时间
-        '-movflags', '+faststart',
-      ])
-      .output(outputPath)
-      .on('end', () => resolve())
-      .on('error', (err) => reject(err))
-      .run();
+  const estimate = await exportEstimate(sourcePath, spec.width * spec.height);
+  await writeExport(outputPath, estimate, async (file, signal) => {
+    await new Promise<void>((resolve, reject) => {
+      const command = ffmpeg(sourcePath)
+        .outputOptions([
+          // lanczos 上采样: 从低分辨率源放大到 1080p / 2160p 时画质更好
+          `-vf scale=${spec.width}:${spec.height}:flags=lanczos`,
+          // H.264 + faststart, 浏览器兼容性最好
+          '-c:v', 'libx264',
+          '-preset', 'medium',
+          '-crf', '20',
+          '-c:a', 'copy',  // 音频直接 copy, 不 re-encode 省时间
+          '-movflags', '+faststart',
+        ])
+        .output(file)
+        .on('start', () => stopOnLowSpace(command, signal))
+        .on('end', () => resolve())
+        .on('error', (err) => reject(err));
+      command.run();
+    });
   });
 
   const stat = fs.statSync(outputPath);

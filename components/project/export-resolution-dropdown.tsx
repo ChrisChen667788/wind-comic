@@ -21,6 +21,7 @@ import { useWorkbenchText } from '@/hooks/use-workbench-text';
  */
 
 import { useState } from 'react';
+import { ExportSpacePanel } from './export-space-panel';
 import { AssetRightsDialog } from './asset-rights-dialog';
 import { ManifestComparison } from './manifest-comparison';
 import { MediaRelink } from './media-relink';
@@ -158,6 +159,7 @@ export function ExportResolutionDropdown({
         </div>
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
           onClick={() => { setOpen(false); setRights(''); }}>素材授权与到期日</button>
+        <ExportSpacePanel key={"space-"+projectId} projectId={projectId} />
         <ProjectManifestPanel key={projectId} projectId={projectId} />
         <button type="button" className="mt-2 w-full border-t border-white/10 px-1 pt-2 text-left text-xs"
           onClick={() => { setOpen(false); setComparing(true); }}>{uiText("比较交接清单")}</button>

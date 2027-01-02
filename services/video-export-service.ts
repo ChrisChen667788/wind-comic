@@ -8,6 +8,7 @@
  * 真正 spawn ffmpeg, 失败 throw. 调用方 (API route) catch.
  */
 
+import { exportEstimate, writeExport, stopOnLowSpace } from '@/lib/export-write';
 import { spawn } from 'child_process';
 import fs from 'fs';
 import os from 'os';
@@ -47,11 +48,12 @@ export interface PlatformExportResult {
   height: number;
 }
 
-function runFfmpeg(bin: string, args: string[]): Promise<void> {
+function runFfmpeg(bin: string, args: string[], signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(bin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    stopOnLowSpace(child, signal);
     let err = '';
-    child.stderr.on('data', (c) => { err += c.toString(); });
+    child.stderr.on('data', (c) => { err = (err + c.toString()).slice(-2048); });
     child.on('error', (e) => reject(e));
     child.on('close', (code) => {
       if (code === 0) resolve();
@@ -105,45 +107,51 @@ export async function exportForPlatform(opts: PlatformExportOptions): Promise<Pl
 
   let subFilter = '';
   let workDir: string | null = null;      // 折好行的字幕、要用的字体放这里,导完即删
-  if (opts.subtitlePlatform && opts.subtitlePath && fs.existsSync(opts.subtitlePath)) {
-    // v12.196:语种字体覆盖此前从未接入烧录路径(ja/ko/ru 在 Linux 上豆腐块)——
-    // 显式 lang 优先,否则按字幕内容嗅探;canvasH 让 marginV 等比落安全区
-    let lang = opts.lang ?? null;
-    if (!lang) {
-      try {
-        const { sniffTextLanguage } = require('@/lib/language-detect') as typeof import('@/lib/language-detect');
-        lang = sniffTextLanguage(fs.readFileSync(opts.subtitlePath, 'utf-8'));
-      } catch { /* 嗅探失败保持原字体 */ }
+  const estimate = await exportEstimate(opts.inputPath, aspectFilter.width * aspectFilter.height);
+  await writeExport(outputPath, estimate, async (file, signal) => {
+    try {
+      if (opts.subtitlePlatform && opts.subtitlePath && fs.existsSync(opts.subtitlePath)) {
+        // v12.196:语种字体覆盖此前从未接入烧录路径(ja/ko/ru 在 Linux 上豆腐块)——
+        // 显式 lang 优先,否则按字幕内容嗅探;canvasH 让 marginV 等比落安全区
+        let lang = opts.lang ?? null;
+        if (!lang) {
+          try {
+            const { sniffTextLanguage } = require('@/lib/language-detect') as typeof import('@/lib/language-detect');
+            lang = sniffTextLanguage(fs.readFileSync(opts.subtitlePath, 'utf-8'));
+          } catch { /* 嗅探失败保持原字体 */ }
+        }
+        const fitted = /\.srt$/i.test(opts.subtitlePath)
+          ? fitPlatformSubtitles(fs.readFileSync(opts.subtitlePath, 'utf-8'), { w: aspectFilter.width, h: aspectFilter.height, platform: opts.subtitlePlatform, lang })
+          : null;
+        workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-sub-'));
+        const burnPath = fitted ? path.join(workDir, 'subtitles.srt') : opts.subtitlePath;
+        if (fitted) fs.writeFileSync(burnPath, fitted.srt, 'utf-8');
+        subFilter = buildSubtitlesFilter(burnPath, opts.subtitlePlatform, fitted ? { fontSize: fitted.fontSize } : {}, lang, stageFontDir(findCjkFont(), workDir));
+      }
+
+      if (aspectFilter.filterComplex) {
+        // blur-pad: 复杂链. 末尾 overlay 输出后接字幕 (若有)
+        const fc = subFilter
+          ? `${aspectFilter.filterComplex}[v];[v]${subFilter}`
+          : aspectFilter.filterComplex;
+        args.push('-filter_complex', fc);
+      } else {
+        // contain/cover: 简单 vf, 字幕用逗号续接
+        const vf = subFilter ? `${aspectFilter.vf},${subFilter}` : aspectFilter.vf!;
+        args.push('-vf', vf);
+      }
+
+      args.push(
+        '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
+        '-c:a', 'aac', '-b:a', audioBitrateForPlatform(opts.subtitlePlatform),
+        '-movflags', '+faststart',
+        file,
+      );
+      await runFfmpeg(bin, args, signal);
+    } finally {
+      if (workDir) fs.rmSync(workDir, { recursive: true, force: true });
     }
-    const fitted = /\.srt$/i.test(opts.subtitlePath)
-      ? fitPlatformSubtitles(fs.readFileSync(opts.subtitlePath, 'utf-8'), { w: aspectFilter.width, h: aspectFilter.height, platform: opts.subtitlePlatform, lang })
-      : null;
-    workDir = fs.mkdtempSync(path.join(os.tmpdir(), 'platform-sub-'));
-    const burnPath = fitted ? path.join(workDir, 'subtitles.srt') : opts.subtitlePath;
-    if (fitted) fs.writeFileSync(burnPath, fitted.srt, 'utf-8');
-    subFilter = buildSubtitlesFilter(burnPath, opts.subtitlePlatform, fitted ? { fontSize: fitted.fontSize } : {}, lang, stageFontDir(findCjkFont(), workDir));
-  }
-
-  if (aspectFilter.filterComplex) {
-    // blur-pad: 复杂链. 末尾 overlay 输出后接字幕 (若有)
-    const fc = subFilter
-      ? `${aspectFilter.filterComplex}[v];[v]${subFilter}`
-      : aspectFilter.filterComplex;
-    args.push('-filter_complex', fc);
-  } else {
-    // contain/cover: 简单 vf, 字幕用逗号续接
-    const vf = subFilter ? `${aspectFilter.vf},${subFilter}` : aspectFilter.vf!;
-    args.push('-vf', vf);
-  }
-
-  args.push(
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', '20',
-    '-c:a', 'aac', '-b:a', audioBitrateForPlatform(opts.subtitlePlatform),
-    '-movflags', '+faststart',
-    outputPath,
-  );
-
-  try { await runFfmpeg(bin, args); } finally { if (workDir) fs.rmSync(workDir, { recursive: true, force: true }); }
+  });
   if (!fs.existsSync(outputPath)) {
     throw new Error('exportForPlatform: ffmpeg finished but output missing');
   }

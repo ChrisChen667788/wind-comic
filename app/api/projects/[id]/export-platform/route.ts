@@ -1,3 +1,4 @@
+import { exportFailure } from '@/lib/export-write';
 /**
  * /api/projects/[id]/export-platform  · v3.5.1
  *
@@ -92,6 +93,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     if (remote) {
       try { inputPath = tempInput = await downloadToTempFile(remote, { ext: '.mp4' }); }
       catch (e) {
+        const failure = exportFailure(e);
+        if (failure) return failure;
         return NextResponse.json(
           { error: e instanceof Error ? `云成片下载失败: ${e.message.slice(0, 160)}` : '云成片下载失败' },
           { status: 502 },
@@ -118,6 +121,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       fromRemote: !!tempInput,   // v12.3.4: 源是云/远端成片(已下载到临时文件再导)
     });
   } catch (e) {
+    const failure = exportFailure(e);
+    if (failure) return failure;
     return NextResponse.json(
       { error: e instanceof Error ? e.message.slice(0, 200) : 'export failed' },
       { status: 500 },

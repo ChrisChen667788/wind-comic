@@ -1,3 +1,4 @@
+import { exportFailure } from '@/lib/export-write';
 import { NextRequest, NextResponse } from 'next/server';
 import { resolveVerifiedServeFilePath } from '@/lib/serve-file-sign';
 import { getDbDriver } from '@/lib/db-driver';
@@ -132,6 +133,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             cacheNote = result.cached ? ' [cache]' : ` [transcoded ${result.elapsedMs}ms]`;
             console.log(`[export] mp4 ${resolutionParam}${cacheNote} → ${result.fileSize} bytes`);
           } catch (e) {
+            const failure = exportFailure(e);
+            if (failure) return failure;
             console.error('[export] transcode failed:', e);
             return NextResponse.json(
               { error: '转码失败: ' + (e instanceof Error ? e.message : 'unknown') },
@@ -182,8 +185,10 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
             });
             cacheNote += ' [intro/outro]';
           } catch (e) {
-            console.error('[export] intro/outro wrap failed:', e);
+            const failure = exportFailure(e);
+            if (!failure) console.error('[export] intro/outro wrap failed:', e);
             if (introTmpDir) { try { fs.rmSync(introTmpDir, { recursive: true, force: true }); } catch { /* noop */ } }
+            if (failure) return failure;
             return NextResponse.json({ error: '片头片尾合成失败: ' + (e instanceof Error ? e.message : 'unknown') }, { status: 500 });
           }
         }

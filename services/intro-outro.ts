@@ -20,6 +20,8 @@
  * 字段全用 export, 给单测和 export 路由直接消费。
  */
 
+import { estimateExport } from '@/lib/export-space';
+import { writeExport, stopOnLowSpace } from '@/lib/export-write';
 import { ffmpeg } from '@/lib/ffmpeg-bin';
 import path from 'node:path';
 import os from 'node:os';
@@ -136,7 +138,7 @@ export function buildOutroFilters(opts: { textFilter: string; duration?: number 
  *
  * 失败 -> reject. 调用方可以选择"intro/outro 失败就跳过"(不影响正片合成).
  */
-export async function generateIntroOutro(opts: IntroOutroOptions): Promise<IntroOutroResult> {
+export async function generateIntroOutro(opts: IntroOutroOptions, signal?: AbortSignal): Promise<IntroOutroResult> {
   const brand = opts.brand || 'Wind Comic';
   const outDir = opts.outputDir || path.join(os.tmpdir(), `wc-intro-outro-${Date.now()}`);
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
@@ -155,8 +157,9 @@ export async function generateIntroOutro(opts: IntroOutroOptions): Promise<Intro
       fs.writeFileSync(file, buildTextAss({ w: FRAME.width, h: FRAME.height, durSec, font, blocks }), 'utf-8');
       return assFilter(file, fontsDir);
     };
-    await Promise.all([
+    const results = await Promise.allSettled([
       runFfmpeg({
+        signal,
         input: opts.coverImagePath,
         filters: buildIntroFilters({
           textFilter: textFilter('intro', INTRO_DURATION_S, layoutIntroText({ title: opts.title, brand, font })),
@@ -165,6 +168,7 @@ export async function generateIntroOutro(opts: IntroOutroOptions): Promise<Intro
         output: introPath,
       }),
       runFfmpeg({
+        signal,
         input: undefined,
         filters: buildOutroFilters({
           textFilter: textFilter('outro', OUTRO_DURATION_S, layoutOutroText({ title: opts.title, brand, characters, font })),
@@ -172,6 +176,8 @@ export async function generateIntroOutro(opts: IntroOutroOptions): Promise<Intro
         output: outroPath,
       }),
     ]);
+    // Allow both encoders to close before removing their staging directory.
+    for (const result of results) if (result.status === 'rejected') throw result.reason;
   } finally {
     fs.rmSync(work, { recursive: true, force: true });
   }
@@ -230,7 +236,6 @@ async function probeVideo(filePath: string): Promise<{ width: number; height: nu
  */
 export async function wrapWithIntroOutro(finalVideoPath: string, opts: IntroOutroOptions): Promise<string> {
   const { width, height, hasAudio, duration } = await probeVideo(finalVideoPath);
-  const { introPath, outroPath } = await generateIntroOutro(opts);
 
   const outDir = opts.outputDir || path.join(os.tmpdir(), `wc-wrapped-${Date.now()}`);
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });
@@ -238,26 +243,33 @@ export async function wrapWithIntroOutro(finalVideoPath: string, opts: IntroOutr
 
   const filters = buildWrapConcatFilters({ width, height, hasAudio, duration });
 
-  await new Promise<void>((resolve, reject) => {
-    ffmpeg()
-      .input(introPath)
-      .input(finalVideoPath)
-      .input(outroPath)
-      .complexFilter(filters)
-      .outputOptions([
-        '-map', '[vout]', '-map', '[aout]',
-        '-c:v', 'libx264', '-preset', 'fast', '-crf', '20',
-        '-c:a', 'aac', '-b:a', '128k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
-      ])
-      .output(outPath)
-      .on('end', () => resolve())
-      .on('error', (e) => reject(e))
-      .run();
+  const budget = estimateExport(fs.statSync(finalVideoPath).size, duration + INTRO_DURATION_S + OUTRO_DURATION_S, width * height);
+  await writeExport(outPath, budget, async (file, signal) => {
+    const { introPath, outroPath } = await generateIntroOutro({ ...opts, outputDir: path.dirname(file) }, signal);
+    if (signal.aborted) throw Error('已停止合成');
+    await new Promise<void>((resolve, reject) => {
+      const command = ffmpeg()
+        .input(introPath)
+        .input(finalVideoPath)
+        .input(outroPath)
+        .complexFilter(filters)
+        .outputOptions([
+          '-map', '[vout]', '-map', '[aout]',
+          '-c:v', 'libx264', '-preset', 'fast', '-crf', '20',
+          '-c:a', 'aac', '-b:a', '128k', '-pix_fmt', 'yuv420p', '-movflags', '+faststart',
+        ])
+        .output(file)
+        .on('start', () => stopOnLowSpace(command, signal))
+        .on('end', () => resolve())
+        .on('error', (e) => reject(e));
+      command.run();
+    });
   });
   return outPath;
 }
 
 function runFfmpeg(opts: {
+  signal?: AbortSignal;
   input?: string;
   filters: string[];
   output: string;
@@ -281,6 +293,7 @@ function runFfmpeg(opts: {
         '-movflags', '+faststart',
       ])
       .output(opts.output)
+      .on('start', () => { if (opts.signal) stopOnLowSpace(cmd, opts.signal); })
       .on('end', () => resolve())
       .on('error', (e) => reject(e))
       .run();
