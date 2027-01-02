@@ -1,6 +1,6 @@
 'use client';
 import {FrameReviewPanel} from './FrameReviewPanel';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getToken } from '@/lib/auth';
 import type { FrameNote, FrameRegion, PinnedFrame } from '@/lib/frame-note';
 type Choice = { ref: string; version: number };
@@ -49,8 +49,20 @@ export function FrameNotes({ projectId, shot, at }: { projectId: string; shot: n
     if (!r.ok) throw Error(data.message || '批注请求失败。');
     return data;
   }
+  const controls=useRef<HTMLFieldSetElement>(null);
+  const origin=useRef<HTMLElement|null>(null);
+  useEffect(()=>{
+    if(busy)return;
+    const trigger=origin.current;
+    origin.current=null;
+    if(!trigger?.isConnected||!trigger.closest('details[open]')||document.activeElement!==document.body)return;
+    // Disabled controls lose focus while the snapshot is loaded. Only restore it if the reader hasn't moved.
+    if(trigger.matches(':disabled')) controls.current?.querySelector('textarea')?.focus();
+    else trigger.focus();
+  },[busy]);
   async function run(fn: () => Promise<void>) {
     if (busy) return;
+    origin.current=controls.current?.contains(document.activeElement)?document.activeElement as HTMLElement:null;
     setBusy(true);
     setStatus('');
     try {
@@ -112,7 +124,7 @@ export function FrameNotes({ projectId, shot, at }: { projectId: string; shot: n
       <p role="status" className="my-2 text-amber-200">
         {busy ? '正在读取…' : status}
       </p>
-      <fieldset disabled={busy} className="min-w-0 space-y-3">
+      <fieldset ref={controls} disabled={busy} className="min-w-0 space-y-3">
         <button type="button" onClick={() => load()} className={style}>
           刷新版本与批注
         </button>

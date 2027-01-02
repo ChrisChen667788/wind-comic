@@ -10,7 +10,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
  * 的入口收进一处。全量 cinema 设计系统。
  */
 
-import { useEffect } from 'react';
+import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { X, FilmSlate, SquaresFour } from '@phosphor-icons/react';
 import { TimecodeChip } from '@/components/cinema/primitives';
 import { CameoBadge } from '@/components/cameo/CameoStoryboardWidgets';
@@ -48,18 +48,13 @@ export function ShotInspector({
 }) {
   const uiFormat = workbenchFormatter(useWorkbenchLocale());
   const uiText = useWorkbenchText();
-  // Esc 关闭
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  const trap=useFocusTrap<HTMLElement>(true,onClose);
 
   return (
     <>
       <div className="fixed inset-0 bg-black/55 z-40 animate-fade-up" onClick={onClose} />
       <aside
-        role="dialog"
+        ref={trap} tabIndex={-1} aria-modal="true" role="dialog"
         aria-label={uiFormat('inspector', { shot: shot.shotNumber })}
         className="fixed top-0 right-0 h-full w-[min(380px,92vw)] z-50 bg-[var(--cinema-surface)] border-l border-[var(--cinema-border-hi)] overflow-y-auto shadow-2xl"
       >

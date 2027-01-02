@@ -3,7 +3,7 @@
 import { useEffect, useRef } from 'react';
 
 const FOCUSABLE =
-  'a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
+  'summary:first-of-type,video[controls],audio[controls],a[href],button:not([disabled]),textarea:not([disabled]),input:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';
 
 /**
  * v10.3.5 a11y: 模态焦点管理 hook —— 一处实现,模态复用。
@@ -30,15 +30,32 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onClose?: (
 
     // 不用 offsetWidth 判可见(jsdom 全 0、fixed 定位 offsetParent 为 null),改按属性过滤
     const visibleFocusables = () =>
-      Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
-        (el) => !el.hasAttribute('hidden') && el.getAttribute('aria-hidden') !== 'true',
-      );
+      Array.from(node.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => {
+        if (
+          el.matches(':disabled,[tabindex="-1"],input[type="hidden"]') ||
+          el.closest('[hidden],[inert],[aria-hidden="true"]')
+        )
+          return false;
+        // Closed details still expose their summary. Their descendants do not participate in Tab.
+        for (let parent: HTMLElement | null = el; parent && parent !== node; parent = parent.parentElement) {
+          if (
+            parent.tagName === 'DETAILS' &&
+            !parent.hasAttribute('open') &&
+            !parent.querySelector(':scope > summary')?.contains(el)
+          )
+            return false;
+          const style = getComputedStyle(parent);
+          if (style.display === 'none' || style.visibility === 'hidden') return false;
+        }
+        return true;
+      });
 
     // 初始焦点移入
     const initial = visibleFocusables()[0];
     (initial ?? node).focus?.();
 
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.isComposing || e.keyCode === 229) return;
       if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
@@ -55,7 +72,10 @@ export function useFocusTrap<T extends HTMLElement>(active: boolean, onClose?: (
       const first = items[0];
       const last = items[items.length - 1];
       const activeEl = document.activeElement;
-      if (e.shiftKey && (activeEl === first || activeEl === node)) {
+      if (!node.contains(activeEl) || (activeEl !== node && !items.includes(activeEl as HTMLElement))) {
+        e.preventDefault();
+        (e.shiftKey ? last : first).focus();
+      } else if (e.shiftKey && (activeEl === first || activeEl === node)) {
         e.preventDefault();
         last.focus();
       } else if (!e.shiftKey && activeEl === last) {

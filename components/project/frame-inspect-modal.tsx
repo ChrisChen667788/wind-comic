@@ -20,6 +20,7 @@ import { workbenchFormatter } from '@/lib/workbench-formats';
  * 所以这里只传**帧号**,秒数一律由服务端回。
  */
 
+import { useFocusTrap } from '@/hooks/use-focus-trap';
 import { useCallback, useEffect, useState } from 'react';
 import { FrameNotes } from './FrameNotes';
 import { SegmentRetakePanel } from './segment-retake-panel';
@@ -62,6 +63,7 @@ export interface FrameInspectModalProps {
 export function FrameInspectModal({
   projectId, shotNumber, shotTitle, onClose,
 }: FrameInspectModalProps) {
+  const trap=useFocusTrap<HTMLDivElement>(true,onClose);
   const uiFormat = workbenchFormatter(useWorkbenchLocale());
   const uiText = useWorkbenchText();
   const [data, setData] = useState<StripResponse | null>(null);
@@ -118,7 +120,7 @@ export function FrameInspectModal({
   useEffect(() => { setRange(null); }, [anchor, focus]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" role="dialog" aria-modal="true">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-6" ref={trap} tabIndex={-1} role="dialog" aria-modal="true" aria-label={uiText("逐帧检视 · 镜")+" "+shotNumber}>
       <div className="flex max-h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-white/10 bg-neutral-950 text-neutral-100">
         <header className="flex items-center justify-between border-b border-white/10 px-5 py-3">
           <div>

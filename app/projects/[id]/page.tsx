@@ -1009,8 +1009,8 @@ export default function ProjectDetailPage() {
                       {/* Sprint A.4 · 右上角 Cameo 徽章 (没分数时不渲染) */}
                       <CameoBadge data={sb.data || {}} />
                       {sb.mediaUrls?.[0] ? (
-                        <div
-                          className={`relative cursor-pointer group/insp ${mode === 'review' && isVertical ? 'mx-auto max-w-[320px]' : ''}`}
+                        <button type="button" aria-haspopup="dialog" aria-label={uiText("检查器")+" · "+sb.shotNumber}
+                          className={`block w-full text-left focus-visible:outline focus-visible:outline-amber-200 relative cursor-pointer group/insp ${mode === 'review' && isVertical ? 'mx-auto max-w-[320px]' : ''}`}
                           onClick={() => setInspectShot({ shotNumber: sb.shotNumber, imageUrl: sb.mediaUrls[0], description: sbText || undefined, dialogue: scriptShot?.dialogue, emotion: scriptShot?.emotion, duration: dur, data: sb.data || {}, specSummary: describeShotSpec(curSpec) })}
                         >
                           <img loading="lazy" decoding="async" src={sb.mediaUrls[0]} alt={sb.name} className={`w-full ${frameClass} ${ASSET_MEDIA_FIT} ${ASSET_MATTE_CLASS}`} />
@@ -1018,7 +1018,7 @@ export default function ProjectDetailPage() {
                           <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover/insp:bg-black/35 opacity-0 group-hover/insp:opacity-100 transition-all">
                             <span className="cinema-chip cinema-chip-amber">{uiText("检查器")}</span>
                           </div>
-                        </div>
+                        </button>
                       ) : (
                         <div className={`w-full ${frameClass} flex items-center justify-center bg-[var(--cinema-surface-2)] cinema-mono text-[10px] opacity-40`}>
                           NO RENDER
