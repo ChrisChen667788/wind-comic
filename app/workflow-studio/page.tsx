@@ -1,5 +1,6 @@
 'use client';
 
+import { OfflinePanel } from './offline-panel';
 import { WorkspacePortability } from './workspace-portability';
 import { useWorkbenchText } from '@/hooks/use-workbench-text';
 
@@ -198,6 +199,7 @@ export default function WorkflowStudioPage() {
         </div>
       </div>
 
+      <OfflinePanel disabled={loadingGraph || saving || running || !!interrupted} />
       <WorkspacePortability graph={graph} disabled={loadingGraph || saving || running || !!interrupted} apply={copy => {
         if (loadingGraph || saving || running || interrupted) return;
         if (prior && !window.confirm(uiText("此前的未保存副本将被替换，确定继续？"))) return;

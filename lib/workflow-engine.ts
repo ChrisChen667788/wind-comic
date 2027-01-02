@@ -11,7 +11,7 @@
  * 单测: tests/v4-1-1-workflow-engine.test.ts.
  */
 
-import { validateWorkflow, topoSort, type WorkflowGraph, type WorkflowNode, type StepKind } from './agent-workflow';
+import { validateWorkflow, topoSort, type WorkflowGraph, type WorkflowNode, type StepKind } from './agent-workflow-core';
 
 export interface DepOutput {
   id: string;
