@@ -1271,9 +1271,23 @@ async function main() {
       assert.equal(concurrent.filter(x=>x.status==='fulfilled').length,1);
       assert(concurrent.some(x=>x.status==='rejected' && x.reason instanceof LocationConflict));
       await assert.rejects(locationImage(id,saved.id,1),LocationConflict);
+      const {landmarkMenu,landmarkPair,saveLandmark}=requireLocal('./lib/repos/landmark-review.ts');
+      await createAsset({projectId:id,type:'storyboard',name:'new view',shotNumber:1,mediaUrls:[serveFilePathUrl(file)]});
+      const boardGrant=(await projectRights(id,'internal')).rows.find(x=>x.kind==='storyboard');
+      assert.equal(await setRights(id,{...boardGrant,source:'Internal preview',scope:'internal',expires:''}),200);
+      const menu=await landmarkMenu(id,true);
+      const pair=await landmarkPair(id,{...menu.places[0],...menu.boards[0]});
+      const review={...pair.anchor,reference:{x:8,y:30,w:10,h:10},render:{x:32,y:15,w:10,h:10},comment:'Arch moved'};
+      assert.ok((await saveLandmark(id,u.id,review)).id);
+      const [stored]=(await landmarkMenu(id,false)).notes;
+      assert.deepEqual(stored.render,review.render);
+      await assert.rejects(saveLandmark(id,u.id,{...review,binding:'0'.repeat(64)}),LocationConflict);
+
       assert(await deleteProjectCascade(id,u.id));
       assert.equal((await readLocations(id,false)).cards.length,0);
       console.log('OK location namesakes, project scope, conflicting edits, source and cascade');
+      assert.equal((await landmarkMenu(id,false)).notes.length,0);
+      console.log('OK landmark review pinned to two images and normalized regions');
       const film=await createProject({userId:u.id,title:'Provenance'});
       for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});
       const inspect=()=>shotOrigins(film.id,u.id,true);

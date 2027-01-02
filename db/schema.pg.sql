@@ -357,6 +357,14 @@ CREATE TABLE IF NOT EXISTS project_shot_origins (
     PRIMARY KEY (project_id, digest)
   );
 
+CREATE TABLE IF NOT EXISTS project_landmark_reviews (
+    project_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    created TEXT NOT NULL,
+    spec TEXT NOT NULL,
+    PRIMARY KEY (project_id, note_id)
+  );
+
 CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,
@@ -979,6 +987,8 @@ ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "role" TEXT DEF
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
 ALTER TABLE "project_shot_origins" ADD COLUMN IF NOT EXISTS "classification" TEXT;
 ALTER TABLE "project_shot_origins" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
+ALTER TABLE "project_landmark_reviews" ADD COLUMN IF NOT EXISTS "created" TEXT;
+ALTER TABLE "project_landmark_reviews" ADD COLUMN IF NOT EXISTS "spec" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "identity_key" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "spec" TEXT;

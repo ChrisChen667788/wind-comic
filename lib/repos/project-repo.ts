@@ -118,6 +118,7 @@ export async function deleteProject(id: string, userId: string): Promise<boolean
       await tx.run('DELETE FROM project_product_views WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_fact_sheets WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_shot_origins WHERE project_id=?', [id]);
+      await tx.run('DELETE FROM project_landmark_reviews WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_locations WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_brand_kits WHERE project_id=?', [id]);
       await tx.run('DELETE FROM project_asset_rights WHERE project_id=?', [id]);
@@ -141,7 +142,7 @@ async function clearSeriesFacts(tx:DbExecutor, owner:SeriesOwner) {
 /** v11.2.0: 项目级联表(删项目时一并清空,事务内执行)。 */
 const PROJECT_CHILD_TABLES = [
   'project_video_controls', 'project_video_submissions',
-  'project_board_locks', 'project_shot_origins', 'project_locations', 'project_asset_rights', 'project_brand_kits', 'project_fact_sheets', 'project_client_versions', 'project_production_sources', 'project_product_views', 'project_screenings', 'project_frame_notes', 'project_media_index',
+  'project_board_locks', 'project_shot_origins', 'project_landmark_reviews', 'project_locations', 'project_asset_rights', 'project_brand_kits', 'project_fact_sheets', 'project_client_versions', 'project_production_sources', 'project_product_views', 'project_screenings', 'project_frame_notes', 'project_media_index',
   'project_assets', 'project_quality_scores', 'shot_vision_audits', 'cost_log',
   'api_usage_events', 'generations', 'chat_messages', 'comments', 'notifications',
   'project_review_status', 'project_track_edits', 'series_caption_styles', 'project_share_tokens',

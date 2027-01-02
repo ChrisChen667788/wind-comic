@@ -1088,6 +1088,14 @@ function initSchema(db: Database.Database): void {
     PRIMARY KEY (project_id, digest)
   );
 
+  CREATE TABLE IF NOT EXISTS project_landmark_reviews (
+    project_id TEXT NOT NULL,
+    note_id TEXT NOT NULL,
+    created TEXT NOT NULL,
+    spec TEXT NOT NULL,
+    PRIMARY KEY (project_id, note_id)
+  );
+
   CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,
