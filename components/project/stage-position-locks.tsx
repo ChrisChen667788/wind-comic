@@ -60,8 +60,9 @@ export function useStagePositions(initial: () => StageScene, projectKey?: string
       const next = typeof edit === 'function' ? edit(old) : edit;
       if (next === old) return h;
       // Keep the preview, save and sketch paths on exactly the same scene.
-      if (old.actors === next.actors && old.props === next.props) return { ...h, scene: next };
-      let moved = old.actors.length !== next.actors.length || (old.props?.length ?? 0) !== (next.props?.length ?? 0);
+      const cameraMoved = old.camera.x !== next.camera.x || old.camera.z !== next.camera.z;
+      if (!cameraMoved && old.actors === next.actors && old.props === next.props) return { ...h, scene: next };
+      let moved = cameraMoved || old.actors.length !== next.actors.length || (old.props?.length ?? 0) !== (next.props?.length ?? 0);
       for (const a of old.actors) {
         const b = next.actors.find(x => x.id === a.id);
         if (!b || a.x !== b.x || a.z !== b.z || a.facingDeg !== b.facingDeg) {
@@ -93,7 +94,8 @@ export function useStagePositions(initial: () => StageScene, projectKey?: string
         const current = h.scene.props?.find(x => x.id === p.id && x.modelId === p.modelId);
         return current ? { ...current, x: p.x, z: p.z, yM: p.yM, yawDeg: p.yawDeg, scale: p.scale } : p;
       });
-      return { scene: { ...h.scene, actors, props } };
+      const camera = { ...h.scene.camera, x: h.before.camera.x, z: h.before.camera.z };
+      return { scene: { ...h.scene, actors, props, camera } };
     });
   }
   return {

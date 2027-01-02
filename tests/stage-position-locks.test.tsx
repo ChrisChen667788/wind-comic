@@ -120,3 +120,58 @@ it('restores a moved prop without resetting its later visibility edits', () => {
   act(() => result.current.undo());
   expect(result.current.scene.props?.[0]).toEqual({ ...desk, hiddenNodes: [2] });
 });
+
+import { stagePoint, stepPosition } from '@/components/project/stage-nudge';
+it('touch and keyboard share the snapped position and saved schema', async () => {
+  const {unmount}=stage()
+  fireEvent.click(screen.getByText(/触控微调/))
+  fireEvent.click(screen.getByLabelText('吸附到 10 厘米网格'))
+  fireEvent.click(screen.getByLabelText('向右微调'))
+  fireEvent.click(screen.getByLabelText('大步 50 厘米'))
+  fireEvent.click(screen.getByLabelText('向上微调'))
+  fireEvent.click(screen.getByText('保存站位'))
+  await waitFor(()=>expect(posts).toHaveLength(1))
+  expect(posts[0].actors[0]).toMatchObject({x:0.1,z:5.5})
+  unmount()
+  sessionStorage.clear()
+  stage(1,'second')
+  const actor=document.querySelector('[data-actor="a0"]')!
+  fireEvent.keyDown(actor,{key:'ArrowRight'})
+  fireEvent.keyDown(actor,{key:'ArrowUp',shiftKey:true})
+  fireEvent.click(screen.getByText('保存站位'))
+  await waitFor(()=>expect(posts).toHaveLength(2))
+  expect(posts[1]).toEqual(posts[0])
+})
+it('snap affects only the axis moved, and no movement leaves the stage',()=>{
+ expect(stepPosition({x:0.04,z:5.07},'ArrowRight',false,true)).toEqual({x:0.1,z:5.07})
+ expect(stepPosition({x:0.04,z:5.07},'ArrowRight',false,false)).toEqual({x:0.14,z:5.07})
+ expect(stagePoint(7,-3,true)).toEqual({x:6,z:-2})
+ expect(stagePoint(-8,18)).toEqual({x:-6,z:12})
+ expect(stagePoint(1.13,4.86,true)).toEqual({x:1.1,z:4.9})
+})
+it('camera movement undo retains the lens and a locked actor cannot be nudged',()=>{
+ stage()
+ fireEvent.click(screen.getByText(/触控微调/))
+ fireEvent.click(screen.getByRole('button',{name:'1. 阿南'}))
+ expect((screen.getByLabelText('向左微调') as HTMLButtonElement).disabled).toBe(true)
+ fireEvent.change(screen.getByLabelText('摆位对象'),{target:{value:'camera'}})
+ fireEvent.click(screen.getByLabelText('向左微调'))
+ expect(screen.getByText(/X -0.10 米/)).toBeTruthy()
+ fireEvent.click(screen.getByText('撤销上次移动'))
+ expect(screen.getByText(/X 0.00 米/)).toBeTruthy()
+ const {result}=renderHook(()=>useStagePositions(()=>base))
+ act(()=>result.current.setScene(s=>({...s,camera:{...s.camera,x:1}})))
+ act(()=>result.current.setScene(s=>({...s,camera:{...s.camera,lens:'50'}})))
+ act(()=>result.current.undo())
+ expect(result.current.scene.camera).toMatchObject({x:0,lens:'50'})
+})
+it('prop moves are individually undoable and a gesture is undone once',()=>{
+ stage()
+ fireEvent.click(screen.getByText(/触控微调/))
+ fireEvent.change(screen.getByLabelText('摆位对象'),{target:{value:'prop/'+desk.id}})
+ const initial=screen.getByText(/^X .* 米 · Z /).textContent
+ fireEvent.click(screen.getByLabelText('向右微调'))
+ expect(screen.getByText(/^X .* 米 · Z /).textContent).not.toEqual(initial)
+ fireEvent.click(screen.getByText('撤销上次移动'))
+ expect(screen.getByText(/^X .* 米 · Z /).textContent).toEqual(initial)
+})

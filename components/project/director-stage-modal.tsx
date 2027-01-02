@@ -27,6 +27,7 @@ import { useStageGuides } from './stage-safe-guides';
 import { StageLensBoard } from './stage-lens-board';
 import { StageAxisReview } from './stage-axis-review';
 import { StageReversePair } from './stage-reverse-pair';
+import { StageNudge, stagePoint, useStageNudge } from './stage-nudge';
 import { StagePositionLocks, useStagePositions } from './stage-position-locks';
 import { StageLightPanel } from './stage-light-panel';
 import { reuseStageSetup } from '@/lib/stage-blocking';
@@ -99,13 +100,8 @@ const FACING_ARROW_M = 0.8;
 /** 拖朝向时吸附到 5° 整数倍,免得存进一堆 87.3° 这种没意义的精度 */
 const FACING_SNAP_DEG = 5;
 /** 键盘:方向键每次移动(米),按住 Shift 为大步;Q / E 每次转朝向(度) */
-const KEY_STEP_M = 0.1, KEY_BIG_STEP_M = 0.5, KEY_TURN_DEG = 15;
+const KEY_TURN_DEG = 15;
 const NO_PROPS: StageProp[] = [];
-const clampStage = (x: number, z: number) => ({
-  x: Number(Math.max(-WX, Math.min(WX, x)).toFixed(2)),
-  z: Number(Math.max(ZMIN, Math.min(ZMAX, z)).toFixed(2)),
-});
-
 /** 新人物的 id:取最小的没被用过的 aN —— 删了再加不会撞上已存舞台里的旧 id */
 export function nextActorId(actors: StageActor[]): string {
   const used = new Set(actors.map((a) => a.id));
@@ -172,6 +168,7 @@ export function DirectorStageModal({
     lockProjectKey, draftKey,
   );
   const { scene, setScene, actorLocked, propLocked } = positions;
+  const nudge = useStageNudge(positions);
   const [baseline, setBaseline] = useState(scene);
   const [pending, setPending] = useState<ReturnType<typeof readCameraDraft>>(() =>
     draftKey && !readFailed && typeof window !== 'undefined' ? readCameraDraft(draftKey, scene) : null
@@ -220,6 +217,7 @@ export function DirectorStageModal({
   const dragPointerRef = useRef<number | null>(null);
   const startDrag = (e: React.PointerEvent, target: NonNullable<DragTarget>) => {
     e.preventDefault();
+    nudge.select(target.kind==='facing'?{kind:'actor',id:target.id}:target);
     if (target.kind !== 'camera' && (target.kind === 'prop'
       ? scene.props?.some(p => p.id === target.id && propLocked(p))
       : actorLocked(target.id))) return;
@@ -274,7 +272,7 @@ export function DirectorStageModal({
     setScene((s) => {
       if (s.actors.length >= STAGE_MAX_ACTORS) return s;
       const n = s.actors.length;
-      const pos = clampStage((n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.2, 5);
+      const pos = stagePoint((n % 2 ? 1 : -1) * Math.ceil(n / 2) * 1.2, 5);
       return { ...s, actors: [...s.actors, { id: nextActorId(s.actors), name: name || nextActorName(s.actors), ...pos }] };
     });
   }
@@ -295,9 +293,7 @@ export function DirectorStageModal({
     const r = svgRef.current.getBoundingClientRect();
     const x = px2wx(((e.clientX - r.left) / r.width) * PW);
     const z = py2wz(((e.clientY - r.top) / r.height) * PH);
-    const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
-    const nx = Number(clamp(x, -WX, WX).toFixed(2));
-    const nz = Number(clamp(z, ZMIN, ZMAX).toFixed(2));
+    const {x:nx, z:nz} = stagePoint(x,z,nudge.snap);
     if (t.kind === 'camera') patchCamera({ x: nx, z: nz });
     else if (t.kind === 'prop') patchProp(t.id, { x: nx, z: nz });
     else if (t.kind === 'facing') {
@@ -313,24 +309,16 @@ export function DirectorStageModal({
    * 未设朝向时第一次按先设成「朝向机位」;Delete / Backspace 清除朝向。
    */
   function onStageKey(e: React.KeyboardEvent, target: { kind: 'actor' | 'prop'; id: string } | { kind: 'camera' }) {
-    const step = e.shiftKey ? KEY_BIG_STEP_M : KEY_STEP_M;
-    const d = ({ ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] } as Record<string, [number, number]>)[e.key];
+    if (nudge.move(target,e.key,e.shiftKey)) { e.preventDefault(); return; }
     const a = target.kind === 'actor' ? scene.actors.find((q) => q.id === target.id) : undefined;
     const p = target.kind === 'prop' ? props.find((q) => q.id === target.id) : undefined;
     if (p) {
       // v13.35 道具:方向键移动、Q / E 转、Delete 移走 —— 与人物同一套键位(人物的 Delete 是清朝向,道具没有「未设朝向」)
       const key = e.key.toLowerCase();
-      if (d) patchProp(p.id, clampStage(p.x + d[0], p.z + d[1]));
-      else if (key === 'q' || key === 'e') patchProp(p.id, { yawDeg: (p.yawDeg + (key === 'e' ? KEY_TURN_DEG : -KEY_TURN_DEG) + 360) % 360 });
+      if (key === 'q' || key === 'e') patchProp(p.id, { yawDeg: (p.yawDeg + (key === 'e' ? KEY_TURN_DEG : -KEY_TURN_DEG) + 360) % 360 });
       else if (e.key === 'Delete' || e.key === 'Backspace') setProps(props.filter((q) => q.id !== p.id));
       else return;
       e.preventDefault();
-      return;
-    }
-    if (d) {
-      e.preventDefault();
-      if (target.kind === 'camera') patchCamera(clampStage(scene.camera.x + d[0], scene.camera.z + d[1]));
-      else if (a) patchActor(a.id, clampStage(a.x + d[0], a.z + d[1]));
       return;
     }
     if (!a) return;
@@ -556,7 +544,7 @@ export function DirectorStageModal({
                     aria-label={propLocked(p) ? p.name + " 坐标已锁" : `${p.name}:方向键移动(Shift 大步),Q / E 转,Delete 移走`}
                     onPointerDown={(e) => startDrag(e, { kind: 'prop', id: p.id })}
                     onKeyDown={(e) => onStageKey(e, { kind: 'prop', id: p.id })}
-                    onFocus={() => setFocusId(p.id)} onBlur={() => setFocusId((f) => (f === p.id ? null : f))}>
+                    onFocus={() => {setFocusId(p.id); nudge.select({kind:'prop',id:p.id});}} onBlur={() => setFocusId((f) => (f === p.id ? null : f))}>
                     {/* 细长的道具(栏杆、路灯)加一圈透明描边,不然点不中 */}
                     <polygon points={pts} fill="rgba(140,150,165,0.35)" stroke="transparent" strokeWidth={8} />
                     <polygon points={pts} fill="none" stroke={focusId === p.id ? 'var(--cinema-amber, #f5b43c)' : 'currentColor'} strokeOpacity={focusId === p.id ? 1 : 0.5} strokeWidth={focusId === p.id ? 2 : 1} pointerEvents="none" />
@@ -571,7 +559,7 @@ export function DirectorStageModal({
                     tabIndex={0} role="button"
                     aria-label={actorLocked(a.id) ? (a.name || a.id) + " 坐标已锁" : `${a.name || a.id}:方向键移动(Shift 大步),Q / E 转朝向,Delete 清除朝向`}
                     onKeyDown={(e) => onStageKey(e, { kind: 'actor', id: a.id })}
-                    onFocus={() => setFocusId(a.id)} onBlur={() => setFocusId((f) => (f === a.id ? null : f))}>
+                    onFocus={() => {setFocusId(a.id); nudge.select({kind:'actor',id:a.id});}} onBlur={() => setFocusId((f) => (f === a.id ? null : f))}>
                     {focusId === a.id && (
                       <circle data-focus-ring={a.id} cx={wx2px(a.x)} cy={wz2py(a.z)} r={20} fill="none"
                         stroke="var(--cinema-amber, #f5b43c)" strokeWidth={2} pointerEvents="none" />
@@ -613,7 +601,7 @@ export function DirectorStageModal({
               <g onPointerDown={(e) => startDrag(e, { kind: 'camera' })} style={{ cursor: 'grab', outline: 'none' }}
                 data-camera tabIndex={0} role="button" aria-label={uiText("机位:方向键移动(Shift 大步)")}
                 onKeyDown={(e) => onStageKey(e, { kind: 'camera' })}
-                onFocus={() => setFocusId('__camera')} onBlur={() => setFocusId((f) => (f === '__camera' ? null : f))}>
+                onFocus={() => {setFocusId('__camera'); nudge.select({kind:'camera'});}} onBlur={() => setFocusId((f) => (f === '__camera' ? null : f))}>
                 {focusId === '__camera' && (
                   <circle data-focus-ring="camera" cx={camPx} cy={camPy} r={14} fill="none"
                     stroke="var(--cinema-amber, #f5b43c)" strokeWidth={2} pointerEvents="none" />
@@ -622,6 +610,7 @@ export function DirectorStageModal({
                 <text x={camPx} y={camPy + 20} textAnchor="middle" fontSize={9} fill="currentColor">{uiText("机位")}</text>
               </g>
             </svg>
+            <StageNudge controls={nudge} />
 
             <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
               <label className="flex items-center gap-1">{uiText("朝向")}

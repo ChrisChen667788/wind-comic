@@ -12,6 +12,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import fs from 'node:fs';
+import { stagePoint } from '@/components/project/stage-nudge';
 
 const strip = (t: string) =>
   t.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
@@ -52,7 +53,17 @@ describe('v12.318 · 交互该有的样子', () => {
   });
 
   it('拖动范围夹住,拖不出世界外', () => {
-    expect(MODAL).toContain('clamp(');
+    const start = MODAL.indexOf('function onPointerMove(');
+    const drag = MODAL.slice(start, MODAL.indexOf('function onStageKey(', start));
+    expect(drag).toMatch(/stagePoint\(x,\s*z,\s*nudge\.snap\)/);
+    for (const edit of ['patchCamera', 'patchActor', 'patchProp']) {
+      expect(drag.split('\n').some(line => line.includes(edit + '(') && /x:\s*nx,\s*z:\s*nz/.test(line))).toBe(true);
+    }
+    for (const snap of [false, true]) {
+      expect(stagePoint(-50, 100, snap)).toEqual({ x: -6, z: 12 });
+      expect(stagePoint(50, -100, snap)).toEqual({ x: 6, z: -2 });
+      expect(stagePoint(0, 5, snap)).toEqual({ x: 0, z: 5 });
+    }
   });
 
   it('出画的人在俯视图里变色 —— 不用读文字就知道谁掉出去了', () => {

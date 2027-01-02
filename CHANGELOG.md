@@ -190,6 +190,7 @@ The version ledger covers every release. GitHub Releases highlight selected mile
 | Continue working · 继续制作上次的镜头 | [v14.152.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.152.0) | Return to your last shot or find unfinished work if it was removed. |
 | Command search · 全局命令搜索 | [v14.153.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.153.0) | Find shots, characters, tasks and actions without resubmitting a job. |
 | Mobile review · 手机单手审片 | [v14.154.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.154.0) | Swipe between shots, mark a frame and undo on a phone. |
+| Touch controls · 触屏调整导演台 | [v14.155.0](https://github.com/ChrisChen667788/wind-comic/tree/v14.155.0) | Nudge a scene object on a touchscreen, toggle snapping and undo moves. |
 
 升级前备份数据库和素材。先在副本上验证登录、旧项目打开、任务恢复和导出。出现异常时保留现场，用对应版本的备份恢复，避免让旧程序直接写入已经升级的库。
 
