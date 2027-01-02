@@ -24,7 +24,7 @@ Check the current tag, provider capabilities, prices and media rights before reu
 > ▸ Real CJK subtitles
 > ▸ Multiplayer timeline (Yjs CRDT)
 > ▸ Bring your own LLM
-> ▸ MIT · 9944 tests
+> ▸ MIT · 9955 tests
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -46,7 +46,7 @@ Check the current tag, provider capabilities, prices and media rights before reu
 > - **Real-time multiplayer** via Yjs CRDT — live cursors, presence avatars, Y.Map segment locks
 > - **BYO LLM** in 3 env vars — OpenAI / Anthropic / DeepSeek / Qwen / Kimi / OpenRouter / Ollama (local)
 >
-> MIT licensed. 9944 tests passing. Self-hostable on Node 20+.
+> MIT licensed. 9955 tests passing. Self-hostable on Node 20+.
 
 ---
 
@@ -70,7 +70,7 @@ Check the current tag, provider capabilities, prices and media rights before reu
 >
 > 5. **Provider-agnostic LLM.** Every LLM call routes through one OpenAI-compatible `chat/completions` endpoint via subprocess (to dodge Next.js Turbopack's fetch quirks). Swap providers by editing 3 env vars. Tested on OpenAI, Anthropic-via-OpenRouter, DeepSeek, Qwen, MiniMax, GLM, Kimi, local Ollama. See `docs/llm-providers.md`.
 >
-> 8 months, v2.0 → v14.180, 9944 vitest tests, TypeScript strict, MIT. Honestly happy for criticism — `docs/competitive/review.md` is our own self-audit of where we still lose vs Kling/Higgsfield.
+> 8 months, v2.0 → v14.181, 9955 vitest tests, TypeScript strict, MIT. Honestly happy for criticism — `docs/competitive/review.md` is our own self-audit of where we still lose vs Kling/Higgsfield.
 >
 > github.com/ChrisChen667788/wind-comic
 
@@ -79,7 +79,7 @@ Check the current tag, provider capabilities, prices and media rights before reu
 ## 🔥 Reddit — r/MachineLearning, r/aivideo, r/SideProject
 
 **Title:**
-> [P] Open-sourced an 8-agent AI pipeline that turns 1 sentence into a finished short-form drama (9944 tests, MIT)
+> [P] Open-sourced an 8-agent AI pipeline that turns 1 sentence into a finished short-form drama (9955 tests, MIT)
 
 **Body:**
 
@@ -99,7 +99,7 @@ On top of the pipeline: a **multi-track Cinema Timeline** (Logic Pro vibe) with 
 
 The LLM is provider-agnostic — `docs/llm-providers.md` documents how to swap between OpenAI / Claude / DeepSeek / Qwen / Kimi / local Ollama by editing 3 env vars.
 
-Tech: Next.js 16 + TypeScript strict + SQLite + Web Audio API + Yjs. 9944 vitest tests passing. MIT.
+Tech: Next.js 16 + TypeScript strict + SQLite + Web Audio API + Yjs. 9955 vitest tests passing. MIT.
 
 [Compare five production tasks](competitive/review.md) with links to the sources and open questions. Start with a sample project, transfer three boards and check the media after import. Confirm adapter compatibility, pricing and quota on your deployment.
 
@@ -120,7 +120,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 > ▸ Real CJK subtitles (no more garbled-glyph issues)
 > ▸ Logic Pro-style timeline with real-time multiplayer
 > ▸ Bring your own LLM (12+ providers supported)
-> ▸ MIT licensed, 9944 tests passing
+> ▸ MIT licensed, 9955 tests passing
 >
 > If you're a vertical-drama studio, content marketing team, indie filmmaker, or comic adaptation studio — give it 10 minutes.
 >
@@ -134,7 +134,7 @@ GitHub: https://github.com/ChrisChen667788/wind-comic
 
 # How we built an 8-agent AI pipeline that beats single-model generation at short-form drama
 
-> TL;DR: A clip model gives you a few seconds. We give you 30 seconds + character consistency + real Chinese subtitles + a multiplayer timeline editor. Open source. MIT. 9944 tests.
+> TL;DR: A clip model gives you a few seconds. We give you 30 seconds + character consistency + real Chinese subtitles + a multiplayer timeline editor. Open source. MIT. 9955 tests.
 
 Most "AI video" tools take a prompt and run it through one giant model. The result feels like a tech demo, not a show. Characters change faces between shots. Visual style drifts. Chinese subtitles render as garbled glyphs. No sense of pacing.
 
@@ -152,7 +152,7 @@ We took the opposite approach: 8 specialized agents, each an expert at their rol
 >
 > **Why it's different**: 8 specialized agents (not one black-box model), Style Bible Frame locks visual identity, 8-dim Character DNA + Vision retry locks faces, real CJK subtitles burned via ffmpeg, multiplayer timeline via Yjs CRDT, bring-your-own LLM (12+ providers).
 >
-> MIT · Next.js 16 · TypeScript · 9944 tests passing
+> MIT · Next.js 16 · TypeScript · 9955 tests passing
 >
 > Source: github.com/ChrisChen667788/wind-comic
 
@@ -160,7 +160,7 @@ We took the opposite approach: 8 specialized agents, each an expert at their rol
 
 ## 🔥 GitHub repo `about` tag
 
-> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · MIT · 9944 tests.
+> One sentence → finished short drama. Multi-agent AI pipeline · cinematic storyboards · real-time collab timeline · BYO LLM · MIT · 9955 tests.
 
 ---
 
