@@ -1342,6 +1342,13 @@ async function main() {
       assert(!printed.includes('Review the year')&&!printed.includes(id)&&!printed.includes(u.id));
       assert(bundle.report.attention>0);
       console.log('OK time-coded public documentary archive with redacted reviews');
+      const {rememberPosition,recentPositions}=requireLocal('./lib/repos/work-positions.ts');
+      assert.equal(await rememberPosition(u.id,id,1),true);
+      assert.equal(await rememberPosition(u.id,id,2),false);
+      const visits=await recentPositions(u.id);
+      assert.equal(visits.find(v=>v.id===id).shot,1);
+      assert(!JSON.stringify(visits).includes('Stone arches'));
+
 
 
 
@@ -1360,6 +1367,9 @@ async function main() {
       assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT ref FROM project_filming_permits WHERE project_id=?',[id])).length,0);
       console.log('OK filming scope, deadline, private record, concurrent writes and cascade');
       assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT target FROM project_documentary_reviews WHERE project_id=?',[id])).length,0);
+      assert(!(await recentPositions(u.id)).some(v=>v.id===id));
+      assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT shot FROM project_work_positions WHERE project_id=?',[id])).length,0);
+      console.log('OK personal work positions and cascade');
       console.log('OK documentary review, isolated decisions, conflicts and cascade');
       const film=await createProject({userId:u.id,title:'Provenance'});
       for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});

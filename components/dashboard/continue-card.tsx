@@ -13,12 +13,14 @@ import Link from 'next/link';
 import { api } from '@/lib/api-client';
 import { pickContinueProject, suggestNextStep, type ProjectLike } from '@/lib/next-step';
 import { projectStatusMeta } from '@/lib/project-status';
+import { useRecentShots, RecentShots } from './recent-shots';
 import { ArrowRight, FilmSlate } from '@phosphor-icons/react';
 
 export function ContinueCard() {
   const uiText = useWorkbenchText();
   const locale = useWorkbenchLocale();
   const label = dashboardLabels(locale);
+  const recent=useRecentShots();
   const [project, setProject] = useState<(ProjectLike & { covers?: string[] }) | null>(null);
 
   useEffect(() => {
@@ -34,6 +36,7 @@ export function ContinueCard() {
     return () => { alive = false; };
   }, []);
 
+  if (recent.length) return <RecentShots items={recent} />;
   if (!project) return null; // 空项目态不显示
   const step = suggestNextStep(project);
   const cover = project.covers?.[0];

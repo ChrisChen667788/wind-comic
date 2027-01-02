@@ -74,6 +74,7 @@ import { ItineraryPanel } from '@/components/project/itinerary';
 import { ClimatePanel } from '@/components/project/climate-review';
 import { HistoricalSources } from '@/components/project/historical-sources';
 import { FilmingPermits } from '@/components/project/filming-permits';
+import { useShotPosition } from '@/hooks/use-shot-position';
 import { DocumentaryArchive } from '@/components/project/documentary-archive';
 import { DocumentaryReview } from '@/components/project/documentary-review';
 import { LocationCards } from '@/components/project/location-cards';
@@ -118,6 +119,7 @@ export default function ProjectDetailPage() {
   const revoked=useProjectAccess(id,user?.id);
   const { showToast } = useToast();   // v12.300:失败要让用户看见,不能只进 console
   const [project, setProject] = useState<any>(null);
+  const rememberShot=useShotPosition(id, !revoked && project?.id===id ? user?.id : undefined);
   // v10.6.0 竖屏优先:项目级画幅驱动预览框(旧项目无列值 → 16:9 零回归);字幕安全区可开关
   // v12.466:null = 这次还没点过,按库里保存的格式走(见下方 showSafeArea)
   const [safeAreaPref, setSafeAreaPref] = useState<boolean | null>(null);
@@ -762,7 +764,7 @@ export default function ProjectDetailPage() {
           {activeTab === 'script' && script && (
             <div className="space-y-2.5">
               {(script.shots || []).map((shot: any, i: number) => (
-                <div key={i} id={'series-shot-' + (shot.shotNumber || i + 1)} tabIndex={-1}
+                <div key={i} id={'series-shot-' + (shot.shotNumber || i + 1)} tabIndex={-1} {...rememberShot(shot.shotNumber || i + 1)}
                   className="cinema-card scroll-mt-24 p-4 target:ring-2 target:ring-cyan-300">
                   <div className="flex items-center gap-2.5 mb-2">
                     <span className="cinema-mono text-[9px] tracking-widest text-[var(--cinema-amber)]">SHOT {String(shot.shotNumber || i + 1).padStart(2, '0')}</span>
@@ -975,7 +977,7 @@ export default function ProjectDetailPage() {
                   return (
                     <div
                       key={sb.id} tabIndex={-1} id={assetAnchor(sb.id)}
-                      data-shot={sb.shotNumber}
+                      data-shot={sb.shotNumber} {...rememberShot(sb.shotNumber)}
                       aria-current={current === sb.shotNumber ? 'true' : undefined}
                       className={`cinema-card relative min-w-0 overflow-hidden hover:border-[var(--cinema-amber-deep)] transition-colors scroll-mt-44 aria-[current=true]:border-[var(--cinema-amber)] ${mode === 'lines' ? 'sm:grid sm:grid-cols-[38%_1fr] sm:items-start' : ''}`}
                     >
@@ -1124,7 +1126,7 @@ export default function ProjectDetailPage() {
                 const url = v.mediaUrls?.[0];
                 const isVid = url && isVideoUrl(url);
                 return (
-                  <div key={v.id} id={assetAnchor(v.id)} tabIndex={-1} className="cinema-card overflow-hidden">
+                  <div key={v.id} id={assetAnchor(v.id)} tabIndex={-1} {...rememberShot(v.shotNumber)} className="cinema-card overflow-hidden">
                     {url && (
                       isVid ? (
                         <ClipWithAudio

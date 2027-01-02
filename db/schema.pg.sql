@@ -394,6 +394,16 @@ CREATE TABLE IF NOT EXISTS project_filming_permits (
     PRIMARY KEY (project_id, ref)
   );
 
+CREATE TABLE IF NOT EXISTS project_work_positions (
+    project_id TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    membership TEXT NOT NULL,
+    shot INTEGER NOT NULL,
+    visited_at TEXT NOT NULL,
+    PRIMARY KEY (project_id, user_id)
+  );
+  CREATE INDEX IF NOT EXISTS idx_work_positions_user ON project_work_positions(user_id, visited_at DESC);
+
 CREATE TABLE IF NOT EXISTS project_documentary_reviews (
     project_id TEXT NOT NULL,
     target TEXT NOT NULL,
