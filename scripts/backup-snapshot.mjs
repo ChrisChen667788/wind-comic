@@ -29,7 +29,7 @@ function directory(file) {
   check(stat.isDirectory() && !stat.isSymbolicLink(), 'directory');
   return fs.realpathSync(file);
 }
-function safeParent(input, source) {
+export function safeParent(input, source) {
   const parent = directory(path.resolve(input));
   for (const disallowed of [directory(repository), ...(source ? [directory(source)] : [])]) {
     const relative = path.relative(disallowed, parent);
