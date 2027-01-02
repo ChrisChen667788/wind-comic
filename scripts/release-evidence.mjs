@@ -43,8 +43,12 @@ function successful(r) {
   return r.status === 'completed' && r.conclusion === 'success';
 }
 
+export function requiredWorkflows(tag) {
+  return [['CI', 'main', [...ci]], ['Docker image', 'main', [...docker]], ['Docker image', tag, [...docker]]];
+}
+
 export function checkWorkflows(runs, tag, sha, details) {
-  return [['CI', 'main', ci], ['Docker image', 'main', docker], ['Docker image', tag, docker]]
+  return requiredWorkflows(tag)
     .map(([name, branch, required]) => {
       const match = (r) => r.event === 'push' && r.headSha === sha &&
         r.workflowName === name && r.headBranch === branch;

@@ -253,3 +253,27 @@ node scripts/milestone-pack.mjs --from v13.85.0 --to v14.48.0 --out ../milestone
 打开 `index.html` 查看升级步骤、回退限制、示例和逐条提交。`README.md` 适合交接，`ledger.json` 供自动复核。
 脚本只读本地 Git，不上传文件。它将终点版本表和标签对应的包版本与主线历史交叉核对，起点不计入，补丁单列。
 PR 编号只根据标准合并标题和压缩提交尾注提取，可能不全。发布前仍需单独查验 CI、镜像与各平台同步状态。
+
+## 发行回执离线复核
+
+在包含目标标签的完整仓库里运行。先按上面的步骤准备 ModelScope 副本和本机视频。原始回执可能含本地文件名，请放在仓库外的私有目录。
+
+```bash
+umask 077
+REVIEW="$(mktemp -d)"
+node scripts/release-evidence.mjs "$TAG" --mirrors="$MODEL_REPO" --media --json > "$REVIEW/audit.json"
+```
+
+当自动拉取仍在等待时，上一步可能返回 1 并写出有效 JSON。确认回执可读后，用同一轮已核验的容器、源码记录合并检查。
+
+```bash
+node scripts/platform-report.mjs --tag "$TAG" --audit "$REVIEW/audit.json" \
+  --images "$IMAGES_JSON" --source "$SOURCE_JSON" --out "$REVIEW/report"
+```
+
+- `--audit` 读取原始核验结果，按标签所在的 Git 树重数文件和 MP4，核对工作流任务、视频长度与摘要、介绍页和镜像站差异。ModelScope 使用 master 内容对照和 README 模型卡映射，不要求存在副本标签。AtomGit 的 main 与当前标签分别判定。
+- `--images` 接受已核验的 JSON 记录，需要 `tag`、完整提交号 `sha`、`canonical` 和数组 `registry`。每个镜像记录有 `tag`、索引 `digest`、`linux.amd64` 和 `linux.arm64` 三个带算法前缀的摘要。用 commit-完整提交号对应的镜像作基准，逐一核对无 v 的版本、sha-短提交号（前七位）、latest。
+- `--source` 读取源码工作流核验记录，包含 `tag`、`sha`、`version`、`sourceRef`、`workflow`、运行地址 `url`、组件数 `runtimeComponents`、`checksums` 中源码压缩包和组件清单的 SHA-256，以及 `gitObjects` 的 tracked、archive、missing、added、different 数量。字段示例见 [回执测试](../tests/platform-report.test.mjs)。
+- 缺少某类回执时省略对应参数。工具生成 `index.html` 和 `summary.json`，列出等待、缺件、失败和通过。退出码 0 表示快照全部通过，1 表示存在未通过项，2 表示输入或输出错误。只使用新目录，避免覆盖历史结果。
+
+此报告只核对所提供快照的内部一致性。它不会访问注册表或验证回执来源，也不验证远端文件下载和页面渲染。主线或 latest 移动后应重新采集，保留原始时间和依据。
