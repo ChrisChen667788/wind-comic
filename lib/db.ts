@@ -1080,6 +1080,14 @@ function initSchema(db: Database.Database): void {
     PRIMARY KEY (project_id, shot_number)
   );
 
+  CREATE TABLE IF NOT EXISTS project_shot_origins (
+    project_id TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    classification TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    PRIMARY KEY (project_id, digest)
+  );
+
   CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,

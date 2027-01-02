@@ -68,6 +68,7 @@ import { normalizeProjectFormat, withFormatAsset, type ProjectFormat } from '@/l
 import { seedSpecFromCameraAngle, normalizeShotSpec, describeShotSpec, type ShotSpec } from '@/lib/cinematography';
 import { ContinuityConsole } from '@/components/project/continuity-console';
 import { HealShotsButton } from '@/components/project/heal-shots-button';
+import { ShotOriginPanel } from '@/components/project/shot-origins';
 import { LocationCards } from '@/components/project/location-cards';
 import { AssetLedgerPanel } from '@/components/project/asset-ledger-panel';
 import { ClipWithAudio } from '@/components/project/clip-with-audio';
@@ -1058,6 +1059,7 @@ export default function ProjectDetailPage() {
               />
               {/* v10.6.1: 资产级连续性台账 — 服装/场景/道具 × 引用镜号,改描述列受影响镜头 */}
               <LocationCards key={id} projectId={id} />
+              <ShotOriginPanel key={'origins-'+id} projectId={id} />
               <AssetLedgerPanel projectId={id} />
             </>
           )}

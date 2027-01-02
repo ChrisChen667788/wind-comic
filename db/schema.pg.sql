@@ -349,6 +349,14 @@ CREATE TABLE IF NOT EXISTS project_locked_characters (
   created_at TEXT NOT NULL,
   UNIQUE(project_id, character_name)
 );
+CREATE TABLE IF NOT EXISTS project_shot_origins (
+    project_id TEXT NOT NULL,
+    digest TEXT NOT NULL,
+    classification TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    PRIMARY KEY (project_id, digest)
+  );
+
 CREATE TABLE IF NOT EXISTS project_locations (
     project_id TEXT NOT NULL,
     location_id TEXT NOT NULL,
@@ -969,6 +977,8 @@ ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "image_url" TEX
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "cw" INTEGER DEFAULT 100 NOT NULL;
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "role" TEXT DEFAULT 'lead' NOT NULL;
 ALTER TABLE "project_locked_characters" ADD COLUMN IF NOT EXISTS "created_at" TEXT;
+ALTER TABLE "project_shot_origins" ADD COLUMN IF NOT EXISTS "classification" TEXT;
+ALTER TABLE "project_shot_origins" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "identity_key" TEXT;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "revision" INTEGER;
 ALTER TABLE "project_locations" ADD COLUMN IF NOT EXISTS "spec" TEXT;

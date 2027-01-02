@@ -1247,6 +1247,7 @@ async function main() {
     const {createProject,deleteProjectCascade}=requireLocal('./lib/repos/project-repo.ts');
     const {createAsset}=requireLocal('./lib/repos/asset-repo.ts');
     const {projectRights,setRights}=requireLocal('./lib/repos/asset-rights.ts');
+    const {shotOrigins,setShotOrigin,OriginConflict}=requireLocal('./lib/repos/shot-origins.ts');
     const {readLocations,saveLocation,locationImage,LocationConflict}=requireLocal('./lib/repos/location-cards.ts');
     const {serveFilePathUrl}=requireLocal('./lib/serve-file-sign.ts');
     const fs=require('node:fs/promises'),path=require('node:path'),os=require('node:os');
@@ -1273,6 +1274,21 @@ async function main() {
       assert(await deleteProjectCascade(id,u.id));
       assert.equal((await readLocations(id,false)).cards.length,0);
       console.log('OK location namesakes, project scope, conflicting edits, source and cascade');
+      const film=await createProject({userId:u.id,title:'Provenance'});
+      for(const i of [2,5])await createAsset({projectId:film.id,type:'storyboard',shotNumber:i,name:'cut',mediaUrls:[serveFilePathUrl(file)]});
+      const inspect=()=>shotOrigins(film.id,u.id,true);
+      const [first]=(await inspect()).entries;
+      const labels=await Promise.allSettled(['live','restored'].map(origin=>setShotOrigin(film.id,u.id,{...first,origin})));
+      assert.equal(labels.filter(x=>x.status==='fulfilled').length,1);
+      assert(labels.some(x=>x.status==='rejected' && x.reason instanceof OriginConflict));
+      const marked=(await inspect()).entries;
+      assert.equal(marked.length,2);
+      assert(marked.every(x=>x.origin===marked[0].origin && x.revision===1));
+      await setShotOrigin(film.id,u.id,{...marked[0],origin:'imagined'});
+      assert.equal((await inspect()).entries[1].origin,'imagined');
+      assert(await deleteProjectCascade(film.id,u.id));
+      assert.equal((await requireLocal('./lib/db-driver.ts').getDbDriver().query('SELECT digest FROM project_shot_origins WHERE project_id=?',[film.id])).length,0);
+      console.log('OK shot origin digest reuse, concurrency, revision and cascade');
     } finally { await fs.rm(temp,{recursive:true,force:true}); }
   }
   {
